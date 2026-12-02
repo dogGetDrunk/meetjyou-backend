@@ -78,9 +78,9 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                 }
             }
 
-            // AT-005 (unit): purged applicants are masked, applicants in the grace period are not.
+            // AT-005 (unit): applicants are masked from the withdrawal request on (grace period and purged).
             `when`("신청자 중 탈퇴 유예 중인 회원과 완전 탈퇴한 회원이 있는 경우") {
-                then("완전 탈퇴한 신청자만 탈퇴 문구로 가리고 사진을 숨긴다") {
+                then("유예 중 신청자와 완전 탈퇴한 신청자 모두 탈퇴 문구로 가리고 사진을 숨긴다") {
                     val graced = UserFixtures.gracedUser(4)
                     val purged = UserFixtures.purgedUser(5)
                     val hostMembership = NotificationCenterFixtures.hostUserParty(party, host)
@@ -99,9 +99,9 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
 
                     byUuid.getValue(applicant.uuid).nickname shouldBe "applicant"
                     byUuid.getValue(applicant.uuid).isWithdrawn shouldBe false
-                    byUuid.getValue(graced.uuid).nickname shouldBe graced.nickname
-                    byUuid.getValue(graced.uuid).hasProfileImage shouldBe true
-                    byUuid.getValue(graced.uuid).isWithdrawn shouldBe false
+                    byUuid.getValue(graced.uuid).nickname shouldBe UserDisplay.WITHDRAWN_NICKNAME
+                    byUuid.getValue(graced.uuid).hasProfileImage shouldBe false
+                    byUuid.getValue(graced.uuid).isWithdrawn shouldBe true
                     byUuid.getValue(purged.uuid).nickname shouldBe UserDisplay.WITHDRAWN_NICKNAME
                     byUuid.getValue(purged.uuid).hasProfileImage shouldBe false
                     byUuid.getValue(purged.uuid).isWithdrawn shouldBe true

@@ -7,7 +7,7 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import java.time.Instant
 
-// AT-002 (unit): post author follows the shared display rule, masked only once purged.
+// AT-002 (unit): post author follows the shared display rule, masked from the withdrawal request on.
 class PostAuthorSummaryTest : BehaviorSpec({
 
     given("게시글 작성자 요약을 만들 때") {
@@ -25,7 +25,7 @@ class PostAuthorSummaryTest : BehaviorSpec({
         }
 
         `when`("작성자가 탈퇴 유예 기간 중(DELETED)이면") {
-            then("복구할 수 있으므로 닉네임과 프로필 이미지를 그대로 담는다") {
+            then("탈퇴 신청부터 닉네임과 프로필 이미지를 가리고 탈퇴로 표시한다") {
                 val author = UserFixtures.user(nickname = NICKNAME).apply {
                     hasProfileImage = true
                     withdraw(Instant.now())
@@ -33,9 +33,9 @@ class PostAuthorSummaryTest : BehaviorSpec({
 
                 PostAuthorSummary.of(author) shouldBe PostAuthorSummary(
                     uuid = author.uuid,
-                    nickname = NICKNAME,
-                    hasProfileImage = true,
-                    isWithdrawn = false,
+                    nickname = UserDisplay.WITHDRAWN_NICKNAME,
+                    hasProfileImage = false,
+                    isWithdrawn = true,
                 )
             }
         }
