@@ -160,6 +160,8 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
             }
         }
 
+        // Both list queries that embed plans (findAllWithAuthor, findAllByAuthorUuidWithAuthor) must keep
+        // fetch-joining party: the cut reads post.party for every row.
         given("계획 공개 모집글 목록") {
             then("다른 사용자가 2건이든 6건이든 조회해도 SQL 문 수가 같다") {
                 val few = user()
@@ -179,6 +181,16 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
                     content.forEach { places(it.get("plan")) shouldContainExactly listOf("day-15", "day-16") }
                 }
                 manyCount shouldBe fewCount
+
+                // GET /posts is newest first: the 6 posts just created fill both pages.
+                val allCount = { size: Int ->
+                    statementCount {
+                        val content = ok(call(HttpMethod.GET, "/posts?size=$size", reader)).get("content")
+                        content.size() shouldBe size
+                        content.forEach { places(it.get("plan")) shouldContainExactly listOf("day-15", "day-16") }
+                    }
+                }
+                allCount(6) shouldBe allCount(2)
             }
         }
 

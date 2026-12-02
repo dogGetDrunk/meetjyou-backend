@@ -362,7 +362,7 @@ class PostService(
         val plan = planRepository.findByUuid(planUuid) ?: throw PlanNotFoundException(planUuid)
         // Ownership guard: a post may only reference a plan owned by the author. Without this,
         // attaching someone else's private plan with isPlanPublic=true would expose it (both
-        // embedded in the post response and made world-readable via PlanAccessGuard).
+        // embedded in the post response and readable through the post's party plan endpoint).
         val currentUserUuid = currentUserProvider.uuid
         if (plan.owner.uuid != currentUserUuid) {
             throw PlanUpdateAccessDeniedException(planUuid, currentUserUuid)
