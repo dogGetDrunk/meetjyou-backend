@@ -13,13 +13,14 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
 
-/** AT-001: the cut rule (G7 example, day renumbering, no overlap, KST day boundary, owner view). */
+/** AT-001: the cut rule (G7 example, day renumbering, no overlap, KST day boundary, owner view, memo dropped). */
 class PlanPartyWindowTest : BehaviorSpec({
 
     fun kst(date: String, time: String = "00:00"): Instant =
         LocalDate.parse(date).atTime(LocalTime.parse(time)).atZone(PlanPartyWindow.ZONE).toInstant()
 
     val ownerUuid = UUID.randomUUID()
+    val memo = "private memo"
     val planUuid = UUID.randomUUID()
 
     fun marker(date: Instant, dayNum: Int, idx: Int = 0, place: String = "place-$dayNum-$idx") = MarkerResponse(
@@ -29,7 +30,7 @@ class PlanPartyWindowTest : BehaviorSpec({
 
     fun plan(start: Instant, finish: Instant, markers: List<MarkerResponse>) = GetPlanResponse(
         uuid = planUuid, title = "11월 여행", itinStart = start, itinFinish = finish, destination = "제주",
-        centerLat = 37.0, centerLng = 127.0, memo = null, favorite = false, userUuid = ownerUuid,
+        centerLat = 37.0, centerLng = 127.0, memo = memo, favorite = false, userUuid = ownerUuid,
         markers = markers,
     )
 
@@ -41,7 +42,8 @@ class PlanPartyWindowTest : BehaviorSpec({
         `when`("자르면") {
             val cut = PlanPartyWindow.cut(november, kst("2026-10-25"), kst("2026-11-03")).shouldNotBeNull()
 
-            then("기간은 11/1~11/3, 11/1 장소가 1일차, 11/3 장소가 3일차이고 11/4 이후 장소는 빠진다") {
+            then("기간은 11/1~11/3, 11/1 장소가 1일차, 11/3 장소가 3일차이고 11/4 이후 장소와 메모는 빠진다") {
+                cut.memo.shouldBeNull()
                 cut.itinStart shouldBe kst("2026-11-01")
                 cut.itinFinish shouldBe kst("2026-11-03")
                 cut.markers.map { it.place } shouldContainExactly listOf("place-1-0", "place-2-0", "place-3-0")
@@ -54,7 +56,8 @@ class PlanPartyWindowTest : BehaviorSpec({
         `when`("자르면") {
             val cut = PlanPartyWindow.cut(november, kst("2026-11-15"), kst("2026-11-17")).shouldNotBeNull()
 
-            then("기간은 11/15~11/17, 11/15 장소가 1일차이고 범위 밖 장소는 빠진다") {
+            then("기간은 11/15~11/17, 11/15 장소가 1일차이고 범위 밖 장소와 메모는 빠진다") {
+                cut.memo.shouldBeNull()
                 cut.itinStart shouldBe kst("2026-11-15")
                 cut.itinFinish shouldBe kst("2026-11-17")
                 cut.markers.map { it.place } shouldContainExactly listOf("place-15-0", "place-16-0", "place-17-0")
@@ -84,7 +87,7 @@ class PlanPartyWindowTest : BehaviorSpec({
 
     given("겹치는 날이 없는 파티") {
         `when`("자르면") {
-            then("null을 돌려준다") {
+            then("메모가 있어도 응답 없이 null을 돌려준다") {
                 PlanPartyWindow.cut(november, kst("2026-12-01"), kst("2026-12-03")).shouldBeNull()
             }
         }
@@ -123,16 +126,18 @@ class PlanPartyWindowTest : BehaviorSpec({
 
     given("forViewer") {
         `when`("보는 사람이 소유자면") {
-            then("자르지 않은 원본을 그대로 돌려준다") {
-                PlanPartyWindow.forViewer(november, ownerUuid, kst("2026-11-15"), kst("2026-11-17"))
-                    .shouldBeSameInstanceAs(november)
+            then("자르지 않은 원본을 메모까지 그대로 돌려준다") {
+                val view = PlanPartyWindow.forViewer(november, ownerUuid, kst("2026-11-15"), kst("2026-11-17"))
+                view.shouldBeSameInstanceAs(november)
+                view.shouldNotBeNull().memo shouldBe memo
             }
         }
         `when`("보는 사람이 소유자가 아니면") {
-            then("파티 기간으로 자른다") {
+            then("파티 기간으로 자르고 메모를 비운다") {
                 val cut = PlanPartyWindow.forViewer(november, UUID.randomUUID(), kst("2026-11-15"), kst("2026-11-17"))
                     .shouldNotBeNull()
                 cut.markers.size shouldBe 3
+                cut.memo.shouldBeNull()
             }
         }
     }

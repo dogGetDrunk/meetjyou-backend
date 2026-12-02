@@ -10,7 +10,8 @@ import java.util.UUID
 
 /**
  * The only place that decides what a non-owner sees of a plan through a party: the days the plan
- * and the party's itinerary share, by Korean calendar date. Owners always get the whole plan.
+ * and the party's itinerary share, by Korean calendar date, and never the plan memo (owner-private).
+ * Owners always get the whole plan.
  */
 object PlanPartyWindow {
     val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
@@ -24,7 +25,7 @@ object PlanPartyWindow {
     ): GetPlanResponse? =
         if (plan.userUuid == viewerUuid) plan else cut(plan, partyStart, partyFinish)
 
-    /** Returns null when the plan and the party share no day. */
+    /** Returns null when the plan and the party share no day. The memo is always dropped. */
     fun cut(plan: GetPlanResponse, partyStart: Instant, partyFinish: Instant): GetPlanResponse? {
         val start = maxOf(plan.itinStart, partyStart)
         val finish = minOf(plan.itinFinish, partyFinish)
@@ -36,7 +37,7 @@ object PlanPartyWindow {
             .mapNotNull { renumber(it, startDate, finishDate) }
             .sortedWith(compareBy({ it.dayNum }, { it.idx }))
         // Same day but the start time is later than the finish time: keep the range non-inverted.
-        return plan.copy(itinStart = start, itinFinish = maxOf(start, finish), markers = markers)
+        return plan.copy(itinStart = start, itinFinish = maxOf(start, finish), memo = null, markers = markers)
     }
 
     private fun renumber(marker: MarkerResponse, startDate: LocalDate, finishDate: LocalDate): MarkerResponse? {

@@ -21,6 +21,7 @@ paths:
 - State changes are retry-idempotent: an already-applied target state returns success, and lookups that decide 404 vs 403 run before the host check
 - No FK to `party` has ON DELETE CASCADE — delete order: chat data (`purgeRoomData`) → chat room → post → user_party → party
 - COMPLETED parties are read-only (`validatePartyWritable`); chat membership is synced manually (`enterRoom` / `removeParticipant` + room event broadcast)
+- Party notice (`party.notice`, `GET`/`PUT /parties/{uuid}/notice`): one per party, so one plan on two parties keeps two notices. Host-only overwrite under the party row lock (same lock as `completeParty`, so a write never lands on a completed party), blank clears it, COMPLETED → read-only (`validatePartyWritable`). JOINED members read it, a completed party's too. No notification on change
 - Reuse host checks: `verifyPartyHost`, `assertCurrentUserIsHost`, `requireActiveHostMembership` ("active" = JOINED)
 - Methods that call OCI Object Storage stay non-`@Transactional`, and that alone is not enough: open-in-view holds the first connection a request uses until it ends. The image routes are excluded from it (`OpenInViewConfig`), so their DB work must finish inside a transaction before the OCI call — party image downloads go through `PartyImageDownloadService` (read-only `TransactionTemplate` → plain values → PAR). Pinned by `ImageParConnectionIntegrationTest`
 

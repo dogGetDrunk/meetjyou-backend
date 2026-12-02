@@ -41,6 +41,7 @@ import java.util.UUID
  * AT-003 (GET /parties/{uuid}/plan) and AT-005 (party detail snapshot): owner sees all, members and
  * public-post viewers see the party's days only, everyone else is refused; a completed party uses its
  * completion snapshot (also in the shape stored before this change) and never the live plan.
+ * Non-owners never get the plan memo, the owner always does.
  */
 class PartyPlanViewTest : BehaviorSpec() {
 
@@ -62,6 +63,10 @@ class PartyPlanViewTest : BehaviorSpec() {
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
+    private companion object {
+        const val MEMO = "private memo"
+    }
+
     private fun kst(date: String, hour: Int = 0): Instant =
         LocalDate.parse(date).atTime(hour, 0).atZone(PlanPartyWindow.ZONE).toInstant()
 
@@ -71,7 +76,7 @@ class PartyPlanViewTest : BehaviorSpec() {
     // Plan 11/1 ~ 11/30 with markers on 11/2, 11/16 and 11/20 (dayNum = day of the month).
     private val plan = Plan(
         title = "11월", itinStart = kst("2026-11-01"), itinFinish = kst("2026-11-30"), destination = "제주",
-        centerLat = 33.0, centerLng = 126.0, owner = owner,
+        centerLat = 33.0, centerLng = 126.0, memo = MEMO, owner = owner,
     )
     private val liveMarkers = listOf(2, 16, 20).map { day ->
         Marker(
@@ -89,7 +94,7 @@ class PartyPlanViewTest : BehaviorSpec() {
     // Snapshot in the shape stored before travel destinations existed (no region, place, tourContentId).
     private fun legacySnapshot(ownerUuid: UUID) = """
         {"uuid":"${plan.uuid}","title":"11월","itinStart":"${kst("2026-11-01")}","itinFinish":"${kst("2026-11-30")}",
-         "destination":"제주","centerLat":33.0,"centerLng":126.0,"memo":null,"favorite":false,
+         "destination":"제주","centerLat":33.0,"centerLng":126.0,"memo":"$MEMO","favorite":false,
          "userUuid":"$ownerUuid","markers":[
            {"uuid":"${UUID.randomUUID()}","lat":33.0,"lng":126.0,"date":"${kst("2026-11-15", 9)}","dayNum":15,
             "idx":0,"place":"snap-15","memo":null,"planUuid":"${plan.uuid}"},
@@ -130,6 +135,7 @@ class PartyPlanViewTest : BehaviorSpec() {
                     val result = sut.getPartyPlan(party.uuid)
                     result.markers.map { it.place } shouldContainExactly listOf("live-2", "live-16", "live-20")
                     result.itinStart shouldBe kst("2026-11-01")
+                    result.memo shouldBe MEMO
                 }
             }
             `when`("JOINED 파티원이 조회하면") {
@@ -140,6 +146,7 @@ class PartyPlanViewTest : BehaviorSpec() {
                     result.itinFinish shouldBe kst("2026-11-17")
                     result.markers.map { it.place } shouldContainExactly listOf("live-16")
                     result.markers.single().dayNum shouldBe 2
+                    result.memo.shouldBeNull()
                 }
             }
             `when`("파티원이 아니지만 그 파티 모집글이 계획 공개면") {
@@ -205,13 +212,15 @@ class PartyPlanViewTest : BehaviorSpec() {
                     result.markers.map { it.place } shouldContainExactly listOf("snap-15", "snap-17")
                     result.markers.map { it.dayNum } shouldContainExactly listOf(1, 3)
                     result.region.shouldBeNull()
+                    result.memo.shouldBeNull()
                     verify(exactly = 0) { markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(any()) }
                 }
                 then("소유자는 스냅샷 전체를 받는다") {
                     complete(legacySnapshot(owner.uuid))
                     arrange(owner.uuid)
-                    sut.getPartyPlan(party.uuid).markers.map { it.place } shouldContainExactly
-                        listOf("snap-15", "snap-17", "snap-25")
+                    val result = sut.getPartyPlan(party.uuid)
+                    result.markers.map { it.place } shouldContainExactly listOf("snap-15", "snap-17", "snap-25")
+                    result.memo shouldBe MEMO
                 }
             }
             `when`("스냅샷이 없으면 현재 계획서가 연결돼 있어도") {
@@ -235,7 +244,9 @@ class PartyPlanViewTest : BehaviorSpec() {
                 then("스냅샷 전체") {
                     complete(legacySnapshot(owner.uuid))
                     arrange(owner.uuid)
-                    sut.getPartyByUuid(party.uuid).planSnapshot.shouldNotBeNull().markers.size shouldBe 3
+                    val snapshot = sut.getPartyByUuid(party.uuid).planSnapshot.shouldNotBeNull()
+                    snapshot.markers.size shouldBe 3
+                    snapshot.memo shouldBe MEMO
                 }
             }
             `when`("JOINED 파티원이 조회하면") {
@@ -246,6 +257,7 @@ class PartyPlanViewTest : BehaviorSpec() {
                     snapshot.itinStart shouldBe kst("2026-11-15")
                     snapshot.itinFinish shouldBe kst("2026-11-17")
                     snapshot.markers.map { it.dayNum } shouldContainExactly listOf(1, 3)
+                    snapshot.memo.shouldBeNull()
                 }
             }
             `when`("파티원도 아니고 계획 공개 모집글도 없는 사람(관리자 포함)이 조회하면") {

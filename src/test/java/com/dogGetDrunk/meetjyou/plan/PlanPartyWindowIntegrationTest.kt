@@ -21,6 +21,7 @@ import com.oracle.bmc.workrequests.WorkRequestClient
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import jakarta.persistence.EntityManagerFactory
 import org.hibernate.SessionFactory
@@ -43,7 +44,8 @@ import java.util.UUID
 /**
  * AT-006: the G7 example end to end over HTTP — plan reads are owner-only, the post and party paths
  * cut the plan to each party's days, list SQL does not grow with posts, and a snapshot stored in the
- * pre-change shape is cut through the app's ObjectMapper.
+ * pre-change shape is cut through the app's ObjectMapper. Non-owners never get the plan memo (the stored
+ * snapshot row keeps it); the owner and the admin plan list do.
  */
 // Same context settings as TravelDestinationApiIntegrationTest on purpose: one cached context.
 @SpringBootTest(
@@ -58,6 +60,10 @@ import java.util.UUID
     FirebaseApp::class, AuthenticationDetailsProvider::class, ObjectStorageClient::class, WorkRequestClient::class,
 )
 class PlanPartyWindowIntegrationTest : BehaviorSpec() {
+    private companion object {
+        const val MEMO = "private memo"
+    }
+
     @Autowired private lateinit var rest: TestRestTemplate
     @Autowired private lateinit var jwt: JwtProvider
     @Autowired private lateinit var users: UserRepository
@@ -70,9 +76,9 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
     private fun kst(date: String, hour: Int = 0): Instant =
         LocalDate.parse("2027-$date").atTime(hour, 0).atZone(PlanPartyWindow.ZONE).toInstant()
 
-    private fun user(): User {
+    private fun user(role: Role = Role.USER): User {
         val tag = UUID.randomUUID().toString().take(10)
-        return users.save(User(null, tag, AuthProvider.KAKAO, tag, Role.USER))
+        return users.save(User(null, tag, AuthProvider.KAKAO, tag, role))
     }
 
     private fun call(method: HttpMethod, path: String, user: User, body: Any? = null): ResponseEntity<String> {
@@ -97,7 +103,7 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
         }
         val body = mapOf(
             "title" to "11월", "itinStart" to kst("11-01"), "itinFinish" to kst("11-30"), "location" to "제주",
-            "centerLat" to 33.0, "centerLng" to 126.0, "memo" to null, "markers" to markers,
+            "centerLat" to 33.0, "centerLng" to 126.0, "memo" to MEMO, "markers" to markers,
         )
         return ok(call(HttpMethod.POST, "/plans", owner, body)).get("uuid").asText()
     }
@@ -125,6 +131,7 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
 
     private fun places(plan: JsonNode): List<String> = plan.get("markers").map { it.get("place").asText() }
     private fun dayNums(plan: JsonNode): List<Int> = plan.get("markers").map { it.get("dayNum").asInt() }
+    private fun memo(plan: JsonNode): String? = plan.get("memo")?.takeUnless { it.isNull }?.asText()
     private fun instant(node: JsonNode, field: String): Instant = Instant.parse(node.get(field).asText())
 
     // Statistics are global: NotificationDispatcher's 2 s outbox poll (scheduler thread) is counted
@@ -156,17 +163,25 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
                 instant(viaPostA, "itinFinish") shouldBe kst("11-03")
                 places(viaPostA) shouldContainExactly listOf("day-1", "day-3")
                 dayNums(viaPostA) shouldContainExactly listOf(1, 3)
+                memo(viaPostA).shouldBeNull()
 
                 val viaPartyB = ok(call(HttpMethod.GET, "/parties/${postB.get("partyUuid").asText()}/plan", other))
                 instant(viaPartyB, "itinStart") shouldBe kst("11-15")
                 instant(viaPartyB, "itinFinish") shouldBe kst("11-17")
                 places(viaPartyB) shouldContainExactly listOf("day-15", "day-16")
                 dayNums(viaPartyB) shouldContainExactly listOf(1, 2)
+                memo(viaPartyB).shouldBeNull()
 
                 call(HttpMethod.GET, "/plans/$planUuid", other).statusCode shouldBe HttpStatus.FORBIDDEN
                 call(HttpMethod.GET, "/plans/$planUuid/markers", other).statusCode shouldBe HttpStatus.FORBIDDEN
 
-                places(ok(call(HttpMethod.GET, "/plans/$planUuid", owner))).size shouldBe 6
+                val own = ok(call(HttpMethod.GET, "/plans/$planUuid", owner))
+                places(own).size shouldBe 6
+                memo(own) shouldBe MEMO
+
+                // Human decision: the service admin's plan list keeps the memo.
+                val adminList = ok(call(HttpMethod.GET, "/plans/user/${owner.uuid}", user(Role.ADMIN))).get("content")
+                memo(adminList.single { it.get("uuid").asText() == planUuid }) shouldBe MEMO
             }
         }
 
@@ -217,7 +232,7 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
                 party.planSnapshot = """
                     {"uuid":"${UUID.randomUUID()}","title":"11월","itinStart":"${kst("11-01")}",
                      "itinFinish":"${kst("11-30")}","destination":"제주","centerLat":33.0,"centerLng":126.0,
-                     "memo":null,"favorite":false,"userUuid":"${owner.uuid}","markers":[
+                     "memo":"$MEMO","favorite":false,"userUuid":"${owner.uuid}","markers":[
                        {"uuid":"${UUID.randomUUID()}","lat":33.0,"lng":126.0,"date":"${kst("11-16", 9)}",
                         "dayNum":16,"idx":0,"place":"snap-16","memo":null,"planUuid":"${UUID.randomUUID()}"},
                        {"uuid":"${UUID.randomUUID()}","lat":33.0,"lng":126.0,"date":"${kst("11-25", 9)}",
@@ -230,6 +245,10 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
                 places(plan) shouldContainExactly listOf("snap-16")
                 dayNums(plan) shouldContainExactly listOf(2)
                 instant(plan, "itinStart") shouldBe kst("11-15")
+                memo(plan).shouldBeNull()
+                val stored = parties.findByUuid(UUID.fromString(partyUuid))?.planSnapshot ?: error("snapshot missing")
+                stored shouldBe party.planSnapshot
+                memo(mapper.readTree(stored)) shouldBe MEMO
             }
         }
     }

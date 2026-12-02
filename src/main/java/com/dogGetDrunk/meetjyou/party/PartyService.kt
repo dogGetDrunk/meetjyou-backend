@@ -37,8 +37,10 @@ import com.dogGetDrunk.meetjyou.party.dto.JoinPartyResponse
 import com.dogGetDrunk.meetjyou.party.dto.JoinRequestStatus
 import com.dogGetDrunk.meetjyou.party.dto.MyApplicationResponse
 import com.dogGetDrunk.meetjyou.party.dto.PartyMemberResponse
+import com.dogGetDrunk.meetjyou.party.dto.PartyNoticeResponse
 import com.dogGetDrunk.meetjyou.party.dto.PendingJoinRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNameRequest
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNoticeRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyResponse
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
@@ -460,6 +462,39 @@ class PartyService(
         return userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(partyUuid, MemberStatus.JOINED)
             .sortedBy { it.joinedAt }
             .map { PartyMemberResponse.of(it) }
+    }
+
+    /** JOINED members (the host included) read the notice, also of a COMPLETED party. */
+    @Transactional(readOnly = true)
+    fun getPartyNotice(partyUuid: UUID): PartyNoticeResponse {
+        val party = requireParty(partyUuid)
+        val userUuid = currentUserProvider.uuid
+        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
+        if (membership == null || !membership.isActiveMember()) {
+            throw PartyMemberAccessDeniedException(partyUuid, userUuid)
+        }
+        return PartyNoticeResponse.of(party)
+    }
+
+    /**
+     * Host-only overwrite; null, empty or blank clears the notice. Decided on the locked row, so a
+     * concurrent completeParty (same lock) either runs first and is seen here, or waits for this write.
+     */
+    @Transactional
+    fun updatePartyNotice(partyUuid: UUID, request: UpdatePartyNoticeRequest): PartyNoticeResponse {
+        val userUuid = currentUserProvider.uuid
+        val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
+        requireActiveHostMembership(partyUuid, userUuid)
+        validatePartyWritable(party)
+
+        party.notice = request.content?.takeIf { it.isNotBlank() }
+        log.info(
+            "Party notice updated. partyUuid={}, userUuid={}, length={}",
+            partyUuid,
+            userUuid,
+            party.notice?.length ?: 0,
+        )
+        return PartyNoticeResponse.of(party)
     }
 
     @Transactional(readOnly = true)
