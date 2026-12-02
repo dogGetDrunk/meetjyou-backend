@@ -21,6 +21,7 @@ import com.dogGetDrunk.meetjyou.post.view.PostViewLogId
 import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
 import com.dogGetDrunk.meetjyou.preference.CompPreference
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.preference.Gender
 import com.dogGetDrunk.meetjyou.preference.Preference
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceType
@@ -101,7 +102,10 @@ class PartyExitSeeder(private val context: ApplicationContext) {
         post.author = author
         post.followPartyPlan(party.plan, isPlanPublic)
         val saved = bean<PostRepository>().save(post)
-        val preference = bean<PreferenceRepository>().save(Preference(PreferenceType.GENDER, "ANY-${saved.id}"))
+        // A real Gender name: the post lists (shared test DB) map it back to the enum.
+        val preferences = bean<PreferenceRepository>()
+        val preference = preferences.findAllByTypeAndNameIn(PreferenceType.GENDER, listOf(Gender.M.name)).firstOrNull()
+            ?: preferences.save(Preference(PreferenceType.GENDER, Gender.M.name))
         bean<CompPreferenceRepository>().save(CompPreference(saved, preference))
         bean<PostViewCountRepository>().save(PostViewCount(saved.id, 1))
         bean<PostViewLogRepository>().save(PostViewLog(PostViewLogId(author.id, saved.id), Instant.now()))
