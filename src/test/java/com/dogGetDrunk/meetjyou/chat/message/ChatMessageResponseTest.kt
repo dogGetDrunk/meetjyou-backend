@@ -9,7 +9,7 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import java.time.Instant
 
-// AT-003 (unit): chat sender follows the shared display rule, masked only once purged.
+// AT-003 (unit): chat sender follows the shared display rule, masked from the withdrawal request on.
 class ChatMessageResponseTest : BehaviorSpec({
 
     fun messageFrom(sender: User): ChatMessage =
@@ -26,13 +26,14 @@ class ChatMessageResponseTest : BehaviorSpec({
         }
 
         `when`("발신자가 탈퇴 유예 기간 중(DELETED)이면") {
-            then("아직 가리지 않는다") {
+            then("탈퇴 신청부터 탈퇴 문구로 가리고 isWithdrawn=true를 담는다") {
                 val sender = UserFixtures.user(nickname = NICKNAME).apply { withdraw(Instant.now()) }
 
                 val response = ChatMessageResponse.of(messageFrom(sender), 0)
 
-                response.senderNickname shouldBe NICKNAME
-                response.isWithdrawn shouldBe false
+                response.senderUuid shouldBe sender.uuid.toString()
+                response.senderNickname shouldBe UserDisplay.WITHDRAWN_NICKNAME
+                response.isWithdrawn shouldBe true
             }
         }
 
