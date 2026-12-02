@@ -27,3 +27,6 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | V-r1-01 | 수용 | `PartyService.deleteParty` 에 `PartyBulkDeleter` 와 순서를 함께 바꾸라는 주석 추가(spec 설계 요약의 양방향 주석). 커밋 c5ee57a | 메인 설계자 |  |
+| 1 | V-r1-02 | 수용 | 종료 파티 고정 데이터(`PartyExitSeeder`)가 완료 스냅샷을 저장하고, AT-005와 AT-006 종료 파티에서 탈퇴 뒤 `plan_snapshot` 불변 확인. 같은 종류(종료 파티 고정 데이터 전부)에 적용. 커밋 c5ee57a | 메인 설계자 |  |
+| 1 | V-r1-03 | 수용 | spec의 확정 인터페이스와 처리 흐름 이름을 구현에 맞춤(동작 차이 없음). 같은 종류로 spec의 모든 메서드 이름을 코드에서 찾아 `exitParties`, `PlanCopy.forNewHost` 인자 순서도 고침. spec-changelog 기록. 커밋 c5ee57a | 메인 설계자 |  |
