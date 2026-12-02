@@ -80,7 +80,7 @@ class Party(
     }
 
     // Plain assignment: the caller holds the party row lock and validates capacity against joined.
-    fun syncFromPost(
+    fun applyInfo(
         capacity: Int,
         itinStart: Instant,
         itinFinish: Instant,

@@ -151,18 +151,14 @@ class NonConflictIntegrityIntegrationTest {
         return jwtProvider.generateAccessToken(user.uuid, Role.USER)
     }
 
+    // createPost is stubbed to throw, so the party is never looked up.
     private fun postRequest(): CreatePostRequest {
-        val start = Instant.now().plus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MILLIS)
         return CreatePostRequest(
+            partyUuid = UUID.randomUUID(),
             title = "Trip",
             content = "content",
             isInstant = false,
-            itinStart = start,
-            itinFinish = start.plus(1, ChronoUnit.HOURS),
-            location = "Seoul",
-            capacity = 4,
             companionSpec = null,
-            planUuid = null,
             isPlanPublic = null,
         )
     }

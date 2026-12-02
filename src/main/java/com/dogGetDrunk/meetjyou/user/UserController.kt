@@ -110,7 +110,7 @@ class UserController(
         @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): ResponseEntity<AdvancedUserResponse> {
         val publicUserResponse: PublicUserResponse = userService.getPublicUserProfile(uuid)
-        val posts: Page<GetPostResponse> = postService.getPostByAuthorUuid(uuid, pageable)
+        val posts: Page<GetPostResponse> = postService.getPostsByHostUuid(uuid, pageable)
         return ResponseEntity.ok(AdvancedUserResponse(publicUserResponse, posts))
     }
 
@@ -241,7 +241,7 @@ class UserController(
         return partyService.getMyApplications(pageable)
     }
 
-    @Operation(summary = "내 모집글 목록 조회", description = "현재 로그인한 사용자가 작성한 모집글 목록을 조회합니다.")
+    @Operation(summary = "내 모집글 목록 조회", description = "현재 로그인한 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다.")
     @ApiResponses(value = [ApiResponse(responseCode = "200", description = "조회 성공")])
     @GetMapping("/me/posts")
     fun getMyPosts(
@@ -249,7 +249,7 @@ class UserController(
         @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): Page<GetPostResponse> {
         val uuid = currentUserProvider.uuid
-        return postService.getPostByAuthorUuid(uuid, pageable)
+        return postService.getPostsByHostUuid(uuid, pageable)
     }
 
     @Operation(summary = "프로필 이미지 업로드 확정", description = "OCI에 이미지 업로드 완료 후 호출하여 DB에 이미지 경로를 저장합니다.")

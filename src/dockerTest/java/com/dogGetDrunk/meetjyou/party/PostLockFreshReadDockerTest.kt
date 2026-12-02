@@ -10,7 +10,7 @@ import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.PostService
 import com.dogGetDrunk.meetjyou.post.PostStatus
-import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
@@ -71,14 +71,17 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
     private val partyService by lazy {
-        PartyService(parties, posts, plans, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
+        PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
             memberships, users, mockk(relaxed = true), ObjectMapper().findAndRegisterModules(), provider,
                 PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, plans, markers, memberships,
-            mockk(relaxed = true), provider, rooms, mockk(relaxed = true),
-                PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
+        PostService(posts, users, compPreferences, preferences, partyService, parties, plans, markers, memberships,
+            mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
+    }
+    private val partyInfoService by lazy {
+        PartyInfoService(parties, posts, plans, memberships, users, rooms, provider, mockk(relaxed = true),
+            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
     }
     private data class Seed(val host: UUID, val applicant: UUID, val party: UUID, val post: UUID)
     private fun user(): User {
@@ -92,13 +95,12 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
             joined = joined, capacity = INITIAL_CAPACITY, name = "Party"))
         memberships.save(UserParty(party, host, PartyRole.HOST))
         memberships.save(UserParty(party, applicant, PartyRole.MEMBER).also { it.pending() })
-        val post = Post(party, false, "Old title", "content", START, FINISH, LOCATION, INITIAL_CAPACITY)
+        val post = Post(party, false, "Old title", "content")
         post.author = host
         posts.save(post)
         Seed(host.uuid, applicant.uuid, party.uuid, post.uuid)
     } ?: error("seed failed")
-    private fun request(capacity: Int) = UpdatePostRequest("New title", "content", false, START, FINISH,
-        LOCATION, capacity, null, null, null)
+    private fun request(capacity: Int) = UpdatePartyInfoRequest(capacity, START, FINISH, LOCATION)
     private fun runAs(uuid: UUID, action: () -> Unit): Result<Unit> = runCatching {
         current.set(uuid)
         try { tx.executeWithoutResult { action() } } finally { current.remove() }
@@ -118,7 +120,7 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
         try {
             val a = executor.submit<Result<Unit>> { runAs(seed.host) { first(); ready.countDown(); check(release.await(TIMEOUT, TimeUnit.SECONDS)) } }
             ready.await(TIMEOUT, TimeUnit.SECONDS) shouldBe true
-            val b = executor.submit<Result<Unit>> { runAs(seed.host) { posts.findByUuid(seed.post) ?: error("post missing"); second() } }
+            val b = executor.submit<Result<Unit>> { runAs(seed.host) { preload(seed); second() } }
             val observed = waited()
             release.countDown()
             val firstResult = a.get(TIMEOUT, TimeUnit.SECONDS)
@@ -127,22 +129,25 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
             return firstResult to secondResult
         } finally { release.countDown(); executor.shutdownNow() }
     }
+    // Loads both rows into the persistence context and opens the RR snapshot before the lock.
+    private fun preload(seed: Seed) {
+        posts.findByUuid(seed.post) ?: error("post missing")
+        parties.findByUuid(seed.party) ?: error("party missing")
+    }
     private fun verifyCapacity(seed: Seed, expected: Int, joined: Int) = tx.executeWithoutResult {
-        val post = posts.findByUuid(seed.post) ?: error("post missing")
         val party = parties.findByUuid(seed.party) ?: error("party missing")
-        post.capacity shouldBe expected
         party.capacity shouldBe expected
         party.joined shouldBe joined
     }
     init {
         extensions(SpringExtension())
         beforeSpec { every { provider.uuid } answers { current.get() } }
-        given("AT-006-1 이전 게시글을 읽은 트랜잭션이 있을 때") {
+        given("AT-006-1 AT-003-8 이전 파티를 읽은 트랜잭션이 있을 때") {
             `when`("정원 증원 커밋을 기다린 후 원래 정원으로 수정하면") {
-                then("게시글과 파티가 모두 원래 정원으로 커밋된다") {
+                then("파티가 원래 정원으로 커밋된다") {
                     val seed = seed()
-                    val (a, b) = race(seed, { service.updatePost(seed.post, request(INCREASED_CAPACITY)) },
-                        { service.updatePost(seed.post, request(INITIAL_CAPACITY)) })
+                    val (a, b) = race(seed, { partyInfoService.updatePartyInfo(seed.party, request(INCREASED_CAPACITY)) },
+                        { partyInfoService.updatePartyInfo(seed.party, request(INITIAL_CAPACITY)) })
                     a.isSuccess shouldBe true
                     b.isSuccess shouldBe true
                     verifyCapacity(seed, INITIAL_CAPACITY, INITIAL_JOINED)
@@ -164,12 +169,12 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
                 }
             }
         }
-        given("AT-002-2 승인 전 스냅샷을 읽은 정원 수정이 있을 때") {
+        given("AT-003-8 승인 전 스냅샷을 읽은 정원 수정이 있을 때") {
             `when`("승인이 파티 잠금을 해제한 후 정원을 줄이면") {
                 then("최신 참여 인원으로 축소를 거부하고 승인을 유지한다") {
                     val seed = seed(JOINED_BEFORE_APPROVAL)
                     val (a, b) = race(seed, { partyService.approveJoinRequest(seed.party, seed.applicant) },
-                        { service.updatePost(seed.post, request(JOINED_BEFORE_APPROVAL)) })
+                        { partyInfoService.updatePartyInfo(seed.party, request(JOINED_BEFORE_APPROVAL)) })
                     a.isSuccess shouldBe true
                     (b.exceptionOrNull() is PartyCapacityBelowJoinedException) shouldBe true
                     verifyCapacity(seed, INITIAL_CAPACITY, INITIAL_CAPACITY)

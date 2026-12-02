@@ -83,13 +83,14 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
 
     private fun json(response: ResponseEntity<String>): JsonNode = mapper.readTree(response.body)
 
-    private fun postBody(regionCode: String?, placeId: Long?): Map<String, Any?> {
+    // The party carries the destination; its post only shows it. Create and info update share the body
+    // (the update ignores "name").
+    private fun partyBody(regionCode: String?, placeId: Long?, tourContentId: String? = null): Map<String, Any?> {
         val start = Instant.now().plus(3, ChronoUnit.DAYS)
         return mapOf(
-            "title" to "제목", "content" to "내용", "isInstant" to false, "itinStart" to start,
-            "itinFinish" to start.plus(1, ChronoUnit.DAYS), "location" to "자유 입력", "capacity" to 4,
-            "companionSpec" to null, "planUuid" to null, "isPlanPublic" to null,
-            "regionCode" to regionCode, "placeId" to placeId,
+            "name" to "파티", "itinStart" to start, "itinFinish" to start.plus(1, ChronoUnit.DAYS),
+            "location" to "자유 입력", "capacity" to 4, "regionCode" to regionCode, "placeId" to placeId,
+            "tourContentId" to tourContentId,
         )
     }
 
@@ -102,8 +103,13 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
         )
     }
 
-    private fun createPost(author: User, regionCode: String?, placeId: Long?): JsonNode {
-        val response = call(HttpMethod.POST, "/posts", author, postBody(regionCode, placeId))
+    private fun createPost(author: User, regionCode: String?, placeId: Long?, tourContentId: String? = null): JsonNode {
+        val party = call(HttpMethod.POST, "/parties", author, partyBody(regionCode, placeId, tourContentId))
+        party.statusCode shouldBe HttpStatus.CREATED
+        val body = mapOf(
+            "partyUuid" to json(party).get("uuid").asText(), "title" to "제목", "content" to "내용", "isInstant" to false,
+        )
+        val response = call(HttpMethod.POST, "/posts", author, body)
         response.statusCode.is2xxSuccessful shouldBe true
         return json(response)
     }
@@ -113,11 +119,38 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
         return json(call(HttpMethod.GET, "/parties/${detail.get("partyUuid").asText()}", admin))
     }
 
-    private fun statementCount(block: () -> Unit): Long {
+    // Statistics are global: NotificationDispatcher's 2 s outbox poll (scheduler thread) is counted
+    // when it lands in the window. Noise only adds and a per-row query repeats every run, so the
+    // smaller of two runs is the request's own count. The block must be safe to run twice.
+    private fun statementCount(block: () -> Unit): Long = minOf(countStatements(block), countStatements(block))
+
+    private fun countStatements(block: () -> Unit): Long {
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
         val before = statistics.prepareStatementCount
         block()
         return statistics.prepareStatementCount - before
+    }
+
+    private data class PartyValues(
+        val capacity: Int,
+        val itinStart: Instant,
+        val itinFinish: Instant,
+        val location: String,
+        val regionCode: String,
+    )
+
+    private fun partyValuesOf(post: JsonNode) = PartyValues(
+        post.get("capacity").asInt(), Instant.parse(post.get("itinStart").asText()),
+        Instant.parse(post.get("itinFinish").asText()), post.get("location").asText(),
+        post.get("region").get("code").asText(),
+    )
+
+    private fun postIn(page: JsonNode, postUuid: String): JsonNode =
+        page.get("content").firstOrNull { it.get("uuid").asText() == postUuid } ?: error("post $postUuid not listed")
+
+    private companion object {
+        const val TOUR_CONTENT_ID = "126508"
+        const val UPDATED_CAPACITY = 7
     }
 
     init {
@@ -166,7 +199,7 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
                 val janganCafe = place("41111")
                 val invalid = listOf("11680" to janganCafe.id, "99999" to null, "00" to null, null to Long.MAX_VALUE)
                 invalid.forEach { (regionCode, placeId) ->
-                    val response = call(HttpMethod.POST, "/posts", author, postBody(regionCode, placeId))
+                    val response = call(HttpMethod.POST, "/parties", author, partyBody(regionCode, placeId))
                     response.statusCode shouldBe HttpStatus.BAD_REQUEST
                 }
             }
@@ -179,21 +212,49 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
             }
         }
 
-        given("모집글 수정") {
-            then("지역을 바꾸면 글과 파티가 함께 바뀌고, 참조를 빼면 미지정이 된다") {
+        given("파티 정보 수정") {
+            then("지역을 바꾸면 파티가 바뀌고 모집글은 파티를 보여 주며, 참조를 빼면 미지정이 된다") {
                 val author = user()
                 val post = createPost(author, null, place("41111").id)
-                val uuid = post.get("uuid").asText()
+                val postPath = "/posts/${post.get("uuid").asText()}"
+                val partyUuid = json(call(HttpMethod.GET, postPath, author)).get("partyUuid").asText()
 
-                val moved = call(HttpMethod.PUT, "/posts/$uuid", author, postBody("11680", null))
+                val moved = call(HttpMethod.PUT, "/parties/$partyUuid", author, partyBody("11680", null))
                 moved.statusCode.is2xxSuccessful shouldBe true
                 json(moved).get("region").get("code").asText() shouldBe "11680"
-                json(moved).get("place").isNull shouldBe true
                 party(author, post).get("region").get("code").asText() shouldBe "11680"
+                json(call(HttpMethod.GET, postPath, author)).get("region").get("code").asText() shouldBe "11680"
+                json(call(HttpMethod.GET, postPath, author)).get("place").isNull shouldBe true
 
-                val cleared = call(HttpMethod.PUT, "/posts/$uuid", author, postBody(null, null))
-                json(cleared).get("region").get("code").asText() shouldBe "00"
+                call(HttpMethod.PUT, "/parties/$partyUuid", author, partyBody(null, null))
                 party(author, post).get("region").get("code").asText() shouldBe "00"
+                json(call(HttpMethod.GET, postPath, author)).get("region").get("code").asText() shouldBe "00"
+            }
+        }
+
+        given("AT-003-1 AT-003-3 파티 정보를 바꾼 뒤 모집글 응답") {
+            then("상세, 목록, 사용자별 목록, 수정 응답의 정원, 일정, 지역이 모두 파티의 새 값이다") {
+                val host = user()
+                val post = createPost(host, null, null)
+                val postUuid = post.get("uuid").asText()
+                val partyUuid = json(call(HttpMethod.GET, "/posts/$postUuid", host)).get("partyUuid").asText()
+                val start = Instant.now().plus(5, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS)
+                val expected = PartyValues(UPDATED_CAPACITY, start, start.plus(2, ChronoUnit.DAYS), "부산 여행", "11680")
+                val update = mapOf(
+                    "capacity" to expected.capacity, "itinStart" to expected.itinStart,
+                    "itinFinish" to expected.itinFinish, "location" to expected.location,
+                    "regionCode" to expected.regionCode,
+                )
+                call(HttpMethod.PUT, "/parties/$partyUuid", host, update).statusCode.is2xxSuccessful shouldBe true
+
+                partyValuesOf(json(call(HttpMethod.GET, "/posts/$postUuid", host))) shouldBe expected
+                partyValuesOf(postIn(json(call(HttpMethod.GET, "/posts?size=50", host)), postUuid)) shouldBe expected
+                val hostList = json(call(HttpMethod.GET, "/posts/author/${host.uuid}", host))
+                partyValuesOf(postIn(hostList, postUuid)) shouldBe expected
+                val edit = mapOf("title" to "수정", "content" to "내용", "isInstant" to false)
+                val edited = call(HttpMethod.PUT, "/posts/$postUuid", host, edit)
+                edited.statusCode.is2xxSuccessful shouldBe true
+                partyValuesOf(json(edited)) shouldBe expected
             }
         }
 
@@ -236,6 +297,27 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
                     json(response).get("content").size() shouldBe districts.size
                 }
                 manyCount shouldBe fewCount
+            }
+
+            // AT-005-3 of task 20261202-party-first-creation: the post shows its party's destination and
+            // host, so both lists must fetch party, place and host in batches.
+            then("AT-005-3 전체 목록과 사용자별 목록 모두 1건이든 여러 건이든 SQL 문 수가 같다 (관광공사 장소 포함)") {
+                val districts = listOf("11680", "41111", "41113", "26110", "27110")
+                val host = user()
+                createPost(host, "11110", null, TOUR_CONTENT_ID)
+                val reader = user()
+                call(HttpMethod.GET, "/posts?size=50", reader)
+                val singleAll = statementCount { call(HttpMethod.GET, "/posts?size=50", reader) }
+                val singleMine = statementCount { call(HttpMethod.GET, "/posts/author/${host.uuid}?size=20", reader) }
+
+                districts.forEach { createPost(host, null, place(it).id) }
+                val manyAll = statementCount { call(HttpMethod.GET, "/posts?size=50", reader) }
+                val manyMine = statementCount {
+                    val response = call(HttpMethod.GET, "/posts/author/${host.uuid}?size=20", reader)
+                    json(response).get("content").size() shouldBe districts.size + 1
+                }
+                manyAll shouldBe singleAll
+                manyMine shouldBe singleMine
             }
         }
 

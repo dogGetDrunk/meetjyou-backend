@@ -62,6 +62,7 @@ enum class ErrorCode(
     PARTY_RECRUITMENT_CLOSED(HttpStatus.CONFLICT, "Party recruitment is closed"),
     PARTY_FULL(HttpStatus.CONFLICT, "Party is at full capacity"),
     PARTY_CAPACITY_BELOW_JOINED(HttpStatus.CONFLICT, "Capacity cannot be lower than the current member count"),
+    PARTY_POST_ALREADY_EXISTS(HttpStatus.CONFLICT, "This party already has a post"),
     PARTY_JOIN_NOT_ALLOWED(HttpStatus.CONFLICT, "Cannot join this party"),
     PARTY_SELF_BAN_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Cannot ban yourself"),
     PARTY_HOST_BAN_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Cannot ban the host"),

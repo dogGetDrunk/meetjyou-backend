@@ -5,6 +5,7 @@ import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostStatus
+import com.dogGetDrunk.meetjyou.user.User
 import java.time.Instant
 import java.util.UUID
 
@@ -33,6 +34,7 @@ data class CreatePostResponse(
     companion object {
         fun of(
             post: Post,
+            host: User,
             region: RegionResponse,
             companionSpec: CompanionSpec?,
             chatRoom: ChatRoomResponse,
@@ -44,15 +46,15 @@ data class CreatePostResponse(
                 createdAt = post.createdAt,
                 lastEditedAt = post.lastEditedAt,
                 postStatus = post.status,
-                authorUuid = post.author.uuid,
+                authorUuid = host.uuid,
                 isInstant = post.isInstant,
-                itinStart = post.itinStart,
-                itinFinish = post.itinFinish,
-                location = post.location,
+                itinStart = post.party.itinStart,
+                itinFinish = post.party.itinFinish,
+                location = post.party.destination,
                 region = region,
-                place = post.place?.let { PlaceSummaryResponse.of(it) },
-                tourContentId = post.tourContentId,
-                capacity = post.capacity,
+                place = post.party.place?.let { PlaceSummaryResponse.of(it) },
+                tourContentId = post.party.tourContentId,
+                capacity = post.party.capacity,
                 joined = post.party.joined,
                 companionSpec = companionSpec,
                 planUuid = post.plan?.uuid,

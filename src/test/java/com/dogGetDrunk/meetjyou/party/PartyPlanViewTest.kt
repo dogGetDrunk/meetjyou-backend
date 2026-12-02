@@ -13,7 +13,6 @@ import com.dogGetDrunk.meetjyou.plan.Marker
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
@@ -48,7 +47,6 @@ class PartyPlanViewTest : BehaviorSpec() {
 
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
-    private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val markerRepository = mockk<MarkerRepository>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
@@ -56,7 +54,7 @@ class PartyPlanViewTest : BehaviorSpec() {
     // A real mapper (Kotlin + JavaTime modules), so stored snapshot JSON is actually parsed.
     private val objectMapper = ObjectMapper().findAndRegisterModules()
     private val sut = PartyService(
-        partyRepository, postRepository, planRepository, markerRepository,
+        partyRepository, postRepository, markerRepository,
         mockk<ChatRoomRepository>(relaxed = true), mockk<ChatParticipantService>(relaxed = true),
         mockk<ChatRoomEventBroadcaster>(relaxed = true), userPartyRepository,
         mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true),

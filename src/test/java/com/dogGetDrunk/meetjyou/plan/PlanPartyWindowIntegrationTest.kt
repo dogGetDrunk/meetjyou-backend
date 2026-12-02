@@ -109,10 +109,15 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
     }
 
     private fun createPost(author: User, planUuid: String, start: Instant, finish: Instant): JsonNode {
+        // Party first (it picks the plan and holds the itinerary), then its post makes the plan public.
+        val partyBody = mapOf(
+            "name" to "동행", "itinStart" to start, "itinFinish" to finish, "location" to "제주", "capacity" to 4,
+            "planUuid" to planUuid,
+        )
+        val party = ok(call(HttpMethod.POST, "/parties", author, partyBody))
         val body = mapOf(
-            "title" to "동행", "content" to "내용", "isInstant" to false, "itinStart" to start, "itinFinish" to finish,
-            "location" to "제주", "capacity" to 4, "companionSpec" to null,
-            "planUuid" to planUuid, "isPlanPublic" to true,
+            "partyUuid" to party.get("uuid").asText(), "title" to "동행", "content" to "내용", "isInstant" to false,
+            "companionSpec" to null, "isPlanPublic" to true,
         )
         val created = ok(call(HttpMethod.POST, "/posts", author, body))
         // The create response has no partyUuid; the detail read (by the author: whole plan) does.
@@ -129,7 +134,12 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
     private fun memo(plan: JsonNode): String? = plan.get("memo")?.takeUnless { it.isNull }?.asText()
     private fun instant(node: JsonNode, field: String): Instant = Instant.parse(node.get(field).asText())
 
-    private fun statementCount(block: () -> Unit): Long {
+    // Statistics are global: NotificationDispatcher's 2 s outbox poll (scheduler thread) is counted
+    // when it lands in the window. Noise only adds and a per-row query repeats every run, so the
+    // smaller of two runs is the request's own count. The block must be safe to run twice.
+    private fun statementCount(block: () -> Unit): Long = minOf(countStatements(block), countStatements(block))
+
+    private fun countStatements(block: () -> Unit): Long {
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
         val before = statistics.prepareStatementCount
         block()

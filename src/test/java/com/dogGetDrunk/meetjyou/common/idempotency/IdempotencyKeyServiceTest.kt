@@ -1,7 +1,7 @@
 package com.dogGetDrunk.meetjyou.common.idempotency
 
 import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
-import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
+import com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
@@ -26,17 +26,13 @@ class IdempotencyKeyServiceTest : BehaviorSpec() {
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
-    private fun samplePostRequest(itinStart: Instant = Instant.now().plusSeconds(3600)) = CreatePostRequest(
-        title = "Trip",
-        content = "content",
-        isInstant = false,
+    // The party create request is the hashed body that carries Instant.now()-dependent validators.
+    private fun samplePartyRequest(itinStart: Instant = Instant.now().plusSeconds(3600)) = CreatePartyRequest(
+        name = "Trip",
+        capacity = 4,
         itinStart = itinStart,
         itinFinish = itinStart.plusSeconds(3600),
         location = "Seoul",
-        capacity = 4,
-        companionSpec = null,
-        planUuid = null,
-        isPlanPublic = null,
     )
 
     init {
@@ -45,7 +41,7 @@ class IdempotencyKeyServiceTest : BehaviorSpec() {
         given("hashRequest 호출 시") {
             `when`("같은 요청 바디를 시간차를 두고 두 번 해싱하면") {
                 then("동일한 해시가 나온다 (isItinStartAfterNow의 Instant.now() 의존성이 새어 들어가지 않음을 검증)") {
-                    val request = samplePostRequest()
+                    val request = samplePartyRequest()
 
                     val first = sut.hashRequest(request)
                     val second = sut.hashRequest(request)
@@ -56,7 +52,7 @@ class IdempotencyKeyServiceTest : BehaviorSpec() {
 
             `when`("직렬화 결과를 들여다보면") {
                 then("@AssertTrue 검증 메서드 유래 프로퍼티가 섞여있지 않다 (@JsonIgnore 회귀 방지)") {
-                    val json = objectMapper.writeValueAsString(samplePostRequest())
+                    val json = objectMapper.writeValueAsString(samplePartyRequest())
                     // Jackson keeps the method's "is" prefix verbatim in the property name
                     // (isItinStartAfterNow, not itinStartAfterNow) - a lowercase-i substring
                     // check would silently never match and pass even with @JsonIgnore missing,
@@ -70,8 +66,8 @@ class IdempotencyKeyServiceTest : BehaviorSpec() {
 
             `when`("바디가 다르면") {
                 then("다른 해시가 나온다") {
-                    val a = sut.hashRequest(samplePostRequest(Instant.parse("2026-05-01T00:00:00Z")))
-                    val b = sut.hashRequest(samplePostRequest(Instant.parse("2026-06-01T00:00:00Z")))
+                    val a = sut.hashRequest(samplePartyRequest(Instant.parse("2026-05-01T00:00:00Z")))
+                    val b = sut.hashRequest(samplePartyRequest(Instant.parse("2026-06-01T00:00:00Z")))
 
                     a shouldBe a
                     (a == b) shouldBe false

@@ -19,6 +19,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.springframework.dao.DataIntegrityViolationException
 import java.time.Instant
+import java.util.UUID
 
 /**
  * AT-003-1: when the conflict recovery finds no key row (returns null), both controllers must
@@ -74,15 +75,11 @@ class NonConflictIntegrityControllerTest : BehaviorSpec({
 })
 
 private fun postRequest() = CreatePostRequest(
+    partyUuid = UUID.fromString("00000000-0000-0000-0000-0000000000aa"),
     title = "title",
     content = "content",
     isInstant = false,
-    itinStart = Instant.parse("2030-05-01T00:00:00Z"),
-    itinFinish = Instant.parse("2030-05-05T00:00:00Z"),
-    location = "Seoul",
-    capacity = 4,
     companionSpec = null,
-    planUuid = null,
     isPlanPublic = null,
 )
 

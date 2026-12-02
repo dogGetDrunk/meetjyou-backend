@@ -15,23 +15,21 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyRecruitment
 import com.dogGetDrunk.meetjyou.common.exception.business.party.SelfBanNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
-import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
-import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRejectedCooldownException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
 import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
-import com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest
 import com.dogGetDrunk.meetjyou.party.dto.GetMyPartyResponse
 import com.dogGetDrunk.meetjyou.party.dto.GetPartyResponse
 import com.dogGetDrunk.meetjyou.party.dto.GetPendingJoinRequestsResponse
@@ -48,7 +46,6 @@ import com.dogGetDrunk.meetjyou.place.RegionCatalog
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
@@ -72,7 +69,6 @@ import java.util.UUID
 class PartyService(
     private val partyRepository: PartyRepository,
     private val postRepository: PostRepository,
-    private val planRepository: PlanRepository,
     private val markerRepository: MarkerRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val chatParticipantService: ChatParticipantService,
@@ -85,41 +81,6 @@ class PartyService(
     private val regionCatalog: RegionCatalog,
 ) {
     private val log = LoggerFactory.getLogger(PartyService::class.java)
-
-    data class PartyCreationResult(val party: Party, val chatRoom: ChatRoom)
-
-    @Transactional
-    fun createParty(request: CreatePartyRequest): PartyCreationResult {
-        log.info("Party creation request received: name=${request.name}")
-        val plan = request.planUuid?.let { planUuid ->
-            planRepository.findByUuid(planUuid) ?: throw PlanNotFoundException(planUuid)
-        }
-
-        val owner = userRepository.findByUuid(request.ownerUuid)
-            ?: throw UserNotFoundException(request.ownerUuid)
-
-        val party = Party(
-            itinStart = request.itinStart,
-            itinFinish = request.itinFinish,
-            destination = request.destination,
-            joined = request.joined,
-            capacity = request.capacity,
-            name = request.name,
-        ).apply {
-            this.plan = plan
-            applyTravelDestination(request.travelDestination)
-        }
-
-        partyRepository.save(party)
-        userPartyRepository.save(UserParty(party, owner, PartyRole.HOST))
-
-        val chatRoom = ChatRoom(party = party)
-        chatRoomRepository.save(chatRoom)
-
-        log.info("Party created: uuid=${party.uuid}, name=${party.name}, roomUuid=${chatRoom.uuid}")
-
-        return PartyCreationResult(party, chatRoom)
-    }
 
     @Transactional(readOnly = true)
     fun getPartyByUuid(uuid: UUID): GetPartyResponse {
@@ -537,7 +498,7 @@ class PartyService(
         }
 
         val userParty = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
-        return userParty?.role == PartyRole.HOST && userParty.isActiveMember()
+        return userParty?.isCurrentHost() == true
     }
 
     @Transactional(readOnly = true)
@@ -770,7 +731,7 @@ class PartyService(
         val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
             ?: throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
 
-        if (membership.role != PartyRole.HOST || !membership.isActiveMember()) {
+        if (!membership.isCurrentHost()) {
             throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
         }
 
