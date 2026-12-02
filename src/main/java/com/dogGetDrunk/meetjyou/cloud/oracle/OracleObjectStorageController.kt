@@ -85,7 +85,7 @@ class OracleObjectStorageController(
     fun createPostImgUploadPar(
         @PathVariable postUuid: UUID,
     ): ResponseEntity<List<ParResponse>> {
-        postService.assertCurrentUserIsAuthor(postUuid)
+        postService.assertCurrentUserIsPostHost(postUuid)
 
         val response = postImgService.createPostImgUploadPars(postUuid)
         return ResponseEntity.ok(response)
@@ -120,7 +120,7 @@ class OracleObjectStorageController(
     fun deletePostImg(
         @PathVariable postUuid: UUID,
     ): ResponseEntity<Unit> {
-        postService.assertCurrentUserIsAuthor(postUuid)
+        postService.assertCurrentUserIsPostHost(postUuid)
 
         postImgService.deletePostImg(postUuid)
         return ResponseEntity.noContent().build()

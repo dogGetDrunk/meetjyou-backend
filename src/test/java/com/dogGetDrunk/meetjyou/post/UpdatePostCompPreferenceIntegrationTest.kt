@@ -65,14 +65,13 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
     private val partyService by lazy {
-        PartyService(parties, posts, plans, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
+        PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
             memberships, users, mockk(relaxed = true), ObjectMapper(),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, plans, markers, memberships,
-            mockk(relaxed = true), provider, rooms, mockk(relaxed = true),
-                PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
+        PostService(posts, users, compPreferences, preferences, partyService, parties, plans, markers, memberships,
+            mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
 
     private class Seed(val host: UUID, val post: UUID, val kept: Preference, val added: Preference)
@@ -85,7 +84,7 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
         val party = parties.save(Party(itinStart = START, itinFinish = FINISH, destination = LOCATION,
             joined = 1, capacity = CAPACITY, name = "Party"))
         memberships.save(UserParty(party, host, PartyRole.HOST))
-        val post = Post(party, false, "Title", "content", START, FINISH, LOCATION, CAPACITY)
+        val post = Post(party, false, "Title", "content")
         post.author = host
         posts.save(post)
         val kept = preferences.save(Preference(PreferenceType.GENDER, UUID.randomUUID().toString()))
@@ -98,7 +97,7 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
         val companion = mockk<CompanionSpec>()
         every { companion.formalizeTypesToNames() } returns
             mapOf(PreferenceType.GENDER to listOf(seed.kept.name, seed.added.name))
-        return UpdatePostRequest("Title", "content", false, START, FINISH, LOCATION, CAPACITY, companion, null, null)
+        return UpdatePostRequest("Title", "content", false, companion)
     }
 
     init {

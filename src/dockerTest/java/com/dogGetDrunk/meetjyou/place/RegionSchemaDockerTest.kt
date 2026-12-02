@@ -8,7 +8,8 @@ import org.springframework.dao.DataIntegrityViolationException
 import java.util.UUID
 
 /**
- * AT-001 (region seed), AT-012 (existing rows get 미지정 when V46 adds the destination columns) and
+ * AT-001 (region seed), AT-012 (existing rows get 미지정 when V46 adds the destination columns; post's
+ * columns are gone since V51) and
  * AT-006 of 20261109-place-search-perf (V47 swaps the region index).
  */
 class RegionSchemaDockerTest : BehaviorSpec() {
@@ -69,7 +70,9 @@ class RegionSchemaDockerTest : BehaviorSpec() {
         }
 
         given("AT-012 V45까지 적용된 DB에 글·파티·계획서가 있을 때 V46을 적용하면") {
-            then("세 테이블의 기존 행 모두 미지정 지역, 장소 없음") {
+            // Migrated to the latest version: V51 drops post's own destination columns (the party holds
+            // them), so only party and plan still carry region_code to check; the post row survives.
+            then("파티와 계획서의 기존 행은 미지정 지역, 장소 없음이고 글 행은 그대로 남는다") {
                 val db = PlaceDb(target = "45")
                 val userId = insertUser(db)
                 db.jdbc.update(
@@ -91,7 +94,8 @@ class RegionSchemaDockerTest : BehaviorSpec() {
 
                 db.migrate()
 
-                listOf("post", "party", "plan").forEach { table ->
+                db.jdbc.queryForObject("SELECT COUNT(*) FROM post", Int::class.java) shouldBe 1
+                listOf("party", "plan").forEach { table ->
                     db.jdbc.queryForList("SELECT region_code, place_id FROM $table").forEach {
                         it["region_code"] shouldBe "00"
                         it["place_id"] shouldBe null

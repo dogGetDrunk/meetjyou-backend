@@ -14,6 +14,8 @@ import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -119,6 +121,16 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
         return Scene(user, party, post)
     }
 
+    // The writer stays a JOINED member and a new user becomes the host, as after a host change.
+    private fun moveHost(s: Scene): User {
+        val tag = UUID.randomUUID().toString().take(NICKNAME_LENGTH)
+        val newHost = users.save(User(null, tag, AuthProvider.KAKAO, tag))
+        memberships.findByParty_UuidAndUser_Uuid(s.party.uuid, s.user.uuid)?.let { memberships.delete(it) }
+        memberships.save(UserParty(s.party, s.user, PartyRole.MEMBER))
+        memberships.save(UserParty(s.party, newHost, PartyRole.HOST))
+        return newHost
+    }
+
     private fun call(user: User, method: HttpMethod, path: String, body: Any? = null): ResponseEntity<String> {
         val headers = HttpHeaders()
         headers.setBearerAuth(jwt.generateAccessToken(user.uuid, user.role))
@@ -143,7 +155,7 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
         }
 
         given("업로드 PAR") {
-            then("모집글: 작성자 확인 뒤 원본과 썸네일 PAR을 커넥션 없이 발급") {
+            then("모집글: 현재 파티장 확인 뒤 원본과 썸네일 PAR을 커넥션 없이 발급") {
                 val s = scene()
                 call(s.user, HttpMethod.POST, "/posts/${s.post.uuid}/img/par/upload").statusCode shouldBe HttpStatus.OK
                 assertOciCalls(
@@ -159,6 +171,20 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
                     PAR to ImageTarget.PARTY_ORIGINAL.toObjectName(s.party.uuid),
                     PAR to ImageTarget.PARTY_THUMBNAIL.toObjectName(s.party.uuid),
                 )
+            }
+        }
+
+        given("AT-004-3 모집글을 쓴 사람(A)과 현재 파티장(B)이 다를 때") {
+            then("업로드 PAR과 삭제 모두 A는 403이고 OCI를 부르지 않으며, B는 통과한다") {
+                val s = scene()
+                val host = moveHost(s)
+                call(s.user, HttpMethod.POST, "/posts/${s.post.uuid}/img/par/upload").statusCode shouldBe
+                    HttpStatus.FORBIDDEN
+                call(s.user, HttpMethod.DELETE, "/posts/${s.post.uuid}/img").statusCode shouldBe HttpStatus.FORBIDDEN
+                assertOciCalls()
+
+                call(host, HttpMethod.POST, "/posts/${s.post.uuid}/img/par/upload").statusCode shouldBe HttpStatus.OK
+                call(host, HttpMethod.DELETE, "/posts/${s.post.uuid}/img").statusCode shouldBe HttpStatus.NO_CONTENT
             }
         }
 
@@ -192,7 +218,7 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
         }
 
         given("이미지 삭제") {
-            then("모집글: 작성자 확인 뒤 원본과 썸네일 삭제") {
+            then("모집글: 현재 파티장 확인 뒤 원본과 썸네일 삭제") {
                 val s = scene()
                 call(s.user, HttpMethod.DELETE, "/posts/${s.post.uuid}/img").statusCode shouldBe HttpStatus.NO_CONTENT
                 assertOciCalls(

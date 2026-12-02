@@ -4,12 +4,12 @@ paths:
   - "**/place/**"
   - "**/db/migration/V4[4-6]__*"
   - "**/db/migration/V4[89]__*"
-  - "**/db/migration/V50__*"
+  - "**/db/migration/V5[01]__*"
 ---
 
 # Place Module
 
-Travel destination = region (required, '00' 미지정 when none) + place (optional), on post / party / plan.
+Travel destination = region (required, '00' 미지정 when none) + place (optional), on party / plan (a post shows its party's).
 
 ## Region
 - `region` changes only through Flyway (seed `V45`, built from the SBIZ file by `.pipeline/tasks/20261109-place-search/scripts/seed.py`); `RegionCatalog` loads it once per process and every response reads it from memory — no region joins
@@ -17,22 +17,22 @@ Travel destination = region (required, '00' 미지정 when none) + place (option
 - '00' is `searchable=false`: never a search result, rejected as an explicit `regionCode` (400)
 - H2 tests get the same rows through `hibernate.hbm2ddl.import_files` = `V45` (application-test.yml) — a new region migration must stay loadable by that multi-line extractor or get its own entry
 
-## Destinations on post / party / plan
+## Destinations on party / plan
 - Transition period (decided 2026-11-09): `location`/`destination` strings stay required; `regionCode`/`placeId`/`tourContentId` are optional extras. Dropping the strings is a separate task after the app ships
-- `TravelDestinationResolver`: re-sending the stored pair is accepted without the hierarchy check — an import may move a place to another district, and the post keeps the region the author chose (never bulk-synced)
+- `TravelDestinationResolver`: re-sending the stored pair is accepted without the hierarchy check — an import may move a place to another district, and the party keeps the region the host chose (never bulk-synced)
 - 관광공사 place = `tour_content_id` only (ADR-0004, 2026-11-26 revision): no name, address or coordinates stored, no 관광공사 call on write or read. The resolver checks the shape (`^[0-9]{1,20}$`) and nothing else, so a nonexistent id or one outside `regionCode` can be saved (accepted). No region given → 미지정 '00'
   - Exclusive with `place_id`: resolver 400 first, MySQL CHECK `chk_<table>_single_place` behind it (H2 has no CHECK — `TourContentRefSchemaDockerTest`)
-  - Responses carry `tourContentId` only; the name shown is the free-text field: post `location`, party and plan `destination`. Storing the name waits on 공사's answer on whether it counts as caching
-  - Each table got its own migration (`V48` post, `V49` party, `V50` plan), one `ALTER` each: InnoDB atomic DDL, so a failed one leaves nothing behind and `flyway repair` + redeploy resumes there
-- Party gets its destination only from the post (`createParty`, `syncFromPost` under the party row lock)
+  - Responses carry `tourContentId` only; the name shown is the free-text field: party and plan `destination` (a post's `location` is its party's `destination`). Storing the name waits on 공사's answer on whether it counts as caching
+  - Each table got its own migration (`V48` post, `V49` party, `V50` plan), one `ALTER` each: InnoDB atomic DDL, so a failed one leaves nothing behind and `flyway repair` + redeploy resumes there. `V51` (one `ALTER`, same reason) drops the post's copy (columns, CHECK, FKs) and adds `uk_post_party`
+- Destinations live on party and plan only; a post shows its party's. The party gets it at creation (`PartyInfoService.createParty`) and from the party-info update (`updatePartyInfo`, `Party.applyInfo` under the party row lock)
 - `GetPlanResponse.region/place` are nullable with defaults: `party.planSnapshot` JSON written before them must still deserialize
 
 ## SBIZ import (`place/importer`)
 - One run per process (`AtomicBoolean`); the executor is private to `PlaceImportService` — registering any `Executor` bean switches off Boot's `applicationTaskExecutor`
-- Apply order in `PlaceImportWriter.apply`: same-key update → 1:1 rematch → insert → deactivate. Deactivation runs only after the rest succeeded, so a failed run never hides open stores. Each step commits per `chunkSize` rows (short X locks; post writes FK-check `place`)
+- Apply order in `PlaceImportWriter.apply`: same-key update → 1:1 rematch → insert → deactivate. Deactivation runs only after the rest succeeded, so a failed run never hides open stores. Each step commits per `chunkSize` rows (short X locks; party and plan writes FK-check `place`)
 - Rematch candidates are the leftovers on both sides after key matching (inactive places included), compared on full `(region_code, search_name, road_address)`; anything but exactly one-to-one is insert + deactivate
 - Completeness gate before applying: every 시·도 with active places must stage ≥ 50% of them; empty staging fails. Never drop it to "save" a partial file
-- `place` rows are never deleted (posts point at them); `place_import_staging` is emptied with TRUNCATE at the start and end of every run, success or failure (needs DROP privilege). A failed end cleanup only logs — the run's outcome stays
+- `place` rows are never deleted (parties and plans point at them); `place_import_staging` is emptied with TRUNCATE at the start and end of every run, success or failure (needs DROP privilege). A failed end cleanup only logs — the run's outcome stays
 - Staging speed depends on `rewriteBatchedStatements` (application.yml driver properties): without it each staged row is its own round trip (prod 2h34m for 1M rows). `PlaceDb` connects with the same properties
 - Portal endpoints are data.go.kr internals: a portal change fails the run (Discord alert, `place` untouched)
 

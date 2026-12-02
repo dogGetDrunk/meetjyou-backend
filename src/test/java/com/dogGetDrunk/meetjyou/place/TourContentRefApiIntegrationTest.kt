@@ -91,19 +91,28 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
     }
 
     /** [destination] holds only the keys to send: a missing key and an explicit null are different bodies. */
-    private fun postBody(destination: Map<String, Any?>): Map<String, Any?> {
+    // The party carries the destination (create and info update share this body; the update ignores
+    // "name"); its post only shows it.
+    private fun partyBody(destination: Map<String, Any?>): Map<String, Any?> {
         val start = Instant.now().plus(3, ChronoUnit.DAYS)
         return mapOf(
-            "title" to "제목", "content" to "내용", "isInstant" to false, "itinStart" to start,
-            "itinFinish" to start.plus(1, ChronoUnit.DAYS), "location" to "경복궁", "capacity" to 4,
-            "companionSpec" to null, "planUuid" to null, "isPlanPublic" to null,
+            "name" to "파티", "itinStart" to start, "itinFinish" to start.plus(1, ChronoUnit.DAYS),
+            "location" to "경복궁", "capacity" to 4,
         ) + destination
     }
 
-    /** A post body as literal JSON text with [member] appended verbatim, so the wire token is exactly it. */
-    private fun rawPostBody(member: String): String {
-        val base = mapper.writeValueAsString(postBody(mapOf("regionCode" to "11110")))
+    /** A party body as literal JSON text with [member] appended verbatim, so the wire token is exactly it. */
+    private fun rawPartyBody(member: String): String {
+        val base = mapper.writeValueAsString(partyBody(mapOf("regionCode" to "11110")))
         return "${base.dropLast(1)},$member}"
+    }
+
+    private fun createPost(author: User, destination: Map<String, Any?>): JsonNode {
+        val party = ok(call(HttpMethod.POST, "/parties", author, partyBody(destination)))
+        val body = mapOf(
+            "partyUuid" to party.get("uuid").asText(), "title" to "제목", "content" to "내용", "isInstant" to false,
+        )
+        return ok(call(HttpMethod.POST, "/posts", author, body))
     }
 
     private fun planBody(destination: Map<String, Any?>): Map<String, Any?> {
@@ -120,6 +129,9 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
     private fun storePlace(place: Place): Map<String, Any?> = mapOf("placeId" to place.id)
 
     private fun getPost(user: User, uuid: String): JsonNode = ok(call(HttpMethod.GET, "/posts/$uuid", user))
+
+    private fun getPartyByUuid(party: JsonNode): JsonNode =
+        ok(call(HttpMethod.GET, "/parties/${party.get("uuid").asText()}", admin))
 
     private fun getParty(post: JsonNode): JsonNode =
         ok(call(HttpMethod.GET, "/parties/${post.get("partyUuid").asText()}", admin))
@@ -146,7 +158,7 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
             then("생성, 조회, 파티, 내 파티 목록, 파티 이름 변경 응답 모두 같은 id") {
                 val toursBefore = tourSource.calls
                 val author = user()
-                val created = ok(call(HttpMethod.POST, "/posts", author, postBody(tour(GYEONGBOKGUNG))))
+                val created = createPost(author, tour(GYEONGBOKGUNG))
                 tourIdOf(created) shouldBe GYEONGBOKGUNG
                 placeIdOf(created) shouldBe null
 
@@ -169,17 +181,18 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
             }
         }
 
-        given("모집글 수정으로 장소 출처를 바꾸면") {
-            then("store → 관광공사 → store → 없음, 매번 글과 파티가 같이 바뀌고 이전 출처는 비워진다") {
+        given("파티 정보 수정으로 장소 출처를 바꾸면") {
+            then("store → 관광공사 → store → 없음, 매번 파티가 바뀌고 글은 파티를 보여 주며 이전 출처는 비워진다") {
                 val toursBefore = tourSource.calls
                 val author = user()
                 val cafe = store("11110")
-                val created = ok(call(HttpMethod.POST, "/posts", author, postBody(storePlace(cafe))))
+                val created = createPost(author, storePlace(cafe))
                 val uuid = created.get("uuid").asText()
+                val partyPath = "/parties/${getPost(author, uuid).get("partyUuid").asText()}"
                 placeIdOf(created) shouldBe cafe.id
                 tourIdOf(created) shouldBe null
 
-                val toTour = ok(call(HttpMethod.PUT, "/posts/$uuid", author, postBody(tour(BULGUKSA))))
+                val toTour = ok(call(HttpMethod.PUT, partyPath, author, partyBody(tour(BULGUKSA))))
                 tourIdOf(toTour) shouldBe BULGUKSA
                 placeIdOf(toTour) shouldBe null
                 val postAfterTour = getPost(author, uuid)
@@ -189,15 +202,15 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
                 tourIdOf(partyAfterTour) shouldBe BULGUKSA
                 placeIdOf(partyAfterTour) shouldBe null
 
-                ok(call(HttpMethod.PUT, "/posts/$uuid", author, postBody(storePlace(cafe))))
+                ok(call(HttpMethod.PUT, partyPath, author, partyBody(storePlace(cafe))))
                 val backToStore = getPost(author, uuid)
                 tourIdOf(backToStore) shouldBe null
                 placeIdOf(backToStore) shouldBe cafe.id
                 tourIdOf(getParty(backToStore)) shouldBe null
                 placeIdOf(getParty(backToStore)) shouldBe cafe.id
 
-                ok(call(HttpMethod.PUT, "/posts/$uuid", author, postBody(tour(BULGUKSA))))
-                ok(call(HttpMethod.PUT, "/posts/$uuid", author, postBody(emptyMap())))
+                ok(call(HttpMethod.PUT, partyPath, author, partyBody(tour(BULGUKSA))))
+                ok(call(HttpMethod.PUT, partyPath, author, partyBody(emptyMap())))
                 val cleared = getPost(author, uuid)
                 tourIdOf(cleared) shouldBe null
                 tourIdOf(getParty(cleared)) shouldBe null
@@ -239,10 +252,10 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
                 val author = user()
                 val cafe = store("11110")
                 val both = mapOf("placeId" to cafe.id, "tourContentId" to GYEONGBOKGUNG)
-                call(HttpMethod.POST, "/posts", author, postBody(both)).statusCode shouldBe HttpStatus.BAD_REQUEST
+                call(HttpMethod.POST, "/parties", author, partyBody(both)).statusCode shouldBe HttpStatus.BAD_REQUEST
                 call(HttpMethod.POST, "/plans", author, planBody(both)).statusCode shouldBe HttpStatus.BAD_REQUEST
                 listOf("12a", "", "1".repeat(TravelDestination.TOUR_CONTENT_ID_MAX_LENGTH + 1)).forEach {
-                    call(HttpMethod.POST, "/posts", author, postBody(tour(it))).statusCode shouldBe
+                    call(HttpMethod.POST, "/parties", author, partyBody(tour(it))).statusCode shouldBe
                         HttpStatus.BAD_REQUEST
                 }
                 tourSource.calls shouldBe toursBefore
@@ -253,11 +266,12 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
             then("따옴표 없는 정수는 문자열로 저장, 명시적 null은 생략과 같다") {
                 val toursBefore = tourSource.calls
                 val author = user()
-                val numeric = ok(call(HttpMethod.POST, "/posts", author, rawPostBody(""""tourContentId":126508""")))
-                tourIdOf(getPost(author, numeric.get("uuid").asText())) shouldBe GYEONGBOKGUNG
+                val numeric = ok(call(HttpMethod.POST, "/parties", author, rawPartyBody(""""tourContentId":126508""")))
+                tourIdOf(getPartyByUuid(numeric)) shouldBe GYEONGBOKGUNG
 
-                val explicitNull = ok(call(HttpMethod.POST, "/posts", author, rawPostBody(""""tourContentId":null""")))
-                tourIdOf(getPost(author, explicitNull.get("uuid").asText())) shouldBe null
+                val explicitNullBody = rawPartyBody(""""tourContentId":null""")
+                val explicitNull = ok(call(HttpMethod.POST, "/parties", author, explicitNullBody))
+                tourIdOf(getPartyByUuid(explicitNull)) shouldBe null
                 tourSource.calls shouldBe toursBefore
             }
         }

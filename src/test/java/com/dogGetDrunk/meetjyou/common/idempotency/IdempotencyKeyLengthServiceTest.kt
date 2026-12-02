@@ -32,6 +32,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.Instant
+import java.util.UUID
 
 /**
  * AT-002-1: the real create services + the real IdempotencyKeyService reject a 256-char
@@ -58,9 +59,8 @@ class IdempotencyKeyLengthServiceTest : BehaviorSpec() {
 
     private val postService = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, planRepository, markerRepository, userPartyRepository, postViewService,
-        currentUserProvider, chatRoomRepository, keyService,
-            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+        partyService, partyRepository, planRepository, markerRepository, userPartyRepository, postViewService,
+        currentUserProvider, chatRoomRepository, keyService, PlaceTestDoubles.regionCatalog(),
     )
     private val planService = PlanService(
         planRepository, markerRepository, userRepository, postRepository, partyRepository,
@@ -71,15 +71,11 @@ class IdempotencyKeyLengthServiceTest : BehaviorSpec() {
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private fun postRequest() = CreatePostRequest(
+        partyUuid = UUID.fromString("00000000-0000-0000-0000-0000000000aa"),
         title = "Trip",
         content = "content",
         isInstant = false,
-        itinStart = Instant.now().plusSeconds(3600),
-        itinFinish = Instant.now().plusSeconds(7200),
-        location = "Seoul",
-        capacity = 4,
         companionSpec = null,
-        planUuid = null,
         isPlanPublic = null,
     )
 
@@ -110,7 +106,7 @@ class IdempotencyKeyLengthServiceTest : BehaviorSpec() {
         verify(exactly = 0) { postRepository.save(any()) }
         verify(exactly = 0) { planRepository.save(any()) }
         verify(exactly = 0) { markerRepository.saveAll(any<List<com.dogGetDrunk.meetjyou.plan.Marker>>()) }
-        verify(exactly = 0) { partyService.createParty(any()) }
+        verify(exactly = 0) { partyRepository.lockByUuid(any()) }
     }
 
     init {
