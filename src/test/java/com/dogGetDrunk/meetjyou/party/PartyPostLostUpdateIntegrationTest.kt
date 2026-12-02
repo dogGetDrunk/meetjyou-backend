@@ -113,10 +113,6 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
             isInstant = false,
             title = "Old title",
             content = "content",
-            itinStart = party.itinStart,
-            itinFinish = party.itinFinish,
-            location = "Busan",
-            capacity = CAPACITY,
         )
         post.author = host
         postRepository.save(post)

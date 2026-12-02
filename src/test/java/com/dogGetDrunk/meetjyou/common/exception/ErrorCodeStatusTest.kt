@@ -73,6 +73,7 @@ private val EXPECTED_STATUS: Map<ErrorCode, HttpStatus> = mapOf(
     // 409
     ErrorCode.BROADCAST_ALREADY_SENT to HttpStatus.CONFLICT,
     ErrorCode.CONCURRENT_REQUEST_CONFLICT to HttpStatus.CONFLICT,
+    ErrorCode.PARTY_POST_ALREADY_EXISTS to HttpStatus.CONFLICT,
     ErrorCode.DUPLICATE to HttpStatus.CONFLICT,
     ErrorCode.DUPLICATE_NICKNAME to HttpStatus.CONFLICT,
     ErrorCode.DUPLICATE_TERMS_VERSION to HttpStatus.CONFLICT,

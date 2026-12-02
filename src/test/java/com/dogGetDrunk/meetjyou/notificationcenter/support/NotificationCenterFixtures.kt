@@ -25,10 +25,6 @@ object NotificationCenterFixtures {
         isInstant = false,
         title = "Test Post",
         content = "Test content",
-        itinStart = party.itinStart,
-        itinFinish = party.itinFinish,
-        location = party.destination,
-        capacity = party.capacity,
     ).also { it.author = author }
 
     fun notice(title: String = "Notice Title", body: String = "Notice Body"): Notice =

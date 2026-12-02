@@ -15,10 +15,7 @@ import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.PlanService
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
-import com.dogGetDrunk.meetjyou.post.PostService
-import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
-import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
-import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.support.SqlPausePoint
 import com.dogGetDrunk.meetjyou.support.firstLostDeadlock
@@ -86,8 +83,6 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
     @Autowired private lateinit var chatMessageRepository: ChatMessageRepository
     @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
-    @Autowired private lateinit var compPreferenceRepository: CompPreferenceRepository
-    @Autowired private lateinit var preferenceRepository: PreferenceRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -104,26 +99,24 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
 
     private val partyService by lazy {
         PartyService(
-            partyRepository, postRepository, planRepository, markerRepository, chatRoomRepository,
+            partyRepository, postRepository, markerRepository, chatRoomRepository,
             chatParticipantService, mockk(relaxed = true), userPartyRepository, userRepository,
             mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
         )
     }
 
-    private val postService by lazy {
-        PostService(
-            postRepository, userRepository, compPreferenceRepository, preferenceRepository, partyService,
-            planRepository, markerRepository, userPartyRepository, mockk(relaxed = true), currentUserProvider,
-            chatRoomRepository, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+    private val partyInfoService by lazy {
+        PartyInfoService(
+            partyRepository, postRepository, planRepository, userPartyRepository, userRepository, chatRoomRepository,
+            currentUserProvider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
         )
     }
 
     private val planService by lazy {
         PlanService(
             planRepository, markerRepository, userRepository, postRepository, partyRepository,
-            mockk(relaxed = true), currentUserProvider, mockk(relaxed = true),
-                PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+            mockk(relaxed = true), currentUserProvider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
         )
     }
 
@@ -172,32 +165,23 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
     }
 
     private fun buildPost(party: Party, author: User, plan: Plan): Post {
-        val post = Post(
-            party = party, isInstant = false, title = "Title", content = "content",
-            itinStart = party.itinStart, itinFinish = party.itinFinish, location = LOCATION, capacity = CAPACITY,
-        )
+        val post = Post(party = party, isInstant = false, title = "Title", content = "content")
         post.author = author
         post.plan = plan
         post.isPlanPublic = true
         return post
     }
 
-    private fun switchPlanRequest(seed: Seed): UpdatePostRequest {
-        val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
-        return UpdatePostRequest(
-            title = post.title, content = post.content, isInstant = post.isInstant, itinStart = post.itinStart,
-            itinFinish = post.itinFinish, location = post.location, capacity = post.capacity,
-            companionSpec = null, planUuid = seed.newPlan, isPlanPublic = true,
-        )
-    }
+    private fun switchPlanRequest(seed: Seed): UpdatePartyInfoRequest = partyRequest(seed, 0, seed.newPlan)
 
     // Same plan as the seed, one more seat: the edit writes the party row but not its plan_id.
-    private fun keepPlanRequest(seed: Seed): UpdatePostRequest {
-        val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
-        return UpdatePostRequest(
-            title = post.title, content = post.content, isInstant = post.isInstant, itinStart = post.itinStart,
-            itinFinish = post.itinFinish, location = post.location, capacity = post.capacity + 1,
-            companionSpec = null, planUuid = seed.oldPlan, isPlanPublic = true,
+    private fun keepPlanRequest(seed: Seed): UpdatePartyInfoRequest = partyRequest(seed, 1, seed.oldPlan)
+
+    private fun partyRequest(seed: Seed, extraSeats: Int, plan: UUID): UpdatePartyInfoRequest {
+        val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
+        return UpdatePartyInfoRequest(
+            capacity = party.capacity + extraSeats, itinStart = party.itinStart, itinFinish = party.itinFinish,
+            location = party.destination, planUuid = plan,
         )
     }
 
@@ -344,7 +328,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
             }
         }
 
-        given("호스트가 게시글의 여행 계획서를 다른 것으로 바꾸는 중일 때") {
+        given("호스트가 파티 정보 수정으로 여행 계획서를 다른 것으로 바꾸는 중일 때") {
             `when`("같은 호스트가 기존 계획서를 동시에 삭제하면") {
                 then("AT-007-2 교착으로 한쪽이 409 대상 예외로 통째로 롤백되고, 이긴 쪽 변경만 남는다") {
                     val seed = seed()
@@ -354,7 +338,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
                     // edit's flush needs the same index entry to change plan_id.
                     val outcome = race(
                         pauseBeforeSql = UPDATE_PARTY,
-                        holder = seed.host to { postService.updatePost(seed.postUuid, request) },
+                        holder = seed.host to { partyInfoService.updatePartyInfo(seed.partyUuid, request) },
                         contender = seed.host to { planService.deletePlan(seed.oldPlan) },
                     )
                     report(outcome)
@@ -378,7 +362,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
             }
         }
 
-        given("호스트가 계획서는 그대로 두고 게시글 정원을 바꾸는 중일 때") {
+        given("호스트가 계획서는 그대로 두고 파티 정원을 바꾸는 중일 때") {
             `when`("같은 호스트가 그 계획서를 동시에 삭제하면") {
                 then("AT-007-2 삭제는 파티 행에서 기다렸다가 교착 없이 편집 뒤에 계획서를 떼어낸다") {
                     val seed = seed()
@@ -387,7 +371,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
                     // party row the edit holds — no shared index entry, no deadlock.
                     val outcome = race(
                         pauseBeforeSql = UPDATE_PARTY,
-                        holder = seed.host to { postService.updatePost(seed.postUuid, request) },
+                        holder = seed.host to { partyInfoService.updatePartyInfo(seed.partyUuid, request) },
                         contender = seed.host to { planService.deletePlan(seed.oldPlan) },
                     )
                     report(outcome)
@@ -416,7 +400,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
                     val (deleteResult, editResult) = interleave(
                         pauseBeforeSql = FIRST_UPDATE,
                         holder = seed.host to { planService.deletePlan(seed.oldPlan) },
-                        intruder = seed.host to { postService.updatePost(seed.postUuid, request) },
+                        intruder = seed.host to { partyInfoService.updatePartyInfo(seed.partyUuid, request) },
                     )
                     log.info("delete={} / edit={}", describe(deleteResult), describe(editResult))
 

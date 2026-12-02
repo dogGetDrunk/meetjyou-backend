@@ -84,7 +84,7 @@ class PostDetailConnectionIntegrationTest {
         val now = Instant.now()
         val party = parties.save(Party(now, now.plusSeconds(3600), "Seoul", 1, 4, "Trip"))
         val plan = plans.save(Plan("Plan", now, now.plusSeconds(3600), "Seoul", 37.5, 127.0, owner = user))
-        val post = Post(party, false, "Title", "Content", now, now.plusSeconds(3600), "Seoul", 4)
+        val post = Post(party, false, "Title", "Content")
         post.author = user
         post.plan = plan
         post.isPlanPublic = true

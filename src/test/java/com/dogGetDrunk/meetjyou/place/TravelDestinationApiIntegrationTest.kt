@@ -83,13 +83,13 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
 
     private fun json(response: ResponseEntity<String>): JsonNode = mapper.readTree(response.body)
 
-    private fun postBody(regionCode: String?, placeId: Long?): Map<String, Any?> {
+    // The party carries the destination; its post only shows it. Create and info update share the body
+    // (the update ignores "name").
+    private fun partyBody(regionCode: String?, placeId: Long?): Map<String, Any?> {
         val start = Instant.now().plus(3, ChronoUnit.DAYS)
         return mapOf(
-            "title" to "제목", "content" to "내용", "isInstant" to false, "itinStart" to start,
-            "itinFinish" to start.plus(1, ChronoUnit.DAYS), "location" to "자유 입력", "capacity" to 4,
-            "companionSpec" to null, "planUuid" to null, "isPlanPublic" to null,
-            "regionCode" to regionCode, "placeId" to placeId,
+            "name" to "파티", "itinStart" to start, "itinFinish" to start.plus(1, ChronoUnit.DAYS),
+            "location" to "자유 입력", "capacity" to 4, "regionCode" to regionCode, "placeId" to placeId,
         )
     }
 
@@ -103,7 +103,12 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
     }
 
     private fun createPost(author: User, regionCode: String?, placeId: Long?): JsonNode {
-        val response = call(HttpMethod.POST, "/posts", author, postBody(regionCode, placeId))
+        val party = call(HttpMethod.POST, "/parties", author, partyBody(regionCode, placeId))
+        party.statusCode shouldBe HttpStatus.CREATED
+        val body = mapOf(
+            "partyUuid" to json(party).get("uuid").asText(), "title" to "제목", "content" to "내용", "isInstant" to false,
+        )
+        val response = call(HttpMethod.POST, "/posts", author, body)
         response.statusCode.is2xxSuccessful shouldBe true
         return json(response)
     }
@@ -166,7 +171,7 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
                 val janganCafe = place("41111")
                 val invalid = listOf("11680" to janganCafe.id, "99999" to null, "00" to null, null to Long.MAX_VALUE)
                 invalid.forEach { (regionCode, placeId) ->
-                    val response = call(HttpMethod.POST, "/posts", author, postBody(regionCode, placeId))
+                    val response = call(HttpMethod.POST, "/parties", author, partyBody(regionCode, placeId))
                     response.statusCode shouldBe HttpStatus.BAD_REQUEST
                 }
             }
@@ -179,21 +184,23 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
             }
         }
 
-        given("모집글 수정") {
-            then("지역을 바꾸면 글과 파티가 함께 바뀌고, 참조를 빼면 미지정이 된다") {
+        given("파티 정보 수정") {
+            then("지역을 바꾸면 파티가 바뀌고 모집글은 파티를 보여 주며, 참조를 빼면 미지정이 된다") {
                 val author = user()
                 val post = createPost(author, null, place("41111").id)
-                val uuid = post.get("uuid").asText()
+                val postPath = "/posts/${post.get("uuid").asText()}"
+                val partyUuid = json(call(HttpMethod.GET, postPath, author)).get("partyUuid").asText()
 
-                val moved = call(HttpMethod.PUT, "/posts/$uuid", author, postBody("11680", null))
+                val moved = call(HttpMethod.PUT, "/parties/$partyUuid", author, partyBody("11680", null))
                 moved.statusCode.is2xxSuccessful shouldBe true
                 json(moved).get("region").get("code").asText() shouldBe "11680"
-                json(moved).get("place").isNull shouldBe true
                 party(author, post).get("region").get("code").asText() shouldBe "11680"
+                json(call(HttpMethod.GET, postPath, author)).get("region").get("code").asText() shouldBe "11680"
+                json(call(HttpMethod.GET, postPath, author)).get("place").isNull shouldBe true
 
-                val cleared = call(HttpMethod.PUT, "/posts/$uuid", author, postBody(null, null))
-                json(cleared).get("region").get("code").asText() shouldBe "00"
+                call(HttpMethod.PUT, "/parties/$partyUuid", author, partyBody(null, null))
                 party(author, post).get("region").get("code").asText() shouldBe "00"
+                json(call(HttpMethod.GET, postPath, author)).get("region").get("code").asText() shouldBe "00"
             }
         }
 

@@ -8,6 +8,7 @@ import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
@@ -18,6 +19,8 @@ import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -26,7 +29,6 @@ import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import java.time.Instant
 import java.util.UUID
 
 class CreatePostIdempotencyTest : BehaviorSpec() {
@@ -37,6 +39,7 @@ class CreatePostIdempotencyTest : BehaviorSpec() {
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
     private val partyService = mockk<PartyService>(relaxed = true)
     private val planRepository = mockk<PlanRepository>(relaxed = true)
+    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val markerRepository = mockk<MarkerRepository>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val postViewService = mockk<PostViewService>(relaxed = true)
@@ -45,23 +48,18 @@ class CreatePostIdempotencyTest : BehaviorSpec() {
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, planRepository, markerRepository, userPartyRepository, postViewService,
-        currentUserProvider, chatRoomRepository, idempotencyKeyService,
-            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+        partyService, partyRepository, planRepository, markerRepository, userPartyRepository, postViewService,
+        currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
-    private fun request() = CreatePostRequest(
+    private fun request(partyUuid: UUID) = CreatePostRequest(
+        partyUuid = partyUuid,
         title = "Trip",
         content = "content",
         isInstant = false,
-        itinStart = Instant.now().plusSeconds(3600),
-        itinFinish = Instant.now().plusSeconds(7200),
-        location = "Seoul",
-        capacity = 4,
         companionSpec = null,
-        planUuid = null,
         isPlanPublic = null,
     )
 
@@ -71,22 +69,25 @@ class CreatePostIdempotencyTest : BehaviorSpec() {
         val user = UserFixtures.user()
         val party = NotificationCenterFixtures.party()
         val chatRoom = ChatRoom(party = party)
-        val partyResult = PartyService.PartyCreationResult(party, chatRoom)
 
         beforeEach {
             every { currentUserProvider.uuid } returns user.uuid
             every { userRepository.findByUuid(user.uuid) } returns user
+            every { partyRepository.lockByUuid(party.uuid) } returns party
+            every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, user.uuid) } returns
+                UserParty(party, user, PartyRole.HOST)
+            every { postRepository.findUuidByPartyUuid(party.uuid) } returns null
+            every { chatRoomRepository.findByParty_Uuid(party.uuid) } returns chatRoom
         }
 
         given("createPost 호출 시 idempotencyKey가 없으면") {
             `when`("호출하면") {
                 then("기존과 동일하게 생성하고 idempotencyKeyService와는 상호작용하지 않는다") {
-                    every { partyService.createParty(any()) } returns partyResult
                     every { postRepository.save(any<Post>()) } returnsArgument 0
 
-                    sut.createPost(request(), null)
+                    sut.createPost(request(party.uuid), null)
 
-                    verify(exactly = 1) { partyService.createParty(any()) }
+                    verify(exactly = 1) { postRepository.save(any<Post>()) }
                     verify(exactly = 0) { idempotencyKeyService.resolveExisting(any(), any(), any(), any()) }
                     verify(exactly = 0) { idempotencyKeyService.record(any(), any(), any(), any(), any()) }
                 }
@@ -100,12 +101,11 @@ class CreatePostIdempotencyTest : BehaviorSpec() {
                     every {
                         idempotencyKeyService.resolveExisting(IdempotencyScope.CREATE_POST, user, "key-1", "hash-1")
                     } returns null
-                    every { partyService.createParty(any()) } returns partyResult
                     every { postRepository.save(any<Post>()) } returnsArgument 0
 
-                    sut.createPost(request(), "key-1")
+                    sut.createPost(request(party.uuid), "key-1")
 
-                    verify(exactly = 1) { partyService.createParty(any()) }
+                    verify(exactly = 1) { postRepository.save(any<Post>()) }
                     verify(exactly = 1) {
                         idempotencyKeyService.record(IdempotencyScope.CREATE_POST, user, "key-1", any(), "hash-1")
                     }
@@ -125,12 +125,11 @@ class CreatePostIdempotencyTest : BehaviorSpec() {
                     } returns existingPostUuid
                     every { postRepository.findByUuid(existingPostUuid) } returns existingPost
                     every { compPreferenceRepository.findAllByPost(existingPost) } returns emptyList()
-                    every { chatRoomRepository.findByParty_Uuid(party.uuid) } returns chatRoom
 
-                    val result = sut.createPost(request(), "key-2")
+                    val result = sut.createPost(request(party.uuid), "key-2")
 
                     result.uuid shouldBe existingPost.uuid
-                    verify(exactly = 0) { partyService.createParty(any()) }
+                    verify(exactly = 0) { postRepository.save(any<Post>()) }
                     verify(exactly = 0) { postRepository.save(any<Post>()) }
                     verify(exactly = 0) { idempotencyKeyService.record(any(), any(), any(), any(), any()) }
                 }
@@ -146,10 +145,10 @@ class CreatePostIdempotencyTest : BehaviorSpec() {
                     } throws IdempotencyKeyConflictException("key-3")
 
                     shouldThrow<IdempotencyKeyConflictException> {
-                        sut.createPost(request(), "key-3")
+                        sut.createPost(request(party.uuid), "key-3")
                     }
 
-                    verify(exactly = 0) { partyService.createParty(any()) }
+                    verify(exactly = 0) { postRepository.save(any<Post>()) }
                 }
             }
         }

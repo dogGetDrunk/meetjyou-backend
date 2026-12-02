@@ -1,6 +1,9 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.party.dto.CreatePartyResponse
 import com.dogGetDrunk.meetjyou.party.dto.GetPartyResponse
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.party.dto.GetPendingJoinRequestsResponse
 import com.dogGetDrunk.meetjyou.party.dto.JoinPartyRequest
 import com.dogGetDrunk.meetjyou.party.dto.PartyMemberResponse
@@ -25,6 +28,8 @@ import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.dao.DataIntegrityViolationException
 import com.dogGetDrunk.meetjyou.config.RestControllerV1
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -35,28 +40,38 @@ import java.util.UUID
 @Tag(name = "파티 API", description = "여행 파티 생성, 조회, 수정, 삭제 기능 제공")
 class PartyController(
     private val partyService: PartyService,
+    private val partyInfoService: PartyInfoService,
 ) {
 
-//    @Operation(summary = "파티 생성", description = "새로운 파티를 생성합니다.")
-//    @ApiResponses(
-//        value = [
-//            ApiResponse(
-//                responseCode = "201",
-//                description = "파티 생성 성공",
-//                content = [Content(schema = Schema(implementation = CreatePartyResponse::class))]
-//            ),
-//            ApiResponse(
-//                responseCode = "400",
-//                description = "잘못된 요청 형식",
-//                content = [Content(schema = Schema(implementation = ErrorResponse::class))]
-//            )
-//        ]
-//    )
-//    @PostMapping
-//    @ResponseStatus(HttpStatus.CREATED)
-//    fun createParty(@RequestBody request: CreatePartyRequest): CreatePartyResponse {
-//        return partyService.createParty(request)
-//    }
+    @Operation(
+        summary = "파티 생성",
+        description = "모집글 없이 파티를 만듭니다. 호출자가 파티장이 되고 채팅방이 함께 생깁니다. 모집글은 이후 선택으로 붙입니다.",
+    )
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createParty(
+        @Valid @RequestBody request: CreatePartyRequest,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+    ): CreatePartyResponse =
+        try {
+            partyInfoService.createParty(request, idempotencyKey)
+        } catch (e: DataIntegrityViolationException) {
+            val key = idempotencyKey ?: throw e
+            partyInfoService.resolveAfterConflict(request, key) ?: throw e
+        }
+
+    @Operation(
+        summary = "파티 정보 수정",
+        description = "현재 파티장이 정원, 일정, 지역, 계획서를 바꿉니다. 이 값들의 원본은 파티이며 모집글 수정으로는 바뀌지 않습니다. " +
+            "정원은 현재 참여 인원보다 작을 수 없고(409), 완료된 파티는 수정할 수 없습니다.",
+    )
+    @PutMapping("/{partyUuid}")
+    fun updatePartyInfo(
+        @PathVariable partyUuid: UUID,
+        @Valid @RequestBody request: UpdatePartyInfoRequest,
+    ): UpdatePartyResponse {
+        return partyInfoService.updatePartyInfo(partyUuid, request)
+    }
 
     @Operation(summary = "파티 단건 조회", description = "파티 UUID로 특정 파티를 조회합니다. (관리자 전용)")
     @PreAuthorize("hasAuthority('ADMIN')")
@@ -99,7 +114,7 @@ class PartyController(
 
     @Operation(
         summary = "파티 이름 변경",
-        description = "HOST가 파티 이름을 변경합니다. 파티에서 수정 가능한 속성은 이름뿐이며(이미지는 별도 API), 여행이 이미 시작된 파티도 변경할 수 있습니다.",
+        description = "HOST가 파티 이름을 변경합니다. 정원, 일정, 지역, 계획서는 파티 정보 수정(PUT), 이미지는 별도 API이며, 여행이 이미 시작된 파티도 변경할 수 있습니다.",
     )
     @PatchMapping("/{partyUuid}")
     fun updatePartyName(

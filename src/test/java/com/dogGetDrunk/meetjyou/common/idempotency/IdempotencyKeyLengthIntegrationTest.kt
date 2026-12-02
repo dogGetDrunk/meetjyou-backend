@@ -34,8 +34,15 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.util.UUID
+import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 
 /**
  * AT-002-2: the real post / plan create APIs against the real service and DB.
@@ -89,12 +96,16 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
     @Autowired
     private lateinit var objectMapper: ObjectMapper
 
+    @Autowired
+    private lateinit var transactionManager: PlatformTransactionManager
+
     @Value("\${local.server.port}")
     private var port: Int = 0
 
     private enum class Kind(val path: String) {
         POST("/api/v1/posts"),
         PLAN("/api/v1/plans"),
+        PARTY("/api/v1/parties"),
     }
 
     private data class ApiResult(val status: HttpStatus, val json: JsonNode)
@@ -107,7 +118,11 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
         val chatRooms: Long,
         val keys: Long,
     ) {
-        fun resources(kind: Kind): Long = if (kind == Kind.POST) posts else plans
+        fun resources(kind: Kind): Long = when (kind) {
+            Kind.POST -> posts
+            Kind.PLAN -> plans
+            Kind.PARTY -> parties
+        }
     }
 
     private fun snapshot() = Snapshot(
@@ -119,7 +134,9 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
         keys = idempotencyKeyRepository.count(),
     )
 
-    private fun tokenOfNewUser(): String {
+    private data class Caller(val user: User, val token: String)
+
+    private fun newCaller(): Caller {
         val suffix = UUID.randomUUID().toString()
         val user = userRepository.save(
             User(
@@ -129,28 +146,39 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
                 externalId = suffix,
             )
         )
-        return jwtProvider.generateAccessToken(user.uuid, Role.USER)
+        return Caller(user, jwtProvider.generateAccessToken(user.uuid, Role.USER))
     }
 
+    // A post is attached to a party its writer hosts; seeded before the "before" snapshot.
+    private fun seedHostedParty(host: User): UUID = TransactionTemplate(transactionManager).execute {
+        val start = Instant.now().plusSeconds(HOUR_SECONDS)
+        val party = partyRepository.save(Party(start, start.plusSeconds(HOUR_SECONDS), "Seoul", 1, CAPACITY, "Trip"))
+        userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
+        chatRoomRepository.save(ChatRoom(party = party))
+        party.uuid
+    } ?: error("seed failed")
+
     // Built once per scenario and reused for retries so the serialized body (and its hash) stays identical.
-    private fun bodyOf(kind: Kind): Any {
+    private fun bodyOf(kind: Kind, caller: Caller): Any {
         val start = Instant.now().plusSeconds(HOUR_SECONDS)
         val finish = start.plusSeconds(HOUR_SECONDS)
-        return if (kind == Kind.POST) {
-            CreatePostRequest(
+        return when (kind) {
+            Kind.POST -> CreatePostRequest(
+                partyUuid = seedHostedParty(caller.user),
                 title = "Key length",
                 content = "content",
                 isInstant = false,
+                companionSpec = null,
+                isPlanPublic = null,
+            )
+            Kind.PARTY -> CreatePartyRequest(
+                name = "Key length",
+                capacity = CAPACITY,
                 itinStart = start,
                 itinFinish = finish,
                 location = "Seoul",
-                capacity = POST_CAPACITY,
-                companionSpec = null,
-                planUuid = null,
-                isPlanPublic = null,
             )
-        } else {
-            CreatePlanRequest(
+            Kind.PLAN -> CreatePlanRequest(
                 title = "Key length",
                 itinStart = start,
                 itinFinish = finish,
@@ -188,10 +216,11 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
     }
 
     private fun rejects256(kind: Kind) {
-        val token = tokenOfNewUser()
+        val caller = newCaller()
+        val body = bodyOf(kind, caller)
         val before = snapshot()
 
-        val result = send(kind, bodyOf(kind), "k".repeat(KEY_TOO_LONG), token)
+        val result = send(kind, body, "k".repeat(KEY_TOO_LONG), caller.token)
 
         result.status shouldBe HttpStatus.BAD_REQUEST
         result.json["errorCode"].asText() shouldBe "INVALID_INPUT_VALUE"
@@ -199,8 +228,9 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
     }
 
     private fun createsOnceFor255(kind: Kind) {
-        val token = tokenOfNewUser()
-        val body = bodyOf(kind)
+        val caller = newCaller()
+        val token = caller.token
+        val body = bodyOf(kind, caller)
         val key = "k".repeat(KEY_MAX)
         val before = snapshot()
 
@@ -217,10 +247,11 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
     }
 
     private fun createsWithoutKey(kind: Kind) {
-        val token = tokenOfNewUser()
+        val caller = newCaller()
+        val body = bodyOf(kind, caller)
         val before = snapshot()
 
-        val result = send(kind, bodyOf(kind), null, token)
+        val result = send(kind, body, null, caller.token)
 
         result.status.is2xxSuccessful shouldBe true
         snapshot().resources(kind) shouldBe before.resources(kind) + 1
@@ -266,7 +297,7 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
         const val KEY_TOO_LONG = 256
         const val NICKNAME_LENGTH = 10
         const val HOUR_SECONDS = 3600L
-        const val POST_CAPACITY = 4
+        const val CAPACITY = 4
         const val SEOUL_LAT = 37.5665
         const val SEOUL_LNG = 126.9780
     }

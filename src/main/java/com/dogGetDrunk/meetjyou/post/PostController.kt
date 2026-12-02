@@ -91,7 +91,7 @@ class PostController(
         return postService.getAllPosts(pageable)
     }
 
-    @Operation(summary = "작성자 기준 모집글 조회", description = "특정 작성자의 모집글 목록을 조회합니다.")
+    @Operation(summary = "파티장 기준 모집글 조회", description = "특정 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다.")
     @ApiResponses(
         value = [
             ApiResponse(
@@ -113,7 +113,7 @@ class PostController(
         @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable
     ): Page<GetPostResponse> {
-        return postService.getPostByAuthorUuid(UUID.fromString(authorUuid), pageable)
+        return postService.getPostsByHostUuid(UUID.fromString(authorUuid), pageable)
     }
 
     @Operation(summary = "모집글 단건 조회", description = "uuid를 통해 특정 모집글을 조회합니다.")
@@ -164,7 +164,7 @@ class PostController(
         return postService.updatePost(postUuid, updatePostRequest)
     }
 
-    @Operation(summary = "모집글 모집 상태 변경", description = "모집글의 모집 상태(RECRUITING / RECRUITMENT_COMPLETED)를 변경합니다. 작성자만 변경할 수 있습니다.")
+    @Operation(summary = "모집글 모집 상태 변경", description = "모집글의 모집 상태(RECRUITING / RECRUITMENT_COMPLETED)를 변경합니다. 현재 파티장만 변경할 수 있습니다.")
     @ApiResponses(
         value = [
             ApiResponse(

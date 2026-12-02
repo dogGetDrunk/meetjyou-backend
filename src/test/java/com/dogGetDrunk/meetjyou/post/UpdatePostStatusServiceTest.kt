@@ -8,6 +8,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessD
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.party.PartyRecruitmentStatus
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
@@ -19,6 +20,8 @@ import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -38,6 +41,7 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
     private val partyService = mockk<PartyService>(relaxed = true)
     private val planRepository = mockk<PlanRepository>(relaxed = true)
+    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val markerRepository = mockk<MarkerRepository>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val postViewService = mockk<PostViewService>(relaxed = true)
@@ -46,9 +50,8 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, planRepository, markerRepository, userPartyRepository, postViewService,
-        currentUserProvider, chatRoomRepository, idempotencyKeyService,
-            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+        partyService, partyRepository, planRepository, markerRepository, userPartyRepository, postViewService,
+        currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -65,6 +68,8 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
             beforeEach {
                 every { postRepository.lockByUuid(post.uuid) } returns post
                 every { currentUserProvider.uuid } returns author.uuid
+                every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, author.uuid) } returns
+                    UserParty(party, author, PartyRole.HOST)
             }
 
             `when`("상태를 바꾸면") {
@@ -137,8 +142,26 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
                 }
             }
 
-            `when`("작성자가 아닌 유저가 호출하면") {
-                then("AT-003-3 PostUpdateAccessDeniedException을 던진다") {
+            `when`("AT-004-1 AT-004-2 작성자(A)는 파티원이 되고 다른 사람(B)이 현재 파티장이면") {
+                then("A는 403이고 B는 상태를 바꿀 수 있다") {
+                    val newHost = UserFixtures.user(email = "host-b@test.com", nickname = "hostB", externalId = "ext-host-b")
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, author.uuid) } returns
+                        UserParty(party, author, PartyRole.MEMBER)
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, newHost.uuid) } returns
+                        UserParty(party, newHost, PartyRole.HOST)
+
+                    post.status = PostStatus.RECRUITING
+                    shouldThrow<PostUpdateAccessDeniedException> { sut.updatePostStatus(post.uuid, request) }
+                    post.status shouldBe PostStatus.RECRUITING
+
+                    every { currentUserProvider.uuid } returns newHost.uuid
+                    sut.updatePostStatus(post.uuid, request)
+                    post.status shouldBe PostStatus.RECRUITMENT_COMPLETED
+                }
+            }
+
+            `when`("파티장이 아닌 유저가 호출하면") {
+                then("AT-004-1 PostUpdateAccessDeniedException을 던진다") {
                     val stranger = UserFixtures.user(email = "stranger@test.com", nickname = "stranger", externalId = "ext-stranger")
                     every { currentUserProvider.uuid } returns stranger.uuid
 

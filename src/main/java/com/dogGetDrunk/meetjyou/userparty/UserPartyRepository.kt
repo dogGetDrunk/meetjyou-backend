@@ -11,6 +11,20 @@ interface UserPartyRepository : JpaRepository<UserParty, Long>, UserPartyRowLock
 
     fun findByParty_UuidAndRole(partyUuid: UUID, role: PartyRole): UserParty?
 
+    // Current host = HOST && JOINED (UserParty.isCurrentHost). Role and status are parameters so the
+    // query stays free of enum literals; callers pass PartyRole.HOST and MemberStatus.JOINED.
+    @Query("""
+        select up from UserParty up
+        join fetch up.user
+        join fetch up.party
+        where up.party.uuid in :partyUuids and up.role = :role and up.memberStatus = :memberStatus
+    """)
+    fun findAllWithUserByPartyUuidInAndRoleAndMemberStatus(
+        @Param("partyUuids") partyUuids: Collection<UUID>,
+        @Param("role") role: PartyRole,
+        @Param("memberStatus") memberStatus: MemberStatus,
+    ): List<UserParty>
+
     @Query("""
         select up from UserParty up
         join fetch up.user

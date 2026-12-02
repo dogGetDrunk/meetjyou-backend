@@ -8,7 +8,9 @@ import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.party.PartyInfoService
 import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyRecruitmentStatus
 import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
@@ -75,14 +77,17 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
     private val partyService by lazy {
-        PartyService(parties, posts, plans, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
+        PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
             memberships, users, mockk(relaxed = true), ObjectMapper(),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, plans, markers, memberships,
-            mockk(relaxed = true), provider, rooms, mockk(relaxed = true),
-                PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
+        PostService(posts, users, compPreferences, preferences, partyService, parties, plans, markers, memberships,
+            mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
+    }
+    private val partyInfoService by lazy {
+        PartyInfoService(parties, posts, plans, memberships, users, rooms, provider, mockk(relaxed = true),
+            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
     }
     private data class Seed(val host: UUID, val applicant: UUID, val party: UUID, val post: UUID)
     private fun user(): User {
@@ -98,7 +103,7 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
         val party = parties.save(Party(itinStart = START, itinFinish = FINISH, destination = LOCATION,
             joined = joined, capacity = capacity, name = "Party"))
         memberships.save(UserParty(party, host, PartyRole.HOST))
-        val post = Post(party, false, "Old title", "content", START, FINISH, LOCATION, capacity)
+        val post = Post(party, false, "Old title", "content")
         post.author = host
         posts.save(post)
         Seed(host.uuid, applicant.uuid, party.uuid, post.uuid)
@@ -125,13 +130,15 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
         } ?: error("linked seed failed")
     }
 
-    private fun changedRequest(linked: LinkedSeed, capacity: Int, plan: UUID = linked.newPlan): UpdatePostRequest {
+    private fun changedPostRequest(linked: LinkedSeed): UpdatePostRequest {
         val companion = mockk<CompanionSpec>()
         every { companion.formalizeTypesToNames() } returns mapOf(PreferenceType.GENDER to listOf(linked.newName))
-        return request(capacity).copy(
-            content = "New content", isInstant = true, companionSpec = companion, planUuid = plan, isPlanPublic = false,
-        )
+        return UpdatePostRequest("New title", "New content", true, companion, isPlanPublic = false)
     }
+
+    private fun partyRequest(capacity: Int, plan: UUID? = null) = UpdatePartyInfoRequest(
+        capacity = capacity, itinStart = NEW_START, itinFinish = NEW_FINISH, location = "Jeju", planUuid = plan,
+    )
 
     private fun inspectPreserved(linked: LinkedSeed) = tx.executeWithoutResult {
         val post = posts.findByUuid(linked.seed.post) ?: error("post missing")
@@ -142,9 +149,6 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
         compPreferences.findAllByPost(post).map { it.preference.id }.toSet() shouldBe setOf(linked.preference)
         post.content shouldBe "content"
         post.isInstant shouldBe false
-        post.itinStart shouldBe START
-        post.itinFinish shouldBe FINISH
-        post.location shouldBe LOCATION
         party.itinStart shouldBe START
         party.itinFinish shouldBe FINISH
         party.destination shouldBe LOCATION
@@ -154,8 +158,6 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
         override fun <S : CompPreference> saveAll(entities: Iterable<S>): MutableList<S> =
             error(FORCED_FAILURE)
     }
-    private fun request(capacity: Int) = UpdatePostRequest("New title", "content", false, NEW_START, NEW_FINISH,
-        "Jeju", capacity, null, null, null)
     private fun runAs(uuid: UUID, action: () -> Unit): Result<Unit> = runCatching {
         current.set(uuid)
         try { tx.executeWithoutResult { action() } } finally { current.remove() }
@@ -164,12 +166,15 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
     private fun inspect(seed: Seed, capacity: Int, joined: Int, title: String) = tx.executeWithoutResult {
         val post = posts.findByUuid(seed.post) ?: error("post missing")
         val party = parties.findByUuid(seed.party) ?: error("party missing")
-        post.capacity shouldBe capacity
         party.capacity shouldBe capacity
         party.joined shouldBe joined
         post.title shouldBe title
     }
-    private fun edit(seed: Seed, capacity: Int) = runAs(seed.host) { service.updatePost(seed.post, request(capacity)) }
+    private fun editParty(seed: Seed, capacity: Int) =
+        runAs(seed.host) { partyInfoService.updatePartyInfo(seed.party, partyRequest(capacity)) }
+    private fun editPost(seed: Seed) = runAs(seed.host) {
+        service.updatePost(seed.post, UpdatePostRequest("New title", "content", false, null))
+    }
     private fun status(seed: Seed, value: PostStatus) = runAs(seed.host) {
         service.updatePostStatus(seed.post, UpdatePostStatusRequest(value))
     }
@@ -182,73 +187,79 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
     init {
         extensions(SpringExtension())
         beforeSpec { every { provider.uuid } answers { current.get() } }
-        given("AT-001-1 AT-002-1 게시글과 파티의 정원이 같을 때") {
-            `when`("정원과 일정을 수정하거나 참여 인원과 같게 줄이면") {
-                then("두 엔티티의 필드가 동기화되고 경계값을 허용한다") {
+        given("AT-003-3 파티 정보 수정이 정원과 일정의 원본일 때") {
+            `when`("파티 정보를 바꾸거나 정원을 참여 인원과 같게 줄이면") {
+                then("파티에 반영되고 경계값을 허용한다") {
                     val seed = seed(JOINED_BEFORE_APPROVAL, INITIAL_CAPACITY)
-                    edit(seed, INCREASED_CAPACITY).isSuccess shouldBe true
-                    inspect(seed, INCREASED_CAPACITY, JOINED_BEFORE_APPROVAL, "New title")
+                    editParty(seed, INCREASED_CAPACITY).isSuccess shouldBe true
+                    inspect(seed, INCREASED_CAPACITY, JOINED_BEFORE_APPROVAL, "Old title")
                     tx.executeWithoutResult {
-                        val post = posts.findByUuid(seed.post) ?: error("post missing")
                         val party = parties.findByUuid(seed.party) ?: error("party missing")
-                        post.itinStart shouldBe NEW_START
                         party.itinStart shouldBe NEW_START
-                        post.itinFinish shouldBe NEW_FINISH
                         party.itinFinish shouldBe NEW_FINISH
-                        post.location shouldBe "Jeju"
                         party.destination shouldBe "Jeju"
                     }
-                    edit(seed, JOINED_BEFORE_APPROVAL).isSuccess shouldBe true
-                    inspect(seed, JOINED_BEFORE_APPROVAL, JOINED_BEFORE_APPROVAL, "New title")
+                    editParty(seed, JOINED_BEFORE_APPROVAL).isSuccess shouldBe true
+                    inspect(seed, JOINED_BEFORE_APPROVAL, JOINED_BEFORE_APPROVAL, "Old title")
                 }
             }
         }
-        given("AT-001-2 증원된 파티가 있을 때") {
+        given("AT-003-2 모집글만 수정할 때") {
+            `when`("제목을 바꾸면") {
+                then("파티의 정원, 일정, 목적지는 그대로다") {
+                    val seed = seed(JOINED_BEFORE_APPROVAL, INITIAL_CAPACITY)
+                    editPost(seed).isSuccess shouldBe true
+                    inspect(seed, INITIAL_CAPACITY, JOINED_BEFORE_APPROVAL, "New title")
+                    tx.executeWithoutResult {
+                        val party = parties.findByUuid(seed.party) ?: error("party missing")
+                        party.itinStart shouldBe START
+                        party.itinFinish shouldBe FINISH
+                        party.destination shouldBe LOCATION
+                    }
+                }
+            }
+        }
+        given("AT-003-3 파티 정보 수정으로 증원된 파티가 있을 때") {
             `when`("새 사용자가 신청하고 호스트가 승인하면") {
                 then("신청과 승인이 성공하고 참여 인원이 증가한다") {
                     val seed = seed(INITIAL_CAPACITY)
-                    edit(seed, INCREASED_CAPACITY).isSuccess shouldBe true
+                    editParty(seed, INCREASED_CAPACITY).isSuccess shouldBe true
                     requestJoin(seed).isSuccess shouldBe true
                     approve(seed).isSuccess shouldBe true
-                    inspect(seed, INCREASED_CAPACITY, INITIAL_CAPACITY + 1, "New title")
+                    inspect(seed, INCREASED_CAPACITY, INITIAL_CAPACITY + 1, "Old title")
                     tx.executeWithoutResult {
                         memberStatus(seed) shouldBe MemberStatus.JOINED
                     }
                 }
             }
         }
-        given("AT-001-3 선호도 저장 중 실패가 발생할 때") {
-            `when`("게시글과 파티 필드를 수정하면") {
-                then("트랜잭션 전체가 롤백된다") {
+        given("AT-003-2 모집글 수정 중 선호도 저장이 실패할 때") {
+            `when`("제목, 내용, 공개 여부, 동행 조건을 함께 바꾸면") {
+                then("트랜잭션 전체가 롤백되고 파티와 계획서 연결도 그대로다") {
                     val linked = linkedSeed(JOINED_BEFORE_APPROVAL, INITIAL_CAPACITY)
                     val failingService = PostService(
-                        posts, users, FailingCompPreferences(compPreferences), preferences, partyService, plans,
-                        markers,
-                        memberships, mockk(relaxed = true), provider, rooms, mockk(relaxed = true),
-                            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+                        posts, users, FailingCompPreferences(compPreferences), preferences, partyService, parties,
+                        plans, markers, memberships, mockk(relaxed = true), provider, rooms, mockk(relaxed = true),
+                        PlaceTestDoubles.regionCatalog(),
                     )
-                    val change = changedRequest(linked, INCREASED_CAPACITY)
-                    val failure = runAs(linked.seed.host) { failingService.updatePost(linked.seed.post, change) }
+                    val failure = runAs(linked.seed.host) {
+                        failingService.updatePost(linked.seed.post, changedPostRequest(linked))
+                    }
                     failure.exceptionOrNull()?.message shouldBe FORCED_FAILURE
                     inspect(linked.seed, INITIAL_CAPACITY, JOINED_BEFORE_APPROVAL, "Old title")
                     inspectPreserved(linked)
                 }
             }
         }
-        given("AT-002-2 AT-002-3 참여 인원보다 작은 정원이 요청되면") {
-            `when`("게시글 수정을 시도하면") {
-                then("정원 예외가 발생하고 게시글과 파티는 유지된다") {
+        given("AT-003-3 참여 인원보다 작은 정원으로 파티를 수정하면") {
+            `when`("없는 계획서를 함께 보내도") {
+                then("계획서 조회 전에 정원 예외로 거부되고 파티와 모집글은 유지된다") {
                     val linked = linkedSeed(INITIAL_CAPACITY, INCREASED_CAPACITY)
-                    val result = runAs(linked.seed.host) {
-                        service.updatePost(linked.seed.post, changedRequest(linked, JOINED_BEFORE_APPROVAL))
-                    }
-                    (result.exceptionOrNull() is PartyCapacityBelowJoinedException) shouldBe true
-                    inspect(linked.seed, INCREASED_CAPACITY, INITIAL_CAPACITY, "Old title")
-                    inspectPreserved(linked)
                     val missingPlan = UUID.fromString("00000000-0000-0000-0000-000000000099")
                     val rejected = runAs(linked.seed.host) {
-                        val change = changedRequest(linked, JOINED_BEFORE_APPROVAL, missingPlan)
-                        service.updatePost(linked.seed.post, change)
+                        partyInfoService.updatePartyInfo(
+                            linked.seed.party, partyRequest(JOINED_BEFORE_APPROVAL, missingPlan),
+                        )
                     }
                     val failure = rejected.exceptionOrNull() as? PartyCapacityBelowJoinedException
                         ?: error("capacity exception missing")

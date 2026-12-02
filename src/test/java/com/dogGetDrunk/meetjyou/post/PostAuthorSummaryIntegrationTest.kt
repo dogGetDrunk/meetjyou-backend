@@ -35,10 +35,15 @@ import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import java.time.Instant
 import java.util.UUID
+import com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.party.dto.CreatePartyResponse
+import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
 
 /**
- * Post responses embed the author summary (#194) through the real HTTP chain and H2, and a withdrawn
- * author is masked from the withdrawal request on.
+ * Post responses embed the representative summary (#194) through the real HTTP chain and H2: the
+ * party's current host, not the post's writer. A withdrawn host is masked from the withdrawal request on.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @ActiveProfiles("test")
@@ -98,26 +103,50 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
 
     private fun tokenOf(user: User) = jwtProvider.generateAccessToken(user.uuid, Role.USER)
 
-    private fun createPost(author: User): UUID {
-        val headers = HttpHeaders().apply {
-            contentType = MediaType.APPLICATION_JSON
-            setBearerAuth(tokenOf(author))
-        }
-        val request = CreatePostRequest(
-            title = "title",
-            content = "content",
-            isInstant = false,
+    private fun jsonHeaders(user: User) = HttpHeaders().apply {
+        contentType = MediaType.APPLICATION_JSON
+        setBearerAuth(tokenOf(user))
+    }
+
+    // Party first, then its post: the writer is the party's host at creation.
+    private fun createPost(author: User): PostRef {
+        val partyRequest = CreatePartyRequest(
+            name = "party",
+            capacity = CAPACITY,
             itinStart = Instant.now().plusSeconds(ITIN_START_OFFSET_SECONDS),
             itinFinish = Instant.now().plusSeconds(ITIN_FINISH_OFFSET_SECONDS),
             location = "Seoul",
-            capacity = CAPACITY,
-            companionSpec = null,
-            planUuid = null,
-            isPlanPublic = null,
         )
-        val response = restTemplate.postForEntity(url("/posts"), HttpEntity(request, headers), String::class.java)
+        val party = restTemplate.postForEntity(url("/parties"), HttpEntity(partyRequest, jsonHeaders(author)), String::class.java)
+        party.statusCode.value() shouldBe HttpStatus.CREATED.value()
+        val partyUuid = objectMapper.readValue(party.body, CreatePartyResponse::class.java).uuid
+
+        val request = CreatePostRequest(
+            partyUuid = partyUuid, title = "title", content = "content", isInstant = false,
+            companionSpec = null, isPlanPublic = null,
+        )
+        val response = restTemplate.postForEntity(url("/posts"), HttpEntity(request, jsonHeaders(author)), String::class.java)
         response.statusCode.value() shouldBe HttpStatus.OK.value()
-        return objectMapper.readValue(response.body, CreatePostResponse::class.java).uuid
+        return PostRef(objectMapper.readValue(response.body, CreatePostResponse::class.java).uuid, partyUuid)
+    }
+
+    private data class PostRef(val post: UUID, val party: UUID) {
+        override fun toString() = post.toString()
+    }
+
+    // Stands in for a host change (host-auto-delegation): the writer stays a JOINED member, [to] becomes the host.
+    private fun moveHost(party: UUID, from: User, to: User) {
+        val partyEntity = partyRepository.findByUuid(party) ?: error("party missing")
+        userPartyRepository.findByParty_UuidAndUser_Uuid(party, from.uuid)?.let { userPartyRepository.delete(it) }
+        userPartyRepository.save(UserParty(partyEntity, from, PartyRole.MEMBER))
+        userPartyRepository.save(UserParty(partyEntity, to, PartyRole.HOST))
+    }
+
+    private fun updatePost(post: UUID, user: User): Int {
+        val body = UpdatePostRequest(title = "edited", content = "content", isInstant = false, companionSpec = null)
+        return restTemplate.exchange(
+            url("/posts/$post"), HttpMethod.PUT, HttpEntity(body, jsonHeaders(user)), String::class.java,
+        ).statusCode.value()
     }
 
     private fun getJson(path: String, viewer: User): JsonNode {
@@ -200,7 +229,7 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
 
                     val byAuthor = getJson("/posts/author/${purged.uuid}", viewer)
                         .get("content").single().get("author")
-                    val detail = getJson("/posts/$postUuid", viewer).get("author")
+                    val detail = getJson("/posts/${postUuid.post}", viewer).get("author")
 
                     for (author in listOf(byAuthor, detail)) {
                         author.get("nickname").asText() shouldBe UserDisplay.WITHDRAWN_NICKNAME
@@ -219,13 +248,35 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
 
                     val byAuthor = getJson("/posts/author/${graced.uuid}", viewer)
                         .get("content").single().get("author")
-                    val detail = getJson("/posts/$postUuid", viewer).get("author")
+                    val detail = getJson("/posts/${postUuid.post}", viewer).get("author")
 
                     for (author in listOf(byAuthor, detail)) {
                         author.get("nickname").asText() shouldBe UserDisplay.WITHDRAWN_NICKNAME
                         author.get("hasProfileImage").asBoolean() shouldBe false
                         author.get("isWithdrawn").asBoolean() shouldBe true
                     }
+                }
+            }
+        }
+
+        given("AT-004-1 AT-005-1 AT-005-2 모집글을 쓴 사람(A)과 현재 파티장(B)이 다를 때") {
+            `when`("상세, 목록, 사용자별 목록을 조회하고 각자 수정을 시도하면") {
+                then("대표자와 사용자별 목록은 B 기준이고, 수정은 B만 성공한다") {
+                    val viewer = saveUser()
+                    val writer = saveUser()
+                    val host = saveUser()
+                    val ref = createPost(writer)
+                    moveHost(ref.party, writer, host)
+
+                    getJson("/posts/${ref.post}", viewer).get("authorUuid").asText() shouldBe host.uuid.toString()
+                    authorsByPost(getJson("/posts", viewer)).getValue(ref.post.toString())
+                        .get("uuid").asText() shouldBe host.uuid.toString()
+                    getJson("/posts/author/${host.uuid}", viewer).get("content").map { it.get("uuid").asText() } shouldBe
+                        listOf(ref.post.toString())
+                    getJson("/posts/author/${writer.uuid}", viewer).get("content").size() shouldBe 0
+
+                    updatePost(ref.post, writer) shouldBe HttpStatus.FORBIDDEN.value()
+                    updatePost(ref.post, host) shouldBe HttpStatus.OK.value()
                 }
             }
         }
