@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.plan
 
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
@@ -33,7 +34,6 @@ class PlanService(
     private val userRepository: UserRepository,
     private val postRepository: PostRepository,
     private val partyRepository: PartyRepository,
-    private val planAccessGuard: PlanAccessGuard,
     private val currentUserProvider: CurrentUserProvider,
     private val idempotencyKeyService: IdempotencyKeyService,
     private val travelDestinationResolver: TravelDestinationResolver,
@@ -119,7 +119,11 @@ class PlanService(
         val plan = planRepository.findByUuid(planUuid)
             ?: throw PlanNotFoundException(planUuid)
 
-        planAccessGuard.validateReadAccess(plan, currentUserProvider.uuid)
+        // Owner only: everyone else sees a plan through a party, cut to its days (GET /parties/{uuid}/plan)
+        val currentUserUuid = currentUserProvider.uuid
+        if (plan.owner.uuid != currentUserUuid) {
+            throw PlanReadAccessDeniedException(planUuid, currentUserUuid)
+        }
 
         val markers = markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(planUuid)
         return GetPlanResponse.of(plan, markers, regionCatalog.response(plan.regionCode))

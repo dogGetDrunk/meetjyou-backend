@@ -31,8 +31,8 @@ import org.springframework.security.core.context.SecurityContextHolder
 /**
  * Regression: a post must not be able to reference a plan the author does not own.
  * Without the ownership guard in resolvePlanReference, attaching someone else's private
- * plan with isPlanPublic=true would leak it (embedded in the post response, and made
- * world-readable via PlanAccessGuard#existsByPlan_UuidAndIsPlanPublicTrue).
+ * plan with isPlanPublic=true would leak it (embedded in the post response and readable
+ * through the post's party via GET /parties/{uuid}/plan).
  */
 class PostPlanOwnershipTest : BehaviorSpec() {
 

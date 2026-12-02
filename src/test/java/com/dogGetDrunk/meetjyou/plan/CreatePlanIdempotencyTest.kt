@@ -12,7 +12,6 @@ import com.dogGetDrunk.meetjyou.plan.support.PlanFixtures
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -30,13 +29,11 @@ class CreatePlanIdempotencyTest : BehaviorSpec() {
     private val userRepository = mockk<UserRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
-    private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
-    private val planAccessGuard = PlanAccessGuard(postRepository, userPartyRepository)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PlanService(
         planRepository, markerRepository, userRepository, postRepository, partyRepository,
-        planAccessGuard, currentUserProvider, idempotencyKeyService,
+        currentUserProvider, idempotencyKeyService,
             PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 

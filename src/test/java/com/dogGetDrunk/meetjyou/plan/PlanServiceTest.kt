@@ -9,8 +9,6 @@ import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
 import com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest
 import com.dogGetDrunk.meetjyou.plan.dto.UpdatePlanRequest
@@ -37,13 +35,11 @@ class PlanServiceTest : BehaviorSpec() {
     private val userRepository: UserRepository = mockk(relaxed = true)
     private val postRepository: PostRepository = mockk(relaxed = true)
     private val partyRepository: PartyRepository = mockk(relaxed = true)
-    private val userPartyRepository: UserPartyRepository = mockk(relaxed = true)
-    private val planAccessGuard = PlanAccessGuard(postRepository, userPartyRepository)
     private val currentUserProvider: CurrentUserProvider = mockk(relaxed = true)
     private val idempotencyKeyService: IdempotencyKeyService = mockk(relaxed = true)
     private val sut = PlanService(
         planRepository, markerRepository, userRepository, postRepository, partyRepository,
-        planAccessGuard, currentUserProvider, idempotencyKeyService,
+        currentUserProvider, idempotencyKeyService,
             PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 
@@ -177,57 +173,17 @@ class PlanServiceTest : BehaviorSpec() {
                 }
             }
 
-            `when`("타 유저가 조회하고 모집글에 isPlanPublic=true로 첨부되어 있으면") {
-                then("Plan을 반환한다") {
+            `when`("소유자가 아니면 계획 공개 모집글이 있거나 파티원이어도") {
+                then("PlanReadAccessDeniedException을 던지고 마커를 읽지 않는다") {
                     val otherUserUuid = UUID.randomUUID()
 
                     every { planRepository.findByUuid(plan.uuid) } returns plan
                     every { currentUserProvider.uuid } returns otherUserUuid
-                    every { postRepository.existsByPlan_UuidAndIsPlanPublicTrue(plan.uuid) } returns true
-                    every { markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(plan.uuid) } returns emptyList()
-
-                    val result = sut.getPlanByUuid(plan.uuid)
-
-                    result.uuid shouldBe plan.uuid
-                }
-            }
-
-            `when`("타 유저가 조회하고 본인이 속한 파티에 첨부되어 있으면") {
-                then("Plan을 반환한다") {
-                    val otherUserUuid = UUID.randomUUID()
-
-                    every { planRepository.findByUuid(plan.uuid) } returns plan
-                    every { currentUserProvider.uuid } returns otherUserUuid
-                    every { postRepository.existsByPlan_UuidAndIsPlanPublicTrue(plan.uuid) } returns false
-                    every {
-                        userPartyRepository.existsByParty_Plan_UuidAndUser_UuidAndMemberStatus(
-                            plan.uuid, otherUserUuid, MemberStatus.JOINED,
-                        )
-                    } returns true
-                    every { markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(plan.uuid) } returns emptyList()
-
-                    val result = sut.getPlanByUuid(plan.uuid)
-
-                    result.uuid shouldBe plan.uuid
-                }
-            }
-
-            `when`("타 유저가 조회하고 세 조건 모두 해당하지 않으면") {
-                then("PlanReadAccessDeniedException을 던진다") {
-                    val otherUserUuid = UUID.randomUUID()
-
-                    every { planRepository.findByUuid(plan.uuid) } returns plan
-                    every { currentUserProvider.uuid } returns otherUserUuid
-                    every { postRepository.existsByPlan_UuidAndIsPlanPublicTrue(plan.uuid) } returns false
-                    every {
-                        userPartyRepository.existsByParty_Plan_UuidAndUser_UuidAndMemberStatus(
-                            plan.uuid, otherUserUuid, MemberStatus.JOINED,
-                        )
-                    } returns false
 
                     shouldThrow<PlanReadAccessDeniedException> {
                         sut.getPlanByUuid(plan.uuid)
                     }
+                    verify(exactly = 0) { markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(any()) }
                 }
             }
 

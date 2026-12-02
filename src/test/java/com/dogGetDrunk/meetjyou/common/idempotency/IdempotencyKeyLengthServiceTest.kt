@@ -8,7 +8,6 @@ import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanAccessGuard
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.PlanService
 import com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest
@@ -65,7 +64,7 @@ class IdempotencyKeyLengthServiceTest : BehaviorSpec() {
     )
     private val planService = PlanService(
         planRepository, markerRepository, userRepository, postRepository, partyRepository,
-        PlanAccessGuard(postRepository, userPartyRepository), currentUserProvider, keyService,
+        currentUserProvider, keyService,
             PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 

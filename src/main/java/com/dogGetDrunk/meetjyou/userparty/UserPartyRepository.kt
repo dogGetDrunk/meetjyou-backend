@@ -89,12 +89,6 @@ interface UserPartyRepository : JpaRepository<UserParty, Long>, UserPartyRowLock
         pageable: Pageable,
     ): Page<UserParty>
 
-    fun existsByParty_Plan_UuidAndUser_UuidAndMemberStatus(
-        planUuid: UUID,
-        userUuid: UUID,
-        memberStatus: MemberStatus,
-    ): Boolean
-
     fun deleteAllByParty_Uuid(partyUuid: UUID): Int
 
     fun deleteByParty_UuidAndUser_Uuid(partyUuid: UUID, userUuid: UUID): Int

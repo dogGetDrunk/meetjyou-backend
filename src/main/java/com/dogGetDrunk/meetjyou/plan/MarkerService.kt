@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.plan
 
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
@@ -14,7 +15,6 @@ import java.util.UUID
 class MarkerService(
     private val markerRepository: MarkerRepository,
     private val planRepository: PlanRepository,
-    private val planAccessGuard: PlanAccessGuard,
     private val currentUserProvider: CurrentUserProvider,
 ) {
     private val log = LoggerFactory.getLogger(MarkerService::class.java)
@@ -24,7 +24,11 @@ class MarkerService(
         val plan = planRepository.findByUuid(planUuid)
             ?: throw PlanNotFoundException(planUuid)
 
-        planAccessGuard.validateReadAccess(plan, currentUserProvider.uuid)
+        // Owner only: everyone else sees markers through a party, cut to its days (GET /parties/{uuid}/plan)
+        val currentUserUuid = currentUserProvider.uuid
+        if (plan.owner.uuid != currentUserUuid) {
+            throw PlanReadAccessDeniedException(planUuid, currentUserUuid)
+        }
 
         return markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(planUuid)
             .map { MarkerResponse.of(it) }

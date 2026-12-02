@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.party.dto.PartyMemberResponse
 import com.dogGetDrunk.meetjyou.party.dto.JoinPartyResponse
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNameRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyResponse
+import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
@@ -162,6 +163,15 @@ class PartyController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteParty(@PathVariable partyUuid: UUID) {
         partyService.deleteParty(partyUuid)
+    }
+
+    @Operation(
+        summary = "파티 여행 계획서 조회",
+        description = "소유자는 전체, 파티원과 계획 공개 모집글 열람자는 파티 일정과 겹치는 날만 받습니다. 종료된 파티는 종료 시점 기준.",
+    )
+    @GetMapping("/{partyUuid}/plan")
+    fun getPartyPlan(@PathVariable partyUuid: UUID): GetPlanResponse {
+        return partyService.getPartyPlan(partyUuid)
     }
 
     @Operation(summary = "파티 멤버 목록 조회", description = "현재 로그인한 유저가 가입되어 있는 파티의 멤버 목록을 조회합니다.")
