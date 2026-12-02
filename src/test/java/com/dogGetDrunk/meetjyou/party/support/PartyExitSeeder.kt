@@ -1,0 +1,124 @@
+package com.dogGetDrunk.meetjyou.party.support
+
+import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
+import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
+import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipant
+import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.plan.Marker
+import com.dogGetDrunk.meetjyou.plan.MarkerRepository
+import com.dogGetDrunk.meetjyou.plan.Plan
+import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
+import com.dogGetDrunk.meetjyou.post.view.PostViewCount
+import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
+import com.dogGetDrunk.meetjyou.post.view.PostViewLog
+import com.dogGetDrunk.meetjyou.post.view.PostViewLogId
+import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
+import com.dogGetDrunk.meetjyou.preference.CompPreference
+import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.preference.Preference
+import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
+import com.dogGetDrunk.meetjyou.preference.PreferenceType
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.Role
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import org.springframework.context.ApplicationContext
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.UUID
+
+/** Builds parties for the party-exit tests: members with acceptance times, plans with markers, posts with child rows. */
+class PartyExitSeeder(private val context: ApplicationContext) {
+    private inline fun <reified T : Any> bean(): T = context.getBean(T::class.java)
+    private val tx = TransactionTemplate(context.getBean(PlatformTransactionManager::class.java))
+
+    class PartyArgs(val start: Instant = PARTY_START, val finish: Instant = PARTY_FINISH, val completed: Boolean = false)
+
+    fun user(): User {
+        val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
+        return bean<UserRepository>().save(User(null, tag, AuthProvider.KAKAO, tag, Role.USER))
+    }
+
+    /** [joinedCount] keeps the hand-maintained counter equal to the JOINED rows the test adds. */
+    fun party(joinedCount: Int, args: PartyArgs = PartyArgs()): Party {
+        val party = Party(args.start, args.finish, "제주", joinedCount, CAPACITY, PARTY_NAME)
+        if (args.completed) party.complete()
+        return bean<PartyRepository>().save(party)
+    }
+
+    fun member(party: Party, user: User, role: PartyRole, status: MemberStatus, acceptedAt: Instant? = null): UserParty {
+        val membership = UserParty(party, user, role)
+        when (status) {
+            MemberStatus.PENDING -> membership.pending()
+            MemberStatus.LEFT -> membership.leave()
+            else -> Unit
+        }
+        acceptedAt?.let { membership.statusChangedAt = it }
+        return bean<UserPartyRepository>().save(membership)
+    }
+
+    // ChatRoom takes its id from the party (@MapsId), so it is saved with a managed party in one transaction.
+    fun room(party: Party, participants: List<User>, messageFrom: User? = null): ChatRoom = tx.execute {
+        val managed = bean<PartyRepository>().findById(party.id).orElseThrow()
+        val room = bean<ChatRoomRepository>().save(ChatRoom(party = managed))
+        participants.forEach { bean<ChatParticipantRepository>().save(ChatParticipant(user = it, room = room)) }
+        messageFrom?.let { bean<ChatMessageRepository>().save(ChatMessage(room = room, sender = it, body = "hi")) }
+        room
+    } ?: error("room not saved")
+
+    /** Markers: one per (date, memo), day numbers counted from [start]'s KST date. */
+    fun plan(owner: User, start: Instant, finish: Instant, markers: List<Pair<Instant, String?>>): Plan {
+        val plan = bean<PlanRepository>().save(Plan("계획", start, finish, "제주", LAT, LNG, memo = PLAN_MEMO, owner = owner))
+        val firstDay = start.atZone(KST).toLocalDate()
+        markers.forEachIndexed { idx, (date, memo) ->
+            val day = java.time.temporal.ChronoUnit.DAYS.between(firstDay, date.atZone(KST).toLocalDate()).toInt() + 1
+            bean<MarkerRepository>().save(Marker(LAT, LNG, date, day, idx, "장소$idx", memo = memo, plan = plan))
+        }
+        return plan
+    }
+
+    fun linkPlan(party: Party, plan: Plan) {
+        party.plan = plan
+        bean<PartyRepository>().save(party)
+    }
+
+    /** A post with a companion preference, a view count and a view log, so a party delete must clear them. */
+    fun post(party: Party, author: User, isPlanPublic: Boolean? = null): Post {
+        val post = Post(party, isInstant = false, title = "모집", content = "같이 가요")
+        post.author = author
+        post.followPartyPlan(party.plan, isPlanPublic)
+        val saved = bean<PostRepository>().save(post)
+        val preference = bean<PreferenceRepository>().save(Preference(PreferenceType.GENDER, "ANY-${saved.id}"))
+        bean<CompPreferenceRepository>().save(CompPreference(saved, preference))
+        bean<PostViewCountRepository>().save(PostViewCount(saved.id, 1))
+        bean<PostViewLogRepository>().save(PostViewLog(PostViewLogId(author.id, saved.id), Instant.now()))
+        return saved
+    }
+
+    companion object {
+        val KST: ZoneId = ZoneId.of("Asia/Seoul")
+        val PARTY_START: Instant = ZonedDateTime.of(2027, 11, 1, 9, 0, 0, 0, KST).toInstant()
+        val PARTY_FINISH: Instant = ZonedDateTime.of(2027, 11, 3, 18, 0, 0, 0, KST).toInstant()
+        const val PARTY_NAME = "제주 동행"
+        const val PLAN_MEMO = "내 메모"
+        private const val TAG_LENGTH = 10
+        private const val CAPACITY = 6
+        private const val LAT = 33.4
+        private const val LNG = 126.5
+
+        fun kst(month: Int, day: Int): Instant = ZonedDateTime.of(2027, month, day, 12, 0, 0, 0, KST).toInstant()
+    }
+}

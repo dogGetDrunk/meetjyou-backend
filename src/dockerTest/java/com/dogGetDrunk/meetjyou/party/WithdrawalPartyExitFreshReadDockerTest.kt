@@ -1,0 +1,198 @@
+package com.dogGetDrunk.meetjyou.party
+
+import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
+import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
+import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.ConcurrentRequestConflictException
+import com.dogGetDrunk.meetjyou.plan.MarkerRepository
+import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.post.PostRepository
+import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
+import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
+import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.support.SharedMySql
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.user.UserStatus
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.shouldBe
+import io.mockk.mockk
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.SpringBootConfiguration
+import org.springframework.boot.autoconfigure.domain.EntityScan
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
+
+/**
+ * AT-006-D: the withdrawal's batch party locks take no refresh, so they must read the committed rows
+ * even after the withdrawal transaction has its REPEATABLE READ snapshot (it reads the user first).
+ * (1) An approval committed after the snapshot into a party the user hosts alone turns the exit into a
+ * hand-over, not a delete; (2) the user's own request approved after the snapshot sits in a party the
+ * withdrawal did not lock, so it fails with 409 and rolls back. H2 is READ COMMITTED and cannot show either.
+ */
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Transactional(propagation = Propagation.NOT_SUPPORTED)
+class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
+
+    @SpringBootConfiguration
+    @EntityScan(basePackages = [BASE_PACKAGE])
+    @EnableJpaRepositories(basePackages = [BASE_PACKAGE])
+    class Config
+
+    @Autowired private lateinit var userRepository: UserRepository
+    @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var postRepository: PostRepository
+    @Autowired private lateinit var planRepository: PlanRepository
+    @Autowired private lateinit var markerRepository: MarkerRepository
+    @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
+    @Autowired private lateinit var chatMessageRepository: ChatMessageRepository
+    @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
+    @Autowired private lateinit var userPartyRepository: UserPartyRepository
+    @Autowired private lateinit var compPreferenceRepository: CompPreferenceRepository
+    @Autowired private lateinit var postViewCountRepository: PostViewCountRepository
+    @Autowired private lateinit var postViewLogRepository: PostViewLogRepository
+    @Autowired private lateinit var transactionManager: PlatformTransactionManager
+
+    private val tx by lazy { TransactionTemplate(transactionManager) }
+    private val newTx by lazy {
+        TransactionTemplate(transactionManager).also { it.propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW }
+    }
+
+    private val partyExitService by lazy {
+        val chat = ChatParticipantService(
+            chatParticipantRepository, chatMessageRepository, chatRoomRepository, userRepository,
+            userPartyRepository, mockk(relaxed = true),
+        )
+        val deleter = PartyBulkDeleter(
+            chat, chatRoomRepository, compPreferenceRepository, postViewCountRepository,
+            postViewLogRepository, postRepository, userPartyRepository, partyRepository,
+        )
+        val processor = PartyExitProcessor(
+            userPartyRepository, postRepository, chatRoomRepository, userRepository,
+            PartyPlanHandover(planRepository, markerRepository), deleter,
+        )
+        PartyExitService(
+            partyRepository, userPartyRepository, processor,
+            PartyExitEvents(chat, mockk(relaxed = true), mockk(relaxed = true)), mockk(relaxed = true),
+        )
+    }
+
+    private class Seed(val leaver: User, val other: User, val party: Party)
+
+    /** A party with [hostIsLeaver] deciding who hosts it; the other user has a pending request. */
+    private fun seed(hostIsLeaver: Boolean): Seed = tx.execute {
+        val leaver = userRepository.save(buildUser())
+        val other = userRepository.save(buildUser())
+        val party = partyRepository.save(buildParty())
+        val (host, applicant) = if (hostIsLeaver) leaver to other else other to leaver
+        userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
+        userPartyRepository.save(UserParty(party, applicant, PartyRole.MEMBER).also { it.pending() })
+        Seed(leaver, other, party)
+    } ?: error("seed failed")
+
+    /** What a concurrent approve commits: the request becomes JOINED and joined goes up. */
+    private fun approveInAnotherTransaction(party: Party, applicant: User) = newTx.executeWithoutResult {
+        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, applicant.uuid)
+            ?: error("membership missing")
+        membership.approve()
+        val locked = partyRepository.findByUuid(party.uuid) ?: error("party missing")
+        locked.joined += 1
+    }
+
+    private fun membership(party: Party, user: User): Pair<PartyRole, MemberStatus>? =
+        userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, user.uuid)?.let { it.role to it.memberStatus }
+
+    private fun buildUser(): User {
+        val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
+        return User(email = "$tag@example.com", nickname = "u$tag", authProvider = AuthProvider.KAKAO, externalId = tag)
+    }
+
+    private fun buildParty(): Party {
+        val now = Instant.now()
+        return Party(
+            itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
+            destination = "Busan", joined = 1, capacity = CAPACITY, name = "Party",
+        )
+    }
+
+    companion object {
+        private val mysql = SharedMySql.newDatabase()
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun mysqlProperties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url") { mysql.jdbcUrl }
+            registry.add("spring.datasource.username") { mysql.username }
+            registry.add("spring.datasource.password") { mysql.password }
+        }
+
+        private const val BASE_PACKAGE = "com.dogGetDrunk.meetjyou"
+        private const val TAG_LENGTH = 8
+        private const val CAPACITY = 4
+        private const val TRIP_DAYS = 3L
+    }
+
+    init {
+        extensions(SpringExtension())
+
+        given("회원 탈퇴 트랜잭션이 스냅샷을 만든 뒤, 혼자 파티장인 파티에 다른 신청자 승인이 커밋되면") {
+            `when`("그 트랜잭션이 모든 파티에서 나가면") {
+                then("승인을 반영해 파티는 남고 그 신청자가 HOST, joined는 1이다") {
+                    val seed = seed(hostIsLeaver = true)
+
+                    tx.executeWithoutResult {
+                        val user = userRepository.findById(seed.leaver.id).orElseThrow()
+                        approveInAnotherTransaction(seed.party, seed.other)
+                        partyExitService.exitAllParties(user)
+                    }
+
+                    val party = partyRepository.findByUuid(seed.party.uuid) ?: error("party deleted from a stale read")
+                    party.joined shouldBe 1
+                    membership(seed.party, seed.other) shouldBe (PartyRole.HOST to MemberStatus.JOINED)
+                    membership(seed.party, seed.leaver) shouldBe (PartyRole.MEMBER to MemberStatus.LEFT)
+                }
+            }
+        }
+
+        given("회원 탈퇴 트랜잭션이 스냅샷을 만든 뒤, 회원 본인의 대기 신청이 승인 커밋되면") {
+            `when`("그 트랜잭션이 탈퇴 처리와 함께 모든 파티에서 나가면") {
+                then("409 예외로 전체가 롤백되어 계정은 NORMAL, 승인된 멤버십은 JOINED 그대로다") {
+                    val seed = seed(hostIsLeaver = false)
+
+                    shouldThrow<ConcurrentRequestConflictException> {
+                        tx.executeWithoutResult {
+                            val user = userRepository.findById(seed.leaver.id).orElseThrow()
+                            approveInAnotherTransaction(seed.party, seed.leaver)
+                            user.withdraw(Instant.now())
+                            partyExitService.exitAllParties(user)
+                        }
+                    }
+
+                    userRepository.findById(seed.leaver.id).orElseThrow().status shouldBe UserStatus.NORMAL
+                    membership(seed.party, seed.leaver) shouldBe (PartyRole.MEMBER to MemberStatus.JOINED)
+                    partyRepository.findByUuid(seed.party.uuid)?.joined shouldBe 2
+                }
+            }
+        }
+    }
+}

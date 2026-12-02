@@ -311,7 +311,9 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
         private const val INNODB_STATUS_COLUMN = "Status"
         private const val DEADLOCK_SECTION = "LATEST DETECTED DEADLOCK"
         private const val TRANSACTIONS_SECTION = "TRANSACTIONS\n"
-        private const val DELETE_CHAT_PARTICIPANT = "delete from chat_participant"
+        // The leave path removes the leaver's row with a bulk JPQL delete through user and room,
+        // which Hibernate renders as MySQL's multi-table form (alias first).
+        private const val DELETE_LEAVER_CHAT_PARTICIPANT = "delete cp1_0 from chat_participant"
         private const val UPDATE_PARTY = "update party"
         private const val FIRST_UPDATE = "update "
     }
@@ -330,10 +332,10 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
             `when`("호스트가 같은 파티를 동시에 삭제하면") {
                 then("교착으로 한쪽이 409 대상 예외로 통째로 롤백되고, 이긴 쪽 변경만 남는다") {
                     val seed = seed()
-                    // Leave flushes user_party early (auto-flush on the chat room lookup) and
-                    // deletes its chat_participant row last, at commit.
+                    // Leave locks the party first, writes user_party and party, then deletes its
+                    // chat_participant row with a bulk delete after every other write.
                     val outcome = race(
-                        pauseBeforeSql = DELETE_CHAT_PARTICIPANT,
+                        pauseBeforeSql = DELETE_LEAVER_CHAT_PARTICIPANT,
                         holder = seed.member to { partyExitService.leaveParty(seed.partyUuid) },
                         contender = seed.host to { partyService.deleteParty(seed.partyUuid) },
                     )

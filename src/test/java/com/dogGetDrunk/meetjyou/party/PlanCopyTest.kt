@@ -1,6 +1,10 @@
-package com.dogGetDrunk.meetjyou.plan
+package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.place.TravelDestination
+import com.dogGetDrunk.meetjyou.plan.Marker
+import com.dogGetDrunk.meetjyou.plan.Plan
+import com.dogGetDrunk.meetjyou.plan.PlanCopy
+import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import io.kotest.core.spec.style.BehaviorSpec
