@@ -65,9 +65,13 @@ class Party(
     // 관광공사 place (ADR-0004: only its id is kept). Never set together with [place] (DB CHECK).
     @Column(name = "tour_content_id", length = TravelDestination.TOUR_CONTENT_ID_MAX_LENGTH)
     var tourContentId: String? = null
+    // One notice per party, written by the host (the plan memo stays the owner's private note).
+    @Column(columnDefinition = "TEXT")
+    var notice: String? = null
 
     companion object {
         const val NAME_MAX_LENGTH = 20
+        const val NOTICE_MAX_LENGTH = 1000
     }
 
     fun complete() {

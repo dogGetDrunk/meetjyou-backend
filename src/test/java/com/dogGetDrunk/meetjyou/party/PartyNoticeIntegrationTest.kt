@@ -1,0 +1,178 @@
+package com.dogGetDrunk.meetjyou.party
+
+import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
+import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
+import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.Role
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.google.firebase.FirebaseApp
+import com.oracle.bmc.auth.AuthenticationDetailsProvider
+import com.oracle.bmc.objectstorage.ObjectStorageClient
+import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.boot.test.web.client.TestRestTemplate
+import org.springframework.context.annotation.Import
+import org.springframework.http.HttpEntity
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.test.context.ActiveProfiles
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+/**
+ * AT-007: the party notice over HTTP — the host writes, members read, one plan on two parties keeps two
+ * notices, the length limit is a 400, and a completed party is read-only.
+ */
+// Same context settings as PlanPartyWindowIntegrationTest on purpose: one cached context.
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = [
+        "spring.datasource.url=$TRAVEL_DESTINATION_H2_URL", "spring.jpa.properties.hibernate.generate_statistics=true",
+    ],
+)
+@ActiveProfiles("test")
+@Import(CountingTourConfig::class)
+@MockBean(
+    FirebaseApp::class, AuthenticationDetailsProvider::class, ObjectStorageClient::class, WorkRequestClient::class,
+)
+class PartyNoticeIntegrationTest : BehaviorSpec() {
+    @Autowired private lateinit var rest: TestRestTemplate
+    @Autowired private lateinit var jwt: JwtProvider
+    @Autowired private lateinit var users: UserRepository
+    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var userParties: UserPartyRepository
+    @Autowired private lateinit var mapper: ObjectMapper
+
+    // A future year: posts must start after now.
+    private fun kst(date: String): Instant =
+        LocalDate.parse("2027-$date").atStartOfDay(PlanPartyWindow.ZONE).toInstant()
+
+    private fun user(): User {
+        val tag = UUID.randomUUID().toString().take(10)
+        return users.save(User(null, tag, AuthProvider.KAKAO, tag, Role.USER))
+    }
+
+    private fun call(method: HttpMethod, path: String, user: User, body: Any? = null): ResponseEntity<String> {
+        val headers = HttpHeaders()
+        headers.contentType = MediaType.APPLICATION_JSON
+        headers.setBearerAuth(jwt.generateAccessToken(user.uuid, user.role))
+        return rest.exchange("/api/v1$path", method, HttpEntity(body, headers), String::class.java)
+    }
+
+    private fun ok(response: ResponseEntity<String>): JsonNode {
+        response.statusCode.is2xxSuccessful shouldBe true
+        return mapper.readTree(response.body)
+    }
+
+    private fun createPlan(owner: User): String {
+        val body = mapOf(
+            "title" to "11월", "itinStart" to kst("11-01"), "itinFinish" to kst("11-30"), "location" to "제주",
+            "centerLat" to 33.0, "centerLng" to 126.0, "memo" to "private memo", "markers" to emptyList<Any>(),
+        )
+        return ok(call(HttpMethod.POST, "/plans", owner, body)).get("uuid").asText()
+    }
+
+    // The post author becomes the party's host.
+    private fun createParty(host: User, planUuid: String): String {
+        val body = mapOf(
+            "title" to "동행", "content" to "내용", "isInstant" to false, "itinStart" to kst("11-15"),
+            "itinFinish" to kst("11-17"), "location" to "제주", "capacity" to 4, "companionSpec" to null,
+            "planUuid" to planUuid, "isPlanPublic" to true,
+        )
+        val created = ok(call(HttpMethod.POST, "/posts", host, body))
+        return ok(call(HttpMethod.GET, "/posts/${created.get("uuid").asText()}", host)).get("partyUuid").asText()
+    }
+
+    private fun join(member: User, partyUuid: String) {
+        val party = parties.findByUuid(UUID.fromString(partyUuid)) ?: error("party $partyUuid missing")
+        userParties.save(UserParty(party, member, PartyRole.MEMBER))
+    }
+
+    private fun put(partyUuid: String, user: User, content: String?) =
+        call(HttpMethod.PUT, "/parties/$partyUuid/notice", user, mapOf("content" to content))
+
+    private fun content(partyUuid: String, user: User): String? =
+        ok(call(HttpMethod.GET, "/parties/$partyUuid/notice", user)).get("content")
+            ?.takeUnless { it.isNull }?.asText()
+
+    init {
+        extensions(SpringExtension())
+
+        given("계획서 하나를 붙인 파티 두 개") {
+            then("파티장이 쓴 공지는 그 파티 파티원만 보고, 다른 파티 공지와 따로다") {
+                val host = user()
+                val member = user()
+                val outsider = user()
+                val plan = createPlan(host)
+                val partyA = createParty(host, plan)
+                val partyB = createParty(host, plan)
+                join(member, partyA)
+
+                ok(put(partyA, host, "준비물: 우산")).get("content").asText() shouldBe "준비물: 우산"
+                ok(put(partyB, host, "B 공지"))
+
+                content(partyA, member) shouldBe "준비물: 우산"
+                content(partyA, host) shouldBe "준비물: 우산"
+                content(partyB, host) shouldBe "B 공지"
+
+                ok(put(partyA, host, "덮어씀"))
+                content(partyA, member) shouldBe "덮어씀"
+                content(partyB, host) shouldBe "B 공지"
+
+                call(HttpMethod.GET, "/parties/$partyA/notice", outsider).statusCode shouldBe HttpStatus.FORBIDDEN
+                call(HttpMethod.GET, "/parties/$partyB/notice", member).statusCode shouldBe HttpStatus.FORBIDDEN
+                put(partyA, member, "파티원이 바꿈").statusCode shouldBe HttpStatus.FORBIDDEN
+                content(partyA, member) shouldBe "덮어씀"
+            }
+        }
+
+        given("공지 길이와 빈 값") {
+            then("1000자는 저장, 1001자는 400, 빈 값은 공지를 비운다") {
+                val host = user()
+                val party = createParty(host, createPlan(host))
+                val max = "가".repeat(Party.NOTICE_MAX_LENGTH)
+
+                ok(put(party, host, max))
+                content(party, host) shouldBe max
+
+                put(party, host, "가".repeat(Party.NOTICE_MAX_LENGTH + 1)).statusCode shouldBe HttpStatus.BAD_REQUEST
+                content(party, host) shouldBe max
+
+                ok(put(party, host, "  ")).get("content").isNull shouldBe true
+                content(party, host).shouldBeNull()
+            }
+        }
+
+        given("완료된 파티") {
+            then("파티장의 공지 저장은 400이고 파티원은 그대로 조회한다") {
+                val host = user()
+                val member = user()
+                val partyUuid = createParty(host, createPlan(host))
+                join(member, partyUuid)
+                ok(put(partyUuid, host, "여행 전 공지"))
+                call(HttpMethod.POST, "/parties/$partyUuid/complete", host).statusCode shouldBe HttpStatus.NO_CONTENT
+
+                put(partyUuid, host, "종료 뒤 공지").statusCode shouldBe HttpStatus.BAD_REQUEST
+                content(partyUuid, member) shouldBe "여행 전 공지"
+            }
+        }
+    }
+}

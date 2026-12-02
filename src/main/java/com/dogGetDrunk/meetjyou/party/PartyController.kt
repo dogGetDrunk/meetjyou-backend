@@ -4,6 +4,8 @@ import com.dogGetDrunk.meetjyou.party.dto.GetPartyResponse
 import com.dogGetDrunk.meetjyou.party.dto.GetPendingJoinRequestsResponse
 import com.dogGetDrunk.meetjyou.party.dto.JoinPartyRequest
 import com.dogGetDrunk.meetjyou.party.dto.PartyMemberResponse
+import com.dogGetDrunk.meetjyou.party.dto.PartyNoticeResponse
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNoticeRequest
 import com.dogGetDrunk.meetjyou.party.dto.JoinPartyResponse
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNameRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyResponse
@@ -172,6 +174,24 @@ class PartyController(
     @GetMapping("/{partyUuid}/plan")
     fun getPartyPlan(@PathVariable partyUuid: UUID): GetPlanResponse {
         return partyService.getPartyPlan(partyUuid)
+    }
+
+    @Operation(summary = "파티 공지 조회", description = "파티원(파티장 포함)이 파티 공지를 조회합니다. 공지가 없으면 content는 null입니다.")
+    @GetMapping("/{partyUuid}/notice")
+    fun getPartyNotice(@PathVariable partyUuid: UUID): PartyNoticeResponse {
+        return partyService.getPartyNotice(partyUuid)
+    }
+
+    @Operation(
+        summary = "파티 공지 저장",
+        description = "파티장이 파티 공지를 저장하거나 덮어씁니다. 빈 값이면 공지를 비웁니다. 종료된 파티는 수정할 수 없고 알림은 보내지 않습니다.",
+    )
+    @PutMapping("/{partyUuid}/notice")
+    fun updatePartyNotice(
+        @PathVariable partyUuid: UUID,
+        @Valid @RequestBody request: UpdatePartyNoticeRequest,
+    ): PartyNoticeResponse {
+        return partyService.updatePartyNotice(partyUuid, request)
     }
 
     @Operation(summary = "파티 멤버 목록 조회", description = "현재 로그인한 유저가 가입되어 있는 파티의 멤버 목록을 조회합니다.")

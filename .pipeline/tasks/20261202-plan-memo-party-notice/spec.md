@@ -79,7 +79,7 @@
   3. `PartyNoticeResponse.of(party)` (공지 없으면 `content = null`). COMPLETED 파티도 조회 가능
 - 수용 기준: JOINED 파티원(파티장 포함) 조회, 대기, 거절, 탈퇴, 강퇴, 비멤버 403, 없는 파티 404, 완료된 파티 조회 가능
 - 수용 테스트 ID: AT-005
-- 테스트: 새 `party/PartyNoticeTest.kt` (`BehaviorSpec`, 파티 규칙대로 relaxed mockk로 `PartyService` 생성). 새 기능이라 기존 테스트 없음. 상태 네 가지(PENDING, REJECTED, LEFT, BANNED)와 멤버십 없음을 각각 확인
+- 테스트: 새 `party/GetPartyNoticeTest.kt` (`BehaviorSpec`, 파티 규칙대로 relaxed mockk로 `PartyService` 생성, 유스케이스당 spec 하나라 저장은 `UpdatePartyNoticeTest.kt`). 새 기능이라 기존 테스트 없음. 상태 네 가지(PENDING, REJECTED, LEFT, BANNED)와 멤버십 없음을 각각 확인
 
 ### REQ-007 공지 저장과 수정 `PUT /parties/{partyUuid}/notice` (G9)
 
@@ -99,7 +99,7 @@
   - 계획서 하나를 두 파티에 연결해도 한 파티의 공지 저장이 다른 파티 공지를 바꾸지 않음
 - 수용 테스트 ID: AT-006(서비스), AT-007(HTTP)
 - 테스트
-  - AT-006: `PartyNoticeTest.kt` 에 저장 케이스. 잠금 판정은 `lockByUuid` 가 COMPLETED 파티를, `findByUuid` 가 진행 중 파티를 돌려주게 두고 거절과 `notice` 불변 확인(잠금 행으로 판정함을 고정). 실제 잠금 신선도는 기존 `PartyLockFreshReadDockerTest` 가 확인
+  - AT-006: 새 `party/UpdatePartyNoticeTest.kt` 에 저장 케이스. 잠금 판정은 `lockByUuid` 가 COMPLETED 파티를, `findByUuid` 가 진행 중 파티를 돌려주게 두고 거절과 `notice` 불변 확인(잠금 행으로 판정함을 고정). 실제 잠금 신선도는 기존 `PartyLockFreshReadDockerTest` 가 확인
   - AT-007: 새 `party/PartyNoticeIntegrationTest.kt` (HTTP, `PlanPartyWindowIntegrationTest` 와 같은 컨텍스트 설정). 파티장 저장 후 파티원 조회, 같은 계획서의 두 파티 공지 독립, 파티원 저장 403, 비멤버 조회 403, 1000자 성공과 1001자 400, 빈 값으로 비움, 완료된 파티 저장 400과 조회 성공. 검증 애너테이션과 보안 필터는 HTTP로만 확인 가능
 
 ### REQ-008 규칙 문서

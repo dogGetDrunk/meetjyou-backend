@@ -67,6 +67,10 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
+    private companion object {
+        const val MEMO = "private memo"
+    }
+
     private fun kst(date: String, hour: Int = 0): Instant =
         LocalDate.parse(date).atTime(hour, 0).atZone(PlanPartyWindow.ZONE).toInstant()
 
@@ -76,7 +80,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
         val viewer = UserFixtures.user()
         val plan = Plan(
             title = "11월", itinStart = kst("2026-11-01"), itinFinish = kst("2026-11-30"), destination = "제주",
-            centerLat = 33.0, centerLng = 126.0, owner = owner,
+            centerLat = 33.0, centerLng = 126.0, memo = MEMO, owner = owner,
         )
         val markers = listOf(2, 16, 20).map { day ->
             Marker(
@@ -107,7 +111,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
     init {
         val user = UserFixtures.user()
         val party = NotificationCenterFixtures.party()
-        val plan = PlanFixtures.plan(user)
+        val plan = PlanFixtures.plan(user).also { it.memo = MEMO }
         val post = NotificationCenterFixtures.post(party, user).also {
             it.plan = plan
             it.isPlanPublic = true
@@ -129,12 +133,13 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
 
         afterEach { SecurityContextHolder.clearContext() }
 
-        given("공개된 plan이 연결된 게시글 목록 조회 시") {
+        given("공개된 plan이 연결된 게시글 목록을 작성자 본인이 조회 시") {
             `when`("getAllPosts를 호출하면") {
-                then("planRepository를 다시 조회하지 않고 post.plan을 그대로 사용해 응답에 포함한다") {
+                then("planRepository를 다시 조회하지 않고 post.plan을 메모까지 그대로 사용해 응답에 포함한다") {
                     val result = sut.getAllPosts(PageRequest.of(0, 10))
 
                     result.content.single().plan?.uuid shouldBe plan.uuid
+                    result.content.single().plan?.memo shouldBe MEMO
                     verify(exactly = 0) { planRepository.findByUuid(any()) }
                 }
             }
@@ -152,6 +157,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
                     plan.itinFinish shouldBe kst("2026-11-17")
                     plan.markers.map { it.place } shouldContainExactly listOf("live-16")
                     plan.markers.single().dayNum shouldBe 2
+                    plan.memo.shouldBeNull()
                     verify(exactly = 1) { markerRepository.findAllByPlan_UuidIn(any()) }
                 }
             }
@@ -163,6 +169,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
                     val plan = sut.getPostByUuid(nov.post.uuid).plan.shouldNotBeNull()
 
                     plan.markers.map { it.place } shouldContainExactly listOf("live-16")
+                    plan.memo.shouldBeNull()
                 }
             }
             `when`("작성자(계획서 소유자)가 단건으로 조회하면") {
@@ -173,6 +180,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
                     val plan = sut.getPostByUuid(nov.post.uuid).plan.shouldNotBeNull()
 
                     plan.markers.map { it.place } shouldContainExactly listOf("live-2", "live-16", "live-20")
+                    plan.memo shouldBe MEMO
                 }
             }
             `when`("계획서와 파티 일정이 겹치지 않으면") {
@@ -207,6 +215,9 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
                     listed.markers.map { it.place } shouldContainExactly listOf("snap-17")
                     listed.markers.single().dayNum shouldBe 3
                     single.markers.map { it.place } shouldContainExactly listOf("snap-17")
+                    snapshot.memo shouldBe MEMO
+                    listed.memo.shouldBeNull()
+                    single.memo.shouldBeNull()
                     verify(exactly = 0) { markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(any()) }
                 }
             }
