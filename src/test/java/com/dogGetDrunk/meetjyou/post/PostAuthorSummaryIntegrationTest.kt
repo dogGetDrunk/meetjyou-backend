@@ -38,7 +38,7 @@ import java.util.UUID
 
 /**
  * Post responses embed the author summary (#194) through the real HTTP chain and H2, and a withdrawn
- * author is masked only once purged (#207).
+ * author is masked from the withdrawal request on.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @ActiveProfiles("test")
@@ -155,7 +155,7 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
 
         given("게시글 목록을 조회할 때") {
             `when`("정상, 탈퇴 유예 중, 완전 탈퇴 작성자의 글이 섞여 있으면") {
-                then("완전 탈퇴 작성자만 가려서 탈퇴로 표시한다") {
+                then("유예 중과 완전 탈퇴 작성자를 가려서 탈퇴로 표시한다") {
                     val viewer = saveUser()
                     val active = saveUser(hasProfileImage = true)
                     val graced = saveUser(hasProfileImage = true)
@@ -163,7 +163,6 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
                     val activePost = createPost(active)
                     val gracedPost = createPost(graced)
                     val purgedPost = createPost(purged)
-                    val gracedNickname = graced.nickname
                     withdraw(graced)
                     purge(purged)
 
@@ -176,9 +175,10 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
                         it.get("isWithdrawn").asBoolean() shouldBe false
                     }
                     authors.getValue(gracedPost.toString()).let {
-                        it.get("nickname").asText() shouldBe gracedNickname
-                        it.get("hasProfileImage").asBoolean() shouldBe true
-                        it.get("isWithdrawn").asBoolean() shouldBe false
+                        it.get("uuid").asText() shouldBe graced.uuid.toString()
+                        it.get("nickname").asText() shouldBe UserDisplay.WITHDRAWN_NICKNAME
+                        it.get("hasProfileImage").asBoolean() shouldBe false
+                        it.get("isWithdrawn").asBoolean() shouldBe true
                     }
                     authors.getValue(purgedPost.toString()).let {
                         it.get("uuid").asText() shouldBe purged.uuid.toString()
@@ -211,10 +211,9 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
             }
 
             `when`("작성자가 탈퇴 유예 중이면") {
-                then("두 응답 모두 원래 닉네임과 프로필 유무를 담는다") {
+                then("두 응답 모두 탈퇴 신청부터 작성자를 가려서 탈퇴로 표시한다") {
                     val viewer = saveUser()
                     val graced = saveUser(hasProfileImage = true)
-                    val nickname = graced.nickname
                     val postUuid = createPost(graced)
                     withdraw(graced)
 
@@ -223,9 +222,9 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
                     val detail = getJson("/posts/$postUuid", viewer).get("author")
 
                     for (author in listOf(byAuthor, detail)) {
-                        author.get("nickname").asText() shouldBe nickname
-                        author.get("hasProfileImage").asBoolean() shouldBe true
-                        author.get("isWithdrawn").asBoolean() shouldBe false
+                        author.get("nickname").asText() shouldBe UserDisplay.WITHDRAWN_NICKNAME
+                        author.get("hasProfileImage").asBoolean() shouldBe false
+                        author.get("isWithdrawn").asBoolean() shouldBe true
                     }
                 }
             }

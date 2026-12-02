@@ -38,7 +38,7 @@ import java.time.Instant
 
 /**
  * AT-003 to AT-006 (HTTP): chat sender, party member, join request and received application all
- * show another user through the shared display rule (#207), masked only once purged.
+ * show another user through the shared display rule, masked from the withdrawal request on.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @ActiveProfiles("test")
@@ -148,22 +148,22 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
     }
 
     /**
-     * Checks one item per user of [trio], found by [uuidField]: the active and graced users keep their
-     * nickname, the purged one is masked. [hasImage] is false for chat messages, which carry no photo flag.
+     * Checks one item per user of [trio], found by [uuidField]: the active user keeps their nickname,
+     * the graced and purged ones are masked. [hasImage] is false for chat messages, which carry no photo flag.
      */
     private fun assertTrio(items: JsonNode, trio: Trio, uuidField: String, nicknameField: String, hasImage: Boolean) {
         val byUser = items.associateBy { it.get(uuidField).asText() }
         byUser.size shouldBe 3
-        for (shown in listOf(trio.active, trio.graced)) {
-            val item = byUser.getValue(shown.uuid.toString())
-            item.get(nicknameField).asText() shouldBe shown.nickname
-            if (hasImage) item.get("hasProfileImage").asBoolean() shouldBe true
-            item.get("isWithdrawn").asBoolean() shouldBe false
+        val shown = byUser.getValue(trio.active.uuid.toString())
+        shown.get(nicknameField).asText() shouldBe trio.active.nickname
+        if (hasImage) shown.get("hasProfileImage").asBoolean() shouldBe true
+        shown.get("isWithdrawn").asBoolean() shouldBe false
+        for (withdrawn in listOf(trio.graced, trio.purged)) {
+            val masked = byUser.getValue(withdrawn.uuid.toString())
+            masked.get(nicknameField).asText() shouldBe UserDisplay.WITHDRAWN_NICKNAME
+            if (hasImage) masked.get("hasProfileImage").asBoolean() shouldBe false
+            masked.get("isWithdrawn").asBoolean() shouldBe true
         }
-        val masked = byUser.getValue(trio.purged.uuid.toString())
-        masked.get(nicknameField).asText() shouldBe UserDisplay.WITHDRAWN_NICKNAME
-        if (hasImage) masked.get("hasProfileImage").asBoolean() shouldBe false
-        masked.get("isWithdrawn").asBoolean() shouldBe true
     }
 
     init {
@@ -179,7 +179,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
 
         given("호스트가 정상, 탈퇴 유예 중, 완전 탈퇴 회원이 섞인 파티를 조회할 때") {
             `when`("채팅 메시지 이력을 읽으면") {
-                then("완전 탈퇴한 발신자만 탈퇴 문구와 isWithdrawn=true로 내려온다") {
+                then("유예 중과 완전 탈퇴한 발신자가 탈퇴 문구와 isWithdrawn=true로 내려온다") {
                     val scene = buildScene()
 
                     val body = getJson("/chat/rooms/${scene.room.uuid}/messages", scene.members.active)
@@ -189,7 +189,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
             }
 
             `when`("파티 멤버 목록을 읽으면") {
-                then("완전 탈퇴한 멤버만 가려지고 호스트와 유예 중 멤버는 그대로다") {
+                then("유예 중과 완전 탈퇴한 멤버가 가려지고 호스트는 그대로다") {
                     val scene = buildScene()
 
                     val body = getJson("/parties/${scene.party.uuid}/members", scene.members.active)
@@ -199,7 +199,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
             }
 
             `when`("가입 신청 목록을 읽으면") {
-                then("완전 탈퇴한 신청자만 가려진다") {
+                then("유예 중과 완전 탈퇴한 신청자가 가려진다") {
                     val scene = buildScene()
 
                     val body = getJson("/parties/${scene.party.uuid}/join-requests", scene.members.active)
@@ -209,7 +209,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
             }
 
             `when`("알림센터 받은 신청을 읽으면") {
-                then("완전 탈퇴한 신청자만 가려진다") {
+                then("유예 중과 완전 탈퇴한 신청자가 가려진다") {
                     val scene = buildScene()
 
                     val body = getJson("/notification-center/received-applications", scene.members.active)
