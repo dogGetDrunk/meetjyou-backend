@@ -22,6 +22,7 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | V-r1-01 | 기각-감수 | 코드의 `rejectionDedupKey(partyUuid, applicantUuid, membership)` 를 유지하고 spec 확정 인터페이스를 코드에 맞춤. spec 시그니처대로면 키 함수가 지연 로딩 `membership.user.uuid` 를 읽어 신청자마다 쿼리가 나가거나 영속성 컨텍스트에 기대는 암묵적 동작이 됨. 일괄 조회한 uuid를 인자로 넘기는 쪽이 명시적. 키 형식과 동작은 REQ-004 그대로(AT-001, AT-003) | Claude Opus 5.5 | damiannlee, "1번으로" |
 
 사람 결정: 알림 설정은 새 알림 종류를 별도 카테고리로 두어 따로 끌 수 있게 함(현 구조 유지, 거절 설정에 묶지 않음) damiannlee, "승인, 따로 끄기"
 사람 결정: 새 알림 종류 이름과 문구는 intent 제안(`PARTY_JOIN_AUTO_REJECTED`, 제목 `[파티 참여 신청 마감]`, 본문 `{partyName} 동행이 완료되어 신청이 마감되었어요.`)으로 구현, 팀 문구 확정 시 템플릿만 변경 damiannlee, "승인, 따로 끄기"

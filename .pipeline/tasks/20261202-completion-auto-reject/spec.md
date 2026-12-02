@@ -90,7 +90,7 @@
 - 내부
   - `UserPartyRowLock.lockAllByPartyUuidAndMemberStatus(partyUuid: UUID, memberStatus: MemberStatus): List<UserParty>`: `PESSIMISTIC_WRITE`, join fetch 없음. 단건 잠금과 달리 행마다 `refresh` 하지 않음(N회 쿼리가 됨). 대신 "같은 트랜잭션에서 그 파티의 대기 행을 먼저 읽지 않았을 것"을 KDoc 전제로 적음. `completeParty` 는 파티장 행만 먼저 읽음
   - `PartyService.rejectPendingRequests(party: Party, type: NotificationType): List<UserParty>` (private)
-  - `PartyService.rejectionDedupKey(partyUuid: UUID, membership: UserParty): String` (private 또는 companion)
+  - `PartyService.rejectionDedupKey(partyUuid: UUID, applicantUuid: UUID, membership: UserParty): String` (private). 신청자 UUID는 호출자가 넘김(지연 로딩 `membership.user.uuid` 를 읽지 않음, V-r1-01)
 - 푸시 `data.type` 에 새 값 `PARTY_JOIN_AUTO_REJECTED`, 알림 설정 응답 `categories` 에 새 키 (추가만, 프론트 처리 필요)
 
 ### DB 스키마
