@@ -33,13 +33,16 @@
 
 - 1라운드: 검증 커밋 `aba46a0` + base merge, 항목 1개 V-r1-01(AT-006이 `GET /posts/author` 만 SQL 문 수를 셈) → `수용`, `GET /posts` 2건과 6건 비교 추가. Follow-up 1줄(삭제된 `PlanAccessGuard` 를 언급하는 주석)도 같은 커밋에서 고침
 - 2라운드(종결 확인): V-r1-01 closed, `No defects found.`
-- 실행 실패와 재시도 없음
+- 3라운드(상한): PR CI에서 `compileDockerTestKotlin` 실패(dockerTest 두 곳이 삭제된 가드를 생성자에 넘김) → 생성자 호출만 고친 커밋 `f79b32f` 검증, `No defects found.`
+- 검증 실행 실패와 재시도 없음
 
 ## gate 근거
 
 - 실행 ID `20261202T111539Z-b707d8c5`, 2026-12-02T11:15:39Z 시작, 테스트 105.8초, 커밋 `82e3b7edca75a934e45cb71cea9c9c7d5f68a6c3`, exit 0 (재사용 아님)
 - `./gradlew test build`: 테스트 946개, 실패 0, 오류 0, 스킵 0. detekt, Konsist 포함 `BUILD SUCCESSFUL`
 - base `origin/main` `e71e075` 포함 확인
+- dockerTest 수정 뒤: 실행 ID `20261202T112249Z-e44a7125`, exit 0, 커밋 `f79b32f54e333d999bcbe9c48a5e346cffa88414`. `20261202T112200Z-4ae55a61`(2026-12-02T11:22:00Z 시작, 3.6초, 같은 커밋, 테스트 통과)의 통과를 재사용. 바뀐 코드가 dockerTest뿐이라 Gradle `test` 는 up-to-date
+- gate는 dockerTest를 돌리지 않음: 고친 두 클래스는 로컬 MySQL(Docker)에서 `./gradlew dockerTest --tests PartyAggregateDeadlockDockerTest --tests MarkerReplaceLockDockerTest` 로 5개 통과, 전체는 PR CI가 확인
 
 ## 핵심 결정과 기각한 대안
 
@@ -59,6 +62,7 @@
 - 프론트: 소유자가 아닌 사람의 계획서 조회를 `GET /plans/{uuid}`, `/markers` 에서 `GET /parties/{partyUuid}/plan` 으로 바꿔야 함(이번 배포 후 기존 호출은 403). 모집글 응답의 `plan` 은 이제 잘린 기간과 다시 매긴 `dayNum` 으로 내려감
 - 기능 정의서 메모 탭 문구가 12/2 결정과 충돌, `plan-memo-party-notice` 태스크 몫
 - 파티 상세(`GET /parties/{uuid}`)는 관리자 전용이라 파티원이 아닌 관리자는 스냅샷 `null`. 관리자 화면이 스냅샷을 보여줘야 하면 별도 결정 필요
+- 다음 태스크부터: 생성자를 바꾸면 `src/dockerTest` 도 함께 grep(이번 CI 실패 원인, gate에 dockerTest 컴파일이 없음)
 - 검증 2라운드 Follow-up: `GET /posts` SQL 비교는 같은 데이터에서 페이지 크기 2와 6을 비교함. 두 페이지의 모든 행이 계획 공개 모집글이라 REQ-006의 2건과 6건 비교와 같음
 
 ## 에픽 기준 결과
