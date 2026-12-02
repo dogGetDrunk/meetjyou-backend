@@ -8,11 +8,11 @@
 - 모집글의 모든 쓰기 권한(수정, 삭제, 모집 상태, 이미지 업로드와 삭제)과 응답의 대표자(`author`, `authorUuid`)를 `post.author` 대신 "현재 파티장"(`UserParty.isCurrentHost`: HOST + JOINED) 하나로 판정
 - 파티 값은 `PUT /parties/{uuid}`(`PartyInfoService.updatePartyInfo`)만 바꿈. 모집글 수정은 제목, 내용, 즉시 여부, 동행 조건, 계획서 공개 여부만
 - `Post` 의 중복 칸 7개를 V51 한 `ALTER` 로 삭제하고 `uk_post_party` 추가
-- 테스트: `./gradlew test` 991개 통과(실패 0, 건너뜀 0), `./gradlew dockerTest` 184개 통과, `./gradlew build` 통과(detekt baseline 항목 수 329 그대로)
+- 테스트: `./gradlew test` 998개 통과(실패 0, 건너뜀 0), `./gradlew dockerTest` 184개 통과(검증 수정 뒤 바뀐 `UniqueConstraintConflictsDockerTest` 는 따로 재실행 통과), `./gradlew build` 통과(detekt baseline 항목 수 329 그대로)
 
 ## 변경 내용
 
-- 테스트 수(base와 비교, 없으면 0): 추가 6, 고침 47, 합침 0, 삭제 0
+- 테스트 수(base와 비교, 없으면 0): 추가 6, 고침 49, 합침 0, 삭제 0
   - 추가(파일): `CreatePartyTest`, `CreatePartyIdempotencyTest`, `CreatePartyIntegrationTest`, `CreatePostOnPartyTest`, `PostHostAuthorizationTest`, `PostPerPartyUniqueIntegrationTest`
   - 고침: 자리를 옮겨 다시 쓴 4개(`post/UpdatePostPartySyncServiceTest` → `party/UpdatePartyInfoTest`, `post/UpdatePostPlanSyncTest` → `party/UpdatePartyPlanSyncTest`, `post/PostPlanOwnershipTest` → `party/PartyPlanOwnershipTest`, `post/PostRequestValidationTest` → `party/CreatePartyRequestValidationTest`)와 기존 파일 43개(픽스처를 파티 먼저 흐름으로, 권한 사례를 현재 파티장 기준으로, 새 AT 사례 추가)
   - 새 사례가 붙은 기존 파일: `PostAuthorSummaryIntegrationTest`(작성자 A, 파티장 B), `ImageParConnectionIntegrationTest`(AT-004-3), `UpdatePostStatusServiceTest`, `TravelDestinationApiIntegrationTest`(AT-005-3 쿼리 수), `PartyPostLostUpdateIntegrationTest`(AT-003-8), `TourContentRefSchemaDockerTest`(AT-003-6)
@@ -33,11 +33,19 @@
 
 ## 구현 후 검증
 
-(검증 라운드 결과로 채움)
+- r1(커밋 `ea2b58a` 기준, dispatch `verify-r1-2`): 3개 항목 모두 수용, 모두 수용 테스트 누락(로직 결함 없음)
+  - V-r1-01 파티 이름(AT-001-4)과 파티 정보 수정 요청의 정원, 일정 순서(AT-003-7) 검증 사례 없음 → 추가
+  - V-r1-02 `uk_post_party` → 409 매핑이 실행되지 않음 → 단위와 MySQL dockerTest 사례 추가
+  - V-r1-03 모집글 수정과 목록 응답의 파티 값 미확인 → HTTP 사례 추가
+  - 같은 종류 점검 중 쿼리 수 테스트 간헐 실패 발견: Hibernate 전역 통계에 `NotificationDispatcher` 2초 폴링이 섞임. base에서 온 `PlanPartyWindowIntegrationTest` 헬퍼까지 두 번 재고 작은 값 사용으로 고침
+- r2(커밋 `f6611d0` 기준): 세 항목 모두 종결, `No defects found.`
+- 실행 실패와 재시도: r1 첫 dispatch(`verify-r1-1`)는 검증 중 `result.md` 를 고쳐 체크아웃이 바뀌어 실패. 초안을 커밋한 뒤 effort xhigh로 재실행(`logs/retries.md`)
+- 검증자는 설계자와 같은 벤더(claude)
 
 ## gate 근거
 
-(gate 실행 결과로 채움)
+- `agent-pipeline gate` 통과(exit 0, 커밋 `f6611d0`): `./gradlew test build` 성공, 구현 후 검증 성공 기록 확인
+- 직전 전체 실행: `./gradlew test build` 998개 통과, 실패 0, 건너뜀 0. `./gradlew dockerTest` 184개 통과(base 병합 뒤 전체 실행)
 
 ## 핵심 결정과 기각한 대안
 
@@ -56,3 +64,5 @@
 - 완료 파티 쓰기 거절 400 → 409 일괄 전환(기존 경로 포함, 별도 태스크, C-r1-11)
 - 파티 생성, 정보 수정, 모집글 생성 요청 형식을 디자인 확정 뒤 프론트와 합의(노션 258의 열린 결정)
 - 위임 뒤 새 파티장 가능, 전 파티장 거절 확인은 host-auto-delegation 몫(G3)
+- 쿼리 수 헬퍼(`statementCount`)는 블록을 두 번 실행함. 앞으로 쓰기나 조회수 증가가 있는 블록에 쓰면 가정이 깨짐(검증 r2 후속). 근본 해결은 테스트 프로필에서 스케줄러를 끄는 설정이나 요청 스레드만 세는 계측
+- spec.md:61의 AT-003-1, AT-003-3 테스트 배정이 `TravelDestinationApiIntegrationTest` 로 바뀜(spec-changelog 기록, 검증 r2 후속)
