@@ -61,7 +61,9 @@ class BanMemberTest : BehaviorSpec() {
                 every { currentUserProvider.uuid } returns host.uuid
                 every { partyRepository.lockByUuid(party.uuid) } returns party
                 every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
-                every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, target.uuid) } returns targetMembership
+                every {
+                    userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, target.uuid)
+                } returns targetMembership
             }
 
             `when`("정상적으로 강퇴하면") {
@@ -77,9 +79,12 @@ class BanMemberTest : BehaviorSpec() {
 
             `when`("HOST를 강퇴 시도하면") {
                 then("HostBanNotAllowedException을 던지고 joined는 변하지 않는다") {
-                    val otherHost = UserFixtures.user(email = "host2@test.com", nickname = "host2", externalId = "ext-host2")
+                    val otherHost =
+                        UserFixtures.user(email = "host2@test.com", nickname = "host2", externalId = "ext-host2")
                     val otherHostMembership = NotificationCenterFixtures.hostUserParty(party, otherHost)
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, otherHost.uuid) } returns otherHostMembership
+                    every {
+                        userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, otherHost.uuid)
+                    } returns otherHostMembership
 
                     val joinedBefore = party.joined
                     shouldThrow<HostBanNotAllowedException> {
@@ -92,7 +97,9 @@ class BanMemberTest : BehaviorSpec() {
             `when`("이미 BANNED 상태인 대상을 재차 강퇴 시도하면(응답 유실 재시도)") {
                 then("예외 없이 조용히 종료하고 joined를 다시 감소시키지 않는다") {
                     val bannedMembership = UserParty(party, target, PartyRole.MEMBER).also { it.ban() }
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, target.uuid) } returns bannedMembership
+                    every {
+                        userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, target.uuid)
+                    } returns bannedMembership
 
                     val joinedBefore = party.joined
                     sut.banMember(party.uuid, target.uuid)

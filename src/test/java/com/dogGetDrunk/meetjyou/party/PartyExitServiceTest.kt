@@ -49,7 +49,9 @@ class PartyExitServiceTest : BehaviorSpec() {
         val approvedLater = partyWithId(2)
 
         given("스냅샷 뒤에 승인되어 잠그지 않은 파티에 JOINED 멤버십이 보이면") {
-            every { userPartyRepository.findPartyIdsByUserIdAndMemberStatus(user.id, MemberStatus.JOINED) } returns listOf(1L)
+            every {
+                userPartyRepository.findPartyIdsByUserIdAndMemberStatus(user.id, MemberStatus.JOINED)
+            } returns listOf(1L)
             every { partyRepository.lockAllByIdIn(listOf(1L)) } returns listOf(locked)
             every { userPartyRepository.lockAllByUserIdAndMemberStatusIn(user.id, any()) } returns listOf(
                 UserParty(locked, user, PartyRole.MEMBER),
@@ -67,7 +69,9 @@ class PartyExitServiceTest : BehaviorSpec() {
 
         given("잠근 파티의 내 멤버십이 그 사이 JOINED가 아니게 되고(강퇴) 다른 파티에 대기 신청만 남았으면") {
             val pending = withId(UserParty(approvedLater, user, PartyRole.MEMBER).also { it.pending() }, 9)
-            every { userPartyRepository.findPartyIdsByUserIdAndMemberStatus(user.id, MemberStatus.JOINED) } returns listOf(1L)
+            every {
+                userPartyRepository.findPartyIdsByUserIdAndMemberStatus(user.id, MemberStatus.JOINED)
+            } returns listOf(1L)
             every { partyRepository.lockAllByIdIn(listOf(1L)) } returns listOf(locked)
             every { userPartyRepository.lockAllByUserIdAndMemberStatusIn(user.id, any()) } returns listOf(pending)
 

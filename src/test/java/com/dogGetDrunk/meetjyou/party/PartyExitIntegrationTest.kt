@@ -73,7 +73,10 @@ class PartyExitIntegrationTest : BehaviorSpec() {
     private val tx by lazy { TransactionTemplate(transactionManager) }
 
     /** host + two members (the later-created one accepted first) + one pending applicant, chat room for all members. */
-    private inner class Delegation(planOwner: ((Delegation) -> User)? = null, planDays: Pair<Instant, Instant>? = null) {
+    private inner class Delegation(
+        planOwner: ((Delegation) -> User)? = null,
+        planDays: Pair<Instant, Instant>? = null,
+    ) {
         val host = seeder.user()
         val acceptedLater = seeder.user()
         val successor = seeder.user()
@@ -131,7 +134,8 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                         userParties.findAllPendingRequestsForHost(d.successor.uuid).map { it.party.id to it.user.id }
                     }
                     received shouldBe listOf(d.party.id to d.applicant.id)
-                    probe.outbox(HOST_DELEGATED, d.party.uuid).map { it.userId } shouldContainExactly listOf(d.successor.id)
+                    probe.outbox(HOST_DELEGATED, d.party.uuid).map { it.userId } shouldContainExactly
+                        listOf(d.successor.id)
                 }
             }
         }
@@ -210,7 +214,8 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     val status = mapOf("status" to "RECRUITMENT_COMPLETED")
 
                     probe.call(HttpMethod.PUT, path, d.host, update).statusCode shouldBe HttpStatus.FORBIDDEN
-                    probe.call(HttpMethod.PATCH, "$path/status", d.host, status).statusCode shouldBe HttpStatus.FORBIDDEN
+                    probe.call(HttpMethod.PATCH, "$path/status", d.host, status).statusCode shouldBe
+                        HttpStatus.FORBIDDEN
                     probe.call(HttpMethod.DELETE, path, d.host).statusCode shouldBe HttpStatus.FORBIDDEN
 
                     probe.ok(probe.call(HttpMethod.PUT, path, d.successor, update))
@@ -288,7 +293,8 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     val stranger = seeder.user()
 
                     probe.ok(probe.leave(d.party, d.acceptedLater))
-                    probe.membership(d.party, d.acceptedLater)?.let { it.role to it.status } shouldBe ("MEMBER" to "LEFT")
+                    probe.membership(d.party, d.acceptedLater)?.let { it.role to it.status } shouldBe
+                        ("MEMBER" to "LEFT")
                     probe.joined(d.party) shouldBe 2
                     probe.isParticipant(d.acceptedLater, d.roomId) shouldBe false
                     probe.outbox(HOST_DELEGATED, d.party.uuid) shouldBe emptyList()

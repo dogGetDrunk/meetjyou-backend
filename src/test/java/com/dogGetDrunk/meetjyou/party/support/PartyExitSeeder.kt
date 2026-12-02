@@ -41,12 +41,16 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
 
-/** Builds parties for the party-exit tests: members with acceptance times, plans with markers, posts with child rows. */
+/** Party-exit test data: members with acceptance times, plans with markers, posts with child rows. */
 class PartyExitSeeder(private val context: ApplicationContext) {
     private inline fun <reified T : Any> bean(): T = context.getBean(T::class.java)
     private val tx = TransactionTemplate(context.getBean(PlatformTransactionManager::class.java))
 
-    class PartyArgs(val start: Instant = PARTY_START, val finish: Instant = PARTY_FINISH, val completed: Boolean = false)
+    class PartyArgs(
+        val start: Instant = PARTY_START,
+        val finish: Instant = PARTY_FINISH,
+        val completed: Boolean = false,
+    )
 
     fun user(): User {
         val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
@@ -60,7 +64,9 @@ class PartyExitSeeder(private val context: ApplicationContext) {
         return bean<PartyRepository>().save(party)
     }
 
-    fun member(party: Party, user: User, role: PartyRole, status: MemberStatus, acceptedAt: Instant? = null): UserParty {
+    fun member(
+        party: Party, user: User, role: PartyRole, status: MemberStatus, acceptedAt: Instant? = null,
+    ): UserParty {
         val membership = UserParty(party, user, role)
         when (status) {
             MemberStatus.PENDING -> membership.pending()
@@ -82,7 +88,9 @@ class PartyExitSeeder(private val context: ApplicationContext) {
 
     /** Markers: one per (date, memo), day numbers counted from [start]'s KST date. */
     fun plan(owner: User, start: Instant, finish: Instant, markers: List<Pair<Instant, String?>>): Plan {
-        val plan = bean<PlanRepository>().save(Plan("계획", start, finish, "제주", LAT, LNG, memo = PLAN_MEMO, owner = owner))
+        val plan = bean<PlanRepository>().save(
+            Plan("계획", start, finish, "제주", LAT, LNG, memo = PLAN_MEMO, owner = owner),
+        )
         val firstDay = start.atZone(KST).toLocalDate()
         markers.forEachIndexed { idx, (date, memo) ->
             val day = java.time.temporal.ChronoUnit.DAYS.between(firstDay, date.atZone(KST).toLocalDate()).toInt() + 1

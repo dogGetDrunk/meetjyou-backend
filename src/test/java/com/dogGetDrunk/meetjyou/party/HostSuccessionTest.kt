@@ -38,7 +38,8 @@ class HostSuccessionTest : BehaviorSpec({
                 val laterApplication = member(id = 8, acceptedAt = accepted)
                 val earlierApplication = member(id = 7, acceptedAt = accepted)
 
-                HostSuccession.pick(listOf(laterApplication, earlierApplication)) shouldBeSameInstanceAs earlierApplication
+                val picked = HostSuccession.pick(listOf(laterApplication, earlierApplication))
+                picked shouldBeSameInstanceAs earlierApplication
             }
         }
     }

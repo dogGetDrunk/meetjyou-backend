@@ -126,7 +126,8 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
 
     private class Counts(val queries: Long, val entities: Long, val collections: Long) {
         override fun equals(other: Any?) =
-            other is Counts && queries == other.queries && entities == other.entities && collections == other.collections
+            other is Counts && queries == other.queries && entities == other.entities &&
+                collections == other.collections
 
         override fun hashCode() = listOf(queries, entities, collections).hashCode()
 

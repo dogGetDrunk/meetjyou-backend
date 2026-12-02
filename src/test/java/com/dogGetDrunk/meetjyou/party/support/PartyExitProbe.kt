@@ -62,7 +62,8 @@ class PartyExitProbe(
         party.id, user.id,
     ).singleOrNull()
 
-    fun hostRows(party: Party): Int = count("SELECT COUNT(*) FROM user_party WHERE party_id = ? AND role = 'HOST'", party.id)
+    fun hostRows(party: Party): Int =
+        count("SELECT COUNT(*) FROM user_party WHERE party_id = ? AND role = 'HOST'", party.id)
 
     fun joined(party: Party): Int? = jdbc.queryForList(
         "SELECT joined FROM party WHERE id = ?", Int::class.java, party.id,

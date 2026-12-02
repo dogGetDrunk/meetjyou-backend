@@ -127,13 +127,6 @@
     <ID>MaxLineLength:ApproveJoinRequestTest.kt$ApproveJoinRequestTest$verify(exactly = 2) { publisher.publishEvent(any&lt;Any&gt;()) }</ID>
     <ID>MaxLineLength:AssertTrueValidatorJsonIgnoreTest.kt$AssertTrueValidatorJsonIgnoreTest$fun keysOf(json: String): Set&lt;String&gt;</ID>
     <ID>MaxLineLength:AssertTrueValidatorJsonIgnoreTest.kt$AssertTrueValidatorJsonIgnoreTest$title = "title"</ID>
-    <ID>MaxLineLength:BanMemberAndLeavePartyTest.kt$BanMemberAndLeavePartyTest$every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership</ID>
-    <ID>MaxLineLength:BanMemberAndLeavePartyTest.kt$BanMemberAndLeavePartyTest$every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, member.uuid) } returns leftMembership</ID>
-    <ID>MaxLineLength:BanMemberAndLeavePartyTest.kt$BanMemberAndLeavePartyTest$every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, member.uuid) } returns memberMembership</ID>
-    <ID>MaxLineLength:BanMemberAndLeavePartyTest.kt$BanMemberAndLeavePartyTest$every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, otherHost.uuid) } returns otherHostMembership</ID>
-    <ID>MaxLineLength:BanMemberAndLeavePartyTest.kt$BanMemberAndLeavePartyTest$every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, target.uuid) } returns bannedMembership</ID>
-    <ID>MaxLineLength:BanMemberAndLeavePartyTest.kt$BanMemberAndLeavePartyTest$every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, target.uuid) } returns targetMembership</ID>
-    <ID>MaxLineLength:BanMemberAndLeavePartyTest.kt$BanMemberAndLeavePartyTest$val otherHost = UserFixtures.user(email = "host2@test.com", nickname = "host2", externalId = "ext-host2")</ID>
     <ID>MaxLineLength:ChatIntegrationTest.kt$ChatIntegrationTest$token = jwtProvider.generateAccessToken(data.userUuid, data.userEmail, com.dogGetDrunk.meetjyou.user.Role.USER)</ID>
     <ID>MaxLineLength:ChatReadServiceQueryOptimizationTest.kt$ChatReadServiceQueryOptimizationTest$userPartyRepository.findAllWithPartyByUserUuidAndMemberStatus(requester.uuid, MemberStatus.JOINED)</ID>
     <ID>MaxLineLength:ChatReadServiceQueryOptimizationTest.kt$ChatReadServiceQueryOptimizationTest$verify(exactly = 1) { userPartyRepository.findAllByParty_UuidAndUser_UuidIn(party.uuid, targetUuids) }</ID>
