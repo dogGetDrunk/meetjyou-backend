@@ -1,0 +1,8 @@
+{
+  "approved_by": "이민석",
+  "approved_at": "2026-12-02T11:53:31.782149+00:00",
+  "evidence": "2026-12-02 대화: intent 전문 제시 후 '승인'",
+  "intent_sha256": "fb540c2364d07bff5304587fb08d4e9e13d1c89f74fc35744dec4db6b2509c48",
+  "size": "M",
+  "request_sha256": "d4854ec7aa4c5dae03696e6f85b1b1712f9387c5352f499c86ffedd1cfd095bb"
+}
