@@ -58,7 +58,7 @@ class RequestJoinPartyTest : BehaviorSpec() {
 
             beforeEach {
                 every { currentUserProvider.uuid } returns applicantUuid
-                every { partyRepository.findByUuid(partyUuid) } returns party
+                every { partyRepository.lockByUuid(partyUuid) } returns party
                 every { userRepository.findByUuid(applicantUuid) } returns applicant
             }
 
@@ -71,6 +71,16 @@ class RequestJoinPartyTest : BehaviorSpec() {
 
                     response.status shouldBe "PENDING"
                     verify(exactly = 1) { userPartyRepository.save(any()) }
+                }
+
+                then("파티를 행 잠금으로 읽고 잠금 없는 조회는 하지 않는다(완료와 직렬화)") {
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns null
+                    every { userPartyRepository.save(any()) } answers { firstArg() }
+
+                    sut.requestJoinParty(partyUuid, "hi")
+
+                    verify(exactly = 1) { partyRepository.lockByUuid(partyUuid) }
+                    verify(exactly = 0) { partyRepository.findByUuid(any()) }
                 }
             }
 
