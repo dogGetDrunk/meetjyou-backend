@@ -5,6 +5,12 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 테스트가 저장 시각만 옮겨 두 거절이 같은 초에 찍힐 수 있음. 첫 키의 초가 지날 때까지 기다리는 방식을 spec REQ-004에 명시 | Claude Opus 5.5 | |
+| 1 | C-r1-02 | 수용 | 요청 전체 문 수는 행별 UPDATE와 outbox 핸들러로 신청자 수에 비례함. 잠금 JPQL 실행 1회와 `entityFetchCount` 동일로 측정 대상을 좁혀 REQ-003에 명시 | Claude Opus 5.5 | |
+| 1 | C-r1-03 | 기각-오판 | outbox 행에 `title`, `body` 칸이 있고 핸들러가 템플릿으로 채움(`NotificationOutbox.kt:30-32`, `NotificationEventHandler.kt:48-57`, `V1__initial_schema.sql:235-236`). 규칙 문서 목록이 빠뜨렸을 뿐. 관측 위치를 spec REQ-006에 적음 | Claude Opus 5.5 | |
+| 1 | C-r1-04 | 수용 | 설계는 유지하고 근거를 spec에 추가: 에픽 공유 인터페이스와 예상 변경 위치상 host-auto-delegation의 파티 탈퇴 동작은 `PartyService` 안에 있고 회원 탈퇴는 그 공개 동작을 부름. 잠금 전제는 클래스 안 호출자만 지킴 | Claude Opus 5.5 | |
+| 1 | C-r1-05 | 수용 | 재시도 조항을 기존 `RejectJoinRequestTest` 의 재거절 케이스(그대로 사용)와 AT-001, REQ-002 케이스에 연결 | Claude Opus 5.5 | |
+| 1 | C-r1-06 | 수용 | 마일스톤 5에 `./gradlew dockerTest` 직접 실행과 `result.md` 기록, Docker 불가 시 사람에게 알림을 추가 | Claude Opus 5.5 | |
 
 ## 구현 후 검증 결정
 
