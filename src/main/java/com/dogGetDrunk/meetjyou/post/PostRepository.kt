@@ -20,6 +20,11 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock {
     override fun findAll(pageable: Pageable): Page<Post>
     fun findAllByPlan_UuidIn(planUuids: Collection<UUID>): List<Post>
 
+    // Party-exit bulk delete: after the posts' child rows, before the party.
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Post p WHERE p.id IN :ids")
+    fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
+
     // Bulk on purpose: an UPDATE reads the latest committed row, so a post re-linked to another
     // plan after the caller's snapshot is skipped instead of being overwritten (#201).
     @Modifying

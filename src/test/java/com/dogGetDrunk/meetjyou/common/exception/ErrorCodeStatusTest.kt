@@ -84,7 +84,6 @@ private val EXPECTED_STATUS: Map<ErrorCode, HttpStatus> = mapOf(
     // AT-002-3
     ErrorCode.PARTY_CAPACITY_BELOW_JOINED to HttpStatus.CONFLICT,
     ErrorCode.PARTY_FULL to HttpStatus.CONFLICT,
-    ErrorCode.PARTY_HOST_LEAVE_NOT_ALLOWED to HttpStatus.CONFLICT,
     ErrorCode.PARTY_INACTIVE_MEMBER_BAN to HttpStatus.CONFLICT,
     ErrorCode.PARTY_INACTIVE_MEMBER_LEAVE to HttpStatus.CONFLICT,
     ErrorCode.PARTY_JOIN_ALREADY_MEMBER to HttpStatus.CONFLICT,

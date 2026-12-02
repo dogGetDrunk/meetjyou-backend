@@ -44,3 +44,23 @@ class PartyMemberJoinedTemplate : NotificationTemplate {
         return "${member}님이 동행에 참여하셨어요."
     }
 }
+
+// Sent only to the member who became host when the previous host left the party.
+@Component
+class PartyHostDelegatedTemplate : NotificationTemplate {
+    override fun makeTitle(locale: Locale, payload: NotificationPayload): String = "[파티장 위임]"
+    override fun makeBody(locale: Locale, payload: NotificationPayload): String {
+        val partyName = payload.bodyArgs["partyName"] ?: return "파티의 파티장이 되었어요."
+        return "'$partyName' 파티의 파티장이 되었어요."
+    }
+}
+
+// Sent to each pending applicant when the last member (the host) left and the party was deleted.
+@Component
+class PartyDeletedTemplate : NotificationTemplate {
+    override fun makeTitle(locale: Locale, payload: NotificationPayload): String = "[파티 삭제]"
+    override fun makeBody(locale: Locale, payload: NotificationPayload): String {
+        val partyName = payload.bodyArgs["partyName"] ?: return "파티가 삭제되어 신청이 취소되었어요."
+        return "'$partyName' 파티가 삭제되어 신청이 취소되었어요."
+    }
+}

@@ -6,6 +6,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.user.DuplicateNickname
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserAlreadyExistsException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PreferenceNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.party.PartyExitService
 import com.dogGetDrunk.meetjyou.preference.Age
 import com.dogGetDrunk.meetjyou.preference.Gender
 import com.dogGetDrunk.meetjyou.preference.Preference
@@ -43,6 +44,7 @@ class UserServiceTest : BehaviorSpec() {
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val termsService = mockk<TermsService>(relaxed = true)
     private val userSessionRevoker = mockk<UserSessionRevoker>(relaxed = true)
+    private val partyExitService = mockk<PartyExitService>(relaxed = true)
 
     private val sut = UserService(
         userRepository,
@@ -51,6 +53,7 @@ class UserServiceTest : BehaviorSpec() {
         currentUserProvider,
         termsService,
         userSessionRevoker,
+        partyExitService,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -366,12 +369,13 @@ class UserServiceTest : BehaviorSpec() {
             }
 
             `when`("post/plan 등 연관 데이터가 있어 하드 삭제라면 FK 위반이 날 상황이어도") {
-                then("하드 삭제 대신 status를 DELETED로 바꾸고 모든 기기의 토큰(리프레시·푸시)을 끊는다") {
+                then("하드 삭제 대신 status를 DELETED로 바꾸고 모든 기기의 토큰(리프레시·푸시)을 끊고 모든 파티에서 나간다") {
                     sut.withdrawUser()
 
                     user.status shouldBe UserStatus.DELETED
                     user.withdrawnAt shouldNotBe null
                     verify { userSessionRevoker.revokeAll(user) }
+                    verify(exactly = 1) { partyExitService.exitAllParties(user) }
                     verify(exactly = 0) { userRepository.delete(any()) }
                 }
             }

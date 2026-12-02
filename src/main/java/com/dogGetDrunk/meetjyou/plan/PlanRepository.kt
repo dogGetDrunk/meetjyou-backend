@@ -14,6 +14,10 @@ interface PlanRepository : JpaRepository<Plan, Long> {
     fun findAllByOwner_Uuid(ownerUuid: UUID, pageable: Pageable): Page<Plan>
     fun existsByUuid(uuid: UUID): Boolean
 
+    // One query for the plans a host hands over; place is read by the plan response.
+    @Query("SELECT p FROM Plan p LEFT JOIN FETCH p.place WHERE p.id IN :ids")
+    fun findAllWithPlaceByIdIn(@Param("ids") ids: Collection<Long>): List<Plan>
+
     // Locking read (SELECT ... FOR UPDATE): concurrent marker replacements of the same plan wait
     // here. Make it the first read of the transaction: an entity already in the persistence context
     // is returned as is, and an earlier plain read would pin the REPEATABLE READ snapshot.

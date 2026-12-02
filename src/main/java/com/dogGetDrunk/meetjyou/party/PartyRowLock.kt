@@ -11,6 +11,13 @@ interface PartyRowLock {
      * Discards unflushed changes on that party, so call it before modifying the party.
      */
     fun lockByUuid(uuid: UUID): Party?
+
+    /**
+     * Locks the given parties (`SELECT ... FOR UPDATE`) in one query, in id order. Unlike [lockByUuid]
+     * it does not refresh each row (that would be one query per row), so a party already loaded in
+     * this transaction comes back with its old state: make this the transaction's first read of them.
+     */
+    fun lockAllByIdIn(ids: Collection<Long>): List<Party>
 }
 
 class PartyRowLockImpl(private val entityManager: EntityManager) : PartyRowLock {
@@ -29,8 +36,18 @@ class PartyRowLockImpl(private val entityManager: EntityManager) : PartyRowLock 
         return party
     }
 
+    override fun lockAllByIdIn(ids: Collection<Long>): List<Party> {
+        if (ids.isEmpty()) return emptyList()
+        return entityManager.createQuery(LOCK_ALL_BY_ID_QUERY, Party::class.java)
+            .setParameter(IDS_PARAM, ids)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .resultList
+    }
+
     private companion object {
         const val UUID_PARAM = "uuid"
+        const val IDS_PARAM = "ids"
         const val LOCK_QUERY = "SELECT p FROM Party p WHERE p.uuid = :$UUID_PARAM"
+        const val LOCK_ALL_BY_ID_QUERY = "SELECT p FROM Party p WHERE p.id IN :$IDS_PARAM ORDER BY p.id"
     }
 }

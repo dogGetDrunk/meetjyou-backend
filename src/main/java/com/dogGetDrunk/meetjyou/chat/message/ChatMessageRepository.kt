@@ -22,6 +22,10 @@ interface ChatMessageRepository : JpaRepository<ChatMessage, Long> {
     @Query("delete from ChatMessage cm where cm.room.uuid = :roomUuid")
     fun deleteAllByRoomUuid(@Param("roomUuid") roomUuid: UUID)
 
+    @Modifying(flushAutomatically = true)
+    @Query("delete from ChatMessage cm where cm.room.uuid in :roomUuids")
+    fun deleteAllByRoomUuidIn(@Param("roomUuids") roomUuids: Collection<UUID>): Int
+
     @Query(
         """
         select cm

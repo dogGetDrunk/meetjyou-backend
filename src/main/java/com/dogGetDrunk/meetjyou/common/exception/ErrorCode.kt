@@ -67,7 +67,6 @@ enum class ErrorCode(
     PARTY_SELF_BAN_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Cannot ban yourself"),
     PARTY_HOST_BAN_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Cannot ban the host"),
     PARTY_INACTIVE_MEMBER_BAN(HttpStatus.CONFLICT, "Target member is not active"),
-    PARTY_HOST_LEAVE_NOT_ALLOWED(HttpStatus.CONFLICT, "Host cannot leave the party"),
     PARTY_INACTIVE_MEMBER_LEAVE(HttpStatus.CONFLICT, "Member is not active"),
     PARTY_JOIN_ALREADY_MEMBER(HttpStatus.CONFLICT, "User is already a member"),
     PARTY_JOIN_BANNED(HttpStatus.CONFLICT, "Banned users cannot rejoin"),

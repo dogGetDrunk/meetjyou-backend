@@ -1,6 +1,5 @@
 package com.dogGetDrunk.meetjyou.party
 
-import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipant
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
@@ -8,14 +7,18 @@ import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.plan.Marker
+import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.PlanService
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
-import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
+import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
+import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
+import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.support.SqlPausePoint
 import com.dogGetDrunk.meetjyou.support.firstLostDeadlock
@@ -83,6 +86,9 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
     @Autowired private lateinit var chatMessageRepository: ChatMessageRepository
     @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
+    @Autowired private lateinit var compPreferenceRepository: CompPreferenceRepository
+    @Autowired private lateinit var postViewCountRepository: PostViewCountRepository
+    @Autowired private lateinit var postViewLogRepository: PostViewLogRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -103,6 +109,22 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
             chatParticipantService, mockk(relaxed = true), userPartyRepository, userRepository,
             mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
+        )
+    }
+
+    private val partyExitService by lazy {
+        val deleter = PartyBulkDeleter(
+            chatParticipantService, chatRoomRepository, compPreferenceRepository, postViewCountRepository,
+            postViewLogRepository, postRepository, userPartyRepository, partyRepository,
+        )
+        val processor = PartyExitProcessor(
+            userPartyRepository, postRepository, chatRoomRepository, userRepository,
+            PartyPlanHandover(planRepository, markerRepository), deleter,
+        )
+        PartyExitService(
+            partyRepository, userPartyRepository, processor,
+            PartyExitEvents(chatParticipantService, mockk(relaxed = true), mockk(relaxed = true)),
+            currentUserProvider,
         )
     }
 
@@ -289,7 +311,9 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
         private const val INNODB_STATUS_COLUMN = "Status"
         private const val DEADLOCK_SECTION = "LATEST DETECTED DEADLOCK"
         private const val TRANSACTIONS_SECTION = "TRANSACTIONS\n"
-        private const val DELETE_CHAT_PARTICIPANT = "delete from chat_participant"
+        // The leave path removes the leaver's row with a bulk JPQL delete through user and room,
+        // which Hibernate renders as MySQL's multi-table form (alias first).
+        private const val DELETE_LEAVER_CHAT_PARTICIPANT = "delete cp1_0 from chat_participant"
         private const val UPDATE_PARTY = "update party"
         private const val FIRST_UPDATE = "update "
     }
@@ -299,17 +323,20 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
 
         beforeSpec {
             every { currentUserProvider.uuid } answers { currentUserUuid.get() }
+            every { currentUserProvider.user } answers {
+                userRepository.findByUuid(currentUserUuid.get()) ?: error("user missing")
+            }
         }
 
         given("멤버가 파티를 나가는 중일 때") {
             `when`("호스트가 같은 파티를 동시에 삭제하면") {
                 then("교착으로 한쪽이 409 대상 예외로 통째로 롤백되고, 이긴 쪽 변경만 남는다") {
                     val seed = seed()
-                    // Leave flushes user_party early (auto-flush on the chat room lookup) and
-                    // deletes its chat_participant row last, at commit.
+                    // Leave locks the party first, writes user_party and party, then deletes its
+                    // chat_participant row with a bulk delete after every other write.
                     val outcome = race(
-                        pauseBeforeSql = DELETE_CHAT_PARTICIPANT,
-                        holder = seed.member to { partyService.leaveParty(seed.partyUuid) },
+                        pauseBeforeSql = DELETE_LEAVER_CHAT_PARTICIPANT,
+                        holder = seed.member to { partyExitService.leaveParty(seed.partyUuid) },
                         contender = seed.host to { partyService.deleteParty(seed.partyUuid) },
                     )
                     report(outcome)
