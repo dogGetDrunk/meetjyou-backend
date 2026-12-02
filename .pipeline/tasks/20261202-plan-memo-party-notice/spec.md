@@ -22,9 +22,10 @@
   - 클래스 주석에 "non-owners never get the plan memo" 를 추가
 - 수용 기준
   - `cut` 결과의 `memo` 는 항상 `null`(겹치는 날이 있을 때). 입력 `memo` 가 있어도 같음
+  - 겹치는 날이 없으면 `cut` 은 지금처럼 `null`(응답 자체가 없음, 파티 경로는 404, 모집글은 `plan = null`)이라 메모가 나갈 응답이 없음 (C-r1-03)
   - `forViewer` 소유자 → `memo` 그대로, 소유자 아님 → `null`
 - 수용 테스트 ID: AT-001
-- 테스트: `plan/PlanPartyWindowTest.kt` 고침. 픽스처 계획서의 `memo` 를 `null` 에서 `"private memo"` 로 바꾸고, G7 예시 두 케이스(파티 a, 파티 b)에 `memo` `null` 확인 추가, `forViewer` 두 케이스에 소유자는 `"private memo"`, 소유자 아님은 `null` 확인 추가. 기존 확인은 그대로
+- 테스트: `plan/PlanPartyWindowTest.kt` 고침. 픽스처 계획서의 `memo` 를 `null` 에서 `"private memo"` 로 바꾸고, G7 예시 두 케이스(파티 a, 파티 b)에 `memo` `null` 확인 추가, `forViewer` 두 케이스에 소유자는 `"private memo"`, 소유자 아님은 `null` 확인 추가. 기존 확인은 그대로. "겹치는 날이 없는 파티 → null" 케이스는 고친 픽스처(메모 있음)로 그대로 돌아 메모가 있어도 `null` 임을 확인 (C-r1-03)
 
 ### REQ-002 파티 경로와 관리자 파티 상세 (G8)
 
@@ -44,9 +45,9 @@
 ### REQ-003 모집글 응답 (G8)
 
 - 요구사항: 코드 변경 없음(REQ-001로 충족)
-- 수용 기준: 소유자가 아닌 사람의 모집글 목록과 단건, 완료된 파티 모집글(스냅샷)의 `plan.memo == null`, 작성자(소유자) 단건은 메모 그대로
+- 수용 기준: 소유자가 아닌 사람의 모집글 목록과 단건, 완료된 파티 모집글(스냅샷)의 `plan.memo == null`, 작성자(소유자)는 단건과 목록 모두 메모 그대로 (C-r1-04)
 - 수용 테스트 ID: AT-003
-- 테스트: `post/GetAllPostsPlanResolutionTest.kt` 고침. 픽스처 `Plan` 의 `memo` 를 `"private memo"` 로, 완료된 파티 케이스의 스냅샷에도 메모를 넣고, "다른 사용자 목록", "다른 사용자 단건", "완료된 파티 다른 사용자" 케이스에 `null`, "작성자 단건" 케이스에 `"private memo"` 확인 추가
+- 테스트: `post/GetAllPostsPlanResolutionTest.kt` 고침. 픽스처 `Plan` 의 `memo` 를 `"private memo"` 로, 완료된 파티 케이스의 스냅샷에도 메모를 넣고, "다른 사용자 목록", "다른 사용자 단건", "완료된 파티 다른 사용자" 케이스에 `null`, "작성자 단건" 케이스에 `"private memo"` 확인 추가. 기존 "공개된 plan이 연결된 게시글 목록 조회 시"(작성자 본인이 `getAllPosts` 로 목록 조회) 케이스에 `plan.memo == "private memo"` 확인 추가 (C-r1-04)
 
 ### REQ-004 HTTP 끝까지와 저장된 행 (G8)
 
@@ -63,8 +64,12 @@
 
 - 요구사항
   - `Party` 에 `@Column(columnDefinition = "TEXT") var notice: String? = null`, `companion` 에 `const val NOTICE_MAX_LENGTH = 1000`
-  - Flyway `V52__add_party_notice.sql`: `ALTER TABLE party ADD COLUMN notice TEXT NULL;` (머지 직전 `origin/main` 최신 번호 + 1로 다시 맞춤. party-first-creation이 `V51` 사용 중)
-- 수용 테스트 ID: AT-005(REQ-006, REQ-007 테스트가 칸을 씀), 마이그레이션은 dockerTest(Flyway)에서 실행
+  - Flyway `ALTER TABLE party ADD COLUMN notice TEXT NULL;`
+  - 번호 규칙(하나, C-r1-01): 머지 직전 `origin/main` 의 최신 번호 + 1. 이 태스크가 열린 다른 태스크보다 먼저 머지되면 그 번호를 그대로 쓰고, 나중에 머지하는 태스크가 자기 번호를 다시 맞춤(에픽 공유 인터페이스 "번호는 각 태스크가 머지 직전 `origin/main` 기준으로 다시 맞춤"과 같음). 이 태스크가 나중이면 이 태스크가 다시 맞추고 dockerTest를 다시 돌림. 작성 시점 파일명은 `V52__add_party_notice.sql`(party-first-creation이 `V51` 을 쓰는 중이라 겹치지 않게 미리 띄움)
+- 수용 테스트 ID: AT-008
+- 테스트 (C-r1-02)
+  - 새 `src/dockerTest/.../party/PartyNoticeColumnDockerTest.kt`: `SharedMySql` database에 Flyway 전체 적용 후(`@DataJpaTest` + 실제 MySQL, `PartyLockFreshReadDockerTest` 와 같은 구성) 다국어(한글, 이모지 포함) `NOTICE_MAX_LENGTH` 자 공지를 가진 `Party` 를 저장하고 새 트랜잭션에서 다시 읽어 같은 값 확인. H2 테스트는 엔티티로 스키마를 만들어 마이그레이션을 확인할 수 없음
+  - gate(`./gradlew test build`)는 dockerTest를 돌리지 않으므로 완료 전 `./gradlew dockerTest` 를 로컬에서 실행하고 결과를 `result.md` 에 기록
 
 ### REQ-006 공지 조회 `GET /parties/{partyUuid}/notice` (G9)
 
@@ -115,10 +120,10 @@
 
 ### DB 스키마
 
-- `party.notice TEXT NULL` (Flyway `V52`, 번호는 머지 직전 재조정)
+- `party.notice TEXT NULL` (Flyway 번호는 REQ-005의 규칙 하나를 따름)
 
 ## 마일스톤
 
 1. REQ-001 + AT-001~AT-004 (메모)
-2. REQ-005~REQ-007 + AT-005~AT-007 (공지)
+2. REQ-005~REQ-007 + AT-005~AT-008 (공지)
 3. REQ-008 규칙 문서
