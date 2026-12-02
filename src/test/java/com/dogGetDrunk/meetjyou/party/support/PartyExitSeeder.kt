@@ -60,7 +60,11 @@ class PartyExitSeeder(private val context: ApplicationContext) {
     /** [joinedCount] keeps the hand-maintained counter equal to the JOINED rows the test adds. */
     fun party(joinedCount: Int, args: PartyArgs = PartyArgs()): Party {
         val party = Party(args.start, args.finish, "제주", joinedCount, CAPACITY, PARTY_NAME)
-        if (args.completed) party.complete()
+        if (args.completed) {
+            party.complete()
+            // What completion stores: leaving a completed party must leave it as it is.
+            party.planSnapshot = PLAN_SNAPSHOT
+        }
         return bean<PartyRepository>().save(party)
     }
 
@@ -126,6 +130,7 @@ class PartyExitSeeder(private val context: ApplicationContext) {
         val PARTY_FINISH: Instant = ZonedDateTime.of(2027, 11, 3, 18, 0, 0, 0, KST).toInstant()
         const val PARTY_NAME = "제주 동행"
         const val PLAN_MEMO = "내 메모"
+        const val PLAN_SNAPSHOT = """{"title":"완료 때 계획"}"""
         private const val TAG_LENGTH = 10
         private const val CAPACITY = 6
         private const val LAT = 33.4

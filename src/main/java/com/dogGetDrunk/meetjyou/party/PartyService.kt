@@ -571,6 +571,7 @@ class PartyService(
 
         // chat_room, post and user_party all hold FK references to party without
         // ON DELETE CASCADE, so every dependent row must go before the party itself.
+        // PartyBulkDeleter runs the same order for leave and withdrawal: change both together.
         chatRoomRepository.findByParty_Uuid(partyUuid)?.let { chatRoom ->
             chatParticipantService.purgeRoomData(chatRoom.uuid)
             chatRoomRepository.delete(chatRoom)

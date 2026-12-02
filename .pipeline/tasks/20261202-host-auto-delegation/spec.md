@@ -7,7 +7,7 @@
 - 새 서비스 `party/PartyExitService.kt` 가 파티 탈퇴의 유일한 구현. 파티 탈퇴 API와 회원 탈퇴가 이것만 부름
   - `leaveParty(partyUuid)`: 현재 사용자, 파티 1개 (`@Transactional`)
   - `exitAllParties(user)`: 회원 탈퇴용, 호출자(`UserService.withdrawUser`)의 트랜잭션 안에서 실행 (`@Transactional` 전파 REQUIRED)
-  - 둘 다 private `exitParties(user, lockedParties, joinedMemberships)` 로 모임
+  - 둘 다 `PartyExitProcessor.exit(leaver, parties, joined)` 로 모임
 - `PartyService.leaveParty` 는 삭제하고 `PartyController` 가 `PartyExitService` 를 부름 (PartyService 생성자는 그대로 둬서 손으로 만든 기존 테스트를 건드리지 않음)
 - `HostLeaveNotAllowedException` 과 `ErrorCode.PARTY_HOST_LEAVE_NOT_ALLOWED` 는 쓸 곳이 없어져 삭제
 - 파티 삭제 순서(채팅 데이터 → 채팅방 → 모집글 → 멤버십 → 파티)는 `PartyService.deleteParty` 와 같게 일괄 버전으로 구현. `deleteParty` 자체는 바꾸지 않음(intent 제외 범위). 두 곳에 서로를 가리키는 주석
@@ -19,21 +19,21 @@
 1. `partyRepository.lockByUuid(uuid)` (첫 파티 읽기, 없으면 404 `PartyNotFoundException`)
 2. `userPartyRepository.lockAllByPartyUuidInAndMemberStatus([uuid], JOINED)` (파티 → 멤버십 순서)
 3. 잠근 목록에 내 행이 없으면 일반 조회로 내 행을 읽어 판정: 없음 → 403 `PartyUpdateAccessDeniedException`, LEFT → 성공(재시도), 그 밖 → `InactiveMemberLeaveException` (기존과 같음)
-4. `exitParties(user, [party], joined)`
+4. `processor.exit(user, [party], joined)`
 
 ### 회원 탈퇴 (`UserService.withdrawUser`)
 
 1. `user.withdraw(now)`, `userSessionRevoker.revokeAll(user)` (기존)
 2. `partyExitService.exitAllParties(user)` (잠금 순서는 intent대로 파티 → 멤버십 → 모집글)
-   1. `userPartyRepository.findJoinedPartyIdsByUserId(user.id)` — 스칼라 조회(`select up.party.id`), 파티와 멤버십 엔티티를 읽지 않음. 스냅샷이라 오래됐을 수 있음
+   1. `userPartyRepository.findPartyIdsByUserIdAndMemberStatus(user.id, JOINED)` — 스칼라 조회(`select up.party.id`), 파티와 멤버십 엔티티를 읽지 않음. 스냅샷이라 오래됐을 수 있음
    2. `partyRepository.lockAllByIdIn(ids)` (`ORDER BY id`, FOR UPDATE). 이 트랜잭션에서 파티 엔티티를 처음 읽는 곳이라 최신 행. 빈 목록이면 건너뜀
    3. `userPartyRepository.lockAllByUserIdAndMemberStatusIn(user.id, [JOINED, PENDING])` — 내 멤버십 잠금 읽기(최신, 파티 fetch join 없음). PENDING만 잠그는 행은 그 파티를 잠그지 않음(신청 취소, 거절과 같은 멤버십 단독 잠금)
    4. 3의 JOINED 중 파티가 2의 잠근 집합 밖이면(1의 스냅샷 뒤에 승인됨) `ConcurrentRequestConflictException` (409 `CONCURRENT_REQUEST_CONFLICT`, 새 `BusinessException`)으로 전체 롤백, 재시도 때 새 스냅샷으로 잡힘. 2에서 잠근 파티 중 내 행이 더 이상 JOINED가 아니면(그 사이 강퇴 등) 그 파티는 처리 대상에서 뺌
    5. PENDING 행 한 번에 삭제 (`deleteAllByIdIn`, 빈 목록이면 건너뜀). 파티장 알림 없음 (신청 취소와 같음)
    6. `lockAllByPartyUuidInAndMemberStatus(uuids, JOINED)` 로 후임 후보 잠금
-   7. `exitParties(...)`
+   7. `processor.exit(...)`
 
-### `exitParties` (파티별 분류 후 종류마다 일괄 처리)
+### `PartyExitProcessor.exit` (파티별 분류 후 종류마다 일괄 처리)
 
 | 파티 상태 | 내 역할 | 다른 JOINED | 처리 |
 |---|---|---|---|
@@ -43,20 +43,20 @@
 | 진행 중 | HOST | 없음 | 파티 삭제 |
 
 - 공통 순서: 모든 DB 쓰기(탈퇴, 위임, 사본, 삭제)를 먼저 하고, 마지막에 알림 이벤트와 채팅 이벤트(접속 해제, `broadcastMemberLeft`)를 발행. 일괄 단계마다 입력이 비면 건너뜀
-- 탈퇴(위임 포함): `membership.leave()`, `party.joined--`, 채팅방 일괄 조회(`chatRoomRepository.findAllByParty_UuidIn`), 참가자 행 일괄 삭제(`ChatParticipantService.removeParticipantFromRooms(roomUuids, userUuid, reason: ChatAccessRevocationReason?)`)
-  - 파티 탈퇴 API: reason `MEMBER_LEFT` → 방마다 `ChatAccessRevokedEvent`. 혼자라 삭제되는 파티의 방도 같은 이벤트(파티장이 떠난 것)
-  - 회원 탈퇴: reason null → 방별 이벤트 없음. `UserSessionsRevokedEvent` (`USER_WITHDRAWN`) 하나로 모든 연결이 닫힘. 새 사유 값 없음
+- 탈퇴(위임 포함): `membership.leave()`, `party.joined--`, 채팅방 일괄 조회(기존 `chatRoomRepository.findAllWithPartyByPartyUuidIn`), 참가자 행 일괄 삭제(`ChatParticipantService.removeParticipantRows(userUuid, roomUuids)`), 접속 해제 이벤트는 따로 `revokeAccess(userUuid, roomUuids, reason)`
+  - 파티 탈퇴 API: `revokeAccess` reason `MEMBER_LEFT` → 방마다 `ChatAccessRevokedEvent`. 혼자라 삭제되는 파티의 방도 같은 이벤트(파티장이 떠난 것)
+  - 회원 탈퇴: `revokeAccess` 를 부르지 않음 → 방별 이벤트 없음. `UserSessionsRevokedEvent` (`USER_WITHDRAWN`) 하나로 모든 연결이 닫힘. 새 사유 값 없음
   - 남는 방(삭제되지 않는 파티)마다 `broadcastMemberLeft` (DB 없음)
 - 위임
   - 후임 = 다른 JOINED 중 `compareBy(statusChangedAt, id)` 최솟값 (순수 함수 `HostSuccession.pick`)
-  - `UserParty.role` 을 `var ... private set` 으로, `promoteToHost()` / `demoteToMember()` 추가. 전 파티장 `demoteToMember()` + `leave()`, 후임 `promoteToHost()` (상태와 `statusChangedAt` 은 그대로)
+  - `UserParty.role` 을 `var ... protected set` 으로(all-open 엔티티라 `private set` 불가), 역할 변경은 `leave(successor: UserParty? = null)` 하나: 전 파티장 MEMBER + LEFT, 후임 HOST (후임 상태와 `statusChangedAt` 은 그대로)
   - 후임 사용자 일괄 조회(`userRepository.findAllById`), 후임마다 `PARTY_HOST_DELEGATED` 이벤트(dedupKey `host_delegated:<party>:<newHost>`; 한 파티에서 같은 사람이 두 번 파티장이 될 수 없음 — LEFT는 재가입 불가)
 - 대기 신청 행은 건드리지 않음 (상태, 읽음 표시 모두 그대로. 사람 결정 C-r1-11)
 - 계획서 사본 (위임 파티 중 계획서 소유자가 떠나는 사람인 것)
   - 계획서 일괄 조회 `planRepository.findAllWithPlaceByIdIn(planIds)` (`left join fetch p.place`, 계획서 id는 `party.plan` 프록시 id로 초기화 없이). 소유자 비교는 `plan.owner.id` (FK id, 초기화 없음) == `user.id`
   - 마커 일괄 조회 `markerRepository.findAllByPlan_UuidInOrderByDayNumAscIdxAsc`
   - `GetPlanResponse` 로 만든 뒤 `PlanPartyWindow.cut(plan, party.itinStart, party.itinFinish)` — 파티원이 보는 것과 같은 규칙 하나만 씀
-  - 순수 함수 `PlanCopy.forNewHost(cut, source, newOwner)`: 제목, 장소, 중심 좌표, 지역(`travelDestination`) 복사, 기간은 잘린 기간, `memo = null`, `favorite = false`; 마커는 잘린 목록(재번호된 `dayNum`, `idx`, 좌표, 장소), `Marker.memo = null`
+  - 순수 함수 `PlanCopy.forNewHost(source, cut, newOwner)`: 제목, 장소, 중심 좌표, 지역(`travelDestination`) 복사, 기간은 잘린 기간, `memo = null`, `favorite = false`; 마커는 잘린 목록(재번호된 `dayNum`, `idx`, 좌표, 장소), `Marker.memo = null`
   - `cut` 이 null(겹치는 날 없음) → 사본 없이 `party.plan = null`, 모집글 `followPartyPlan(null, null)`
   - `planRepository.saveAll`, `markerRepository.saveAll` 한 번씩
   - 모집글: `postRepository.lockAllByPartyUuidIn(uuids)` (파티 → 모집글 순서, `PostRowLock` 일괄판), `post.followPartyPlan(copy, null)` 로 `isPlanPublic` 유지
@@ -169,13 +169,13 @@
 ### 새 레포지토리 메서드
 
 - `PartyRowLock.lockAllByIdIn(ids)`: `SELECT p FROM Party p WHERE p.id IN :ids ORDER BY p.id` + PESSIMISTIC_WRITE, refresh 없음(행마다 쿼리가 되므로). 그 파티들을 이 트랜잭션에서 먼저 읽지 말 것(주석). 파티 탈퇴 API는 기존 단건 `lockByUuid` (refresh 있음)
-- `UserPartyRepository.findJoinedPartyIdsByUserId(userId)` (스칼라)
+- `UserPartyRepository.findPartyIdsByUserIdAndMemberStatus(userId, memberStatus)` (스칼라)
 - `UserPartyRowLock.lockAllByPartyUuidInAndMemberStatus(uuids, status)`, `lockAllByUserIdAndMemberStatusIn(userId, statuses)`
-- `UserPartyRepository.deleteAllByIdIn`, `deleteAllByParty_UuidIn` (일괄 JPQL)
+- `UserPartyRepository.deleteAllByIdIn`, `deleteAllByPartyIdIn` (일괄 JPQL), `PartyRepository.deleteAllByIdIn`, `PostRepository.deleteAllByIdIn`
 - `PlanRepository.findAllWithPlaceByIdIn(ids)`
 - `PostRowLock.lockAllByPartyUuidIn(uuids)`
 - 모집글 자식 일괄 삭제: `CompPreferenceRepository`, `PostViewCountRepository`, `PostViewLogRepository` 의 `deleteAllByPostIdIn`
-- `ChatRoomRepository.findAllByParty_UuidIn`, `deleteAllByPartyUuidIn`, 채팅 참가자 `deleteByUserUuidAndRoomUuidIn`, 메시지와 참가자 `deleteAllByRoomUuidIn`
+- 채팅방 조회는 기존 `ChatRoomRepository.findAllWithPartyByPartyUuidIn`, 삭제는 `deleteAllByIdIn` (방 id), 채팅 참가자 `deleteByUserUuidAndRoomUuidIn`, 메시지와 참가자 `deleteAllByRoomUuidIn`
 - 삭제 메서드는 모두 `@Modifying(flushAutomatically = true)` JPQL
 - `ConcurrentRequestConflictException` (`BusinessException`, `ErrorCode.CONCURRENT_REQUEST_CONFLICT`, 409)
 - 기존 단건 `lockAllByPartyUuidAndMemberStatus` 는 `completeParty` 가 그대로 씀

@@ -71,6 +71,9 @@ class PartyExitProbe(
 
     fun partyPlanId(party: Party): Long? = nullableLong("SELECT plan_id FROM party WHERE id = ?", party.id)
 
+    fun planSnapshot(party: Party): String? =
+        jdbc.queryForList("SELECT plan_snapshot FROM party WHERE id = ?", String::class.java, party.id).singleOrNull()
+
     fun postPlanId(postId: Long): Long? = nullableLong("SELECT plan_id FROM post WHERE id = ?", postId)
 
     fun postPlanPublic(postId: Long): Boolean? = jdbc.queryForList(

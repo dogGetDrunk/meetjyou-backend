@@ -194,6 +194,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
 
                     roleAndStatus(m.completed, m.leaver) shouldBe ("HOST" to "LEFT")
                     exists(m.completed) shouldBe true
+                    probe.planSnapshot(m.completed) shouldBe PartyExitSeeder.PLAN_SNAPSHOT
 
                     probe.membership(m.applied, m.leaver) shouldBe null
                     probe.revokedFor(m.leaver).shouldBeEmpty()

@@ -262,7 +262,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
 
         given("종료된 파티의 파티원과 파티장 (AT-005)") {
             `when`("파티원이, 이어서 혼자 남은 파티장이 탈퇴하면") {
-                then("둘 다 LEFT, 역할 그대로, joined가 하나씩 줄고 파티와 계획서 연결이 남는다") {
+                then("둘 다 LEFT, 역할 그대로, joined가 하나씩 줄고 파티와 계획서 연결, 완료 스냅샷이 남는다") {
                     val host = seeder.user()
                     val member = seeder.user()
                     val party = seeder.party(joinedCount = 2, PartyExitSeeder.PartyArgs(completed = true))
@@ -281,6 +281,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     probe.joined(party) shouldBe 0
                     probe.isParticipant(host, roomId) shouldBe false
                     probe.partyPlanId(party) shouldBe plan.id
+                    probe.planSnapshot(party) shouldBe PartyExitSeeder.PLAN_SNAPSHOT
                     probe.plansOwnedBy(host) shouldBe 1
                 }
             }
