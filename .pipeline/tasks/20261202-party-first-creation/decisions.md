@@ -29,3 +29,8 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| r1 | V-r1-01 | 수용 | AT-001-4 이름(공백, 최대 길이 경계와 초과)과 AT-003-7의 `UpdatePartyInfoRequest` 정원 범위, 종료 이전 사례를 `CreatePartyRequestValidationTest` 에 추가(spec.md:65의 두 요청 공용 배정대로). 같은 종류(요청 DTO 제약에 사례 없음) 점검: 두 요청의 나머지 제약(`location` 공백, `regionCode` 길이)은 이 태스크가 새로 만든 규칙이 아니고 기존 경로와 같은 애너테이션 | claude-opus-5-5 |  |
+| r1 | V-r1-02 | 수용 | `UniqueConstraintConflictsTest` 에 `post.uk_post_party` → `PARTY_POST_ALREADY_EXISTS` 사례, `UniqueConstraintConflictsDockerTest` 에 실제 스키마 존재 확인(`MAPPED_CONSTRAINTS`)과 MySQL 중복 insert 매핑 사례 추가. MySQL REPEATABLE READ에서 경합이 실제로 거치는 경로를 이름 불일치까지 고정 | claude-opus-5-5 |  |
+| r1 | V-r1-03 | 수용 | `TravelDestinationApiIntegrationTest` 에 파티 정보 수정 뒤 상세, 전체 목록, 사용자별 목록, 모집글 수정 응답의 정원, 일정, 장소 문자열, 지역이 모두 파티 새 값인지 HTTP로 확인하는 사례 추가. `PostPartySyncIntegrationTest` 는 읽기 트랜잭션을 mockk로 만든 서비스라 상세 응답을 만들 수 없어 HTTP 테스트에 둠(spec.md:61 배정에서 바뀜) | claude-opus-5-5 |  |
+
+사람 결정 없음. V-r1-03 수정 중 드러난 같은 종류 결함(쿼리 수 테스트의 전역 통계에 `NotificationDispatcher` 2초 폴링이 섞이는 간헐 실패)을 `TravelDestinationApiIntegrationTest`, `PlanPartyWindowIntegrationTest` 두 헬퍼 모두 두 번 재고 작은 값을 쓰도록 고침(배경 잡음은 더하기만 하고 행마다 쿼리는 매번 반복되므로 N+1을 가리지 않음)

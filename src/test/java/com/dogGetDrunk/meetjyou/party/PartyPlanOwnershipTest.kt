@@ -64,7 +64,7 @@ class PartyPlanOwnershipTest : BehaviorSpec() {
             every { postRepository.lockByUuid(post.uuid) } returns post
         }
 
-        given("AT-003-6 파티 정보 수정에 다른 유저가 소유한 planUuid가 오면") {
+        given("AT-003-4 파티 정보 수정에 다른 유저가 소유한 planUuid가 오면") {
             `when`("소유권 없는 계획서로 바꾸려 하면") {
                 then("PlanUpdateAccessDeniedException(403)이고 파티와 모집글 plan은 그대로다") {
                     val other = UserFixtures.user(email = "other@example.com", nickname = "other")
@@ -81,7 +81,7 @@ class PartyPlanOwnershipTest : BehaviorSpec() {
             }
         }
 
-        given("AT-003-6 위임받은 파티장이 남의 계획서가 연결된 파티를 수정할 때") {
+        given("AT-003-4 위임받은 파티장이 남의 계획서가 연결된 파티를 수정할 때") {
             `when`("저장된 같은 planUuid를 그대로 보내면") {
                 then("소유권 검사 없이 다른 값 수정이 성공한다") {
                     val other = UserFixtures.user(email = "former@example.com", nickname = "former")

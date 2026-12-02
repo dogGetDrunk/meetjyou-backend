@@ -119,15 +119,38 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
         return json(call(HttpMethod.GET, "/parties/${detail.get("partyUuid").asText()}", admin))
     }
 
-    private fun statementCount(block: () -> Unit): Long {
+    // Statistics are global: NotificationDispatcher's 2 s outbox poll (scheduler thread) is counted
+    // when it lands in the window. Noise only adds and a per-row query repeats every run, so the
+    // smaller of two runs is the request's own count. The block must be safe to run twice.
+    private fun statementCount(block: () -> Unit): Long = minOf(countStatements(block), countStatements(block))
+
+    private fun countStatements(block: () -> Unit): Long {
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
         val before = statistics.prepareStatementCount
         block()
         return statistics.prepareStatementCount - before
     }
 
+    private data class PartyValues(
+        val capacity: Int,
+        val itinStart: Instant,
+        val itinFinish: Instant,
+        val location: String,
+        val regionCode: String,
+    )
+
+    private fun partyValuesOf(post: JsonNode) = PartyValues(
+        post.get("capacity").asInt(), Instant.parse(post.get("itinStart").asText()),
+        Instant.parse(post.get("itinFinish").asText()), post.get("location").asText(),
+        post.get("region").get("code").asText(),
+    )
+
+    private fun postIn(page: JsonNode, postUuid: String): JsonNode =
+        page.get("content").firstOrNull { it.get("uuid").asText() == postUuid } ?: error("post $postUuid not listed")
+
     private companion object {
         const val TOUR_CONTENT_ID = "126508"
+        const val UPDATED_CAPACITY = 7
     }
 
     init {
@@ -206,6 +229,32 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
                 call(HttpMethod.PUT, "/parties/$partyUuid", author, partyBody(null, null))
                 party(author, post).get("region").get("code").asText() shouldBe "00"
                 json(call(HttpMethod.GET, postPath, author)).get("region").get("code").asText() shouldBe "00"
+            }
+        }
+
+        given("AT-003-1 AT-003-3 파티 정보를 바꾼 뒤 모집글 응답") {
+            then("상세, 목록, 사용자별 목록, 수정 응답의 정원, 일정, 지역이 모두 파티의 새 값이다") {
+                val host = user()
+                val post = createPost(host, null, null)
+                val postUuid = post.get("uuid").asText()
+                val partyUuid = json(call(HttpMethod.GET, "/posts/$postUuid", host)).get("partyUuid").asText()
+                val start = Instant.now().plus(5, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS)
+                val expected = PartyValues(UPDATED_CAPACITY, start, start.plus(2, ChronoUnit.DAYS), "부산 여행", "11680")
+                val update = mapOf(
+                    "capacity" to expected.capacity, "itinStart" to expected.itinStart,
+                    "itinFinish" to expected.itinFinish, "location" to expected.location,
+                    "regionCode" to expected.regionCode,
+                )
+                call(HttpMethod.PUT, "/parties/$partyUuid", host, update).statusCode.is2xxSuccessful shouldBe true
+
+                partyValuesOf(json(call(HttpMethod.GET, "/posts/$postUuid", host))) shouldBe expected
+                partyValuesOf(postIn(json(call(HttpMethod.GET, "/posts?size=50", host)), postUuid)) shouldBe expected
+                val hostList = json(call(HttpMethod.GET, "/posts/author/${host.uuid}", host))
+                partyValuesOf(postIn(hostList, postUuid)) shouldBe expected
+                val edit = mapOf("title" to "수정", "content" to "내용", "isInstant" to false)
+                val edited = call(HttpMethod.PUT, "/posts/$postUuid", host, edit)
+                edited.statusCode.is2xxSuccessful shouldBe true
+                partyValuesOf(json(edited)) shouldBe expected
             }
         }
 

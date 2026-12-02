@@ -127,7 +127,12 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
     private fun dayNums(plan: JsonNode): List<Int> = plan.get("markers").map { it.get("dayNum").asInt() }
     private fun instant(node: JsonNode, field: String): Instant = Instant.parse(node.get(field).asText())
 
-    private fun statementCount(block: () -> Unit): Long {
+    // Statistics are global: NotificationDispatcher's 2 s outbox poll (scheduler thread) is counted
+    // when it lands in the window. Noise only adds and a per-row query repeats every run, so the
+    // smaller of two runs is the request's own count. The block must be safe to run twice.
+    private fun statementCount(block: () -> Unit): Long = minOf(countStatements(block), countStatements(block))
+
+    private fun countStatements(block: () -> Unit): Long {
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
         val before = statistics.prepareStatementCount
         block()

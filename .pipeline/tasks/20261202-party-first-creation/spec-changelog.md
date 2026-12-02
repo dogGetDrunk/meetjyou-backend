@@ -24,3 +24,4 @@
 | 2026-12-02 | REQ-005 | AT-005-3을 새 `PostListQueryCountTest` 대신 `TravelDestinationApiIntegrationTest` 에 추가 | 같은 Hibernate 통계 틀과 장소 데이터가 이미 있고, 새 Spring 컨텍스트의 힙 비용을 피함 | claude-opus-5-5 |
 | 2026-12-02 | REQ-003 | `UpdatePartyNameIntegrationTest` 의 "PUT 405" 사례를 "다른 과거 시작 시각 PUT 400, 이름 불변"으로 | `PUT /parties/{uuid}` 가 파티 정보 수정 API가 됨. 원래 지키던 것(시작된 여행의 임의 수정 차단, 이름 불변)은 그대로 확인 | claude-opus-5-5 |
 | 2026-12-02 | REQ-003 | `TravelDestinationApiIntegrationTest`, `TourContentRefApiIntegrationTest` 의 모집글 수정 사례를 파티 정보 수정으로 | 지역과 장소의 원본이 파티로 옮겨감 | claude-opus-5-5 |
+| 2026-12-02 | REQ-003 | AT-003-1, AT-003-3의 모집글 응답 확인을 `PostPartySyncIntegrationTest` 대신 `TravelDestinationApiIntegrationTest`(HTTP)에 둠 | 구현 후 검증 V-r1-03. 앞의 것은 읽기 트랜잭션이 mockk라 상세 응답을 만들 수 없음 | claude-opus-5-5 |

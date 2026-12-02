@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest
 import com.dogGetDrunk.meetjyou.party.dto.PartyInfoLimits
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import jakarta.validation.Validation
@@ -90,6 +91,56 @@ class CreatePartyRequestValidationTest : BehaviorSpec({
             Then("검증 실패") {
                 val request = buildRequest(start).copy(itinFinish = start.minusSeconds(1))
                 violations(request).contains("itinFinishAfterItinStart") shouldBe true
+            }
+        }
+    }
+
+    Given("AT-001-4 파티 이름") {
+        val request = buildRequest(Instant.now().plus(1, ChronoUnit.DAYS))
+
+        When("이름이 최대 길이면") {
+            Then("검증 통과") {
+                violations(request.copy(name = "가".repeat(Party.NAME_MAX_LENGTH))).contains("name") shouldBe false
+            }
+        }
+
+        When("이름이 공백이거나 최대 길이를 넘으면") {
+            Then("검증 실패") {
+                violations(request.copy(name = " ")).contains("name") shouldBe true
+                violations(request.copy(name = "가".repeat(Party.NAME_MAX_LENGTH + 1))).contains("name") shouldBe true
+            }
+        }
+    }
+
+    // The party-info update takes the same capacity and itinerary-order rules (its past-start rule
+    // is in the service, see UpdatePartyInfoTest).
+    Given("AT-003-7 파티 정보 수정 요청의 정원과 일정") {
+        val start = Instant.now().plus(1, ChronoUnit.DAYS)
+        val request = UpdatePartyInfoRequest(
+            capacity = 4, itinStart = start, itinFinish = start.plus(1, ChronoUnit.DAYS), location = "제주도",
+        )
+        fun updateViolations(update: UpdatePartyInfoRequest): Set<String> =
+            validator.validate(update).map { it.propertyPath.toString() }.toSet()
+
+        When("정원이 경계값 1과 최대값이면") {
+            Then("검증 통과") {
+                updateViolations(request.copy(capacity = 1)) shouldBe emptySet()
+                updateViolations(request.copy(capacity = PartyInfoLimits.MAX_CAPACITY.toInt())) shouldBe emptySet()
+            }
+        }
+
+        When("정원이 0이거나 최대값을 넘으면") {
+            Then("검증 실패") {
+                updateViolations(request.copy(capacity = 0)).contains("capacity") shouldBe true
+                val over = request.copy(capacity = PartyInfoLimits.MAX_CAPACITY.toInt() + 1)
+                updateViolations(over).contains("capacity") shouldBe true
+            }
+        }
+
+        When("종료가 시작보다 앞서면") {
+            Then("검증 실패") {
+                val reversed = request.copy(itinFinish = start.minusSeconds(1))
+                updateViolations(reversed).contains("itinFinishAfterItinStart") shouldBe true
             }
         }
     }
