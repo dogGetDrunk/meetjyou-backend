@@ -130,6 +130,9 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
 
     private fun getPost(user: User, uuid: String): JsonNode = ok(call(HttpMethod.GET, "/posts/$uuid", user))
 
+    private fun getPartyByUuid(party: JsonNode): JsonNode =
+        ok(call(HttpMethod.GET, "/parties/${party.get("uuid").asText()}", admin))
+
     private fun getParty(post: JsonNode): JsonNode =
         ok(call(HttpMethod.GET, "/parties/${post.get("partyUuid").asText()}", admin))
 
@@ -264,10 +267,11 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
                 val toursBefore = tourSource.calls
                 val author = user()
                 val numeric = ok(call(HttpMethod.POST, "/parties", author, rawPartyBody(""""tourContentId":126508""")))
-                tourIdOf(ok(call(HttpMethod.GET, "/parties/${numeric.get("uuid").asText()}", admin))) shouldBe GYEONGBOKGUNG
+                tourIdOf(getPartyByUuid(numeric)) shouldBe GYEONGBOKGUNG
 
-                val explicitNull = ok(call(HttpMethod.POST, "/parties", author, rawPartyBody(""""tourContentId":null""")))
-                tourIdOf(ok(call(HttpMethod.GET, "/parties/${explicitNull.get("uuid").asText()}", admin))) shouldBe null
+                val explicitNullBody = rawPartyBody(""""tourContentId":null""")
+                val explicitNull = ok(call(HttpMethod.POST, "/parties", author, explicitNullBody))
+                tourIdOf(getPartyByUuid(explicitNull)) shouldBe null
                 tourSource.calls shouldBe toursBefore
             }
         }

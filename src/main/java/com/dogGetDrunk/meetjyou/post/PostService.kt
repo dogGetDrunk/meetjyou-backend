@@ -306,7 +306,10 @@ class PostService(
     // Not reachable with today's data (a host can neither leave nor be banned); kept so a party
     // caught mid host change still renders instead of failing the whole list.
     private fun fallbackToAuthor(post: Post): User {
-        log.warn("Party has no current host, showing the post's writer. postUuid={}, partyUuid={}", post.uuid, post.party.uuid)
+        log.warn(
+            "Party has no current host, showing the post's writer. postUuid={}, partyUuid={}",
+            post.uuid, post.party.uuid,
+        )
         return post.author
     }
 
@@ -317,7 +320,8 @@ class PostService(
             .findByParty_UuidAndUser_Uuid(post.party.uuid, currentUserProvider.uuid)
             ?.memberStatus
         val region = regionCatalog.response(post.party.regionCode)
-        return GetPostResponse.of(post, resolveDisplayHost(post), region, companionSpec, views, plan, myApplicationStatus)
+        val host = resolveDisplayHost(post)
+        return GetPostResponse.of(post, host, region, companionSpec, views, plan, myApplicationStatus)
     }
 
     private fun buildGetPostResponse(post: Post, ctx: PostContextMaps): GetPostResponse {

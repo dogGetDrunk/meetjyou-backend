@@ -39,6 +39,9 @@ import java.util.UUID
  * own (a post is optional and attached later) and those values change only here.
  */
 @Service
+// One entry point for the party's own fields (create and info update): splitting it would duplicate
+// the plan ownership check and the host lookup. Same suppression as UserAuthService/TermsService.
+@Suppress("LongParameterList", "TooManyFunctions")
 class PartyInfoService(
     private val partyRepository: PartyRepository,
     private val postRepository: PostRepository,
@@ -167,11 +170,10 @@ class PartyInfoService(
     // Re-sending the stored plan skips the owner check, so a host who does not own the plan (e.g.
     // after delegation) can still edit the other fields. A different plan must be the caller's own:
     // a public post would otherwise expose someone else's plan.
-    private fun resolvePlanChange(party: Party, planUuid: UUID?, userUuid: UUID): Plan? {
-        if (planUuid == null) return null
-        val current = party.plan
-        if (current != null && current.uuid == planUuid) return current
-        return findOwnedPlan(planUuid, userUuid)
+    private fun resolvePlanChange(party: Party, planUuid: UUID?, userUuid: UUID): Plan? = when {
+        planUuid == null -> null
+        party.plan?.uuid == planUuid -> party.plan
+        else -> findOwnedPlan(planUuid, userUuid)
     }
 
     private fun findOwnedPlan(planUuid: UUID, userUuid: UUID): Plan {

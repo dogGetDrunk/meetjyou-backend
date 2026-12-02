@@ -142,6 +142,22 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
         return HttpStatus.valueOf(response.statusCode.value())
     }
 
+    private fun putPartyInfo(partyUuid: UUID, capacity: Int, user: User): HttpStatus {
+        val party = partyRepository.findByUuid(partyUuid) ?: error("party missing")
+        val headers = HttpHeaders()
+        headers.contentType = MediaType.APPLICATION_JSON
+        headers.setBearerAuth(jwtProvider.generateAccessToken(user.uuid, Role.USER))
+        val body = mapOf(
+            "capacity" to capacity, "itinStart" to party.itinStart.toString(),
+            "itinFinish" to party.itinFinish.toString(), "location" to party.destination,
+        )
+        val response = restTemplate.exchange(
+            "http://localhost:$port/api/v1/parties/$partyUuid", HttpMethod.PUT,
+            HttpEntity(body, headers), String::class.java,
+        )
+        return HttpStatus.valueOf(response.statusCode.value())
+    }
+
     private fun cleanup() = inTransaction {
         postRepository.deleteAll()
         userPartyRepository.deleteAll()
@@ -227,9 +243,42 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
                 }
             }
         }
+
+        given("AT-003-8 승인 트랜잭션이 파티 행 잠금을 쥐고 joined를 올리는 중일 때") {
+            `when`("호스트가 정원을 승인 전 인원 기준으로 줄이는 파티 정보 수정을 보내면") {
+                then("잠금이 풀린 뒤 최신 joined로 검사해 409이고 정원은 그대로다") {
+                    val host = createUser("capacity-host")
+                    val (partyUuid, _) = createPartyWithPost(host)
+                    // Warm-up through the same path (no change) so first-request initialization
+                    // doesn't push the racing request past the lock hold window.
+                    putPartyInfo(partyUuid, CAPACITY, host) shouldBe HttpStatus.OK
+                    val locked = CountDownLatch(1)
+
+                    val approval = CompletableFuture.runAsync {
+                        inTransaction {
+                            val party = partyRepository.lockByUuid(partyUuid) ?: error("party missing")
+                            locked.countDown()
+                            Thread.sleep(LOCK_HOLD_MILLIS)
+                            party.joined = APPROVED_JOINED
+                        }
+                    }
+                    locked.await(LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS) shouldBe true
+
+                    val status = putPartyInfo(partyUuid, REDUCED_CAPACITY, host)
+                    approval.get(LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+
+                    status shouldBe HttpStatus.CONFLICT
+                    val stored = partyRepository.findByUuid(partyUuid) ?: error("party missing")
+                    stored.capacity shouldBe CAPACITY
+                    stored.joined shouldBe APPROVED_JOINED
+                }
+            }
+        }
     }
 
     companion object {
+        private const val APPROVED_JOINED = 3
+        private const val REDUCED_CAPACITY = 2
         private const val INITIAL_JOINED = 1
         private const val CONCURRENT_JOINED = 2
         private const val CAPACITY = 4

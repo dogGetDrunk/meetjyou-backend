@@ -117,7 +117,9 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
             itinFinish = Instant.now().plusSeconds(ITIN_FINISH_OFFSET_SECONDS),
             location = "Seoul",
         )
-        val party = restTemplate.postForEntity(url("/parties"), HttpEntity(partyRequest, jsonHeaders(author)), String::class.java)
+        val party = restTemplate.postForEntity(
+            url("/parties"), HttpEntity(partyRequest, jsonHeaders(author)), String::class.java,
+        )
         party.statusCode.value() shouldBe HttpStatus.CREATED.value()
         val partyUuid = objectMapper.readValue(party.body, CreatePartyResponse::class.java).uuid
 
@@ -125,7 +127,9 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
             partyUuid = partyUuid, title = "title", content = "content", isInstant = false,
             companionSpec = null, isPlanPublic = null,
         )
-        val response = restTemplate.postForEntity(url("/posts"), HttpEntity(request, jsonHeaders(author)), String::class.java)
+        val response = restTemplate.postForEntity(
+            url("/posts"), HttpEntity(request, jsonHeaders(author)), String::class.java,
+        )
         response.statusCode.value() shouldBe HttpStatus.OK.value()
         return PostRef(objectMapper.readValue(response.body, CreatePostResponse::class.java).uuid, partyUuid)
     }
@@ -271,8 +275,8 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
                     getJson("/posts/${ref.post}", viewer).get("authorUuid").asText() shouldBe host.uuid.toString()
                     authorsByPost(getJson("/posts", viewer)).getValue(ref.post.toString())
                         .get("uuid").asText() shouldBe host.uuid.toString()
-                    getJson("/posts/author/${host.uuid}", viewer).get("content").map { it.get("uuid").asText() } shouldBe
-                        listOf(ref.post.toString())
+                    val hostPosts = getJson("/posts/author/${host.uuid}", viewer).get("content")
+                    hostPosts.map { it.get("uuid").asText() } shouldBe listOf(ref.post.toString())
                     getJson("/posts/author/${writer.uuid}", viewer).get("content").size() shouldBe 0
 
                     updatePost(ref.post, writer) shouldBe HttpStatus.FORBIDDEN.value()

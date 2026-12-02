@@ -49,8 +49,13 @@ class UpdatePartyInfoTest : BehaviorSpec() {
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
-    private fun request(capacity: Int = INITIAL_CAPACITY, itinStart: Instant = OLD_START, itinFinish: Instant = OLD_FINISH) =
-        UpdatePartyInfoRequest(capacity = capacity, itinStart = itinStart, itinFinish = itinFinish, location = NEW_LOCATION)
+    private fun request(
+        capacity: Int = INITIAL_CAPACITY,
+        itinStart: Instant = OLD_START,
+        itinFinish: Instant = OLD_FINISH,
+    ) = UpdatePartyInfoRequest(
+        capacity = capacity, itinStart = itinStart, itinFinish = itinFinish, location = NEW_LOCATION,
+    )
 
     init {
         val host = UserFixtures.user()

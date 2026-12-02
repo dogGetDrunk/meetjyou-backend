@@ -164,7 +164,10 @@ class PostController(
         return postService.updatePost(postUuid, updatePostRequest)
     }
 
-    @Operation(summary = "모집글 모집 상태 변경", description = "모집글의 모집 상태(RECRUITING / RECRUITMENT_COMPLETED)를 변경합니다. 현재 파티장만 변경할 수 있습니다.")
+    @Operation(
+        summary = "모집글 모집 상태 변경",
+        description = "모집글의 모집 상태(RECRUITING / RECRUITMENT_COMPLETED)를 변경합니다. 현재 파티장만 변경할 수 있습니다.",
+    )
     @ApiResponses(
         value = [
             ApiResponse(

@@ -178,18 +178,20 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
                 itinFinish = finish,
                 location = "Seoul",
             )
-            Kind.PLAN -> CreatePlanRequest(
-                title = "Key length",
-                itinStart = start,
-                itinFinish = finish,
-                location = "Seoul",
-                centerLat = SEOUL_LAT,
-                centerLng = SEOUL_LNG,
-                memo = null,
-                markers = listOf(CreateMarkerRequest(SEOUL_LAT, SEOUL_LNG, start, 1, 0, "Gyeongbokgung", null)),
-            )
+            Kind.PLAN -> planBody(start, finish)
         }
     }
+
+    private fun planBody(start: Instant, finish: Instant) = CreatePlanRequest(
+        title = "Key length",
+        itinStart = start,
+        itinFinish = finish,
+        location = "Seoul",
+        centerLat = SEOUL_LAT,
+        centerLng = SEOUL_LNG,
+        memo = null,
+        markers = listOf(CreateMarkerRequest(SEOUL_LAT, SEOUL_LNG, start, 1, 0, "Gyeongbokgung", null)),
+    )
 
     private fun send(kind: Kind, body: Any, key: String?, token: String): ApiResult {
         val headers = HttpHeaders().apply {

@@ -20,7 +20,7 @@
 
 ### REQ-002 모집글 생성은 기존 파티에 현재 파티장만 (SC2, SC6)
 
-- 요구사항: `POST /api/v1/posts` 요청은 `partyUuid` 필수. 서비스 순서: 키 길이 검사 → 멱등 재요청 조회 → 파티 행 잠금(`partyRepository.lockByUuid`, 없으면 404 `PartyNotFoundException`) → 현재 파티장 확인(REQ-004의 판정, 아니면 403 `PostUpdateAccessDeniedException`) → 완료된 파티면 400(`InvalidInputException`, 기존 `validatePostWritable` 과 같은 규칙) → 이미 모집글이 있으면 409 `PARTY_POST_ALREADY_EXISTS` → 저장. `post.plan` 은 `party.plan`, `isPlanPublic` 은 파티에 계획서가 있으면 요청 값(없으면 `false`), 없으면 `null`. 요청에서 `itinStart`, `itinFinish`, `location`, `capacity`, `regionCode`, `placeId`, `tourContentId`, `planUuid` 제거
+- 요구사항: `POST /api/v1/posts` 요청은 `partyUuid` 필수. 서비스 순서: 키 길이 검사 → 파티 행 잠금(`partyRepository.lockByUuid`, 없으면 404 `PartyNotFoundException`) → 멱등 재요청 조회 → 현재 파티장 확인(REQ-004의 판정, 아니면 403 `PartyUpdateAccessDeniedException`) → 완료된 파티면 400(`InvalidInputException`, 기존 `validatePostWritable` 과 같은 규칙) → 이미 모집글이 있으면 409 `PARTY_POST_ALREADY_EXISTS` → 저장. `post.plan` 은 `party.plan`, `isPlanPublic` 은 파티에 계획서가 있으면 요청 값(없으면 `false`), 없으면 `null`. 요청에서 `itinStart`, `itinFinish`, `location`, `capacity`, `regionCode`, `placeId`, `tourContentId`, `planUuid` 제거
 - `post.party_id` 에 unique 제약 `uk_post_party`(Flyway + `@Table(uniqueConstraints)`). 잠금 뒤 존재 확인이 같은 트랜잭션의 이전 스냅샷을 볼 수 있어 동시 작성 경합은 이 제약이 정함 → `UniqueConstraintConflicts` 에 `uk_post_party` → `PARTY_POST_ALREADY_EXISTS`(409) 추가. 멱등 키가 있는 요청은 기존 `resolveAfterConflict` 가 먼저 시도되고, 키 행이 없으면 원래 예외가 그대로 나가 409로 매핑됨
 - 새 `ErrorCode.PARTY_POST_ALREADY_EXISTS(409)` 와 `ErrorCodeStatusTest` 표 갱신
 - 수용 기준

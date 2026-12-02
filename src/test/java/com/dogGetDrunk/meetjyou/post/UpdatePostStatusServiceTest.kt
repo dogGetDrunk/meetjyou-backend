@@ -144,7 +144,9 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
 
             `when`("AT-004-1 AT-004-2 작성자(A)는 파티원이 되고 다른 사람(B)이 현재 파티장이면") {
                 then("A는 403이고 B는 상태를 바꿀 수 있다") {
-                    val newHost = UserFixtures.user(email = "host-b@test.com", nickname = "hostB", externalId = "ext-host-b")
+                    val newHost = UserFixtures.user(
+                        email = "host-b@test.com", nickname = "hostB", externalId = "ext-host-b",
+                    )
                     every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, author.uuid) } returns
                         UserParty(party, author, PartyRole.MEMBER)
                     every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, newHost.uuid) } returns

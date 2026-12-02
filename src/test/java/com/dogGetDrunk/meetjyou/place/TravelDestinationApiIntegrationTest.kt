@@ -85,11 +85,12 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
 
     // The party carries the destination; its post only shows it. Create and info update share the body
     // (the update ignores "name").
-    private fun partyBody(regionCode: String?, placeId: Long?): Map<String, Any?> {
+    private fun partyBody(regionCode: String?, placeId: Long?, tourContentId: String? = null): Map<String, Any?> {
         val start = Instant.now().plus(3, ChronoUnit.DAYS)
         return mapOf(
             "name" to "파티", "itinStart" to start, "itinFinish" to start.plus(1, ChronoUnit.DAYS),
             "location" to "자유 입력", "capacity" to 4, "regionCode" to regionCode, "placeId" to placeId,
+            "tourContentId" to tourContentId,
         )
     }
 
@@ -102,8 +103,8 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
         )
     }
 
-    private fun createPost(author: User, regionCode: String?, placeId: Long?): JsonNode {
-        val party = call(HttpMethod.POST, "/parties", author, partyBody(regionCode, placeId))
+    private fun createPost(author: User, regionCode: String?, placeId: Long?, tourContentId: String? = null): JsonNode {
+        val party = call(HttpMethod.POST, "/parties", author, partyBody(regionCode, placeId, tourContentId))
         party.statusCode shouldBe HttpStatus.CREATED
         val body = mapOf(
             "partyUuid" to json(party).get("uuid").asText(), "title" to "제목", "content" to "내용", "isInstant" to false,
@@ -123,6 +124,10 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
         val before = statistics.prepareStatementCount
         block()
         return statistics.prepareStatementCount - before
+    }
+
+    private companion object {
+        const val TOUR_CONTENT_ID = "126508"
     }
 
     init {
@@ -243,6 +248,27 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
                     json(response).get("content").size() shouldBe districts.size
                 }
                 manyCount shouldBe fewCount
+            }
+
+            // AT-005-3 of task 20261202-party-first-creation: the post shows its party's destination and
+            // host, so both lists must fetch party, place and host in batches.
+            then("AT-005-3 전체 목록과 사용자별 목록 모두 1건이든 여러 건이든 SQL 문 수가 같다 (관광공사 장소 포함)") {
+                val districts = listOf("11680", "41111", "41113", "26110", "27110")
+                val host = user()
+                createPost(host, "11110", null, TOUR_CONTENT_ID)
+                val reader = user()
+                call(HttpMethod.GET, "/posts?size=50", reader)
+                val singleAll = statementCount { call(HttpMethod.GET, "/posts?size=50", reader) }
+                val singleMine = statementCount { call(HttpMethod.GET, "/posts/author/${host.uuid}?size=20", reader) }
+
+                districts.forEach { createPost(host, null, place(it).id) }
+                val manyAll = statementCount { call(HttpMethod.GET, "/posts?size=50", reader) }
+                val manyMine = statementCount {
+                    val response = call(HttpMethod.GET, "/posts/author/${host.uuid}?size=20", reader)
+                    json(response).get("content").size() shouldBe districts.size + 1
+                }
+                manyAll shouldBe singleAll
+                manyMine shouldBe singleMine
             }
         }
 

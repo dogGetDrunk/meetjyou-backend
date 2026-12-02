@@ -10,15 +10,52 @@ import java.util.UUID
 private const val CHECK_CONSTRAINT_VIOLATED = 3819
 private const val FK_PARENT_ROW_MISSING = 1452
 private const val MISSING_PLACE_ID = 999_999_999L
+private const val DUPLICATE_ENTRY = 1062
+private val DROPPED_POST_COLUMNS = listOf(
+    "itin_start", "itin_finish", "location", "capacity", "region_code", "place_id", "tour_content_id",
+)
 
 /**
  * AT-001: V48~V50 add `tour_content_id` to post / party / plan with a CHECK that keeps a row on one
  * place source. MySQL only: H2 builds its schema from the entities and has no CHECK.
+ * AT-003-6 of task 20261202-party-first-creation: V51 drops post's copy of the destination (the party
+ * holds it) and allows one post per party.
  */
 class TourContentRefSchemaDockerTest : BehaviorSpec() {
-    private val tables = listOf("post", "party", "plan")
+    private val tables = listOf("party", "plan")
 
     init {
+        given("AT-003-6 V51을 적용하면") {
+            val db = PlaceDb()
+            val rows = Rows(db)
+
+            then("post에 파티와 겹치던 7개 칸이 없고 party_id는 NOT NULL이다") {
+                val columns = db.jdbc.queryForList(
+                    "SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'post'",
+                    String::class.java,
+                ).map { it.lowercase() }
+                DROPPED_POST_COLUMNS.filter { it in columns } shouldBe emptyList()
+                db.jdbc.queryForObject(
+                    """SELECT is_nullable FROM information_schema.columns
+                       WHERE table_schema = DATABASE() AND table_name = 'post' AND column_name = 'party_id'""",
+                    String::class.java,
+                ) shouldBe "NO"
+            }
+            then("uk_post_party가 party_id 하나로 된 unique 인덱스다") {
+                db.jdbc.queryForList(
+                    """SELECT column_name FROM information_schema.statistics
+                       WHERE table_schema = DATABASE() AND table_name = 'post' AND index_name = 'uk_post_party'
+                         AND non_unique = 0 ORDER BY seq_in_index""",
+                    String::class.java,
+                ) shouldBe listOf("party_id")
+            }
+            then("한 파티에 두 번째 글은 중복(1062)") {
+                val partyId = rows.insert("party", null, null)
+                rows.insertPost(partyId)
+                errorCodeOf(shouldThrowAny { rows.insertPost(partyId) }) shouldBe DUPLICATE_ENTRY
+            }
+        }
+
         given("AT-001 V48~V50을 적용하면") {
             val db = PlaceDb()
             val rows = Rows(db)
@@ -72,7 +109,13 @@ class TourContentRefSchemaDockerTest : BehaviorSpec() {
     /** Minimal rows: only the NOT NULL columns of each table, plus the two place columns under test. */
     private class Rows(private val db: PlaceDb) {
         private val userId: Long by lazy { insertUser() }
-        private val partyId: Long by lazy { insert("party", null, null) }
+
+        fun insertPost(partyId: Long) {
+            db.jdbc.update(
+                "INSERT INTO post (uuid, title, content, author_id, party_id) VALUES (?, '제목', '내용', ?, ?)",
+                UUID.randomUUID().toString(), userId, partyId,
+            )
+        }
 
         fun insertPlace(): Long {
             db.jdbc.update(
@@ -92,12 +135,6 @@ class TourContentRefSchemaDockerTest : BehaviorSpec() {
                                           place_id, tour_content_id)
                        VALUES (?, NOW(), NOW(), '자유', 1, 4, '파티', ?, ?)""",
                     uuid, placeId, tourContentId,
-                )
-                "post" -> db.jdbc.update(
-                    """INSERT INTO post (uuid, title, content, itin_start, itin_finish, location, author_id, party_id,
-                                         place_id, tour_content_id)
-                       VALUES (?, '제목', '내용', NOW(), NOW(), '자유', ?, ?, ?, ?)""",
-                    uuid, userId, partyId, placeId, tourContentId,
                 )
                 else -> db.jdbc.update(
                     """INSERT INTO plan (uuid, itin_start, itin_finish, destination, center_lat, center_lng, owner_id,

@@ -261,7 +261,8 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
                     val realKeys = realKeyServiceWithStoredHash(IdempotencyScope.CREATE_POST, user, UUID.randomUUID())
                     val sut = PostService(
                         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-                        partyService, partyRepository, planRepository, markerRepository, userPartyRepository, postViewService,
+                        partyService, partyRepository, planRepository, markerRepository, userPartyRepository,
+                        postViewService,
                         currentUserProvider, chatRoomRepository, realKeys, PlaceTestDoubles.regionCatalog(),
                     )
 
