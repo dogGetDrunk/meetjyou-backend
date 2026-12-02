@@ -19,15 +19,10 @@
 - 테스트 포인트: 취소 직후 재신청 거절 / 7일 경과 후 재신청 성공 / 취소 건이 받은·보낸 신청 목록에 미노출
 - 선행 조건: 없음
 
-### 1-2. ⚠️ 파티장 탈퇴 시 권한 자동 위임
+### 1-2. ⚠️ 파티장 탈퇴 시 채팅방 파티장 변경 이벤트
 - 정의서 (채팅 › 파티장 탈퇴 정책): 파티장도 탈퇴 가능, 남은 파티원 중 **가장 먼저 들어온 1명**에게 자동 위임
-- 현재 코드: `party/PartyService.kt:601` — `HostLeaveNotAllowedException`
-- 목표 동작
-  - 활성 파티원 존재 시: `joinedAt` 오름차순 첫 `JOINED` 멤버를 `HOST`로 승격, 기존 파티장 `LEFT`
-  - 파티원 없음: 탈퇴 대신 파티 종료(1-3) 유도 — 탈퇴 요청은 거절
-  - 채팅방에 파티장 변경 이벤트 브로드캐스트 (`ChatRoomEventBroadcaster`)
-- 영향 모듈: party, userparty, chat(event)
-- 테스트 포인트: 위임 대상 선정 순서 / 동시 탈퇴 경합(이슈 #144 낙관적 락과 연계) / 파티원 0명 시 거절
+- 위임 자체는 완료(부록 A). 남은 것: 채팅방에 파티장 변경 이벤트 브로드캐스트 (`ChatRoomEventBroadcaster`) — 지금은 `MEMBER_LEFT` 만, 새 파티장은 `PARTY_HOST_DELEGATED` 푸시로 앎
+- 영향 모듈: party, chat(event)
 - 선행 조건: 없음
 
 ### 1-3. ⚠️ 파티 종료는 파티원이 없을 때만
@@ -133,3 +128,4 @@
 - 계획서 목록 마지막 수정순 — `/users/me/plans` `updatedAt DESC`
 - 기간 축소 시 기존 Day 마커 보존 — `PlanService.updatePlan`이 마커 미변경
 - 조회수 10분 중복 방지 — `post/view/PostViewService.kt:20`
+- 파티장 탈퇴 시 가장 먼저 수락된 파티원에게 자동 위임, 혼자면 파티 삭제, 종료 파티는 탈퇴만 — `party/PartyExitService.kt`, `party/PartyExitProcessor.kt`
