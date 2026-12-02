@@ -90,6 +90,7 @@ Spring 공식 문서에 따르면 `AFTER_COMMIT` 리스너 안에서 실행되�
 - `NOTICE`: 알림센터 공지 목록 + `lastNoticesViewedAt` 기준 안 읽은 수
 - `PARTY_JOIN_REQUEST`: 알림센터 받은 신청 + `hostRead`
 - `PARTY_JOIN_ACCEPTED` / `PARTY_JOIN_REJECTED`: 알림센터 보낸 신청 + `applicantRead`
+- `PARTY_JOIN_AUTO_REJECTED`(파티 완료로 대기 신청 자동 거절, 2026-12-02 추가): 알림센터 보낸 신청 + `applicantRead`
 - `PARTY_MEMBER_JOINED`: 보완 없음 — 정보성 알림이라 유실 피해 작음
 - `TERMS_RECONSENT`: 푸시가 유일 — 올바른 해법은 푸시 보장 강화가 아니라 앱 진입 시 재동의 확인(별개 과제)
 - `PARTY_CREATED`: 발행처 없음(미사용 enum)

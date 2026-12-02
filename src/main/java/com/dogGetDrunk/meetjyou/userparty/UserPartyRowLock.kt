@@ -12,6 +12,17 @@ interface UserPartyRowLock {
      * Discards unflushed changes on that membership, so call it before modifying it.
      */
     fun lockByPartyUuidAndUserUuid(partyUuid: UUID, userUuid: UUID): UserParty?
+
+    /**
+     * Locks every membership of the party in the given status (`SELECT ... FOR UPDATE`) in one query.
+     * Lock the party row first (party → membership, the order approve uses).
+     *
+     * Unlike the single-row lock this does not refresh each row (that would be one query per row),
+     * so a membership of this party already loaded earlier in the transaction comes back with its
+     * old state. Call it before reading those memberships. The user is not fetch-joined on purpose:
+     * on MySQL `FOR UPDATE` would lock the joined user rows too.
+     */
+    fun lockAllByPartyUuidAndMemberStatus(partyUuid: UUID, memberStatus: MemberStatus): List<UserParty>
 }
 
 class UserPartyRowLockImpl(private val entityManager: EntityManager) : UserPartyRowLock {
@@ -30,10 +41,24 @@ class UserPartyRowLockImpl(private val entityManager: EntityManager) : UserParty
         return membership
     }
 
-    private companion object {
-        const val PARTY_UUID_PARAM = "partyUuid"
-        const val USER_UUID_PARAM = "userUuid"
-        const val LOCK_QUERY =
+    override fun lockAllByPartyUuidAndMemberStatus(partyUuid: UUID, memberStatus: MemberStatus): List<UserParty> =
+        entityManager.createQuery(LOCK_ALL_BY_STATUS_QUERY, UserParty::class.java)
+            .setParameter(PARTY_UUID_PARAM, partyUuid)
+            .setParameter(MEMBER_STATUS_PARAM, memberStatus)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .resultList
+
+    companion object {
+        private const val PARTY_UUID_PARAM = "partyUuid"
+        private const val USER_UUID_PARAM = "userUuid"
+        private const val MEMBER_STATUS_PARAM = "memberStatus"
+        private const val LOCK_QUERY =
             "SELECT up FROM UserParty up WHERE up.party.uuid = :$PARTY_UUID_PARAM AND up.user.uuid = :$USER_UUID_PARAM"
+
+        /** Public so the statement-count test can look up this query's statistics by its string. */
+        const val LOCK_ALL_BY_STATUS_QUERY = """
+            SELECT up FROM UserParty up
+            WHERE up.party.uuid = :$PARTY_UUID_PARAM AND up.memberStatus = :$MEMBER_STATUS_PARAM
+        """
     }
 }
