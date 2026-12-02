@@ -21,6 +21,8 @@ import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
 import com.dogGetDrunk.meetjyou.plan.Marker
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
+import com.dogGetDrunk.meetjyou.plan.Plan
+import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.dto.CompanionSpec
@@ -279,6 +281,7 @@ class PostService(
         val myStatusMap: Map<UUID, UserParty>,
         val viewCountMap: Map<Long, Long>,
         val hostMap: Map<UUID, User>,
+        val viewerUuid: UUID,
     )
 
     private fun loadPostContextMaps(posts: List<Post>, currentUserUuid: UUID): PostContextMaps {
@@ -292,6 +295,7 @@ class PostService(
                 .associateBy { it.party.uuid },
             viewCountMap = postViewService.getViewCounts(posts.map { it.id }),
             hostMap = findCurrentHosts(partyUuids),
+            viewerUuid = currentUserUuid,
         )
     }
 
@@ -315,7 +319,7 @@ class PostService(
 
     private fun buildGetPostResponse(post: Post, views: Long): GetPostResponse {
         val companionSpec = compPreferenceRepository.findAllByPost(post).toCompanionSpec()
-        val plan = resolvePlanResponse(post.plan?.uuid?.takeIf { post.isPlanPublic == true })
+        val plan = resolvePlanView(post, currentUserProvider.uuid) { resolvePlanResponse(it.uuid) }
         val myApplicationStatus = userPartyRepository
             .findByParty_UuidAndUser_Uuid(post.party.uuid, currentUserProvider.uuid)
             ?.memberStatus
@@ -326,7 +330,7 @@ class PostService(
 
     private fun buildGetPostResponse(post: Post, ctx: PostContextMaps): GetPostResponse {
         val companionSpec = (ctx.compPrefsMap[post.id] ?: emptyList()).toCompanionSpec()
-        val plan = resolvePlanResponse(post, ctx.markersMap)
+        val plan = resolvePlanView(post, ctx.viewerUuid) { resolvePlanResponse(it, ctx.markersMap) }
         val myApplicationStatus = ctx.myStatusMap[post.party.uuid]?.memberStatus
         val views = ctx.viewCountMap[post.id] ?: 0L
         val region = regionCatalog.response(post.party.regionCode)
@@ -334,16 +338,31 @@ class PostService(
         return GetPostResponse.of(post, host, region, companionSpec, views, plan, myApplicationStatus)
     }
 
-    private fun resolvePlanResponse(planUuid: UUID?): GetPlanResponse? {
-        if (planUuid == null) return null
+    /**
+     * A public plan as this viewer may see it: the owner gets it whole, anyone else only the days it shares
+     * with the post's party. A COMPLETED party shows its completion snapshot, not edits made afterwards.
+     */
+    private fun resolvePlanView(post: Post, viewerUuid: UUID, live: (Plan) -> GetPlanResponse?): GetPlanResponse? {
+        if (post.isPlanPublic != true) return null
+        val party = post.party
+        return resolvePlanBase(post, live)
+            ?.let { PlanPartyWindow.forViewer(it, viewerUuid, party.itinStart, party.itinFinish) }
+    }
+
+    private fun resolvePlanBase(post: Post, live: (Plan) -> GetPlanResponse?): GetPlanResponse? =
+        if (post.party.progressStatus == PartyProgressStatus.COMPLETED) {
+            partyService.readPlanSnapshot(post.party)
+        } else {
+            post.plan?.let(live)
+        }
+
+    private fun resolvePlanResponse(planUuid: UUID): GetPlanResponse? {
         val markers = markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(planUuid)
         val plan = planRepository.findByUuid(planUuid) ?: return null
         return GetPlanResponse.of(plan, markers, regionCatalog.response(plan.regionCode))
     }
 
-    private fun resolvePlanResponse(post: Post, markersMap: Map<UUID, List<Marker>>): GetPlanResponse? {
-        if (post.isPlanPublic != true) return null
-        val plan = post.plan ?: return null
+    private fun resolvePlanResponse(plan: Plan, markersMap: Map<UUID, List<Marker>>): GetPlanResponse {
         return GetPlanResponse.of(plan, markersMap[plan.uuid] ?: emptyList(), regionCatalog.response(plan.regionCode))
     }
 

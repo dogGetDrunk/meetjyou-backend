@@ -18,7 +18,6 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock {
     fun findByParty_Uuid(partyUuid: UUID): Post?
     fun findAllByParty_UuidIn(partyUuids: Collection<UUID>): List<Post>
     override fun findAll(pageable: Pageable): Page<Post>
-    fun existsByPlan_UuidAndIsPlanPublicTrue(planUuid: UUID): Boolean
     fun findAllByPlan_UuidIn(planUuids: Collection<UUID>): List<Post>
 
     // Bulk on purpose: an UPDATE reads the latest committed row, so a post re-linked to another

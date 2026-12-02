@@ -4,9 +4,6 @@ import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundE
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.post.PostRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
 import com.dogGetDrunk.meetjyou.plan.support.PlanFixtures
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
@@ -24,11 +21,8 @@ import java.util.UUID
 class MarkerServiceTest : BehaviorSpec() {
     private val markerRepository: MarkerRepository = mockk(relaxed = true)
     private val planRepository: PlanRepository = mockk(relaxed = true)
-    private val postRepository: PostRepository = mockk(relaxed = true)
-    private val userPartyRepository: UserPartyRepository = mockk(relaxed = true)
-    private val planAccessGuard = PlanAccessGuard(postRepository, userPartyRepository)
     private val currentUserProvider: CurrentUserProvider = mockk(relaxed = true)
-    private val sut = MarkerService(markerRepository, planRepository, planAccessGuard, currentUserProvider)
+    private val sut = MarkerService(markerRepository, planRepository, currentUserProvider)
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
@@ -68,24 +62,19 @@ class MarkerServiceTest : BehaviorSpec() {
                 }
             }
 
-            `when`("소유자도 아니고 공개 모집글/참여 파티에도 해당하지 않으면") {
-                then("PlanReadAccessDeniedException을 던진다") {
+            `when`("소유자가 아니면 계획 공개 모집글이 있거나 파티원이어도") {
+                then("PlanReadAccessDeniedException을 던지고 마커를 읽지 않는다") {
                     val owner = UserFixtures.user()
                     val plan = PlanFixtures.plan(owner)
                     val otherUserUuid = UUID.randomUUID()
 
                     every { planRepository.findByUuid(plan.uuid) } returns plan
                     every { currentUserProvider.uuid } returns otherUserUuid
-                    every { postRepository.existsByPlan_UuidAndIsPlanPublicTrue(plan.uuid) } returns false
-                    every {
-                        userPartyRepository.existsByParty_Plan_UuidAndUser_UuidAndMemberStatus(
-                            plan.uuid, otherUserUuid, MemberStatus.JOINED,
-                        )
-                    } returns false
 
                     shouldThrow<PlanReadAccessDeniedException> {
                         sut.getMarkersByPlan(plan.uuid)
                     }
+                    verify(exactly = 0) { markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(any()) }
                 }
             }
         }

@@ -10,7 +10,6 @@ import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFix
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanAccessGuard
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.PlanService
 import com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest
@@ -66,7 +65,8 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
     )
     private val planSut = PlanService(
         planRepository, markerRepository, userRepository, postRepository, partyRepository,
-        PlanAccessGuard(postRepository, userPartyRepository), currentUserProvider, idempotencyKeyService, PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+        currentUserProvider, idempotencyKeyService,
+            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -283,7 +283,8 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
                     val realKeys = realKeyServiceWithStoredHash(IdempotencyScope.CREATE_PLAN, user, UUID.randomUUID())
                     val sut = PlanService(
                         planRepository, markerRepository, userRepository, postRepository, partyRepository,
-                        PlanAccessGuard(postRepository, userPartyRepository), currentUserProvider, realKeys, PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+                        currentUserProvider, realKeys,
+                            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
                     )
 
                     val ex = shouldThrow<IdempotencyKeyConflictException> {

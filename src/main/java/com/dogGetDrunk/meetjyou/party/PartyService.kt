@@ -18,6 +18,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFo
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
+import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -25,6 +26,7 @@ import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRejectedCooldownException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
 import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
@@ -39,8 +41,9 @@ import com.dogGetDrunk.meetjyou.party.dto.PendingJoinRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNameRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyResponse
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
-import com.dogGetDrunk.meetjyou.plan.Marker
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
+import com.dogGetDrunk.meetjyou.plan.Plan
+import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
@@ -80,8 +83,66 @@ class PartyService(
     @Transactional(readOnly = true)
     fun getPartyByUuid(uuid: UUID): GetPartyResponse {
         val party = partyRepository.findByUuid(uuid) ?: throw PartyNotFoundException(uuid)
+        val snapshot = readPlanSnapshot(party)?.let { resolveSnapshotView(party, it) }
 
-        return GetPartyResponse.of(party, regionCatalog.response(party.regionCode), deserializePlanSnapshot(party))
+        return GetPartyResponse.of(party, regionCatalog.response(party.regionCode), snapshot)
+    }
+
+    /**
+     * The plan as the party screen shows it: the completion snapshot once the party is COMPLETED (edits the
+     * owner makes afterwards stay out), the linked plan before that. Non-owners get it cut to the party's days.
+     */
+    @Transactional(readOnly = true)
+    fun getPartyPlan(partyUuid: UUID): GetPlanResponse {
+        val party = requireParty(partyUuid)
+        val plan = resolvePartyPlan(party) ?: throw PlanNotFoundException(partyUuid, "Party $partyUuid has no plan")
+        val viewerUuid = currentUserProvider.uuid
+        if (plan.userUuid == viewerUuid) return plan
+        validatePartyPlanAccess(party, plan, viewerUuid)
+        return PlanPartyWindow.cut(plan, party.itinStart, party.itinFinish)
+            ?: throw PlanNotFoundException(partyUuid, "Plan ${plan.uuid} shares no day with party $partyUuid")
+    }
+
+    /** The stored completion snapshot; null when there is none or it can't be read (logged). Runs no query. */
+    fun readPlanSnapshot(party: Party): GetPlanResponse? {
+        val snapshot = party.planSnapshot ?: return null
+        return runCatching { objectMapper.readValue(snapshot, GetPlanResponse::class.java) }
+            .onFailure { log.warn("Failed to deserialize plan snapshot. partyUuid={}", party.uuid, it) }
+            .getOrNull()
+    }
+
+    // A completed party never falls back to the live plan: that would show edits made after completion.
+    private fun resolvePartyPlan(party: Party): GetPlanResponse? {
+        if (party.progressStatus == PartyProgressStatus.COMPLETED) return readPlanSnapshot(party)
+        return party.plan?.let { buildPlanResponse(it) }
+    }
+
+    private fun resolveSnapshotView(party: Party, snapshot: GetPlanResponse): GetPlanResponse? {
+        val viewerUuid = currentUserProvider.uuid
+        return when {
+            snapshot.userUuid == viewerUuid -> snapshot
+            canViewPartyPlan(party, viewerUuid) -> PlanPartyWindow.cut(snapshot, party.itinStart, party.itinFinish)
+            else -> null
+        }
+    }
+
+    private fun validatePartyPlanAccess(party: Party, plan: GetPlanResponse, viewerUuid: UUID) {
+        if (!canViewPartyPlan(party, viewerUuid)) {
+            throw PlanReadAccessDeniedException(plan.uuid, viewerUuid)
+        }
+    }
+
+    // JOINED member, or the party's post shows its plan publicly.
+    // A party outlives its deleted post: no post means not public.
+    private fun canViewPartyPlan(party: Party, viewerUuid: UUID): Boolean {
+        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, viewerUuid)
+        if (membership?.memberStatus == MemberStatus.JOINED) return true
+        return postRepository.findByParty_Uuid(party.uuid)?.isPlanPublic == true
+    }
+
+    private fun buildPlanResponse(plan: Plan): GetPlanResponse {
+        val markers = markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(plan.uuid)
+        return GetPlanResponse.of(plan, markers, regionCatalog.response(plan.regionCode))
     }
 
     @Transactional(readOnly = true)
@@ -621,16 +682,7 @@ class PartyService(
 
     private fun snapshotPlan(party: Party) {
         val plan = party.plan ?: return
-        val markers: List<Marker> = markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(plan.uuid)
-        val snapshot = GetPlanResponse.of(plan, markers, regionCatalog.response(plan.regionCode))
-        party.planSnapshot = objectMapper.writeValueAsString(snapshot)
-    }
-
-    private fun deserializePlanSnapshot(party: Party): GetPlanResponse? {
-        val snapshot = party.planSnapshot ?: return null
-        return runCatching { objectMapper.readValue(snapshot, GetPlanResponse::class.java) }
-            .onFailure { log.warn("Failed to deserialize plan snapshot. partyUuid={}", party.uuid, it) }
-            .getOrNull()
+        party.planSnapshot = objectMapper.writeValueAsString(buildPlanResponse(plan))
     }
 
     private fun requireParty(partyUuid: UUID): Party {

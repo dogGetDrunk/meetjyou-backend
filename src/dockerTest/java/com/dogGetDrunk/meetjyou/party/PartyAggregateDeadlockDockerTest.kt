@@ -116,7 +116,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
     private val planService by lazy {
         PlanService(
             planRepository, markerRepository, userRepository, postRepository, partyRepository,
-            mockk(relaxed = true), currentUserProvider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+            currentUserProvider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
         )
     }
 

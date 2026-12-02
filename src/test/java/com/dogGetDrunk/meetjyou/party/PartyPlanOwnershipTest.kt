@@ -25,7 +25,10 @@ import io.mockk.mockk
 import io.mockk.verify
 import java.util.UUID
 
-/** Switching the party plan requires owning the new plan; re-sending the stored one does not. */
+/**
+ * Switching the party plan requires owning the new plan: someone else's plan would leak through the
+ * public post and GET /parties/{uuid}/plan. Re-sending the stored one does not (delegated host).
+ */
 class PartyPlanOwnershipTest : BehaviorSpec() {
 
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
