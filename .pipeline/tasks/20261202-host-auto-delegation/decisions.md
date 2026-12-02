@@ -9,7 +9,7 @@
 | 1 | C-r1-02 | 수용 | 재설계로 파티는 엔티티 로딩 없이 id만 읽은 뒤 처음 잠금 조회로 읽음. 회원 탈퇴 경로의 최신 행 읽기를 MySQL dockerTest로 고정(스냅샷 뒤 승인이 반영되거나 409) | 메인 설계자 |  |
 | 1 | C-r1-03 | 수용 | 위임 파티 계획서를 id로 일괄 조회(장소 fetch join), 소유자 비교는 FK id로. AT-007 고정 데이터의 위임 파티마다 겹치는 날과 마커가 있는 떠나는 파티장 소유 계획서를 둠 | 메인 설계자 |  |
 | 1 | C-r1-04 | 수용 | 파티 탈퇴 API는 남는 방과 삭제되는 방 모두 `MEMBER_LEFT` 로 접속 해제 이벤트 발행(혼자 탈퇴한 파티장도 떠난 것). 회원 탈퇴는 방별 해제 이벤트 없이 참가자 행만 지움(`UserSessionsRevokedEvent` 의 `USER_WITHDRAWN` 하나로 닫힘). 새 사유 값 없음 | 메인 설계자 |  |
-| 1 | C-r1-05 | 수용 (이미지만 기각-감수) | 삭제 사슬에 `comp_preference`, `post_view_counts`, `post_view_logs` 일괄 삭제를 명시(H2는 DB cascade 없음), 모집글 목록은 잠근 `lockAllByPartyUuidIn` 결과. 파티와 모집글 이미지(OCI) 고아는 기존 `deleteParty` 와 같은 결함이라 후속 작업으로 result.md에 기록 | 메인 설계자 | 이민석, "후속 작업으로 남김 (Recommended)" |
+| 1 | C-r1-05 | 기각-감수 | 지적 중 자식 행과 출처는 spec에 반영: 삭제 사슬에 `comp_preference`, `post_view_counts`, `post_view_logs` 일괄 삭제를 명시(H2는 DB cascade 없음), 모집글 목록은 잠근 `lockAllByPartyUuidIn` 결과. 파티와 모집글 이미지(OCI) 고아는 기존 `deleteParty` 와 같은 결함이라 후속 작업으로 result.md에 기록 | 메인 설계자 | 이민석, "후속 작업으로 남김 (Recommended)" |
 | 1 | C-r1-06 | 수용 | 삭제 사슬의 모든 단계를 즉시 실행되는 `@Modifying(flushAutomatically = true)` JPQL 일괄 삭제로, 자동 clear 없음 | 메인 설계자 |  |
 | 1 | C-r1-07 | 수용 | 알림과 채팅 브로드캐스트는 모든 DB 쓰기 뒤에 발행하도록 순서 고정. 롤백 테스트는 마지막 단계(브로드캐스터)에서 던지고 PENDING 행, 사본 없음, 삭제된 파티 존재를 확인 | 메인 설계자 |  |
 | 1 | C-r1-08 | 수용 | 일괄 단계마다 빈 입력이면 건너뜀. AT-006에 멤버십 없는 회원과 PENDING만 있는 회원 탈퇴 추가 | 메인 설계자 |  |
