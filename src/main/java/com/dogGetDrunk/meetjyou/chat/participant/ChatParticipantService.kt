@@ -71,6 +71,32 @@ class ChatParticipantService(
         log.info("Chat participant removed. roomUuid={}, userUuid={}", roomUuid, userUuid)
     }
 
+    /**
+     * Party exit for several rooms at once: deletes the user's participant rows now. The access
+     * revocation is published separately ([revokeAccess]) so the caller can publish it after every
+     * other write of its transaction.
+     */
+    @Transactional
+    fun removeParticipantRows(userUuid: UUID, roomUuids: Collection<UUID>) {
+        if (roomUuids.isEmpty()) return
+        chatParticipantRepository.deleteByUserUuidAndRoomUuidIn(userUuid, roomUuids)
+        log.info("Chat participant removed from rooms. userUuid={}, roomCount={}", userUuid, roomUuids.size)
+    }
+
+    /** Closes the user's open sessions to these rooms after commit, like [removeParticipant] does for one. */
+    fun revokeAccess(userUuid: UUID, roomUuids: Collection<UUID>, reason: ChatAccessRevocationReason) {
+        roomUuids.forEach { eventPublisher.publishEvent(ChatAccessRevokedEvent(it, userUuid, reason)) }
+    }
+
+    /** [purgeRoomData] for several rooms in two statements. */
+    @Transactional
+    fun purgeRoomsData(roomUuids: Collection<UUID>) {
+        if (roomUuids.isEmpty()) return
+        chatMessageRepository.deleteAllByRoomUuidIn(roomUuids)
+        chatParticipantRepository.deleteAllByRoomUuidIn(roomUuids)
+        log.info("Chat room data purged. roomCount={}", roomUuids.size)
+    }
+
     @Transactional
     fun purgeRoomData(roomUuid: UUID) {
         chatMessageRepository.deleteAllByRoomUuid(roomUuid)

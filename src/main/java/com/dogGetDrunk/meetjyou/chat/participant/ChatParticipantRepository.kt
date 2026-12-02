@@ -17,6 +17,17 @@ interface ChatParticipantRepository : JpaRepository<ChatParticipant, Long> {
         roomUuid: UUID,
     ): ChatParticipant?
 
+    @Modifying(flushAutomatically = true)
+    @Query("delete from ChatParticipant cp where cp.room.uuid in :roomUuids")
+    fun deleteAllByRoomUuidIn(@Param("roomUuids") roomUuids: Collection<UUID>): Int
+
+    @Modifying(flushAutomatically = true)
+    @Query("delete from ChatParticipant cp where cp.user.uuid = :userUuid and cp.room.uuid in :roomUuids")
+    fun deleteByUserUuidAndRoomUuidIn(
+        @Param("userUuid") userUuid: UUID,
+        @Param("roomUuids") roomUuids: Collection<UUID>,
+    ): Int
+
     fun deleteByUser_UuidAndRoom_Uuid(
         userUuid: UUID,
         roomUuid: UUID,

@@ -6,6 +6,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.user.DuplicateNickname
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserAlreadyExistsException
 import com.dogGetDrunk.meetjyou.common.exception.violatedConstraintName
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.party.PartyExitService
 import com.dogGetDrunk.meetjyou.preference.Preference
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceType
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
+@Suppress("LongParameterList") // withdrawal also leaves every party in the same transaction (G6)
 @Service
 class UserService(
     private val userRepository: UserRepository,
@@ -36,6 +38,7 @@ class UserService(
     private val currentUserProvider: CurrentUserProvider,
     private val termsService: TermsService,
     private val userSessionRevoker: UserSessionRevoker,
+    private val partyExitService: PartyExitService,
 ) {
     private val log = LoggerFactory.getLogger(UserService::class.java)
 
@@ -90,6 +93,8 @@ class UserService(
         log.info("Processing user withdrawal (user uuid: {})", uuid)
         user.withdraw(Instant.now())
         userSessionRevoker.revokeAll(user)
+        // Same transaction (G6): the withdrawal and leaving every party commit or roll back together.
+        partyExitService.exitAllParties(user)
         log.info("User withdrawal completed (user uuid: {})", uuid)
         return user.socialAccounts.firstOrNull { it.provider == AuthProvider.APPLE }?.externalId
     }

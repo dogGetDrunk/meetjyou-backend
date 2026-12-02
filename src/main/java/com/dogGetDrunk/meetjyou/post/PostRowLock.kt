@@ -12,6 +12,12 @@ interface PostRowLock {
      * Lock the linked party first (party -> post) to keep the aggregate lock order.
      */
     fun lockByUuid(uuid: UUID): Post?
+
+    /**
+     * Locks the posts of the given parties in one query, without a per-row refresh, so call it before
+     * reading those posts in the transaction. Lock the parties first (party -> post).
+     */
+    fun lockAllByPartyUuidIn(partyUuids: Collection<UUID>): List<Post>
 }
 
 class PostRowLockImpl(private val entityManager: EntityManager) : PostRowLock {
@@ -29,7 +35,17 @@ class PostRowLockImpl(private val entityManager: EntityManager) : PostRowLock {
         return post
     }
 
+    override fun lockAllByPartyUuidIn(partyUuids: Collection<UUID>): List<Post> {
+        if (partyUuids.isEmpty()) return emptyList()
+        return entityManager.createQuery(LOCK_ALL_BY_PARTY_QUERY, Post::class.java)
+            .setParameter(PARTY_UUIDS_PARAM, partyUuids)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .resultList
+    }
+
     private companion object {
+        const val PARTY_UUIDS_PARAM = "partyUuids"
+        const val LOCK_ALL_BY_PARTY_QUERY = "SELECT p FROM Post p WHERE p.party.uuid IN :$PARTY_UUIDS_PARAM"
         const val UUID_PARAM = "uuid"
         const val LOCK_QUERY = "SELECT p FROM Post p WHERE p.uuid = :$UUID_PARAM"
     }

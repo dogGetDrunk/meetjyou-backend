@@ -1,0 +1,83 @@
+package com.dogGetDrunk.meetjyou.party
+
+import com.dogGetDrunk.meetjyou.common.exception.business.ConcurrentRequestConflictException
+import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.user.support.UserFixtures
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.IsolationMode
+import io.kotest.core.spec.style.BehaviorSpec
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+
+/**
+ * AT-006-U: the withdrawal's own decisions on what it locked. A JOINED membership in a party it did
+ * not lock (approved after its snapshot) → 409 before any write; a party whose membership is no longer
+ * JOINED (banned meanwhile) is left out; pending requests are deleted in one statement.
+ */
+class PartyExitServiceTest : BehaviorSpec() {
+    private val partyRepository = mockk<PartyRepository>(relaxed = true)
+    private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
+    private val processor = mockk<PartyExitProcessor>(relaxed = true)
+    private val events = mockk<PartyExitEvents>(relaxed = true)
+    private val sut = PartyExitService(
+        partyRepository, userPartyRepository, processor, events, mockk<CurrentUserProvider>(relaxed = true),
+    )
+
+    // A fresh instance (and fresh mocks) per leaf; each leaf makes its own call.
+    override fun isolationMode() = IsolationMode.InstancePerLeaf
+
+    private fun withId(membership: UserParty, id: Long): UserParty {
+        UserParty::class.java.getDeclaredField("id").apply { isAccessible = true }.setLong(membership, id)
+        return membership
+    }
+
+    private fun partyWithId(id: Long): Party {
+        val party = NotificationCenterFixtures.party()
+        Party::class.java.getDeclaredField("id").apply { isAccessible = true }.setLong(party, id)
+        return party
+    }
+
+    init {
+        val user = UserFixtures.user()
+        val locked = partyWithId(1)
+        val approvedLater = partyWithId(2)
+
+        given("스냅샷 뒤에 승인되어 잠그지 않은 파티에 JOINED 멤버십이 보이면") {
+            every { userPartyRepository.findPartyIdsByUserIdAndMemberStatus(user.id, MemberStatus.JOINED) } returns listOf(1L)
+            every { partyRepository.lockAllByIdIn(listOf(1L)) } returns listOf(locked)
+            every { userPartyRepository.lockAllByUserIdAndMemberStatusIn(user.id, any()) } returns listOf(
+                UserParty(locked, user, PartyRole.MEMBER),
+                UserParty(approvedLater, user, PartyRole.MEMBER),
+            )
+
+            `when`("회원 탈퇴가 파티를 나가면") {
+                then("409로 실패하고 아무것도 쓰지 않는다") {
+                    shouldThrow<ConcurrentRequestConflictException> { sut.exitAllParties(user) }
+                    verify(exactly = 0) { userPartyRepository.deleteAllByIdIn(any()) }
+                    verify(exactly = 0) { processor.exit(any(), any(), any()) }
+                }
+            }
+        }
+
+        given("잠근 파티의 내 멤버십이 그 사이 JOINED가 아니게 되고(강퇴) 다른 파티에 대기 신청만 남았으면") {
+            val pending = withId(UserParty(approvedLater, user, PartyRole.MEMBER).also { it.pending() }, 9)
+            every { userPartyRepository.findPartyIdsByUserIdAndMemberStatus(user.id, MemberStatus.JOINED) } returns listOf(1L)
+            every { partyRepository.lockAllByIdIn(listOf(1L)) } returns listOf(locked)
+            every { userPartyRepository.lockAllByUserIdAndMemberStatusIn(user.id, any()) } returns listOf(pending)
+
+            `when`("회원 탈퇴가 파티를 나가면") {
+                then("대기 신청은 한 번에 지우고, 나갈 파티는 없다") {
+                    sut.exitAllParties(user)
+                    verify(exactly = 1) { userPartyRepository.deleteAllByIdIn(listOf(9L)) }
+                    verify(exactly = 1) { processor.exit(user, emptyList(), any()) }
+                }
+            }
+        }
+    }
+}

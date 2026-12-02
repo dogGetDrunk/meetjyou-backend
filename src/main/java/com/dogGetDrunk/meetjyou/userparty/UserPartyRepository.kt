@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.userparty
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import java.util.UUID
@@ -106,6 +107,24 @@ interface UserPartyRepository : JpaRepository<UserParty, Long>, UserPartyRowLock
     fun deleteAllByParty_Uuid(partyUuid: UUID): Int
 
     fun deleteByParty_UuidAndUser_Uuid(partyUuid: UUID, userUuid: UUID): Int
+
+    // Scalar on purpose: the withdrawal reads party ids without loading parties or memberships, so
+    // its party lock (PartyRowLock.lockAllByIdIn) is the first read of those rows.
+    @Query("select up.party.id from UserParty up where up.user.id = :userId and up.memberStatus = :memberStatus")
+    fun findPartyIdsByUserIdAndMemberStatus(
+        @Param("userId") userId: Long,
+        @Param("memberStatus") memberStatus: MemberStatus,
+    ): List<Long>
+
+    // Bulk deletes run at once and flush pending changes first; no automatic clear, so the caller's
+    // unflushed membership and party changes survive.
+    @Modifying(flushAutomatically = true)
+    @Query("delete from UserParty up where up.id in :ids")
+    fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
+
+    @Modifying(flushAutomatically = true)
+    @Query("delete from UserParty up where up.party.id in :partyIds")
+    fun deleteAllByPartyIdIn(@Param("partyIds") partyIds: Collection<Long>): Int
 
     @Query("""
         select up from UserParty up

@@ -16,6 +16,8 @@ class NotificationTemplateFactory(
     private val partyJoinRejectedTemplate: PartyJoinRejectedTemplate,
     private val partyJoinAutoRejectedTemplate: PartyJoinAutoRejectedTemplate,
     private val partyMemberJoinedTemplate: PartyMemberJoinedTemplate,
+    private val partyHostDelegatedTemplate: PartyHostDelegatedTemplate,
+    private val partyDeletedTemplate: PartyDeletedTemplate,
     private val termsReconsentTemplate: TermsReconsentTemplate,
 ) {
     fun templateOf(type: NotificationType): NotificationTemplate = when (type) {
@@ -27,6 +29,8 @@ class NotificationTemplateFactory(
         NotificationType.PARTY_JOIN_REJECTED -> partyJoinRejectedTemplate
         NotificationType.PARTY_JOIN_AUTO_REJECTED -> partyJoinAutoRejectedTemplate
         NotificationType.PARTY_MEMBER_JOINED -> partyMemberJoinedTemplate
+        NotificationType.PARTY_HOST_DELEGATED -> partyHostDelegatedTemplate
+        NotificationType.PARTY_DELETED -> partyDeletedTemplate
         NotificationType.TERMS_RECONSENT -> termsReconsentTemplate
     }
 }

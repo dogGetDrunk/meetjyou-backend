@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.post.view
 
+import org.springframework.data.repository.query.Param
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -22,4 +23,9 @@ interface PostViewLogRepository : JpaRepository<PostViewLog, PostViewLogId> {
         nativeQuery = true,
     )
     fun deleteOldLogs(cutoff: Instant, batchSize: Int)
+
+    // MySQL cascades this from post (V16); explicit so the bulk post delete works on any schema.
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM PostViewLog l WHERE l.id.postId IN :postIds")
+    fun deleteAllByPostIdIn(@Param("postIds") postIds: Collection<Long>): Int
 }

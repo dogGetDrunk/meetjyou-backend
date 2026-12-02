@@ -2,9 +2,7 @@ package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.common.exception.business.party.HostBanNotAllowedException
-import com.dogGetDrunk.meetjyou.common.exception.business.party.HostLeaveNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.InactiveMemberBanException
-import com.dogGetDrunk.meetjyou.common.exception.business.party.InactiveMemberLeaveException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyFullException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinAlreadyMemberException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinBannedException
@@ -670,48 +668,6 @@ class PartyService(
             userUuid,
             targetUserUuid,
         )
-    }
-
-    @Transactional
-    fun leaveParty(
-        partyUuid: UUID,
-    ) {
-        val userUuid = currentUserProvider.uuid
-        log.info("Party leave requested. partyUuid={}, userUuid={}", partyUuid, userUuid)
-
-        val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
-        validatePartyWritable(party)
-
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
-            ?: throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
-
-        // Same idea as banMember: a member who already left is exactly the state this call would
-        // have produced, so a lost-response retry succeeds silently instead of throwing.
-        if (membership.memberStatus == MemberStatus.LEFT) {
-            log.info("Member already left; treating retry as success. partyUuid={}, userUuid={}", partyUuid, userUuid)
-            return
-        }
-
-        if (membership.role == PartyRole.HOST) {
-            throw HostLeaveNotAllowedException(partyUuid, userUuid)
-        }
-
-        if (!membership.isActiveMember()) {
-            throw InactiveMemberLeaveException(userUuid)
-        }
-
-        membership.leave()
-        party.joined--
-        removeFromChatRoom(partyUuid, userUuid, ChatAccessRevocationReason.MEMBER_LEFT)
-        chatRoomRepository.findByParty_Uuid(partyUuid)?.let { chatRoom ->
-            chatRoomEventBroadcaster.broadcastMemberLeft(
-                roomUuid = chatRoom.uuid,
-                partyUuid = partyUuid,
-                targetUserUuid = userUuid,
-            )
-        }
-
-        log.info("Party leave completed. partyUuid={}, userUuid={}", partyUuid, userUuid)
     }
 
     // Locks the row of the post's party for a caller about to write post state that completeParty

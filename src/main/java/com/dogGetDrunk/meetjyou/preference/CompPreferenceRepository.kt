@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.preference
 
+import org.springframework.data.repository.query.Param
 import com.dogGetDrunk.meetjyou.post.Post
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -14,4 +15,8 @@ interface CompPreferenceRepository : JpaRepository<CompPreference, Long> {
     @Modifying
     @Query("DELETE FROM CompPreference c WHERE c.post = :post")
     fun deleteAllByPost(post: Post)
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM CompPreference c WHERE c.post.id IN :postIds")
+    fun deleteAllByPostIdIn(@Param("postIds") postIds: Collection<Long>): Int
 }

@@ -32,10 +32,13 @@ class UserParty(
     @JoinColumn(name = "user_id", nullable = false)
     val user: User,
 
+    role: PartyRole,
+) {
+    // Changes only when a host leaves (leave(successor)), so a party keeps at most one HOST row.
     @Enumerated(EnumType.STRING)
     @Column(length = 10, nullable = false)
-    val role: PartyRole,
-) {
+    var role: PartyRole = role
+        protected set
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -56,7 +59,16 @@ class UserParty(
     fun approve() { memberStatus = MemberStatus.JOINED;    statusChangedAt = Instant.now(); applicantRead = false }
     fun reject()  { memberStatus = MemberStatus.REJECTED;  statusChangedAt = Instant.now(); applicantRead = false }
     fun ban()     { memberStatus = MemberStatus.BANNED;    statusChangedAt = Instant.now() }
-    fun leave()   { memberStatus = MemberStatus.LEFT;      statusChangedAt = Instant.now() }
+    // A leaving host hands HOST to [successor] (its own row becomes MEMBER), so a party keeps one HOST row.
+    fun leave(successor: UserParty? = null) {
+        if (successor != null) {
+            role = PartyRole.MEMBER
+            successor.role = PartyRole.HOST
+        }
+        memberStatus = MemberStatus.LEFT
+        statusChangedAt = Instant.now()
+    }
+
     fun markHostRead()      { hostRead = true }
     fun markApplicantRead() { applicantRead = true }
 

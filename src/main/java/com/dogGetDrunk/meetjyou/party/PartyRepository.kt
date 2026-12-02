@@ -15,6 +15,11 @@ interface PartyRepository : JpaRepository<Party, Long>, PartyRowLock {
     fun findByUuid(uuid: UUID): Party?
     fun findAllByUuidIn(uuids: List<UUID>): List<Party>
 
+    // Last step of the party-exit bulk delete (PartyBulkDeleter): runs at once, after a flush.
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Party p WHERE p.id IN :ids")
+    fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
+
     // Bulk on purpose, same as PostRepository.detachPlan: skips a party re-linked after the caller's snapshot (#201).
     @Modifying
     @Query("UPDATE Party p SET p.plan = null WHERE p.plan = :plan")

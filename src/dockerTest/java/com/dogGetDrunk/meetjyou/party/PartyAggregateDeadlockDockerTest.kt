@@ -1,6 +1,5 @@
 package com.dogGetDrunk.meetjyou.party
 
-import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipant
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
@@ -8,14 +7,18 @@ import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.plan.Marker
+import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.PlanService
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
-import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
+import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
+import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
+import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.support.SqlPausePoint
 import com.dogGetDrunk.meetjyou.support.firstLostDeadlock
@@ -83,6 +86,9 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
     @Autowired private lateinit var chatMessageRepository: ChatMessageRepository
     @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
+    @Autowired private lateinit var compPreferenceRepository: CompPreferenceRepository
+    @Autowired private lateinit var postViewCountRepository: PostViewCountRepository
+    @Autowired private lateinit var postViewLogRepository: PostViewLogRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
     private val log = LoggerFactory.getLogger(javaClass)
@@ -103,6 +109,22 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
             chatParticipantService, mockk(relaxed = true), userPartyRepository, userRepository,
             mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
+        )
+    }
+
+    private val partyExitService by lazy {
+        val deleter = PartyBulkDeleter(
+            chatParticipantService, chatRoomRepository, compPreferenceRepository, postViewCountRepository,
+            postViewLogRepository, postRepository, userPartyRepository, partyRepository,
+        )
+        val processor = PartyExitProcessor(
+            userPartyRepository, postRepository, chatRoomRepository, userRepository,
+            PartyPlanHandover(planRepository, markerRepository), deleter,
+        )
+        PartyExitService(
+            partyRepository, userPartyRepository, processor,
+            PartyExitEvents(chatParticipantService, mockk(relaxed = true), mockk(relaxed = true)),
+            currentUserProvider,
         )
     }
 
@@ -299,6 +321,9 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
 
         beforeSpec {
             every { currentUserProvider.uuid } answers { currentUserUuid.get() }
+            every { currentUserProvider.user } answers {
+                userRepository.findByUuid(currentUserUuid.get()) ?: error("user missing")
+            }
         }
 
         given("멤버가 파티를 나가는 중일 때") {
@@ -309,7 +334,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
                     // deletes its chat_participant row last, at commit.
                     val outcome = race(
                         pauseBeforeSql = DELETE_CHAT_PARTICIPANT,
-                        holder = seed.member to { partyService.leaveParty(seed.partyUuid) },
+                        holder = seed.member to { partyExitService.leaveParty(seed.partyUuid) },
                         contender = seed.host to { partyService.deleteParty(seed.partyUuid) },
                     )
                     report(outcome)

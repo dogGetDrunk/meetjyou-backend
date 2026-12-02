@@ -44,6 +44,7 @@ import java.util.UUID
 class PartyController(
     private val partyService: PartyService,
     private val partyInfoService: PartyInfoService,
+    private val partyExitService: PartyExitService,
 ) {
 
     @Operation(
@@ -168,11 +169,15 @@ class PartyController(
         partyService.banMember(partyUuid, targetUserUuid)
     }
 
-    @Operation(summary = "파티 탈퇴", description = "MEMBER가 현재 파티에서 탈퇴합니다.")
+    @Operation(
+        summary = "파티 탈퇴",
+        description = "현재 파티에서 탈퇴합니다. 진행 중 파티의 파티장이면 가장 먼저 수락된 파티원에게 파티장이 자동 위임되고, " +
+            "혼자면 파티가 삭제됩니다. 종료된 파티는 위임 없이 탈퇴만 됩니다.",
+    )
     @PostMapping("/{partyUuid}/leave")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun leaveParty(@PathVariable partyUuid: UUID) {
-        partyService.leaveParty(partyUuid)
+        partyExitService.leaveParty(partyUuid)
     }
 
     @Operation(summary = "파티 삭제", description = "파티 UUID로 특정 파티를 삭제합니다.")

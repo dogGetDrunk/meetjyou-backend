@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.chat.room
 
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -32,4 +33,9 @@ interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
     fun findAllWithPartyByPartyUuidIn(
         @Param("partyUuids") partyUuids: Collection<UUID>,
     ): List<ChatRoom>
+
+    // Party-exit bulk delete: runs at once after a flush, after the rooms' messages and participants.
+    @Modifying(flushAutomatically = true)
+    @Query("delete from ChatRoom cr where cr.id in :ids")
+    fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
 }
