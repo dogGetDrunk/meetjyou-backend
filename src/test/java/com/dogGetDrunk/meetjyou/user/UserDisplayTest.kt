@@ -19,10 +19,22 @@ class UserDisplayTest : BehaviorSpec({
         }
 
         `when`("탈퇴 유예 기간 중(DELETED)이면") {
-            then("복구할 수 있으므로 아직 가리지 않는다") {
+            then("탈퇴 신청부터 탈퇴 문구로 가리고 사진도 숨긴다") {
                 val user = UserFixtures.user(nickname = NICKNAME).apply {
                     hasProfileImage = true
                     withdraw(Instant.now())
+                }
+
+                UserDisplay.of(user) shouldBe MASKED
+            }
+        }
+
+        `when`("탈퇴 신청 뒤 철회(restore)했으면") {
+            then("보존된 닉네임과 사진 유무로 다시 보인다") {
+                val user = UserFixtures.user(nickname = NICKNAME).apply {
+                    hasProfileImage = true
+                    withdraw(Instant.now())
+                    restore()
                 }
 
                 UserDisplay.of(user) shouldBe SHOWN
@@ -37,11 +49,7 @@ class UserDisplayTest : BehaviorSpec({
                     anonymize()
                 }
 
-                UserDisplay.of(user) shouldBe UserDisplay(
-                    nickname = "(탈퇴한 사용자)",
-                    hasProfileImage = false,
-                    isWithdrawn = true,
-                )
+                UserDisplay.of(user) shouldBe MASKED
             }
         }
     }
@@ -49,5 +57,6 @@ class UserDisplayTest : BehaviorSpec({
     companion object {
         private const val NICKNAME = "member1"
         private val SHOWN = UserDisplay(nickname = NICKNAME, hasProfileImage = true, isWithdrawn = false)
+        private val MASKED = UserDisplay(nickname = "(탈퇴한 사용자)", hasProfileImage = false, isWithdrawn = true)
     }
 }
