@@ -25,6 +25,17 @@ class PartyJoinRejectedTemplate : NotificationTemplate {
     override fun makeBody(locale: Locale, payload: NotificationPayload): String = "동행 참여가 거절되었어요."
 }
 
+// Sent when a party completes with requests still pending; worded as "closed" rather than
+// "rejected" because the host never decided on them.
+@Component
+class PartyJoinAutoRejectedTemplate : NotificationTemplate {
+    override fun makeTitle(locale: Locale, payload: NotificationPayload): String = "[파티 참여 신청 마감]"
+    override fun makeBody(locale: Locale, payload: NotificationPayload): String {
+        val partyName = payload.bodyArgs["partyName"] ?: return "동행이 완료되어 신청이 마감되었어요."
+        return "$partyName 동행이 완료되어 신청이 마감되었어요."
+    }
+}
+
 @Component
 class PartyMemberJoinedTemplate : NotificationTemplate {
     override fun makeTitle(locale: Locale, payload: NotificationPayload): String = "[새 파티 멤버]"

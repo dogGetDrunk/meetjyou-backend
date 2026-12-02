@@ -3,6 +3,9 @@ package com.dogGetDrunk.meetjyou.notification.template
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import org.springframework.stereotype.Component
 
+// One injected template per NotificationType so the exhaustive `when` below fails to compile
+// when a type is added without its template.
+@Suppress("LongParameterList")
 @Component
 class NotificationTemplateFactory(
     private val noticeTemplate: NoticeTemplate,
@@ -11,6 +14,7 @@ class NotificationTemplateFactory(
     private val partyJoinRequestTemplate: PartyJoinRequestTemplate,
     private val partyJoinAcceptedTemplate: PartyJoinAcceptedTemplate,
     private val partyJoinRejectedTemplate: PartyJoinRejectedTemplate,
+    private val partyJoinAutoRejectedTemplate: PartyJoinAutoRejectedTemplate,
     private val partyMemberJoinedTemplate: PartyMemberJoinedTemplate,
     private val termsReconsentTemplate: TermsReconsentTemplate,
 ) {
@@ -21,6 +25,7 @@ class NotificationTemplateFactory(
         NotificationType.PARTY_JOIN_REQUEST -> partyJoinRequestTemplate
         NotificationType.PARTY_JOIN_ACCEPTED -> partyJoinAcceptedTemplate
         NotificationType.PARTY_JOIN_REJECTED -> partyJoinRejectedTemplate
+        NotificationType.PARTY_JOIN_AUTO_REJECTED -> partyJoinAutoRejectedTemplate
         NotificationType.PARTY_MEMBER_JOINED -> partyMemberJoinedTemplate
         NotificationType.TERMS_RECONSENT -> termsReconsentTemplate
     }
