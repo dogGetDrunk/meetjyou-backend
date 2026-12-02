@@ -50,7 +50,7 @@ class MarkerReplaceLockDockerTest : BehaviorSpec() {
     @Autowired private lateinit var entityManager: EntityManager
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
-    private val service by lazy { MarkerService(markers, plans, mockk(relaxed = true), provider) }
+    private val service by lazy { MarkerService(markers, plans, provider) }
 
     private data class Seed(val owner: UUID, val plan: UUID)
     private data class Shape(val place: String, val dayNum: Int, val idx: Int)
