@@ -61,7 +61,7 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var userParties: UserPartyRepository
     @Autowired private lateinit var mapper: ObjectMapper
 
-    // A future year: posts must start after now.
+    // A future year: parties must start after now.
     private fun kst(date: String): Instant =
         LocalDate.parse("2027-$date").atStartOfDay(PlanPartyWindow.ZONE).toInstant()
 
@@ -90,15 +90,13 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
         return ok(call(HttpMethod.POST, "/plans", owner, body)).get("uuid").asText()
     }
 
-    // The post author becomes the party's host.
+    // The creator becomes the party's host.
     private fun createParty(host: User, planUuid: String): String {
         val body = mapOf(
-            "title" to "동행", "content" to "내용", "isInstant" to false, "itinStart" to kst("11-15"),
-            "itinFinish" to kst("11-17"), "location" to "제주", "capacity" to 4, "companionSpec" to null,
-            "planUuid" to planUuid, "isPlanPublic" to true,
+            "name" to "동행", "itinStart" to kst("11-15"), "itinFinish" to kst("11-17"), "location" to "제주",
+            "capacity" to 4, "planUuid" to planUuid,
         )
-        val created = ok(call(HttpMethod.POST, "/posts", host, body))
-        return ok(call(HttpMethod.GET, "/posts/${created.get("uuid").asText()}", host)).get("partyUuid").asText()
+        return ok(call(HttpMethod.POST, "/parties", host, body)).get("uuid").asText()
     }
 
     private fun join(member: User, partyUuid: String) {

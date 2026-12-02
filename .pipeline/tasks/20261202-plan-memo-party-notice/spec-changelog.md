@@ -8,3 +8,4 @@
 | 2026-12-02 | REQ-003 | 작성자 목록의 메모 유지를 수용 기준과 테스트에 추가 | C-r1-04 | Claude Opus 5.5 |
 | 2026-12-02 | REQ-006, REQ-007 | 공지 단위 테스트를 `GetPartyNoticeTest`, `UpdatePartyNoticeTest` 두 파일로 나눔 | 파티 규칙 "유스케이스당 BehaviorSpec 하나" | Claude Opus 5.5 |
 | 2026-12-02 | REQ-005 | 마이그레이션 파일명을 `V51__add_party_notice.sql` 로 확정 | 검증 1라운드 Follow-up: 규칙대로 머지 직전 `origin/main` 최신(`V50`) + 1. party-first-creation이 나중에 머지하면 그쪽이 다시 맞춤 | Claude Opus 5.5 |
+| 2026-12-02 | REQ-005, REQ-007 | 마이그레이션을 `V52__add_party_notice.sql` 로 다시 맞춤, AT-007 파티 생성을 `POST /parties` 로 | party-first-creation(#311)이 먼저 머지되어 `V51` 사용, 파티 먼저 생성 흐름으로 바뀜(REQ-005 번호 규칙: 나중에 머지하는 쪽이 다시 맞춤) | Claude Opus 5.5 |
