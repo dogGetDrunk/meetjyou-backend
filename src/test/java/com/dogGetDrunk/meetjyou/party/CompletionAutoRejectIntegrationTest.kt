@@ -73,7 +73,13 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
 
     private class OutboxRow(val userId: Long, val type: String, val title: String?, val body: String?)
 
-    private class Seed(val party: Party, val host: User, val member: User, val applicants: List<User>, val rejected: User)
+    private class Seed(
+        val party: Party,
+        val host: User,
+        val member: User,
+        val applicants: List<User>,
+        val rejected: User,
+    )
 
     private fun user(): User {
         val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
@@ -134,7 +140,9 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
     private fun outbox(users: Collection<User>, type: String): List<OutboxRow> =
         jdbc.query(
             "SELECT user_id, type, title, body FROM notification_outbox WHERE type = ? AND dedup_key LIKE ?",
-            { rs, _ -> OutboxRow(rs.getLong("user_id"), rs.getString("type"), rs.getString("title"), rs.getString("body")) },
+            { rs, _ ->
+                OutboxRow(rs.getLong("user_id"), rs.getString("type"), rs.getString("title"), rs.getString("body"))
+            },
             type, "join_rejected:%",
         ).filter { row -> users.any { it.id == row.userId } }
 
@@ -185,7 +193,8 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
 
                     complete(seed.party, seed.host)
 
-                    seed.applicants.map { status(seed.party, it) } shouldBe listOf(MemberStatus.REJECTED, MemberStatus.REJECTED)
+                    seed.applicants.map { status(seed.party, it) } shouldBe
+                        listOf(MemberStatus.REJECTED, MemberStatus.REJECTED)
                     status(seed.party, seed.host) shouldBe MemberStatus.JOINED
                     status(seed.party, seed.member) shouldBe MemberStatus.JOINED
                     status(seed.party, seed.rejected) shouldBe MemberStatus.REJECTED

@@ -3,6 +3,9 @@ package com.dogGetDrunk.meetjyou.notification.template
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import org.springframework.stereotype.Component
 
+// One injected template per NotificationType so the exhaustive `when` below fails to compile
+// when a type is added without its template.
+@Suppress("LongParameterList")
 @Component
 class NotificationTemplateFactory(
     private val noticeTemplate: NoticeTemplate,

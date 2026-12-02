@@ -224,13 +224,7 @@ class PartyService(
         // Locked so the OPEN/capacity checks see a completion that committed while we waited:
         // an unlocked read could pass on a stale OPEN and leave a PENDING row on a completed party.
         val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
-
-        if (party.recruitmentStatus != PartyRecruitmentStatus.OPEN) {
-            throw PartyRecruitmentClosedException(partyUuid)
-        }
-        if (party.joined >= party.capacity) {
-            throw PartyFullException(partyUuid)
-        }
+        validateJoinable(party)
 
         val existing = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
         val membership = applyJoinRequestState(party, userUuid, applicationNote, existing)
@@ -238,6 +232,15 @@ class PartyService(
 
         log.info("Party join request submitted. partyUuid={}, userUuid={}", partyUuid, userUuid)
         return JoinPartyResponse(partyUuid = partyUuid, status = "PENDING")
+    }
+
+    private fun validateJoinable(party: Party) {
+        if (party.recruitmentStatus != PartyRecruitmentStatus.OPEN) {
+            throw PartyRecruitmentClosedException(party.uuid)
+        }
+        if (party.joined >= party.capacity) {
+            throw PartyFullException(party.uuid)
+        }
     }
 
     private fun applyJoinRequestState(party: Party, userUuid: UUID, applicationNote: String?, existing: UserParty?): UserParty {
@@ -453,7 +456,8 @@ class PartyService(
         val applicantUuids = userRepository.findAllById(pending.map { it.user.id }).associate { it.id to it.uuid }
         pending.forEach { membership ->
             membership.reject()
-            val applicantUuid = applicantUuids[membership.user.id] ?: throw UserNotFoundException(membership.user.id.toString())
+            val applicantUuid = applicantUuids[membership.user.id]
+                ?: throw UserNotFoundException(membership.user.id.toString())
             notifyApplicantRejected(party, applicantUuid, membership, type)
         }
         log.info("Pending join requests rejected. partyUuid={}, count={}", party.uuid, pending.size)

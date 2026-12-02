@@ -56,7 +56,9 @@ class UserPartyRowLockImpl(private val entityManager: EntityManager) : UserParty
             "SELECT up FROM UserParty up WHERE up.party.uuid = :$PARTY_UUID_PARAM AND up.user.uuid = :$USER_UUID_PARAM"
 
         /** Public so the statement-count test can look up this query's statistics by its string. */
-        const val LOCK_ALL_BY_STATUS_QUERY =
-            "SELECT up FROM UserParty up WHERE up.party.uuid = :$PARTY_UUID_PARAM AND up.memberStatus = :$MEMBER_STATUS_PARAM"
+        const val LOCK_ALL_BY_STATUS_QUERY = """
+            SELECT up FROM UserParty up
+            WHERE up.party.uuid = :$PARTY_UUID_PARAM AND up.memberStatus = :$MEMBER_STATUS_PARAM
+        """
     }
 }
