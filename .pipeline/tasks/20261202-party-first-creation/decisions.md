@@ -5,6 +5,19 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| r1 | C-r1-01 | 수용 | 두 ALTER로 나누면 두 번째 실패 시 재실행 불가. place.md의 단일 ALTER 규칙에 맞춰 한 문장으로, AT-003-6 dockerTest로 확인 | claude-opus-5-5 |  |
+| r1 | C-r1-02 | 수용 | 현재 파티장 = HOST && JOINED(진행 상태 무관)로 권한, 표시, 목록 통일. 완료 파티 쓰기는 별도 완료 검사(400)가 막아 intent의 '진행 중인 파티의 JOINED HOST'와 쓰기 결과 동일. HOST 비JOINED 상태는 지금 생길 수 없음(파티장 탈퇴 거절, 강퇴 대상은 MEMBER) | claude-opus-5-5 |  |
+| r1 | C-r1-03 | 수용 | `UserParty.isCurrentHost()` 한 곳에 두고 `verifyPartyHost`, `requireActiveHostMembership` 을 그 위에서 재구성. 파티 수정과 모집글 쓰기가 쓰는 헬퍼를 spec에 명시 | claude-opus-5-5 |  |
+| r1 | C-r1-04 | 수용 | 행 수와 롤백은 mockk로 확인 불가. `CreatePartyIntegrationTest`(H2 통합)에 AT-001-1, AT-001-2, 같은 키 동시 요청 추가 | claude-opus-5-5 |  |
+| r1 | C-r1-05 | 수용 | `PartyPostLostUpdateIntegrationTest`, `PartyLockFreshReadDockerTest` 의 `updatePost` 사례를 `updatePartyInfo` 로 이전, AT-003-8(정원 감소와 승인 동시) 추가 | claude-opus-5-5 |  |
+| r1 | C-r1-06 | 수용 | 두 목록 쿼리에 party, party.place fetch 명시. AT-005-3 데이터에 서로 다른 placeId와 tourContentId | claude-opus-5-5 |  |
+| r1 | C-r1-07 | 수용 | place.md의 `syncFromPost`, post `location` 문장이 틀리게 되어 함께 개정. SC7 '규칙 문서 두 개'를 '이 변경으로 틀리게 되는 규칙 문서 전부'로 읽는 해석이라 사람에게 물음 | claude-opus-5-5 | damiannlee, "place.md도 함께 고침 (Recommended)" |
+| r1 | C-r1-08 | 수용 | 삭제 칸을 읽는 곳 목록을 spec에 추가. grep 결과 그 칸으로 거르거나 정렬하는 쿼리, 필터 없음. 사라지는 인덱스는 FK 보조 인덱스뿐이고 파티 쪽 FK 인덱스가 이미 있음 | claude-opus-5-5 |  |
+| r1 | C-r1-09 | 수용 | 저장된 계획서와 같은 planUuid 재전송은 소유 확인 생략(TravelDestinationResolver 선례). 위임 뒤 파티장도 정원과 일정을 고칠 수 있어야 함. AT-003-4에 사례 추가 | claude-opus-5-5 |  |
+| r1 | C-r1-10 | 수용 | 과거 시작 검사는 itinStart가 저장값과 다를 때만(서비스). 여행 시작 뒤에도 정원 등을 고칠 수 있게. AT-003-7 추가 | claude-opus-5-5 |  |
+| r1 | C-r1-11 | 기각-감수 | 새 경로(완료 파티의 모집글 작성, 파티 정보 수정)도 기존 `validatePostWritable`/`validatePartyWritable` 과 같은 400 유지. CLAUDE.md '상태 거절은 409'와 어긋남을 알고 남김. 409 일괄 전환은 기존 경로까지 바꾸는 별도 작업으로 result.md 후속에 | claude-opus-5-5 | damiannlee, "기존과 같은 400 유지 (Recommended)" |
+| r1 | C-r1-12 | 수용 | intent의 파티 정보 수정 범위(정원, 일정, 지역, 계획서)에 맞춰 name 제외. 이름은 기존 PATCH | claude-opus-5-5 |  |
+| r1 | C-r1-13 | 수용 | AT-002-5(partyUuid 누락 400, 행 없음)와 AT-003-6에 party_id NOT NULL 확인 추가 | claude-opus-5-5 |  |
 
 ## 구현 후 검증 결정
 
