@@ -149,14 +149,16 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
         afterEach { cleanup() }
 
         given("여행이 이미 시작된 파티에서") {
-            `when`("HOST가 제거된 전체 수정 PUT을 호출하면") {
-                then("405이고 파티는 바뀌지 않는다") {
+            // The old full-update PUT (405 since its removal) is now the party-info update: it never
+            // takes the name, and a changed start must not be in the past.
+            `when`("HOST가 파티 정보 PUT으로 시작 시각을 다른 과거 값으로 바꾸려 하면") {
+                then("AT-003-7 400이고 이름을 포함해 파티는 바뀌지 않는다") {
                     val host = createUser("put-host")
                     val party = createStartedParty(host)
                     val body = mapOf(
-                        "itinStart" to party.itinStart.plus(1, ChronoUnit.DAYS).toString(),
+                        "itinStart" to party.itinStart.plus(1, ChronoUnit.HOURS).toString(),
                         "itinFinish" to party.itinFinish.plus(1, ChronoUnit.DAYS).toString(),
-                        "destination" to "Jeju",
+                        "location" to "Jeju",
                         "capacity" to party.capacity + 1,
                         "name" to "New name",
                         "planUuid" to null,
@@ -164,7 +166,7 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
 
                     val (status, _) = exchange(HttpMethod.PUT, "/parties/${party.uuid}", body, tokenOf(host))
 
-                    status shouldBe HttpStatus.METHOD_NOT_ALLOWED
+                    status shouldBe HttpStatus.BAD_REQUEST
                     val stored = partyRepository.findByUuid(party.uuid)
                     stored?.name shouldBe "Old name"
                     stored?.destination shouldBe "Busan"

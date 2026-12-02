@@ -9,7 +9,6 @@ import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
@@ -37,7 +36,6 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
 
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
-    private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val markerRepository = mockk<MarkerRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val chatParticipantService = mockk<ChatParticipantService>(relaxed = true)
@@ -47,7 +45,7 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val sut = PartyService(
-        partyRepository, postRepository, planRepository, markerRepository, chatRoomRepository,
+        partyRepository, postRepository, markerRepository, chatRoomRepository,
         chatParticipantService, chatRoomEventBroadcaster, userPartyRepository,
         userRepository, publisher, ObjectMapper().findAndRegisterModules(), currentUserProvider,
         PlaceTestDoubles.regionCatalog(),

@@ -10,6 +10,7 @@ import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.PostService
 import com.dogGetDrunk.meetjyou.post.PostStatus
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
@@ -77,7 +78,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
 
     private val partyService by lazy {
         PartyService(
-            partyRepository, postRepository, planRepository, markerRepository, chatRoomRepository,
+            partyRepository, postRepository, markerRepository, chatRoomRepository,
             mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, userRepository,
             mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
@@ -87,8 +88,15 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     private val postService by lazy {
         PostService(
             postRepository, userRepository, compPreferenceRepository, preferenceRepository, partyService,
-            planRepository, markerRepository, userPartyRepository, mockk(relaxed = true), currentUserProvider,
-            chatRoomRepository, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+            partyRepository, planRepository, markerRepository, userPartyRepository, mockk(relaxed = true), currentUserProvider,
+            chatRoomRepository, mockk(relaxed = true), PlaceTestDoubles.regionCatalog(),
+        )
+    }
+
+    private val partyInfoService by lazy {
+        PartyInfoService(
+            partyRepository, postRepository, planRepository, userPartyRepository, userRepository, chatRoomRepository,
+            currentUserProvider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
         )
     }
 
@@ -131,26 +139,29 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
         )
     }
 
-    private fun buildPost(party: Party) = Post(
-        party = party, isInstant = false, title = "Old title", content = "content",
-        itinStart = party.itinStart, itinFinish = party.itinFinish, location = LOCATION, capacity = CAPACITY,
-    )
+    private fun buildPost(party: Party) = Post(party = party, isInstant = false, title = "Old title", content = "content")
 
-    private fun editRequest(seed: Seed, changePlan: Boolean): UpdatePostRequest {
-        val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
-        return UpdatePostRequest(
-            title = "New title", content = post.content, isInstant = post.isInstant,
-            itinStart = post.itinStart.plus(EDIT_OFFSET_DAYS, ChronoUnit.DAYS),
-            itinFinish = post.itinFinish.plus(EDIT_OFFSET_DAYS, ChronoUnit.DAYS),
-            location = "Jeju", capacity = NEW_CAPACITY,
-            companionSpec = null, planUuid = if (changePlan) seed.newPlan else seed.oldPlan, isPlanPublic = true,
+    // The two writers a completion can race: the post edit (title only) and the party info edit
+    // (capacity, itinerary, destination and a plan switch).
+    private fun editOf(seed: Seed, partyInfo: Boolean): () -> Unit {
+        if (!partyInfo) {
+            val request = UpdatePostRequest(title = "New title", content = "content", isInstant = false, companionSpec = null)
+            return { postService.updatePost(seed.postUuid, request) }
+        }
+        val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
+        val request = UpdatePartyInfoRequest(
+            capacity = NEW_CAPACITY,
+            itinStart = party.itinStart.plus(EDIT_OFFSET_DAYS, ChronoUnit.DAYS),
+            itinFinish = party.itinFinish.plus(EDIT_OFFSET_DAYS, ChronoUnit.DAYS),
+            location = "Jeju", planUuid = seed.newPlan,
         )
+        return { partyInfoService.updatePartyInfo(seed.partyUuid, request) }
     }
 
     private class Outcome(val completion: Result<Unit>, val edit: Result<Unit>, val editWaitedOnLock: Boolean)
 
     /** Completion holds the party lock until the edit is seen waiting on a lock, then commits. */
-    private fun race(seed: Seed, request: UpdatePostRequest): Outcome {
+    private fun race(seed: Seed, editAction: () -> Unit): Outcome {
         val locked = CountDownLatch(1)
         val release = CountDownLatch(1)
         val executor = Executors.newFixedThreadPool(2)
@@ -163,7 +174,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                 }
             }
             locked.await(TIMEOUT_SECONDS, TimeUnit.SECONDS) shouldBe true
-            val edit = executor.submit<Result<Unit>> { runAs(seed.host) { postService.updatePost(seed.postUuid, request) } }
+            val edit = executor.submit<Result<Unit>> { runAs(seed.host, editAction) }
             val waited = awaitLockWait()
             release.countDown()
             return Outcome(completion.get(TIMEOUT_SECONDS, TimeUnit.SECONDS), edit.get(TIMEOUT_SECONDS, TimeUnit.SECONDS), waited)
@@ -224,15 +235,16 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
         }
 
         given("완료 트랜잭션이 파티 락을 보유한 경우") {
-            listOf(false, true).forEach { changePlan ->
-                `when`("AT-004-1 계획서 변경 여부가 $changePlan 인 편집이 대기하면") {
+            listOf(false, true).forEach { partyInfo ->
+                val target = if (partyInfo) "파티 정보 수정(계획서 교체 포함)" else "모집글 수정"
+                `when`("AT-004-1 AT-003-8 $target 이 대기하면") {
                     then("완료 후 편집은 거부되고 기존 데이터가 유지된다") {
                         val seed = seed()
                         val original = tx.execute {
-                            val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
-                            post.itinStart to post.itinFinish
+                            val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
+                            party.itinStart to party.itinFinish
                         } ?: error("snapshot missing")
-                        val outcome = race(seed, editRequest(seed, changePlan))
+                        val outcome = race(seed, editOf(seed, partyInfo))
                         assertWaitedOnLock(outcome.editWaitedOnLock, outcome.edit)
                         outcome.completion.exceptionOrNull().shouldBeNull()
                         outcome.edit.exceptionOrNull().shouldBeInstanceOf<InvalidInputException>()
@@ -243,12 +255,8 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                             party.recruitmentStatus shouldBe PartyRecruitmentStatus.CLOSED
                             post.status shouldBe PostStatus.RECRUITMENT_COMPLETED
                             post.title shouldBe "Old title"
-                            post.capacity shouldBe CAPACITY
                             party.capacity shouldBe CAPACITY
-                            post.location shouldBe LOCATION
                             party.destination shouldBe LOCATION
-                            post.itinStart shouldBe original.first
-                            post.itinFinish shouldBe original.second
                             party.itinStart shouldBe original.first
                             party.itinFinish shouldBe original.second
                             post.plan?.uuid shouldBe seed.oldPlan

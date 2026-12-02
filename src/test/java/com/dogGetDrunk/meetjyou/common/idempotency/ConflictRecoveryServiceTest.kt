@@ -60,9 +60,8 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
 
     private val postSut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, planRepository, markerRepository, userPartyRepository, postViewService,
-        currentUserProvider, chatRoomRepository, idempotencyKeyService,
-            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+        partyService, partyRepository, planRepository, markerRepository, userPartyRepository, postViewService,
+        currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
     private val planSut = PlanService(
         planRepository, markerRepository, userRepository, postRepository, partyRepository,
@@ -73,15 +72,11 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private fun postRequest() = CreatePostRequest(
+        partyUuid = UUID.fromString("00000000-0000-0000-0000-0000000000aa"),
         title = "Trip",
         content = "content",
         isInstant = false,
-        itinStart = Instant.now().plusSeconds(3600),
-        itinFinish = Instant.now().plusSeconds(7200),
-        location = "Seoul",
-        capacity = 4,
         companionSpec = null,
-        planUuid = null,
         isPlanPublic = null,
     )
 
@@ -266,9 +261,9 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
                     val realKeys = realKeyServiceWithStoredHash(IdempotencyScope.CREATE_POST, user, UUID.randomUUID())
                     val sut = PostService(
                         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-                        partyService, planRepository, markerRepository, userPartyRepository, postViewService,
-                        currentUserProvider, chatRoomRepository, realKeys,
-                            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+                        partyService, partyRepository, planRepository, markerRepository, userPartyRepository,
+                        postViewService,
+                        currentUserProvider, chatRoomRepository, realKeys, PlaceTestDoubles.regionCatalog(),
                     )
 
                     val ex = shouldThrow<IdempotencyKeyConflictException> {

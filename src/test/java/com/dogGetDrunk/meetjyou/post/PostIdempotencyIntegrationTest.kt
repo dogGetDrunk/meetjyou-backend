@@ -32,10 +32,17 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
+import java.util.UUID
 
 /**
  * Proves the DB unique constraint (not just the mockk-level unit tests) is the real backstop for
@@ -73,6 +80,9 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
     @Autowired
     private lateinit var objectMapper: ObjectMapper
 
+    @Autowired
+    private lateinit var transactionManager: PlatformTransactionManager
+
     @Value("\${local.server.port}")
     private var port: Int = 0
 
@@ -92,16 +102,21 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
         User(email = email, nickname = email.substringBefore("@"), authProvider = AuthProvider.KAKAO, externalId = email)
     )
 
-    private fun samplePostRequest(title: String) = CreatePostRequest(
+    // A post is attached to an existing party its writer hosts.
+    private fun seedHostedParty(host: User): UUID = TransactionTemplate(transactionManager).execute {
+        val now = Instant.now()
+        val party = partyRepository.save(Party(now.plusSeconds(3600), now.plusSeconds(7200), "Seoul", 1, 4, "Trip"))
+        userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
+        chatRoomRepository.save(ChatRoom(party = party))
+        party.uuid
+    } ?: error("seed failed")
+
+    private fun samplePostRequest(partyUuid: UUID, title: String) = CreatePostRequest(
+        partyUuid = partyUuid,
         title = title,
         content = "content",
         isInstant = false,
-        itinStart = Instant.now().plusSeconds(3600),
-        itinFinish = Instant.now().plusSeconds(7200),
-        location = "Seoul",
-        capacity = 4,
         companionSpec = null,
-        planUuid = null,
         isPlanPublic = null,
     )
 
@@ -151,7 +166,7 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
                     val user = createTestUser("idem-same-${System.nanoTime()}@example.com")
                     val token = jwtProvider.generateAccessToken(user.uuid, Role.USER)
                     val key = "same-body-key-${System.nanoTime()}"
-                    val request = samplePostRequest("Same Body")
+                    val request = samplePostRequest(seedHostedParty(user), "Same Body")
 
                     val latch = CountDownLatch(2)
                     val executor = Executors.newFixedThreadPool(2)
@@ -166,8 +181,7 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
 
                     results.forEach { it.status shouldBe HttpStatus.OK }
                     results.map { it.body?.uuid }.distinct().size shouldBe 1
-                    postRepository.findAllByAuthorUuidWithAuthor(user.uuid, org.springframework.data.domain.Pageable.unpaged())
-                        .content.size shouldBe 1
+                    postRepository.count() shouldBe 1L
                 }
             }
         }
@@ -178,8 +192,9 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
                     val user = createTestUser("idem-diff-${System.nanoTime()}@example.com")
                     val token = jwtProvider.generateAccessToken(user.uuid, Role.USER)
                     val key = "diff-body-key-${System.nanoTime()}"
-                    val requestA = samplePostRequest("Body A")
-                    val requestB = samplePostRequest("Body B")
+                    val partyUuid = seedHostedParty(user)
+                    val requestA = samplePostRequest(partyUuid, "Body A")
+                    val requestB = samplePostRequest(partyUuid, "Body B")
 
                     val latch = CountDownLatch(2)
                     val executor = Executors.newFixedThreadPool(2)
@@ -200,8 +215,7 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
                     val statuses = results.map { it.status }
                     statuses.count { it == HttpStatus.OK } shouldBe 1
                     statuses.count { it == HttpStatus.CONFLICT } shouldBe 1
-                    postRepository.findAllByAuthorUuidWithAuthor(user.uuid, org.springframework.data.domain.Pageable.unpaged())
-                        .content.size shouldBe 1
+                    postRepository.count() shouldBe 1L
                 }
             }
         }

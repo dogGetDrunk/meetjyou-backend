@@ -4,7 +4,6 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyRecruitmentClosedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
@@ -62,7 +61,6 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
     @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var partyRepository: PartyRepository
     @Autowired private lateinit var postRepository: PostRepository
-    @Autowired private lateinit var planRepository: PlanRepository
     @Autowired private lateinit var markerRepository: MarkerRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
@@ -74,7 +72,7 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
 
     private val partyService by lazy {
         PartyService(
-            partyRepository, postRepository, planRepository, markerRepository, chatRoomRepository,
+            partyRepository, postRepository, markerRepository, chatRoomRepository,
             mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, userRepository,
             mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),

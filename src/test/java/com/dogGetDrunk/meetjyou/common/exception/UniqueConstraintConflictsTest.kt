@@ -29,6 +29,15 @@ class UniqueConstraintConflictsTest : BehaviorSpec({
         }
     }
 
+    given("한 파티에 모집글 두 개가 동시에 쓰이면") {
+        `when`("진 쪽이 post.uk_post_party에 걸리면") {
+            then("AT-002-3 존재 확인과 같은 409 PARTY_POST_ALREADY_EXISTS로 매핑한다") {
+                UniqueConstraintConflicts.errorCodeFor(violation("post.uk_post_party")) shouldBe
+                    ErrorCode.PARTY_POST_ALREADY_EXISTS
+            }
+        }
+    }
+
     given("V42 이전의 자동 생성 인덱스 이름이면") {
         listOf("push_token.token", "chat_participant.user_id").forEach { constraint ->
             `when`("$constraint 이면") {

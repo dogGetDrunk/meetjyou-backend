@@ -62,6 +62,10 @@ class UserParty(
 
     fun isActiveMember(): Boolean = memberStatus == MemberStatus.JOINED
 
+    // The one "current host" judgment: post writes, the party-info update, the post's displayed
+    // representative and the per-user post list all use it. Completed-party checks stay separate.
+    fun isCurrentHost(): Boolean = role == PartyRole.HOST && isActiveMember()
+
     fun updateLastReadMessageId(lastReadMessageId: Long) {
         val current = this.lastReadMessageId
         if (current == null || current < lastReadMessageId) {

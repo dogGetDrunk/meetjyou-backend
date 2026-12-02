@@ -6,6 +6,7 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
@@ -33,6 +34,7 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
     private val partyService = mockk<PartyService>(relaxed = true)
     private val planRepository = mockk<PlanRepository>(relaxed = true)
+    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val markerRepository = mockk<MarkerRepository>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val postViewService = mockk<PostViewService>(relaxed = true)
@@ -41,9 +43,8 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, planRepository, markerRepository, userPartyRepository, postViewService,
-        currentUserProvider, chatRoomRepository, idempotencyKeyService,
-            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+        partyService, partyRepository, planRepository, markerRepository, userPartyRepository, postViewService,
+        currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
