@@ -34,13 +34,16 @@
 
 - 1라운드, 검증 커밋 `762cb94`, 1건
   - V-r1-01 기각-감수(사람 승인 "1번으로"): `rejectionDedupKey` 가 spec 확정 인터페이스보다 `applicantUuid` 인자를 하나 더 받음. 지연 로딩 `membership.user.uuid` 를 읽지 않으려는 의도라 코드를 유지하고 spec을 맞춤. 동작과 키 형식은 그대로
-- 코드 변경이 없어 2라운드 없이 종료. 실행 실패와 재시도 없음
+- 머지 직전 base가 움직여(party-first-creation, PR #311) `969369c` 를 병합(`3c2704d`). 충돌은 `.claude/rules/party.md` 한 곳(base 문장 유지 + 이 태스크의 잠금 항목과 두 줄 재추가). base가 `PartyService` 생성자에서 `planRepository` 를 빼서 이 태스크의 새 테스트 2개의 생성자 호출을 맞춤
+- 2라운드, 검증 커밋 `3c2704d`: `No defects found.`
+- 실행 실패와 재시도 없음
 
 ## gate 근거
 
-- 최종 gate: run `20261202T122212Z-35b53fb8`, 2026-12-02T12:22:12Z, 1.9초, HEAD `ad313af`, exit 0. 테스트는 아래 실행의 통과를 재사용
-- 원래 실행: run `20261202T121557Z-eaf607d4`, 2026-12-02T12:15:59Z, 209.0초, commit `762cb94`, `./gradlew test build` 통과 (detekt, Konsist 포함). 이후 코드 변경 없음(태스크 폴더만 변경)
-- `./gradlew dockerTest` 직접 실행(HEAD `ad313af`): 183 tests, 0 failed, 0 skipped, BUILD SUCCESSFUL 8분 1초
+- 최종 gate: run `20261202T124555Z-7902b1bd`, 2026-12-02T12:45:55Z, 2.7초, HEAD `6640bce`, exit 0. 테스트는 아래 실행의 통과를 재사용
+- 원래 실행: run `20261202T124005Z-d4de780a`, 2026-12-02T12:40:05Z, 298.2초, commit `3c2704d`(base 병합 커밋), `./gradlew test build` 통과 (detekt, Konsist 포함). 그 뒤로는 태스크 폴더만 변경
+- `./gradlew dockerTest` 직접 실행(HEAD `6640bce`, 병합 후): 187 tests, 0 failed, 0 skipped
+- 병합 전 기록: gate run `20261202T121557Z-eaf607d4`(209.0초, `762cb94`) 통과, `dockerTest` 183 tests 0 failed
 - 첫 gate는 detekt 7건(줄 길이 5, `LongParameterList`, `ThrowsCount`)으로 실패 → `762cb94` 에서 수정
 
 ## 에픽 기준 결과
