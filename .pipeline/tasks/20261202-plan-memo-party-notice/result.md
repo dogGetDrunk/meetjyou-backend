@@ -62,6 +62,7 @@
 
 ## 남은 후속 작업
 
+- 채팅 통합 테스트 flaky(이 태스크와 무관, 추정 원인): PR #312 CI에서 두 번, `afterEach` 의 `ChatTestDataHelper.cleanup()` 이 채팅방을 지우는 동안 서버 쪽 WebSocket 처리가 참가자를 넣어 FK 위반(`CHAT_PARTICIPANT.ROOM_ID` → `CHAT_ROOM`). `ChatAccessRevocationIntegrationTest`(첫 실행), `ChatStompFrameGuardIntegrationTest`(base `7a78ead` 병합 뒤). 로컬 전체 실행에서는 재현 안 됨, CI 재실행으로 통과. 정리 전에 서버 쪽 연결 처리 완료를 기다리게 할지 별도 이슈로 판단 필요
 - 프론트: 메모 탭을 공지 탭으로(`GET`, `PUT /parties/{partyUuid}/notice`), 소유자가 아닌 사람이 받는 계획서의 `memo` 는 이제 항상 `null`
 - 노션 기능 정의서의 메모 탭 문구를 12/2 결정(메모는 사생활, 공지는 파티 단위)에 맞게 수정(사람 작업, plan-party-window에서 넘어온 후속)
 - 관리자 `GET /plans/user/{userUuid}` 의 메모 노출: 개발 중이라 유지. 운영 전에 다시 정할지 확인 필요
