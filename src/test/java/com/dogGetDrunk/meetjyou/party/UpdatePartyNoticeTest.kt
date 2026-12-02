@@ -11,7 +11,6 @@ import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFix
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNoticeRequest
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
@@ -42,8 +41,8 @@ class UpdatePartyNoticeTest : BehaviorSpec() {
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val sut = PartyService(
-        partyRepository, mockk<PostRepository>(relaxed = true), mockk<PlanRepository>(relaxed = true),
-        mockk<MarkerRepository>(relaxed = true), mockk<ChatRoomRepository>(relaxed = true),
+        partyRepository, mockk<PostRepository>(relaxed = true), mockk<MarkerRepository>(relaxed = true),
+        mockk<ChatRoomRepository>(relaxed = true),
         mockk<ChatParticipantService>(relaxed = true), mockk<ChatRoomEventBroadcaster>(relaxed = true),
         userPartyRepository, mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true),
         ObjectMapper(), currentUserProvider, PlaceTestDoubles.regionCatalog(),
