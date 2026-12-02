@@ -11,7 +11,7 @@
 
 - `plan/PlanPartyWindow.cut`: 결과의 `memo` 를 `null` 로(소유자가 아닌 사람에게 계획서가 나가는 유일한 관문이라 이 한 곳만 고침)
 - `party/Party`: `notice` (TEXT, nullable), `NOTICE_MAX_LENGTH = 1000`
-- Flyway `V51__add_party_notice.sql`: `ALTER TABLE party ADD COLUMN notice TEXT NULL`
+- Flyway `V52__add_party_notice.sql`: `ALTER TABLE party ADD COLUMN notice TEXT NULL` (party-first-creation이 먼저 머지되어 `V51` 을 가져가 규칙대로 다시 맞춤)
 - `PartyService.getPartyNotice`(읽기 전용, 404 → 멤버십 403), `PartyService.updatePartyNotice`(`lockByUuid` → `requireActiveHostMembership` 403 → `validatePartyWritable` 400, 빈 값이나 공백만이면 비움, 로그에 내용은 남기지 않음)
 - `PartyController` 엔드포인트 2개, DTO `PartyNoticeResponse`(`.of`), `UpdatePartyNoticeRequest`(`@Size(max = 1000)`)
 - 규칙 문서: `.claude/rules/post-plan.md` (메모 비공개, 관리자 목록 예외), `.claude/rules/party.md` (공지 규칙)
@@ -32,16 +32,20 @@
 
 - 1라운드: 검증 커밋 `17e65e7`, `No defects found.` Follow-up 2건(`result.md` 의 dockerTest 기록, 머지 직전 Flyway 번호 재확인) → 번호를 규칙대로 `V52` 에서 `V51` 로 바꿈(`0be5703`), dockerTest 기록은 아래 gate 근거
 - 2라운드(종결 확인): 검증 커밋 `0be5703`, `No defects found.` Follow-up은 1라운드와 같은 두 건(머지 직전 번호 재확인, dockerTest 기록)
+- PR #312 CI 실패(`ChatAccessRevocationIntegrationTest` 셋업의 H2 제약 위반, 이 태스크가 건드리지 않은 테스트이고 로컬 통과) 확인 중 party-first-creation(#311)이 먼저 머지된 것을 발견 → base `969369c` 병합(충돌 없음), 마이그레이션 `V52` 로 재조정, `PartyNoticeIntegrationTest` 파티 생성을 `POST /parties` 로, 공지 단위 테스트 두 개의 `PartyService` 생성자에서 `PlanRepository` 제거(base 변경)
+- 3라운드(상한, 종결 확인): 검증 커밋 `b528f23`, `No defects found.` Follow-up은 `result.md` 의 `V52` 반영과 dockerTest 재실행 기록(이 문서에 반영)
 - 검증 실행 실패와 재시도 없음
 
 ## gate 근거
 
 - 최종 gate: 실행 `20261202T123052Z-67694520`(2026-12-02T12:30:52Z, 2.0초, 커밋 `02fd5ab`, exit 0). 테스트는 실행 `20261202T122029Z-39375fb6`(2026-12-02T12:20:30Z 시작, 115.7초, 커밋 `0be5703`, 테스트 통과)의 통과를 재사용(그 뒤 변경은 태스크 폴더뿐). detekt, Konsist 포함 `./gradlew test build`, base `origin/main` `0f7dee3` 포함 확인
-- 구현 커밋 `17e65e7` 의 `./gradlew test`: 테스트 968개, 실패 0, 오류 0, 스킵 0 (base 946)
+- 구현 커밋 `17e65e7` 의 `./gradlew test`: 테스트 968개, 실패 0, 오류 0, 스킵 0 (base 946). base `969369c` 병합 뒤 커밋 `b528f23`: 1020개, 실패 0, 오류 0, 스킵 0
 - gate 실행 `20261202T121828Z-b071ff75`(커밋 `17e65e7`, 테스트 통과, 검증 전이라 exit 2), `20261202T122029Z-39375fb6`(커밋 `0be5703`, 테스트 통과, 검증 1라운드 뒤 코드 변경으로 exit 2)
 - dockerTest(gate 밖, 로컬 MySQL Testcontainers)
   - `V52` 파일명 시점 커밋 `17e65e7`: `./gradlew dockerTest` 182개 통과, 실패 0, 스킵 0, `PartyNoticeColumnDockerTest` 1개 포함(12분 17초)
   - dockerTest 재실행, `V51` 파일명 커밋 `0be5703`: 182개 통과, 실패 0, 스킵 0, `PartyNoticeColumnDockerTest` 포함(7분 53초)
+  - base `969369c` 병합 뒤 `V52`(`V51__drop_post_party_duplicates.sql` 다음 순서) 커밋 `b528f23`: 186개 통과, 실패 0, 스킵 0, `PartyNoticeColumnDockerTest` 포함(12m 59s)
+- PR #312 CI `build-and-test`: base 병합 뒤 커밋에서 통과(8분 56초). 첫 실행의 `ChatAccessRevocationIntegrationTest` 실패는 재현되지 않음
 
 ## 핵심 결정과 기각한 대안
 
@@ -57,7 +61,6 @@
 
 ## 남은 후속 작업
 
-- party-first-creation(`V51__drop_post_party_duplicates.sql`): 이 태스크가 먼저 머지되면 그 태스크가 머지 직전 번호를 `V52` 로 다시 맞춰야 함(에픽 공유 인터페이스 규칙). 반대로 그쪽이 먼저 머지되면 이 태스크가 다시 맞추고 dockerTest 재실행
 - 프론트: 메모 탭을 공지 탭으로(`GET`, `PUT /parties/{partyUuid}/notice`), 소유자가 아닌 사람이 받는 계획서의 `memo` 는 이제 항상 `null`
 - 노션 기능 정의서의 메모 탭 문구를 12/2 결정(메모는 사생활, 공지는 파티 단위)에 맞게 수정(사람 작업, plan-party-window에서 넘어온 후속)
 - 관리자 `GET /plans/user/{userUuid}` 의 메모 노출: 개발 중이라 유지. 운영 전에 다시 정할지 확인 필요
