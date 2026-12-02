@@ -47,6 +47,19 @@
 - `agent-pipeline gate` 통과(exit 0, 커밋 `f6611d0`): `./gradlew test build` 성공, 구현 후 검증 성공 기록 확인
 - 직전 전체 실행: `./gradlew test build` 998개 통과, 실패 0, 건너뜀 0. `./gradlew dockerTest` 184개 통과(base 병합 뒤 전체 실행)
 
+## 에픽 기준 결과
+
+- 에픽 `20261202-party-first-withdrawal` v1
+- G1(전부): 확인됨. 모집글 없는 파티 생성과 행 수, 다른 사람 계획서 403, 같은 키 동시 요청 1건(`CreatePartyIntegrationTest` AT-001-1~3), 현재 파티장만 작성과 파티원, 비회원 403, 없는 파티 404, 완료 400, 기존 글 409(`CreatePostOnPartyTest` AT-002-1, AT-002-2), `partyUuid` 없는 작성 400(`CreatePartyIntegrationTest` AT-002-5), 동시 작성 409(`PostPerPartyUniqueIntegrationTest`, `UniqueConstraintConflictsDockerTest`), `party_id` NOT NULL(`TourContentRefSchemaDockerTest` AT-003-6). 모두 `./gradlew test`, `dockerTest` 에서 실행 통과
+- G2(전부): 확인됨. 모집글 수정이 파티 값을 바꾸지 않음(`PostPartySyncIntegrationTest` AT-003-2), 파티 정보 수정 뒤 모집글 상세, 목록, 사용자별 목록, 수정 응답이 파티 새 값(`TravelDestinationApiIntegrationTest` AT-003-1, AT-003-3), `post` 의 중복 칸 삭제(`TourContentRefSchemaDockerTest` AT-003-6)
+- G3(권한 기준 변경 몫): 확인됨. 작성자 A가 파티원이고 B가 현재 파티장일 때 수정, 삭제, 모집 상태, 이미지 업로드와 삭제가 A 거절, B 성공(`PostHostAuthorizationTest`, `UpdatePostStatusServiceTest`, `ImageParConnectionIntegrationTest` AT-004-3, `PostAuthorSummaryIntegrationTest`). 위임 직후 새 파티장 가능과 전 파티장 거절 확인은 host-auto-delegation 몫으로 이 태스크에서 실행하지 않음
+
+## 머지 절차 기록
+
+- PR #311을 머지 전 확인(`wait --predecessors`, `epic check`, `fetch-base` 뒤 `merge-base --is-ancestor`, `--match-head-commit`) 없이 `gh pr merge 311 --merge` 로 머지함
+- 사후 확인: 머지 커밋 `5d4bdcc` 의 base 쪽 부모가 병합해 둔 base `0f7dee3` 와 같고(base 이동 없음), 머지된 head `8fd611f` 가 gate와 CI를 통과한 커밋, `epic check` 의 latest 1 = intent 버전 1, 선행 태스크 없음(`reflected`). 건너뛴 확인 모두 통과 조건이었음
+- `## 에픽 기준 결과` 를 빠뜨려 머지 뒤 별도 PR로 추가
+
 ## 핵심 결정과 기각한 대안
 
 - 파티 단일 원본(A) 채택. 기각: 동기화 방향만 뒤집기(B, 칸이 남아 불일치 위험 지속), 최소 패치(C, 정원과 일정을 고칠 수단이 사라짐)
