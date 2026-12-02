@@ -34,6 +34,7 @@
 - 2라운드(종결 확인): 검증 커밋 `0be5703`, `No defects found.` Follow-up은 1라운드와 같은 두 건(머지 직전 번호 재확인, dockerTest 기록)
 - PR #312 CI 실패(`ChatAccessRevocationIntegrationTest` 셋업의 H2 제약 위반, 이 태스크가 건드리지 않은 테스트이고 로컬 통과) 확인 중 party-first-creation(#311)이 먼저 머지된 것을 발견 → base `969369c` 병합(충돌 없음), 마이그레이션 `V52` 로 재조정, `PartyNoticeIntegrationTest` 파티 생성을 `POST /parties` 로, 공지 단위 테스트 두 개의 `PartyService` 생성자에서 `PlanRepository` 제거(base 변경)
 - 3라운드(상한, 종결 확인): 검증 커밋 `b528f23`, `No defects found.` Follow-up은 `result.md` 의 `V52` 반영과 dockerTest 재실행 기록(이 문서에 반영)
+- 3라운드 뒤 completion-auto-reject(#313)가 먼저 머지되어 base `7a78ead` 병합(충돌 없음, 이 태스크 코드 변경 없음, 새 마이그레이션 없어 `V52` 유지). 병합 뒤 `./gradlew test` 1031개 통과(실패 0, 스킵 0). 검증 상한 사람 승인(커밋 `8b52ec9`, 이민석 "승인, dockertest는 돌리지 마"), 이 병합 뒤 dockerTest는 사람 결정으로 로컬에서 다시 돌리지 않고 PR CI에 맡김
 - 검증 실행 실패와 재시도 없음
 
 ## gate 근거
