@@ -12,6 +12,7 @@ import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
@@ -148,9 +149,21 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
     private fun postIn(page: JsonNode, postUuid: String): JsonNode =
         page.get("content").firstOrNull { it.get("uuid").asText() == postUuid } ?: error("post $postUuid not listed")
 
+    private fun assertInvalidInput(response: ResponseEntity<String>) {
+        response.statusCode shouldBe HttpStatus.BAD_REQUEST
+        json(response).get("errorCode").asText() shouldBe INVALID_INPUT_VALUE
+    }
+
+    private fun centeredPlanBody(lat: Double, lng: Double): Map<String, Any?> =
+        planBody(null, null) + mapOf("centerLat" to lat, "centerLng" to lng)
+
     private companion object {
         const val TOUR_CONTENT_ID = "126508"
         const val UPDATED_CAPACITY = 7
+        const val INVALID_INPUT_VALUE = "INVALID_INPUT_VALUE"
+        const val MAX_LAT = 90.0
+        const val MAX_LNG = 180.0
+        const val COORDINATE_OVERSHOOT = 0.000001
     }
 
     init {
@@ -318,6 +331,77 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
                 }
                 manyAll shouldBe singleAll
                 manyMine shouldBe singleMine
+            }
+        }
+
+        // The destination column is VARCHAR(50); a longer value used to pass validation and fail the
+        // insert with a 500.
+        given("AT-001 여행지 길이") {
+            val longest = "가".repeat(TravelDestination.NAME_MAX_LENGTH)
+            val longestEdited = "나".repeat(TravelDestination.NAME_MAX_LENGTH)
+            val tooLong = "가".repeat(TravelDestination.NAME_MAX_LENGTH + 1)
+
+            then("파티 생성과 정보 수정 모두 50자는 저장되고 51자는 400") {
+                val host = user()
+                fun body(location: String) = partyBody(null, null) + ("location" to location)
+                val created = call(HttpMethod.POST, "/parties", host, body(longest))
+                created.statusCode shouldBe HttpStatus.CREATED
+                json(created).get("destination").asText() shouldBe longest
+                val partyPath = "/parties/${json(created).get("uuid").asText()}"
+
+                assertInvalidInput(call(HttpMethod.POST, "/parties", host, body(tooLong)))
+                assertInvalidInput(call(HttpMethod.PUT, partyPath, host, body(tooLong)))
+                val edited = call(HttpMethod.PUT, partyPath, host, body(longestEdited))
+                edited.statusCode.is2xxSuccessful shouldBe true
+                json(call(HttpMethod.GET, partyPath, admin)).get("destination").asText() shouldBe longestEdited
+            }
+
+            then("계획서 생성과 수정 모두 50자는 저장되고 51자는 400") {
+                val owner = user()
+                fun body(location: String) = planBody(null, null) + ("location" to location)
+                val created = call(HttpMethod.POST, "/plans", owner, body(longest))
+                created.statusCode.is2xxSuccessful shouldBe true
+                val planPath = "/plans/${json(created).get("uuid").asText()}"
+                json(call(HttpMethod.GET, planPath, owner)).get("destination").asText() shouldBe longest
+
+                assertInvalidInput(call(HttpMethod.POST, "/plans", owner, body(tooLong)))
+                assertInvalidInput(call(HttpMethod.PUT, planPath, owner, body(tooLong)))
+                val edited = call(HttpMethod.PUT, planPath, owner, body(longestEdited))
+                edited.statusCode.is2xxSuccessful shouldBe true
+                json(call(HttpMethod.GET, planPath, owner)).get("destination").asText() shouldBe longestEdited
+            }
+        }
+
+        // center_lat DECIMAL(10,8) and center_lng DECIMAL(11,8) overflowed into a 500 before the range check.
+        given("AT-002 계획서 중심 좌표 범위") {
+            then("생성과 수정 모두 위도 ±90, 경도 ±180은 저장되고 그 밖은 400") {
+                val owner = user()
+                val boundaries = listOf(MAX_LAT to MAX_LNG, -MAX_LAT to -MAX_LNG)
+                val outside = listOf(
+                    MAX_LAT + COORDINATE_OVERSHOOT to 0.0, -MAX_LAT - COORDINATE_OVERSHOOT to 0.0,
+                    0.0 to MAX_LNG + COORDINATE_OVERSHOOT, 0.0 to -MAX_LNG - COORDINATE_OVERSHOOT,
+                )
+                val created = call(HttpMethod.POST, "/plans", owner, centeredPlanBody(MAX_LAT, MAX_LNG))
+                created.statusCode.is2xxSuccessful shouldBe true
+                val planPath = "/plans/${json(created).get("uuid").asText()}"
+
+                boundaries.forEach { (lat, lng) ->
+                    withClue("boundary $lat, $lng") {
+                        call(HttpMethod.POST, "/plans", owner, centeredPlanBody(lat, lng))
+                            .statusCode.is2xxSuccessful shouldBe true
+                        call(HttpMethod.PUT, planPath, owner, centeredPlanBody(lat, lng))
+                            .statusCode.is2xxSuccessful shouldBe true
+                        val stored = json(call(HttpMethod.GET, planPath, owner))
+                        stored.get("centerLat").asDouble() shouldBe lat
+                        stored.get("centerLng").asDouble() shouldBe lng
+                    }
+                }
+                outside.forEach { (lat, lng) ->
+                    withClue("outside $lat, $lng") {
+                        assertInvalidInput(call(HttpMethod.POST, "/plans", owner, centeredPlanBody(lat, lng)))
+                        assertInvalidInput(call(HttpMethod.PUT, planPath, owner, centeredPlanBody(lat, lng)))
+                    }
+                }
             }
         }
 
