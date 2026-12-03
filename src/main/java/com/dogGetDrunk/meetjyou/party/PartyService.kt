@@ -19,6 +19,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDen
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinNotAllowedException
@@ -575,9 +576,11 @@ class PartyService(
             chatParticipantService.purgeRoomData(chatRoom.uuid)
             chatRoomRepository.delete(chatRoom)
         }
-        postRepository.findByParty_Uuid(partyUuid)?.let { postRepository.delete(it) }
+        val post = postRepository.findByParty_Uuid(partyUuid)
+        post?.let { postRepository.delete(it) }
         userPartyRepository.deleteAllByParty_Uuid(partyUuid)
         partyRepository.delete(party)
+        publisher.publishEvent(DeletedImageOwnersEvent(setOf(partyUuid), setOfNotNull(post?.uuid)))
         log.info("Party is deleted: uuid=$partyUuid")
     }
 

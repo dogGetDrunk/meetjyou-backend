@@ -15,6 +15,10 @@ interface PartyRepository : JpaRepository<Party, Long>, PartyRowLock {
     fun findByUuid(uuid: UUID): Party?
     fun findAllByUuidIn(uuids: List<UUID>): List<Party>
 
+    // Scalar on purpose: the orphan image sweep only needs to know which uuids still exist.
+    @Query("SELECT p.uuid FROM Party p WHERE p.uuid IN :uuids")
+    fun findExistingUuids(@Param("uuids") uuids: Collection<UUID>): List<UUID>
+
     // Last step of the party-exit bulk delete (PartyBulkDeleter): runs at once, after a flush.
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM Party p WHERE p.id IN :ids")

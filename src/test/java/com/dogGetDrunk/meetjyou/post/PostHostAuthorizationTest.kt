@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.post
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
@@ -20,6 +21,8 @@ import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
+import org.springframework.context.ApplicationEventPublisher
 
 /**
  * AT-004-1 AT-004-2: edit and delete follow the party's current host (HOST JOINED), not the post's
@@ -36,6 +39,11 @@ class PostHostAuthorizationTest : BehaviorSpec() {
         mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, mockk(relaxed = true),
         currentUserProvider, mockk(relaxed = true), mockk(relaxed = true), PlaceTestDoubles.regionCatalog(),
     )
+    private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
+
+    init {
+        sut.eventPublisher = publisher
+    }
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
@@ -83,14 +91,18 @@ class PostHostAuthorizationTest : BehaviorSpec() {
                     actAs(writer, PartyRole.MEMBER)
                     shouldThrow<PostUpdateAccessDeniedException> { sut.deletePost(post.uuid) }
                     verify(exactly = 0) { postRepository.delete(any()) }
+                    verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                 }
             }
 
             `when`("B가 삭제하면") {
-                then("지운다") {
+                then("지우고, 커밋 뒤 이미지 정리용 이벤트를 모집글 uuid로 낸다") {
                     actAs(host, PartyRole.HOST)
                     sut.deletePost(post.uuid)
-                    verify(exactly = 1) { postRepository.delete(post) }
+                    verifyOrder {
+                        postRepository.delete(post)
+                        publisher.publishEvent(DeletedImageOwnersEvent(emptySet(), setOf(post.uuid)))
+                    }
                 }
             }
         }
@@ -117,6 +129,7 @@ class PostHostAuthorizationTest : BehaviorSpec() {
                     party.complete()
                     shouldThrow<PartyCompletedException> { sut.deletePost(post.uuid) }
                     verify(exactly = 0) { postRepository.delete(any()) }
+                    verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                 }
             }
         }

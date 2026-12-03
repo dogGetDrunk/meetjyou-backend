@@ -34,10 +34,10 @@
   - OCI 삭제 호출이 막혀 있는 동안에도 삭제 API는 성공 응답을 돌려주고, 그 시점 커넥션 풀의 활성 커넥션은 0
 - 수용 테스트 ID: AT-002
 - 테스트: 새 `T/image/cleanup/DeletedImageCleanupIntegrationTest`. 기존 테스트로 못 하는 이유: 커밋 후 다른 스레드에서의 OCI 호출과 커넥션 점유를 실제 Spring 트랜잭션, Hikari 풀과 함께 보는 테스트가 없음(`ImageParConnectionIntegrationTest` 는 요청 스레드의 동기 호출만 봄). 컨텍스트 캐시 공유를 위해 `ImageParConnectionIntegrationTest` 와 같은 어노테이션(`EXTERNAL_CALL_H2_URL`, `ExternalCallTestConfig`, 같은 `@MockBean` 목록) 사용
-  - 파티 삭제 API: 파티와 모집글 원본, 썸네일 4건 삭제, 스레드 이름, 트랜잭션 없음
+  - 파티 삭제 API: 파티와 모집글 원본, 썸네일 4건 삭제, 스레드 이름, 트랜잭션 없음. 이 케이스의 모집글은 자식 행 없이 저장(H2 스키마에는 MySQL `V14`, `V16` 의 `ON DELETE CASCADE` 가 없음)
   - 모집글 삭제 API: 모집글 원본, 썸네일 2건
   - 나가기 API(혼자인 파티장, 파티 삭제): 파티와 모집글 4건
-  - 탈퇴(혼자인 파티 2개, 한쪽만 모집글): 파티 2개와 모집글 1개의 6건이 한 이벤트로(C-r1-03)
+  - 탈퇴(혼자인 파티 2개, 한쪽만 모집글): 파티 2개와 모집글 1개의 6건 삭제(C-r1-03). 한 이벤트로 묶이는지는 `PartyBulkDeleter.deleteAll` 의 발행 1회로 코드에서 확인
   - 탈퇴(멤버로만 속한 파티): 삭제 호출 0건(C-r1-03)
   - 매 케이스 끝에 `awaitIdle` 로 실행기를 비우고, latch는 `finally` 에서 해제(C-r1-05)
   - 롤백: `TransactionTemplate` 안에서 uuid X 이벤트 발행 후 rollback-only, 이어서 커밋되는 트랜잭션에서 uuid Y 발행 → Y 삭제가 보인 뒤 X 삭제가 없음을 확인
