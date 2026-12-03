@@ -173,10 +173,8 @@ class ChatStompFrameGuardIntegrationTest : BehaviorSpec() {
             `when`("AT-005-2 유효한 토큰과 멤버인 방이면") {
                 then("CONNECTED를 받고 연결이 유지된다") {
                     val data = chatTestDataHelper.createTestData()
-                    val client = open()
-                    client.connect(data.roomUuid, tokenOf(data.userUuid), RawStompClient.STOMP)
+                    val client = connected(data.roomUuid, data.userUuid, RawStompClient.STOMP)
 
-                    client.awaitFrame("CONNECTED").shouldNotBeNull()
                     client.isOpen() shouldBe true
                 }
             }
@@ -229,10 +227,17 @@ class ChatStompFrameGuardIntegrationTest : BehaviorSpec() {
         client.closeStatus.get(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).shouldNotBeNull()
     }
 
-    private fun connected(roomUuid: UUID, userUuid: UUID): RawStompClient {
+    // CONNECTED can arrive before the connect listener inserts the participant; waiting for the row
+    // keeps afterEach's cleanup from racing that insert.
+    private fun connected(
+        roomUuid: UUID,
+        userUuid: UUID,
+        command: String = RawStompClient.CONNECT,
+    ): RawStompClient {
         val client = open()
-        client.connect(roomUuid, tokenOf(userUuid))
+        client.connect(roomUuid, tokenOf(userUuid), command)
         client.awaitFrame("CONNECTED").shouldNotBeNull()
+        chatTestDataHelper.awaitParticipant(roomUuid, userUuid)
         return client
     }
 
