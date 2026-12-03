@@ -12,7 +12,7 @@
 - `party/dto/CreatePartyRequest.kt`, `party/dto/UpdatePartyInfoRequest.kt`: `location` 에 `@Size(max = TravelDestination.NAME_MAX_LENGTH)`
 - `plan/dto/CreatePlanRequest.kt`, `plan/dto/UpdatePlanRequest.kt`: `location` 의 `@Size(max = 100)` → 같은 상수, `centerLat`, `centerLng` 에 `@DecimalMin`, `@DecimalMax`
 - `plan/dto/CreateMarkerRequest.kt`: 좌표 상수 주석에 계획서 중심 좌표도 쓴다는 점 추가
-- `party/Party.kt`, `plan/Plan.kt`: `destination` 에 `@Column(length = TravelDestination.NAME_MAX_LENGTH)`. 운영은 `ddl-auto: none` 이라 영향 없고, H2 테스트 스키마(어노테이션으로 생성)가 MySQL과 같은 길이가 되어 저장 칸과 요청 검증이 어긋나면 테스트에서 드러남(근본 원인 대응)
+- 엔티티(`Party`, `Plan`)는 바꾸지 않음(spec-changelog 참고)
 
 ## 요구사항
 

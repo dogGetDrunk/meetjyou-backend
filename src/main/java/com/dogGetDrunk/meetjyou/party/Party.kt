@@ -29,7 +29,6 @@ import java.util.UUID
 class Party(
     var itinStart: Instant,
     var itinFinish: Instant,
-    @Column(length = TravelDestination.NAME_MAX_LENGTH)
     var destination: String,
     var joined: Int,
     var capacity: Int,
