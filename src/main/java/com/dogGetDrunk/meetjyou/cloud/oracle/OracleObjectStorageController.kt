@@ -2,15 +2,12 @@ package com.dogGetDrunk.meetjyou.cloud.oracle
 
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.BulkRequest
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
-import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PartyImgService
 import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PostImgService
-import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.UserImgService
 import com.dogGetDrunk.meetjyou.party.PartyImageDownloadService
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.post.PostService
-import com.dogGetDrunk.meetjyou.user.UserImageDownloadService
-import com.dogGetDrunk.meetjyou.user.UserService
+import com.dogGetDrunk.meetjyou.user.UserProfileImageService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
@@ -27,15 +24,12 @@ import java.util.UUID
 @RequestMapping
 @Tag(name = "이미지 API", description = "프로필, 모집글, 파티 이미지 관련 API를 제공합니다.")
 class OracleObjectStorageController(
-    private val userImgService: UserImgService,
     private val postImgService: PostImgService,
     private val partyImgService: PartyImgService,
     private val postService: PostService,
     private val partyService: PartyService,
     private val partyImageDownloadService: PartyImageDownloadService,
-    private val userService: UserService,
-    private val userImageDownloadService: UserImageDownloadService,
-    private val currentUserProvider: CurrentUserProvider,
+    private val userProfileImageService: UserProfileImageService,
 ) {
     @Operation(
         summary = "유저 프로필 이미지 업로드 PAR URL 생성",
@@ -43,7 +37,7 @@ class OracleObjectStorageController(
     )
     @PostMapping("/users/me/img/profile/par/upload")
     fun createUserImgUploadPar(): ResponseEntity<List<ParResponse>> {
-        val response = userImgService.createUserProfileImgUploadPars(currentUserProvider.uuid)
+        val response = userProfileImageService.createUploadPars()
         return ResponseEntity.ok(response)
     }
 
@@ -55,7 +49,7 @@ class OracleObjectStorageController(
     fun createUserOriginalImgDownloadPar(
         @PathVariable userUuid: UUID,
     ): ResponseEntity<ParResponse> {
-        val response = userImageDownloadService.resolveOriginal(userUuid)
+        val response = userProfileImageService.resolveOriginal(userUuid)
         return ResponseEntity.ok(response)
     }
 
@@ -67,7 +61,7 @@ class OracleObjectStorageController(
     fun createUserThumbnailImgDownloadPar(
         @Valid @RequestBody request: BulkRequest,
     ): ResponseEntity<List<ParResponse?>> {
-        val response = userImageDownloadService.resolveThumbnails(request.uuid)
+        val response = userProfileImageService.resolveThumbnails(request.uuid)
         return ResponseEntity.ok(response)
     }
 
@@ -77,8 +71,7 @@ class OracleObjectStorageController(
     )
     @DeleteMapping("/users/me/img/profile")
     fun deleteUserProfileImg(): ResponseEntity<Unit> {
-        userImgService.deleteUserProfileImg(currentUserProvider.uuid)
-        userService.clearProfileImage()
+        userProfileImageService.delete()
         return ResponseEntity.noContent().build()
     }
 

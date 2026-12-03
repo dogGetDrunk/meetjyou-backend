@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.user
 
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ProfileImageNotFoundException
+import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.UserImgService
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import io.kotest.assertions.throwables.shouldThrow
@@ -21,11 +22,15 @@ import java.util.UUID
  * AT-001..003: a profile photo PAR is issued only when UserDisplay would show the photo, and the DB
  * read finishes in a read-only transaction before any OCI call.
  */
-class UserImageDownloadServiceTest : BehaviorSpec() {
-    private val userRepository = mockk<UserRepository>()
+class UserProfileImageServiceTest : BehaviorSpec() {
+    private val repository = mockk<UserProfileImageRepository>()
     private val userImgService = mockk<UserImgService>()
+    private val userService = mockk<UserService>(relaxed = true)
+    private val currentUserProvider = mockk<CurrentUserProvider>()
     private val transactionManager = mockk<PlatformTransactionManager>(relaxed = true)
-    private val sut = UserImageDownloadService(userRepository, userImgService, transactionManager)
+    private val sut = UserProfileImageService(
+        repository, userImgService, userService, currentUserProvider, transactionManager,
+    )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
@@ -45,7 +50,7 @@ class UserImageDownloadServiceTest : BehaviorSpec() {
             `when`("사진이 있는 정상 회원이면") {
                 then("읽기 전용 트랜잭션을 끝낸 뒤 원본 PAR을 발급한다") {
                     val user = shownUser(1)
-                    every { userRepository.findByUuid(user.uuid) } returns user
+                    every { repository.findAllByUuidIn(listOf(user.uuid)) } returns listOf(user)
                     every { userImgService.createUserProfileOriginalImgDownloadPars(user.uuid) } returns par(user.uuid)
 
                     sut.resolveOriginal(user.uuid) shouldBe par(user.uuid)
@@ -64,7 +69,7 @@ class UserImageDownloadServiceTest : BehaviorSpec() {
             ).forEach { (case, user) ->
                 `when`("${case}이면") {
                     then("PROFILE_IMAGE_NOT_FOUND를 던지고 OCI를 부르지 않는다") {
-                        every { userRepository.findByUuid(user.uuid) } returns user
+                        every { repository.findAllByUuidIn(listOf(user.uuid)) } returns listOf(user)
 
                         shouldThrow<ProfileImageNotFoundException> { sut.resolveOriginal(user.uuid) }
                         verify(exactly = 0) { userImgService.createUserProfileOriginalImgDownloadPars(any()) }
@@ -75,10 +80,35 @@ class UserImageDownloadServiceTest : BehaviorSpec() {
             `when`("없는 UUID이면") {
                 then("같은 PROFILE_IMAGE_NOT_FOUND를 던지고 OCI를 부르지 않는다") {
                     val uuid = UUID.randomUUID()
-                    every { userRepository.findByUuid(uuid) } returns null
+                    every { repository.findAllByUuidIn(listOf(uuid)) } returns emptyList()
 
                     shouldThrow<ProfileImageNotFoundException> { sut.resolveOriginal(uuid) }
                     verify(exactly = 0) { userImgService.createUserProfileOriginalImgDownloadPars(any()) }
+                }
+            }
+        }
+
+        given("내 프로필 이미지 업로드와 삭제") {
+            val me = UUID.randomUUID()
+            every { currentUserProvider.uuid } returns me
+
+            `when`("업로드 PAR을 요청하면") {
+                then("현재 회원 UUID로 발급한다") {
+                    every { userImgService.createUserProfileImgUploadPars(me) } returns listOf(par(me))
+
+                    sut.createUploadPars() shouldContainExactly listOf(par(me))
+                }
+            }
+
+            `when`("삭제하면") {
+                then("오브젝트를 지운 뒤 사진 플래그를 내린다") {
+                    every { userImgService.deleteUserProfileImg(me) } returns true
+
+                    sut.delete()
+                    verifyOrder {
+                        userImgService.deleteUserProfileImg(me)
+                        userService.clearProfileImage()
+                    }
                 }
             }
         }
@@ -92,15 +122,14 @@ class UserImageDownloadServiceTest : BehaviorSpec() {
                     val photoLess = photoLessUser(4)
                     val unknown = UUID.randomUUID()
                     val request = listOf(graced.uuid, shown.uuid, purged.uuid, photoLess.uuid, unknown)
-                    every { userRepository.findAllByUuidIn(request) } returns listOf(shown, graced, purged, photoLess)
+                    every { repository.findAllByUuidIn(request) } returns listOf(shown, graced, purged, photoLess)
                     every {
                         userImgService.createUserProfileThumbnailImgDownloadPars(listOf(shown.uuid))
                     } returns listOf(par(shown.uuid))
 
                     sut.resolveThumbnails(request) shouldContainExactly listOf(null, par(shown.uuid), null, null, null)
-                    verify(exactly = 1) { userRepository.findAllByUuidIn(any()) }
-                    verify(exactly = 0) { userRepository.findByUuid(any()) }
-                    verify(exactly = 1) { userImgService.createUserProfileThumbnailImgDownloadPars(any()) }
+                    verify(exactly = 1) { repository.findAllByUuidIn(request) }
+                    verify(exactly = 1) { userImgService.createUserProfileThumbnailImgDownloadPars(listOf(shown.uuid)) }
                     verifyOrder {
                         transactionManager.getTransaction(match { it.isReadOnly })
                         transactionManager.commit(any())
@@ -113,7 +142,7 @@ class UserImageDownloadServiceTest : BehaviorSpec() {
                 then("두 자리 모두 PAR을 채운다") {
                     val shown = shownUser(1)
                     val request = listOf(shown.uuid, shown.uuid)
-                    every { userRepository.findAllByUuidIn(request) } returns listOf(shown)
+                    every { repository.findAllByUuidIn(request) } returns listOf(shown)
                     every {
                         userImgService.createUserProfileThumbnailImgDownloadPars(listOf(shown.uuid))
                     } returns listOf(par(shown.uuid))
