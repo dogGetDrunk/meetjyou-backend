@@ -1,0 +1,9 @@
+key: 20261203-unlink-legacy-external-id
+title: 소셜 연결 해제 후 같은 계정 재가입 불가 수정
+size: S
+mode: single
+engine: 1.12.0
+created: '2026-12-03'
+links:
+  notion: https://app.notion.com/p/42156d9a97d9819e8c17cc1df45eb297
+  issue: dogGetDrunk/meetjyou-backend#302

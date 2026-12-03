@@ -44,8 +44,6 @@ class UserService(
 
     companion object {
         private const val PREFERENCE_NOT_FOUND = "Preference not found in DB"
-        private val IDENTITY_CONSTRAINTS =
-            setOf(UserUniqueConstraints.EXTERNAL_ID, UserUniqueConstraints.SOCIAL_IDENTITY)
     }
 
     /** Creates the user with its social account, preferences and terms agreement. */
@@ -202,7 +200,7 @@ class UserService(
         log.info("Concurrent request lost a unique constraint race. constraint: {}", constraint)
         return when {
             constraint == UserUniqueConstraints.NICKNAME -> DuplicateNicknameException(nickname)
-            principal != null && constraint in IDENTITY_CONSTRAINTS -> UserAlreadyExistsException(
+            principal != null && constraint == UserUniqueConstraints.SOCIAL_IDENTITY -> UserAlreadyExistsException(
                 principal.authProvider.name,
                 principal.authProvider,
                 message = "Concurrent sign-up for the same social identity",
