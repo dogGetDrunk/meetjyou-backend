@@ -174,6 +174,11 @@ tasks.withType<Test> {
     // Spring caches one context per distinct test configuration; at Gradle's 512m default the
     // suite ran out of heap once two more contexts were added (2026-11-26, #298/#299).
     maxHeapSize = "1g"
+    // Deploy tests read these files at run time; without declaring them, editing only the
+    // workflow or the script leaves the test task up to date (or restored from cache) and stale.
+    inputs.files(".github/workflows/deploy.yml", ".github/scripts/write-dotenv.sh")
+        .withPropertyName("deployFiles")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     // A skipped test verifies nothing but still looks green (e.g. a Kotest name starting with "!").
     addTestListener(object : TestListener {
         override fun beforeSuite(suite: TestDescriptor) = Unit
