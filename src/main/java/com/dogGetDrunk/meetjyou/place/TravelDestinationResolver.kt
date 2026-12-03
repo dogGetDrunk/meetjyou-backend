@@ -15,6 +15,8 @@ data class TravelDestination(
 ) {
     companion object {
         const val TOUR_CONTENT_ID_MAX_LENGTH = 20
+        // Free-text destination name on party and plan (`destination VARCHAR(50)`, V1).
+        const val NAME_MAX_LENGTH = 50
         val UNSPECIFIED = TravelDestination(Region.UNSPECIFIED_CODE, null)
     }
 }

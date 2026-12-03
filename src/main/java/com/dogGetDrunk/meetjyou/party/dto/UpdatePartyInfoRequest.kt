@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.party.dto
 
 import com.dogGetDrunk.meetjyou.place.Region
+import com.dogGetDrunk.meetjyou.place.TravelDestination
 import com.fasterxml.jackson.annotation.JsonIgnore
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.AssertTrue
@@ -21,6 +22,7 @@ data class UpdatePartyInfoRequest(
     val itinStart: Instant,
     val itinFinish: Instant,
     @field:NotBlank
+    @field:Size(max = TravelDestination.NAME_MAX_LENGTH)
     val location: String,
     @field:Size(max = Region.CODE_MAX_LENGTH)
     val regionCode: String? = null,

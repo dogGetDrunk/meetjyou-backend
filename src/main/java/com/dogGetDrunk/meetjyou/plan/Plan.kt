@@ -25,6 +25,7 @@ class Plan(
     var title: String,
     var itinStart: Instant,
     var itinFinish: Instant,
+    @Column(length = TravelDestination.NAME_MAX_LENGTH)
     var destination: String,
     var centerLat: Double,
     var centerLng: Double,
