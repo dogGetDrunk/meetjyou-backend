@@ -1,0 +1,9 @@
+key: 20261203-completed-party-409
+title: 완료된 파티 요청 거절을 409로
+size: S
+mode: single
+engine: 1.12.0
+created: '2026-12-03'
+links:
+  notion: https://app.notion.com/p/42156d9a97d981f78107f12a66005fd9
+  issue: dogGetDrunk/meetjyou-backend#301
