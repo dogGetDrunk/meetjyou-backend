@@ -94,7 +94,7 @@ class ChatAccessRevocationIntegrationTest : BehaviorSpec() {
                 userUuid = data.userUuid
                 roomUuid = data.roomUuid
                 token = jwtProvider.generateAccessToken(userUuid, Role.USER)
-                client = connect(roomUuid, token)
+                client = connect(roomUuid, userUuid, token)
             }
 
             afterEach {
@@ -152,7 +152,7 @@ class ChatAccessRevocationIntegrationTest : BehaviorSpec() {
             ChatAccessRevocationReason.entries.forEach { reason ->
                 `when`("${reason.name} 사유로 제거되면") {
                     then("close code 1008, reason = ${reason.name}으로 닫혀 앱이 강퇴와 나가기를 구분한다") {
-                        val raw = connectRaw(roomUuid, token)
+                        val raw = connectRaw(roomUuid, userUuid, token)
 
                         chatParticipantService.removeParticipant(roomUuid, userUuid, reason)
 
@@ -218,7 +218,11 @@ class ChatAccessRevocationIntegrationTest : BehaviorSpec() {
 
     // WebSocketStompClient hides the close frame behind ConnectionLostException, so this speaks
     // STOMP over a plain WebSocket to read the code and reason the app would see.
-    private fun connectRaw(roomUuid: UUID, token: String): RawClient {
+    // The beforeEach connection already registered this user, so its row is cleared first: otherwise
+    // the wait below passes at once and this connection's listener could re-insert the row after the
+    // removal under test, racing afterEach's cleanup.
+    private fun connectRaw(roomUuid: UUID, userUuid: UUID, token: String): RawClient {
+        chatTestDataHelper.deleteParticipant(roomUuid, userUuid)
         val connected = CompletableFuture<Unit>()
         val closeStatus = CompletableFuture<CloseStatus>()
         val handler = object : TextWebSocketHandler() {
@@ -235,10 +239,13 @@ class ChatAccessRevocationIntegrationTest : BehaviorSpec() {
         val frame = "CONNECT\naccept-version:1.2\nroomUuid:$roomUuid\nAuthorization:Bearer $token\n\n\u0000"
         session.sendMessage(TextMessage(frame))
         connected.get(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        chatTestDataHelper.awaitParticipant(roomUuid, userUuid)
         return RawClient(closeStatus)
     }
 
-    private fun connect(roomUuid: UUID, token: String): TestClient {
+    // CONNECTED can arrive before the connect listener inserts the participant; waiting for the row
+    // keeps afterEach's cleanup and the removal under test from racing that insert.
+    private fun connect(roomUuid: UUID, userUuid: UUID, token: String): TestClient {
         val errorCode = CompletableFuture<String?>()
         val closed = CompletableFuture<Throwable>()
         val headers = StompHeaders().apply {
@@ -270,6 +277,7 @@ class ChatAccessRevocationIntegrationTest : BehaviorSpec() {
         }
         val session = client.connectAsync("ws://localhost:$port/ws-chat", null, headers, handler)
             .get(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        chatTestDataHelper.awaitParticipant(roomUuid, userUuid)
         return TestClient(session, errorCode, closed)
     }
 
