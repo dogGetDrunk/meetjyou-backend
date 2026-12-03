@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.party
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
@@ -10,6 +11,7 @@ import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 
 /**
@@ -18,7 +20,7 @@ import org.springframework.stereotype.Component
  * memberships → parties. Every step is a bulk JPQL delete that flushes first and clears nothing, so
  * the caller's pending changes on other rows survive. The caller must not have modified the deleted
  * rows (a later flush would update rows that are gone). Party and post images in Object Storage are
- * not deleted here, same as `deleteParty` (open follow-up).
+ * deleted after commit, same as `deleteParty`: one [DeletedImageOwnersEvent] for the whole batch.
  */
 @Suppress("LongParameterList") // one repository per table of the delete chain
 @Component
@@ -31,6 +33,7 @@ class PartyBulkDeleter(
     private val postRepository: PostRepository,
     private val userPartyRepository: UserPartyRepository,
     private val partyRepository: PartyRepository,
+    private val publisher: ApplicationEventPublisher,
 ) {
     private val log = LoggerFactory.getLogger(PartyBulkDeleter::class.java)
 
@@ -44,6 +47,9 @@ class PartyBulkDeleter(
         val partyIds = parties.map { it.id }
         userPartyRepository.deleteAllByPartyIdIn(partyIds)
         partyRepository.deleteAllByIdIn(partyIds)
+        publisher.publishEvent(
+            DeletedImageOwnersEvent(parties.map { it.uuid }.toSet(), posts.map { it.uuid }.toSet()),
+        )
         log.info("Parties deleted. partyUuids={}", parties.map { it.uuid })
     }
 

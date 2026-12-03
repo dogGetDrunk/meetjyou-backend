@@ -1,0 +1,8 @@
+{
+  "approved_by": "damiannlee",
+  "approved_at": "2026-12-03T15:03:02.516427+00:00",
+  "evidence": "승인 (2026-12-04 대화, 커밋 후 비동기 즉시 삭제 + 일일 고아 정리 intent)",
+  "intent_sha256": "f499b94a0259b73b71818e23b2800b08f0861bae9ff8b960b8cc5310ff5e91fe",
+  "size": "M",
+  "request_sha256": "74ed0490e8f190afe0a8eed0f5cde9cc982d0bf7d781e84e99b37cb72a000b48"
+}

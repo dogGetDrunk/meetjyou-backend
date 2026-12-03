@@ -13,6 +13,7 @@ import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.chat.room.dto.ChatRoomResponse
+import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
 import com.dogGetDrunk.meetjyou.party.PartyRepository
@@ -46,6 +47,7 @@ import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -76,6 +78,11 @@ class PostService(
     // application fails to start rather than silently reading without a transaction.
     @set:Autowired
     internal var postReadTransaction: PostReadTransaction = PostReadTransaction()
+
+    // Same setter injection, for the same reason; the default drops events, which only hand-built
+    // unit tests rely on.
+    @set:Autowired
+    internal var eventPublisher: ApplicationEventPublisher = ApplicationEventPublisher { }
 
     @Transactional
     fun createPost(request: CreatePostRequest, idempotencyKey: String? = null): CreatePostResponse {
@@ -240,6 +247,7 @@ class PostService(
         post.party.requireNotCompleted()
         compPreferenceRepository.deleteAllByPost(post)
         postRepository.delete(post)
+        eventPublisher.publishEvent(DeletedImageOwnersEvent(partyUuids = emptySet(), postUuids = setOf(postUuid)))
         log.info("Post deleted: uuid=$postUuid")
     }
 

@@ -85,7 +85,7 @@ class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
         )
         val deleter = PartyBulkDeleter(
             chat, chatRoomRepository, compPreferenceRepository, postViewCountRepository,
-            postViewLogRepository, postRepository, userPartyRepository, partyRepository,
+            postViewLogRepository, postRepository, userPartyRepository, partyRepository, mockk(relaxed = true),
         )
         val processor = PartyExitProcessor(
             userPartyRepository, postRepository, chatRoomRepository, userRepository,

@@ -115,7 +115,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
     private val partyExitService by lazy {
         val deleter = PartyBulkDeleter(
             chatParticipantService, chatRoomRepository, compPreferenceRepository, postViewCountRepository,
-            postViewLogRepository, postRepository, userPartyRepository, partyRepository,
+            postViewLogRepository, postRepository, userPartyRepository, partyRepository, mockk(relaxed = true),
         )
         val processor = PartyExitProcessor(
             userPartyRepository, postRepository, chatRoomRepository, userRepository,

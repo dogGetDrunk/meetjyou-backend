@@ -9,6 +9,7 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -77,6 +78,7 @@ class DeletePartyTest : BehaviorSpec() {
                         postRepository.delete(post)
                         userPartyRepository.deleteAllByParty_Uuid(party.uuid)
                         partyRepository.delete(party)
+                        publisher.publishEvent(DeletedImageOwnersEvent(setOf(party.uuid), setOf(post.uuid)))
                     }
                 }
             }
@@ -92,6 +94,9 @@ class DeletePartyTest : BehaviorSpec() {
                     verify(exactly = 0) { postRepository.delete(any()) }
                     verify(exactly = 1) { userPartyRepository.deleteAllByParty_Uuid(party.uuid) }
                     verify(exactly = 1) { partyRepository.delete(party) }
+                    verify(exactly = 1) {
+                        publisher.publishEvent(DeletedImageOwnersEvent(setOf(party.uuid), emptySet()))
+                    }
                 }
             }
 
@@ -103,6 +108,21 @@ class DeletePartyTest : BehaviorSpec() {
                         sut.deleteParty(party.uuid)
                     }
                     verify(exactly = 0) { partyRepository.delete(any()) }
+                    verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
+                }
+            }
+
+            `when`("파티장이 아닌 사용자가 삭제하려 하면") {
+                then("PartyUpdateAccessDeniedException(403)을 던지고 삭제도 이미지 정리 이벤트도 없다") {
+                    val stranger = UserFixtures.user()
+                    every { currentUserProvider.uuid } returns stranger.uuid
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, stranger.uuid) } returns null
+
+                    shouldThrow<PartyUpdateAccessDeniedException> {
+                        sut.deleteParty(party.uuid)
+                    }
+                    verify(exactly = 0) { partyRepository.delete(any()) }
+                    verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                 }
             }
 
@@ -114,6 +134,7 @@ class DeletePartyTest : BehaviorSpec() {
                         sut.deleteParty(party.uuid)
                     }
                     verify(exactly = 0) { partyRepository.delete(any()) }
+                    verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                 }
             }
         }

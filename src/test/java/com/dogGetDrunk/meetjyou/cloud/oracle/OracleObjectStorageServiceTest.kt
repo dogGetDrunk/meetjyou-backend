@@ -9,6 +9,10 @@ import com.oracle.bmc.objectstorage.model.PreauthenticatedRequest
 import com.oracle.bmc.objectstorage.requests.CreatePreauthenticatedRequestRequest
 import com.oracle.bmc.objectstorage.requests.DeleteObjectRequest
 import com.oracle.bmc.objectstorage.requests.GetObjectRequest
+import com.oracle.bmc.objectstorage.requests.ListObjectsRequest
+import com.oracle.bmc.objectstorage.model.ListObjects
+import com.oracle.bmc.objectstorage.model.ObjectSummary
+import com.oracle.bmc.objectstorage.responses.ListObjectsResponse
 import com.oracle.bmc.objectstorage.responses.CreatePreauthenticatedRequestResponse
 import com.oracle.bmc.objectstorage.responses.GetObjectResponse
 import io.kotest.assertions.throwables.shouldThrow
@@ -18,6 +22,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import java.io.ByteArrayInputStream
@@ -155,6 +160,40 @@ class OracleObjectStorageServiceTest : BehaviorSpec() {
                     shouldThrow<BmcException> {
                         sut.getObjectContent("image/post/x-original.jpg")
                     }
+                }
+            }
+        }
+
+        given("접두사로 오브젝트 목록을 요청하면") {
+            `when`("listObjectNames를 호출하면") {
+                then("prefix, start, 페이지 상한, name 필드만 요청하고 이름과 다음 시작점을 그대로 돌려준다") {
+                    val request = slot<ListObjectsRequest>()
+                    val listed = ListObjects.builder()
+                        .objects(listOf(ObjectSummary.builder().name("image/party/a-original.jpg").build()))
+                        .nextStartWith("image/party/b-original.jpg")
+                        .build()
+                    every { objectStorageClient.listObjects(capture(request)) } returns
+                        ListObjectsResponse.builder().listObjects(listed).build()
+
+                    val page = sut.listObjectNames("image/party/", "image/party/0")
+
+                    page.names shouldBe listOf("image/party/a-original.jpg")
+                    page.nextStart shouldBe "image/party/b-original.jpg"
+                    request.captured.namespaceName shouldBe "test-namespace"
+                    request.captured.bucketName shouldBe "test-bucket"
+                    request.captured.prefix shouldBe "image/party/"
+                    request.captured.start shouldBe "image/party/0"
+                    request.captured.limit shouldBe 1000
+                    request.captured.fields shouldBe "name"
+                }
+            }
+            `when`("마지막 페이지면") {
+                then("다음 시작점이 null이다") {
+                    val empty = ListObjects.builder().objects(emptyList()).build()
+                    every { objectStorageClient.listObjects(any<ListObjectsRequest>()) } returns
+                        ListObjectsResponse.builder().listObjects(empty).build()
+
+                    sut.listObjectNames("image/post/", null).nextStart shouldBe null
                 }
             }
         }

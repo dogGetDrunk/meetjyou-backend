@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.cloud.oracle
 
+import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ObjectNamePage
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
 import com.dogGetDrunk.meetjyou.config.OracleProps
 import com.github.benmanes.caffeine.cache.Cache
@@ -13,6 +14,7 @@ import com.oracle.bmc.objectstorage.requests.CreatePreauthenticatedRequestReques
 import com.oracle.bmc.objectstorage.model.PreauthenticatedRequest
 import com.oracle.bmc.objectstorage.requests.DeleteObjectRequest
 import com.oracle.bmc.objectstorage.requests.GetObjectRequest
+import com.oracle.bmc.objectstorage.requests.ListObjectsRequest
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.Duration
@@ -29,6 +31,8 @@ class OracleObjectStorageService(
 
     companion object {
         private const val NOT_FOUND_STATUS = 404
+        private const val LIST_PAGE_LIMIT = 1000
+        private const val LIST_FIELDS = "name"
     }
 
     private val downloadParCache: Cache<String, ParResponse> = Caffeine.newBuilder()
@@ -77,6 +81,23 @@ class OracleObjectStorageService(
             }
             throw exception
         }
+    }
+
+    /** Lists object names under [prefix], one page per call. Failures are thrown as they are. */
+    fun listObjectNames(prefix: String, start: String?): ObjectNamePage {
+        val request = ListObjectsRequest.builder()
+            .namespaceName(props.namespace)
+            .bucketName(props.bucketName)
+            .prefix(prefix)
+            .start(start)
+            .limit(LIST_PAGE_LIMIT)
+            .fields(LIST_FIELDS)
+            .build()
+        val listObjects = objectStorageClient.listObjects(request).listObjects
+        return ObjectNamePage(
+            names = listObjects.objects.map { it.name },
+            nextStart = listObjects.nextStartWith,
+        )
     }
 
     fun deleteObject(objectKey: String): Boolean {
