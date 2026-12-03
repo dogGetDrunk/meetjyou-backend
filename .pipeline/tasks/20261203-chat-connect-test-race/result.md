@@ -48,6 +48,7 @@
 - run `20261203T124616Z-f6647541`, 2026-12-03T12:46:16Z 시작, 229.1초(테스트 226.8초), 커밋 `8b944a9b4b18000e9ce3326cac20fcb2e6c65536`, `./gradlew test build`, exit 0
 - JUnit 결과 합계: 1058개, 실패 0, 오류 0, 건너뜀 0
 - base `origin/main` `81046dcbddf33370dad03ba56225b7a93a309ec7` 포함
+- 머지 직전 base 이동(#317 delegation-host-read-reset, party 모듈만) → `be33f74cc3cf2b88e7831777be0e09ec7ef60243` 머지(`796806f`) 후 재실행: run `20261203T130029Z-2b62daff`, 2026-12-03T13:00:29Z 시작, 125.2초, 커밋 `796806f62081fbca5c4fa5794bf69a7a7f0ee04b`, exit 0, 1058개 통과, 실패 0
 
 ## 핵심 결정과 기각한 대안
 
