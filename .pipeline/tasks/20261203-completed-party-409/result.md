@@ -35,6 +35,7 @@
 
 - `agent-pipeline gate` run `20261203T132856Z-eac7656e`, 2026-12-03T13:28:56Z 시작, 308초, commit `84824feacd826c124f16f53dcfe7974712b06b5c`, tests passed, exit 0 (`./gradlew test build`, detekt와 Konsist 포함)
 - base 병합 후 최종: run `20261203T134553Z-6a9f8b80`, 2026-12-03T13:45:53Z 시작, 248초, commit `9e6ec4b49ae59a2a47f7dd3300e3b8b87f1c0f05`, tests passed, exit 0 (PR 생성 뒤 base가 `ca038cd` 로 이동해 병합, user 모듈 변경만 들어옴)
+- 두 번째 base 병합(`879f86f`, 문서만 변경) 후: run `20261203T140043Z-1faec813`, 2026-12-03T14:00:43Z 시작, 4초(src 변경이 없어 Gradle 작업이 최신 상태로 판정), commit `9f9cec3a2f9a94415c442d7a984cfa0d7c4efd77`, tests passed, exit 0
 - 그 전 실행: 1차 3개 실패(기대값 갱신 누락 2, 새 테스트의 `imageState` 기본값 가정 오류 1) → 수정 커밋 후 통과, base 이동으로 한 번 더 병합 후 위 run 통과
 - `PostUpdatePartyCompleteDeadlockDockerTest`: Docker 데몬이 꺼져 있어 실행 못 함, `./gradlew compileDockerTestKotlin` 컴파일만 확인. 변경은 기대 예외 타입을 `InvalidInputException` 에서 그 하위 타입 `PartyCompletedException` 으로 좁힌 것
 
