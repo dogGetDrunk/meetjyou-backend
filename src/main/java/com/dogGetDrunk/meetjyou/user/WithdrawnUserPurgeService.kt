@@ -19,6 +19,7 @@ class WithdrawnUserPurgeService(
     private val userSessionRevoker: UserSessionRevoker,
     private val notificationPreferenceRepository: UserNotificationPreferenceRepository,
     private val idempotencyKeyRepository: IdempotencyKeyRepository,
+    private val activityPurger: WithdrawnUserActivityPurger,
 ) {
     private val log = LoggerFactory.getLogger(WithdrawnUserPurgeService::class.java)
 
@@ -43,6 +44,7 @@ class WithdrawnUserPurgeService(
         // and post view logs (service usage records), both retained under the withdrawal policy.
         notificationPreferenceRepository.deleteAllByUserIdIn(targetIds)
         idempotencyKeyRepository.deleteAllByUserIdIn(targetIds)
+        activityPurger.deletePartyRecordsAndUnlinkedPlans(targetIds)
         targets.forEach { it.anonymize() }
 
         log.info("Purged withdrawn users. count={}, uuids={}", targets.size, targets.map { it.uuid })

@@ -126,6 +126,11 @@ interface UserPartyRepository : JpaRepository<UserParty, Long>, UserPartyRowLock
     @Query("delete from UserParty up where up.party.id in :partyIds")
     fun deleteAllByPartyIdIn(@Param("partyIds") partyIds: Collection<Long>): Int
 
+    // Purge job: every remaining row of the purged users, whatever its status or role.
+    @Modifying(flushAutomatically = true)
+    @Query("delete from UserParty up where up.user.id in :userIds")
+    fun deleteAllByUserIdIn(@Param("userIds") userIds: Collection<Long>): Int
+
     @Query("""
         select up from UserParty up
         join fetch up.user

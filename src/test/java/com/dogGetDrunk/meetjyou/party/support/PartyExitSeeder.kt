@@ -75,7 +75,9 @@ class PartyExitSeeder(private val context: ApplicationContext) {
         when (status) {
             MemberStatus.PENDING -> membership.pending()
             MemberStatus.LEFT -> membership.leave()
-            else -> Unit
+            MemberStatus.REJECTED -> membership.reject()
+            MemberStatus.BANNED -> membership.ban()
+            MemberStatus.JOINED -> Unit
         }
         acceptedAt?.let { membership.statusChangedAt = it }
         return bean<UserPartyRepository>().save(membership)
