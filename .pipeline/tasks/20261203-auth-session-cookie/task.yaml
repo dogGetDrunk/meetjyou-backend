@@ -1,0 +1,8 @@
+key: 20261203-auth-session-cookie
+title: 인증 API의 JSESSIONID 발급 확인
+size: S
+mode: single
+engine: 1.12.0
+created: '2026-12-03'
+links:
+  notion: https://app.notion.com/p/42256d9a97d981e481c3fd8f43146ffe
