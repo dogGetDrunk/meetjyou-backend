@@ -85,17 +85,19 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
         return users.save(user)
     }
 
-    private fun membershipCount(user: User): Int =
-        jdbc.queryForObject("select count(*) from user_party where user_id = ?", Int::class.javaObjectType, user.id) ?: 0
+    private fun count(sql: String, id: Long): Int =
+        jdbc.queryForObject(sql, Int::class.javaObjectType, id) ?: 0
 
-    private fun markerCount(plan: Plan): Int =
-        jdbc.queryForObject("select count(*) from marker where plan_id = ?", Int::class.javaObjectType, plan.id) ?: 0
+    private fun planId(sql: String, id: Long): Long? =
+        jdbc.queryForList(sql, Long::class.javaObjectType, id).firstOrNull()
 
-    private fun partyPlanId(party: Party): Long? =
-        jdbc.queryForList("select plan_id from party where id = ?", Long::class.javaObjectType, party.id).firstOrNull()
+    private fun membershipCount(user: User): Int = count("select count(*) from user_party where user_id = ?", user.id)
 
-    private fun postPlanId(party: Party): Long? =
-        jdbc.queryForList("select plan_id from post where party_id = ?", Long::class.javaObjectType, party.id).firstOrNull()
+    private fun markerCount(plan: Plan): Int = count("select count(*) from marker where plan_id = ?", plan.id)
+
+    private fun partyPlanId(party: Party): Long? = planId("select plan_id from party where id = ?", party.id)
+
+    private fun postPlanId(party: Party): Long? = planId("select plan_id from post where party_id = ?", party.id)
 
     private fun purge(user: User) = purgeService.purge(listOf(user.id), Instant.now())
 
@@ -135,8 +137,8 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
             `when`("각자 정리하면") {
                 then("JDBC 문장, 엔티티 지연 로딩, 컬렉션 로딩 수가 같다") {
                     // Prepared statements, not queryExecutionCount: the bulk deletes run as executeUpdate,
-                    // which that counter skips. Statistics are context-wide and the outbox dispatcher polls every 2s, so a tick can
-                    // land inside one measurement. Noise only adds; a loop query differs on every attempt.
+                    // which that counter skips. Statistics are context-wide and the outbox dispatcher polls
+                    // every 2s, so a tick can land inside one measurement. Noise only adds; a loop query differs on every attempt.
                     val measure = { purgeCounts(copies = 1) to purgeCounts(copies = 2) }
                     var measured = measure()
                     var attempt = 1
