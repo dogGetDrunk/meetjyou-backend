@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -25,7 +26,6 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import io.mockk.verifyOrder
 import org.springframework.context.ApplicationEventPublisher
 import java.util.UUID
 
@@ -86,13 +86,9 @@ class UpdatePartyNameTest : BehaviorSpec() {
                     party.destination shouldBe destination
                     party.plan shouldBe plan
                     verify(exactly = 1) { partyRepository.lockByUuid(party.uuid) }
-                    // The locked read must come first: if verifyPartyHost's unlocked findByUuid ran
-                    // earlier, the stale entity would stay in the persistence context and its full-column
-                    // flush could revert a concurrent `joined` change.
-                    verifyOrder {
-                        partyRepository.lockByUuid(party.uuid)
-                        partyRepository.findByUuid(party.uuid)
-                    }
+                    // No unlocked party read at all: one before the lock would leave a stale entity in the
+                    // persistence context whose full-column flush could revert a concurrent `joined` change.
+                    verify(exactly = 0) { partyRepository.findByUuid(any()) }
                 }
             }
 
@@ -120,7 +116,18 @@ class UpdatePartyNameTest : BehaviorSpec() {
                 every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns
                     NotificationCenterFixtures.hostUserParty(party, host)
 
-                then("HOST여도 PartyUpdateAccessDeniedException을 던진다") {
+                then("HOST면 PartyCompletedException(409)을 던진다") {
+                    shouldThrow<PartyCompletedException> {
+                        sut.updatePartyName(party.uuid, UpdatePartyNameRequest("New name"))
+                    }
+                    party.name shouldBe "Old name"
+                }
+                then("HOST가 아니면 완료 여부보다 먼저 PartyUpdateAccessDeniedException(403)을 던진다") {
+                    val member = UserFixtures.user(email = "m2@test.com", nickname = "m2", externalId = "ext-m2")
+                    every { currentUserProvider.uuid } returns member.uuid
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, member.uuid) } returns
+                        UserParty(party, member, PartyRole.MEMBER)
+
                     shouldThrow<PartyUpdateAccessDeniedException> {
                         sut.updatePartyName(party.uuid, UpdatePartyNameRequest("New name"))
                     }

@@ -2,7 +2,7 @@ package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyPostAlreadyExistsException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
@@ -111,9 +111,9 @@ class CreatePostOnPartyTest : BehaviorSpec() {
             }
 
             `when`("파티가 완료되었으면") {
-                then("400") {
+                then("409 PARTY_COMPLETED") {
                     party.complete()
-                    shouldThrow<InvalidInputException> { sut.createPost(request(party.uuid)) }
+                    shouldThrow<PartyCompletedException> { sut.createPost(request(party.uuid)) }
                     verify(exactly = 0) { postRepository.save(any()) }
                 }
             }

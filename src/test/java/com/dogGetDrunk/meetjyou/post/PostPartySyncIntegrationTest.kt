@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.post
 
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCapacityBelowJoinedException
@@ -46,7 +47,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 
-import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyRecruitmentClosedException
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -311,7 +311,7 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
                     val seed = seed()
                     tx.executeWithoutResult { parties.findByUuid(seed.party)?.complete() }
                     listOf(PostStatus.RECRUITING, PostStatus.RECRUITMENT_COMPLETED).forEach {
-                        (status(seed, it).exceptionOrNull() is InvalidInputException) shouldBe true
+                        (status(seed, it).exceptionOrNull() is PartyCompletedException) shouldBe true
                     }
                     tx.executeWithoutResult {
                         parties.findByUuid(seed.party)?.progressStatus shouldBe PartyProgressStatus.COMPLETED

@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -85,6 +87,38 @@ class PartyImageAndPlanTest : BehaviorSpec() {
                 then("imageState가 NONE으로 바뀌어 기본 이미지를 표시한다") {
                     sut.clearPartyImageState(party.uuid)
                     party.imageState shouldBe PartyImageState.NONE
+                }
+            }
+        }
+
+        given("완료된 파티의 이미지 쓰기") {
+            val host = UserFixtures.user()
+            val member = UserFixtures.user(email = "member@test.com", nickname = "member", externalId = "ext-member")
+            val party = party().apply { complete() }
+            every { partyRepository.findByUuid(party.uuid) } returns party
+            every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns
+                hostMembership(party, host)
+            every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, member.uuid) } returns
+                UserParty(party, member, PartyRole.MEMBER)
+
+            `when`("파티장이 업로드를 확인하면") {
+                every { currentUserProvider.uuid } returns host.uuid
+
+                then("PartyCompletedException(409)이고 imageState는 그대로다") {
+                    val before = party.imageState
+                    shouldThrow<PartyCompletedException> { sut.confirmPartyImage(party.uuid) }
+                    party.imageState shouldBe before
+                }
+            }
+
+            `when`("업로드 URL 발급이나 이미지 삭제 전 파티장 확인(assertCurrentUserIsHost)을 하면") {
+                then("파티장은 PartyCompletedException(409)") {
+                    every { currentUserProvider.uuid } returns host.uuid
+                    shouldThrow<PartyCompletedException> { sut.assertCurrentUserIsHost(party.uuid) }
+                }
+                then("파티장이 아니면 완료 여부보다 먼저 PartyUpdateAccessDeniedException(403)") {
+                    every { currentUserProvider.uuid } returns member.uuid
+                    shouldThrow<PartyUpdateAccessDeniedException> { sut.assertCurrentUserIsHost(party.uuid) }
                 }
             }
         }
