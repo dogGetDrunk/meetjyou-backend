@@ -51,7 +51,7 @@ class UserWithdrawalLifecycleTest : BehaviorSpec({
 
     given("유예기간이 끝난 유저를") {
         `when`("익명화하면") {
-            then("개인정보를 지우고 레거시 external_id를 풀어 주며 PURGED로 바뀐다") {
+            then("개인정보와 레거시 external_id의 소셜 식별자를 지우고 PURGED로 바뀐다") {
                 val user = UserFixtures.user().apply {
                     bio = "hello"
                     hasProfileImage = true

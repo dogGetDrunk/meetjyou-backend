@@ -47,8 +47,8 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
- * Sign-up and profile update race on the user row's unique indexes (nickname, external_id) and
- * on user_social_account. Both requests pass the existence checks, and MySQL makes the second
+ * Sign-up and profile update race on the user row's nickname index and on user_social_account's
+ * (provider, external_id) index. Both requests pass the existence checks, and MySQL makes the second
  * insert wait for the first one to commit and then fail. The loser must get a 409 exception
  * (or, for a double-submitted sign-up, the winner's account), never a raw
  * DataIntegrityViolationException that ends as a 500.

@@ -110,7 +110,7 @@ class UserServiceTest : BehaviorSpec() {
             `when`("동시 가입에 져서 같은 소셜 계정의 unique 위반이 나면") {
                 then("UserAlreadyExistsException을 던진다") {
                     every { userRepository.saveAndFlush(any<User>()) } throws
-                        uniqueViolation("user.uk_user_external_id")
+                        uniqueViolation("user_social_account.uk_social_account_provider_external")
 
                     shouldThrow<UserAlreadyExistsException> { sut.createUser(request, principal) }
                 }
