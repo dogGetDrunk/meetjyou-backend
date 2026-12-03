@@ -1,0 +1,9 @@
+key: 20261203-destination-length-limit
+title: 파티와 계획서 여행지 50자 제한과 좌표 범위 검사
+size: S
+mode: single
+engine: 1.12.0
+created: '2026-12-03'
+links:
+  notion: https://app.notion.com/p/42b56d9a97d98106938ce532f136b815
+  issue: dogGetDrunk/meetjyou-backend#300

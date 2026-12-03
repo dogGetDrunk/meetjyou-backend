@@ -30,6 +30,7 @@ data class CreateMarkerRequest(
         const val MAX_MARKERS = 200
         const val MAX_PLACE_LENGTH = 100
         const val MAX_MEMO_LENGTH = 500
+        // Coordinate bounds; also used for the plan's map center (CreatePlanRequest, UpdatePlanRequest).
         const val MIN_LAT = "-90.0"
         const val MAX_LAT = "90.0"
         const val MIN_LNG = "-180.0"
