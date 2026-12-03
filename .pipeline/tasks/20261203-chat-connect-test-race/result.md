@@ -49,6 +49,7 @@
 - JUnit 결과 합계: 1058개, 실패 0, 오류 0, 건너뜀 0
 - base `origin/main` `81046dcbddf33370dad03ba56225b7a93a309ec7` 포함
 - 머지 직전 base 이동(#317 delegation-host-read-reset, party 모듈만) → `be33f74cc3cf2b88e7831777be0e09ec7ef60243` 머지(`796806f`) 후 재실행: run `20261203T130029Z-2b62daff`, 2026-12-03T13:00:29Z 시작, 125.2초, 커밋 `796806f62081fbca5c4fa5794bf69a7a7f0ee04b`, exit 0, 1058개 통과, 실패 0
+- 다시 base 이동(#320 withdrawing-profile-image, user 모듈만) → `843c2c6b06f7c3c3aaa4175c080f22d5333000ec` 머지(`c88141b`) 후 재실행: run `20261203T131136Z-8e48bbf9`, 2026-12-03T13:11:36Z 시작, 119.8초, 커밋 `c88141b14646e552e7a85dc334ef8db9289606d9`, exit 0, 1070개 통과, 실패 0
 
 ## 핵심 결정과 기각한 대안
 
