@@ -37,7 +37,8 @@
 ## gate 근거
 
 - `agent-pipeline gate` 실행 ID `20261203T124704Z-85fdba0f`, 2026-12-03T12:47:04Z 시작, 235.2초, 커밋 `d27a1f3f`, `./gradlew test build` exit 0, 재사용 아님
-- `./gradlew dockerTest` 는 로컬 Docker 데몬이 꺼져 있어 실행 못 함, PR CI(`./gradlew build dockerTest`) 통과를 머지 조건으로 삼음
+- base 이동(#317 병합) 후 재실행: 실행 ID `20261203T130158Z-bc5c4b3f`, 2026-12-03T13:01:58Z 시작, 145.7초, 커밋 `5faa5590`(base `be33f74c` 병합), exit 0, 재사용 아님
+- `./gradlew dockerTest` 는 로컬 Docker 데몬이 꺼져 있어 실행 못 함. PR CI run `47109793677`(`./gradlew build dockerTest`, 커밋 `d099ebdf`) success로 AT-002, AT-003 확인. base 병합 뒤 CI는 PR에서 다시 확인
 
 ## 핵심 결정과 기각한 대안
 
