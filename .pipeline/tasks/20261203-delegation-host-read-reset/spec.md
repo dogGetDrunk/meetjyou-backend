@@ -28,7 +28,7 @@
 ### API 시그니처·DTO
 
 - 변경 없음
-- `UserParty.markHostUnread()`: `hostRead = false`. 위임에서만 호출
+- `UserParty` 메서드 추가 없음: 위임에서 기존 공개 필드 `hostRead` 를 `false` 로 직접 설정(detekt `TooManyFunctions` 상한 11)
 - `PartyExitProcessor`: `lockPending(plan)` 헬퍼가 삭제 파티와 위임 파티의 PENDING 신청을 한 번에 잠그고 삭제 파티 몫과 위임 파티 몫으로 나눔. 사용자 배치 로딩은 삭제 파티 신청자만 대상(위임 파티 신청자는 알림 대상 아님)
 - 잠금 순서: party → JOINED membership → PENDING membership → post(기존과 같음). 위임 파티의 PENDING 행은 이 트랜잭션에서 처음 읽는 행이라 refresh 없는 배치 잠금 규칙 충족
 
@@ -38,7 +38,7 @@
 
 ## 마일스톤
 
-1. `UserParty.markHostUnread`, `PartyExitProcessor` 변경
+1. `PartyExitProcessor` 변경
 2. AT-001, AT-006 테스트 고침
 3. `.claude/rules/party.md` 위임 규칙 문장 갱신
 4. 전체 테스트, dockerTest(Docker 가능 시), gate

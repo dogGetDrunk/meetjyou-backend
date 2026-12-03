@@ -60,7 +60,8 @@ class PartyExitProcessor(
         val rooms = chatRoomRepository.findAllWithPartyByPartyUuidIn(parties.map { it.uuid }).associateBy { it.id }
 
         applyLeaves(plan)
-        delegatedPending.forEach { it.markHostUnread() }
+        // A new host has not seen the party's pending requests, whatever the old host read.
+        delegatedPending.forEach { it.hostRead = false }
         val newHosts = plan.delegations.mapValues { (_, successor) -> users.getValue(successor.user.id) }
         handover.handOver(
             leaver,

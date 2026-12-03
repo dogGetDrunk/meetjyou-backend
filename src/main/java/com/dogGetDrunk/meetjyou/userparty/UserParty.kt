@@ -70,8 +70,6 @@ class UserParty(
     }
 
     fun markHostRead()      { hostRead = true }
-    // A new host (delegation) has not seen the party's pending requests, whatever the old host read.
-    fun markHostUnread()    { hostRead = false }
     fun markApplicantRead() { applicantRead = true }
 
     fun isActiveMember(): Boolean = memberStatus == MemberStatus.JOINED
