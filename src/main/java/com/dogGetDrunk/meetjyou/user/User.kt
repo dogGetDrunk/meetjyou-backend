@@ -25,10 +25,10 @@ import java.util.UUID
 @Entity
 @EntityListeners(UserAuthCacheEvictionListener::class)
 // Named as in V40: a violation is mapped to a 409 by name (UserUniqueConstraints).
+// external_id has no UNIQUE since V53: identity is unique in user_social_account only.
 @Table(
     uniqueConstraints = [
         UniqueConstraint(name = UserUniqueConstraints.NICKNAME, columnNames = ["nickname"]),
-        UniqueConstraint(name = UserUniqueConstraints.EXTERNAL_ID, columnNames = ["external_id"]),
     ],
 )
 // Mirrors V38 so the H2 test schema (generated from entities) enforces it too.
@@ -130,7 +130,7 @@ class User(
         fun anonymizedNickname(id: Long): String =
             "$ANONYMIZED_NICKNAME_PREFIX${id.toString(ANONYMIZED_NICKNAME_RADIX)}"
 
-        // Frees the legacy UNIQUE user.external_id so the same social identity can sign up again.
+        // Replaces the provider subject (personal data) in the legacy NOT NULL user.external_id.
         fun anonymizedExternalId(uuid: UUID): String = "$ANONYMIZED_EXTERNAL_ID_PREFIX$uuid"
     }
 }

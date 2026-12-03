@@ -24,6 +24,7 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import java.util.concurrent.atomic.AtomicInteger
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.`when`
@@ -137,9 +138,17 @@ class SocialAccountIntegrationTest : BehaviorSpec() {
         `when`(kakaoJwtDecoder.decode(anyString())).thenReturn(jwt)
     }
 
-    private fun signUpWithGoogle(subject: String): TokenResponse {
+    private fun stub(provider: AuthProvider, subject: String, nonce: String) {
+        when (provider) {
+            AuthProvider.GOOGLE -> stubGoogle(subject, "$subject@gmail.com", nonce)
+            AuthProvider.KAKAO -> stubKakao(subject, "$subject@kakao.com", nonce)
+            else -> error("No stub for $provider")
+        }
+    }
+
+    private fun signUp(provider: AuthProvider, subject: String): ResponseEntity<String> {
         val (nonce, cookie) = issueNonce()
-        stubGoogle(subject, "$subject@gmail.com", nonce)
+        stub(provider, subject, nonce)
         val body = mapOf(
             "nickname" to "link${nicknameCounter.incrementAndGet()}",
             "bio" to null,
@@ -149,28 +158,34 @@ class SocialAccountIntegrationTest : BehaviorSpec() {
             "travelStyles" to emptyList<String>(),
             "diet" to emptyList<String>(),
             "etc" to emptyList<String>(),
-            "authProvider" to AuthProvider.GOOGLE.name,
+            "authProvider" to provider.name,
             "idToken" to STUB_ID_TOKEN,
             "agreedTermsUuids" to emptyList<String>(),
         )
-        val response = exchange("/auth/registration", HttpMethod.POST, HttpEntity(body, headers(cookie)))
+        return exchange("/auth/registration", HttpMethod.POST, HttpEntity(body, headers(cookie)))
+    }
+
+    private fun signUpOk(provider: AuthProvider, subject: String): TokenResponse {
+        val response = signUp(provider, subject)
         response.status() shouldBe HttpStatus.CREATED
         return objectMapper.readValue(response.body, TokenResponse::class.java)
     }
 
-    private fun linkKakao(accessToken: String, kakaoSubject: String): ResponseEntity<String> {
+    private fun link(accessToken: String, provider: AuthProvider, subject: String): ResponseEntity<String> {
         val (nonce, cookie) = issueNonce()
-        stubKakao(kakaoSubject, "$kakaoSubject@kakao.com", nonce)
-        val body = mapOf("authProvider" to AuthProvider.KAKAO.name, "idToken" to STUB_ID_TOKEN)
+        stub(provider, subject, nonce)
+        val body = mapOf("authProvider" to provider.name, "idToken" to STUB_ID_TOKEN)
         return exchange(SOCIAL_ACCOUNTS, HttpMethod.POST, HttpEntity(body, headers(cookie, accessToken)))
     }
 
-    private fun loginWithKakao(kakaoSubject: String): ResponseEntity<String> {
+    private fun login(provider: AuthProvider, subject: String): ResponseEntity<String> {
         val (nonce, cookie) = issueNonce()
-        stubKakao(kakaoSubject, "$kakaoSubject@kakao.com", nonce)
-        val body = mapOf("authProvider" to AuthProvider.KAKAO.name, "idToken" to STUB_ID_TOKEN)
+        stub(provider, subject, nonce)
+        val body = mapOf("authProvider" to provider.name, "idToken" to STUB_ID_TOKEN)
         return exchange("/auth/login", HttpMethod.POST, HttpEntity(body, headers(cookie)))
     }
+
+    private fun ResponseEntity<String>.tokenUuid() = objectMapper.readValue(body, TokenResponse::class.java).uuid
 
     private fun unlink(accessToken: String, provider: AuthProvider): HttpStatus {
         val entity = HttpEntity<Void>(headers(bearer = accessToken))
@@ -207,38 +222,38 @@ class SocialAccountIntegrationTest : BehaviorSpec() {
         given("구글로 가입한 유저가") {
             `when`("카카오를 연결했다가 해제하면") {
                 then("연결 중에는 카카오 로그인이 같은 계정으로 되고, 해제 후에는 404가 된다") {
-                    val tokens = signUpWithGoogle("google-link-1")
+                    val tokens = signUpOk(AuthProvider.GOOGLE, "google-link-1")
 
-                    linkKakao(tokens.accessToken, "kakao-link-1").status() shouldBe HttpStatus.CREATED
+                    link(tokens.accessToken, AuthProvider.KAKAO, "kakao-link-1").status() shouldBe HttpStatus.CREATED
                     myProviders(tokens.accessToken) shouldContainExactly listOf(AuthProvider.GOOGLE, AuthProvider.KAKAO)
 
-                    val login = loginWithKakao("kakao-link-1")
+                    val login = login(AuthProvider.KAKAO, "kakao-link-1")
                     login.status() shouldBe HttpStatus.OK
                     objectMapper.readValue(login.body, TokenResponse::class.java).uuid shouldBe tokens.uuid
 
                     unlink(tokens.accessToken, AuthProvider.KAKAO) shouldBe HttpStatus.NO_CONTENT
-                    loginWithKakao("kakao-link-1").status() shouldBe HttpStatus.NOT_FOUND
+                    login(AuthProvider.KAKAO, "kakao-link-1").status() shouldBe HttpStatus.NOT_FOUND
                     myProviders(tokens.accessToken) shouldContainExactly listOf(AuthProvider.GOOGLE)
                 }
             }
 
             `when`("같은 카카오 계정 연결을 다시 요청하면") {
                 then("두 번째는 200이고 계정은 하나만 연결된다") {
-                    val tokens = signUpWithGoogle("google-link-2")
+                    val tokens = signUpOk(AuthProvider.GOOGLE, "google-link-2")
 
-                    linkKakao(tokens.accessToken, "kakao-link-2").status() shouldBe HttpStatus.CREATED
-                    linkKakao(tokens.accessToken, "kakao-link-2").status() shouldBe HttpStatus.OK
+                    link(tokens.accessToken, AuthProvider.KAKAO, "kakao-link-2").status() shouldBe HttpStatus.CREATED
+                    link(tokens.accessToken, AuthProvider.KAKAO, "kakao-link-2").status() shouldBe HttpStatus.OK
                     myProviders(tokens.accessToken) shouldContainExactly listOf(AuthProvider.GOOGLE, AuthProvider.KAKAO)
                 }
             }
 
             `when`("다른 유저가 이미 연결한 카카오 계정을 연결하면") {
                 then("409를 받고 두 유저의 연결은 그대로다") {
-                    val owner = signUpWithGoogle("google-owner")
-                    linkKakao(owner.accessToken, "kakao-shared").status() shouldBe HttpStatus.CREATED
-                    val other = signUpWithGoogle("google-other")
+                    val owner = signUpOk(AuthProvider.GOOGLE, "google-owner")
+                    link(owner.accessToken, AuthProvider.KAKAO, "kakao-shared").status() shouldBe HttpStatus.CREATED
+                    val other = signUpOk(AuthProvider.GOOGLE, "google-other")
 
-                    linkKakao(other.accessToken, "kakao-shared").status() shouldBe HttpStatus.CONFLICT
+                    link(other.accessToken, AuthProvider.KAKAO, "kakao-shared").status() shouldBe HttpStatus.CONFLICT
                     myProviders(other.accessToken) shouldContainExactly listOf(AuthProvider.GOOGLE)
                     myProviders(owner.accessToken) shouldContainExactly listOf(AuthProvider.GOOGLE, AuthProvider.KAKAO)
                 }
@@ -246,11 +261,30 @@ class SocialAccountIntegrationTest : BehaviorSpec() {
 
             `when`("유일한 구글 계정을 해제하면") {
                 then("409(상태 충돌)를 받고 구글 로그인 수단이 남는다") {
-                    val tokens = signUpWithGoogle("google-last")
+                    val tokens = signUpOk(AuthProvider.GOOGLE, "google-last")
 
                     unlink(tokens.accessToken, AuthProvider.GOOGLE) shouldBe HttpStatus.CONFLICT
                     unlink(tokens.accessToken, AuthProvider.APPLE) shouldBe HttpStatus.NOT_FOUND
                     myProviders(tokens.accessToken) shouldContainExactly listOf(AuthProvider.GOOGLE)
+                }
+            }
+        }
+
+        given("카카오로 가입하고 구글을 연결한 유저가") {
+            `when`("가입에 쓴 카카오를 해제하고 같은 카카오 계정으로 다시 가입하면") {
+                then("새 유저가 생겨 카카오는 새 유저로, 구글은 기존 유저로 로그인된다") {
+                    val original = signUpOk(AuthProvider.KAKAO, "kakao-resignup")
+                    link(original.accessToken, AuthProvider.GOOGLE, "google-resignup").status() shouldBe
+                        HttpStatus.CREATED
+                    unlink(original.accessToken, AuthProvider.KAKAO) shouldBe HttpStatus.NO_CONTENT
+
+                    val renewed = signUp(AuthProvider.KAKAO, "kakao-resignup")
+
+                    renewed.status() shouldBe HttpStatus.CREATED
+                    val renewedUuid = renewed.tokenUuid()
+                    renewedUuid shouldNotBe original.uuid
+                    login(AuthProvider.KAKAO, "kakao-resignup").tokenUuid() shouldBe renewedUuid
+                    login(AuthProvider.GOOGLE, "google-resignup").tokenUuid() shouldBe original.uuid
                 }
             }
         }
