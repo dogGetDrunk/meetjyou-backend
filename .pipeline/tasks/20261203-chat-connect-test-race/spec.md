@@ -34,7 +34,7 @@
 
 ## 지연 실험(커밋하지 않음)
 
-- `WebSocketEventListener.handleConnect` 의 `enterRoom` 호출 앞 `Thread.sleep(300)`, `ChatTestDataHelper.cleanup()` 첫 줄 `Thread.sleep(500)`
+- `WebSocketEventListener.handleConnect` 의 `enterRoom` 호출 앞 `Thread.sleep(300)`, `ChatTestDataHelper.cleanup()` 의 `chatParticipantRepository.deleteAll()` 바로 뒤 `Thread.sleep(500)`
 - 수정 전: 두 대상 클래스 실행 → 실패 기대. 수정 후: 대상 두 클래스 + `ChatIntegrationTest` 통과 기대
 - 실험 diff는 되돌린 뒤 gate(지연 없음) 실행
 
