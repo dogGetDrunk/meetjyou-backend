@@ -1,6 +1,9 @@
 package com.dogGetDrunk.meetjyou.plan
 
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import java.util.UUID
 
 interface MarkerRepository : JpaRepository<Marker, Long> {
@@ -16,4 +19,10 @@ interface MarkerRepository : JpaRepository<Marker, Long> {
     // — marker counts per plan are small, so the row-by-row delete's extra statements are cheap
     // compared to the deadlock risk of a bulk delete sharing a transaction with a same-key insert.
     fun deleteAllByPlan(plan: Plan)
+
+    // Purge job only. Safe as a bulk delete, unlike the replace path above: only the owner edits a
+    // plan's markers, and a purged owner is withdrawn with every token revoked, so no insert races it.
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Marker m WHERE m.plan.id IN :planIds")
+    fun deleteAllByPlanIdIn(@Param("planIds") planIds: Collection<Long>): Int
 }

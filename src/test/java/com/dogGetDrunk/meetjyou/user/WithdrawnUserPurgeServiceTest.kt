@@ -21,12 +21,14 @@ class WithdrawnUserPurgeServiceTest : BehaviorSpec() {
     private val userSessionRevoker = mockk<UserSessionRevoker>(relaxed = true)
     private val notificationPreferenceRepository = mockk<UserNotificationPreferenceRepository>(relaxed = true)
     private val idempotencyKeyRepository = mockk<IdempotencyKeyRepository>(relaxed = true)
+    private val activityPurger = mockk<WithdrawnUserActivityPurger>(relaxed = true)
     private val sut = WithdrawnUserPurgeService(
         userRepository,
         userPreferenceRepository,
         userSessionRevoker,
         notificationPreferenceRepository,
         idempotencyKeyRepository,
+        activityPurger,
     )
 
     private val now = Instant.parse("2026-10-14T00:00:00Z")
@@ -56,7 +58,7 @@ class WithdrawnUserPurgeServiceTest : BehaviorSpec() {
             val restored = UserFixtures.user(nickname = "restored")
 
             `when`("purge하면") {
-                then("만료된 유저만 익명화하고 하위 데이터를 일괄 삭제한다") {
+                then("만료된 유저만 익명화하고 하위 데이터와 파티 기록, 미연결 계획서를 일괄 삭제한다") {
                     every { userRepository.findAllById(any<Iterable<Long>>()) } returns listOf(expired, restored)
 
                     val purged = sut.purge(listOf(1L, 2L), now)
@@ -69,6 +71,7 @@ class WithdrawnUserPurgeServiceTest : BehaviorSpec() {
                     verify { userSessionRevoker.deleteAll(listOf(expired.id)) }
                     verify { notificationPreferenceRepository.deleteAllByUserIdIn(listOf(expired.id)) }
                     verify { idempotencyKeyRepository.deleteAllByUserIdIn(listOf(expired.id)) }
+                    verify { activityPurger.deletePartyRecordsAndUnlinkedPlans(listOf(expired.id)) }
                 }
             }
         }
@@ -84,6 +87,7 @@ class WithdrawnUserPurgeServiceTest : BehaviorSpec() {
                     verify(exactly = 0) { userSessionRevoker.deleteAll(any()) }
                     verify(exactly = 0) { notificationPreferenceRepository.deleteAllByUserIdIn(any()) }
                     verify(exactly = 0) { idempotencyKeyRepository.deleteAllByUserIdIn(any()) }
+                    verify(exactly = 0) { activityPurger.deletePartyRecordsAndUnlinkedPlans(any()) }
                 }
             }
         }
