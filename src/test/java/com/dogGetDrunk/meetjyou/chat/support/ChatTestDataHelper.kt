@@ -127,6 +127,28 @@ class ChatTestDataHelper(
     @Transactional(readOnly = true)
     fun messageUuids(): List<UUID> = chatMessageRepository.findAll().map { it.uuid }
 
+    /** Drops [userUuid]'s participant row so the next connect's own insert can be awaited. */
+    @Transactional
+    fun deleteParticipant(roomUuid: UUID, userUuid: UUID) {
+        chatParticipantRepository.deleteByUser_UuidAndRoom_Uuid(userUuid = userUuid, roomUuid = roomUuid)
+    }
+
+    /**
+     * Blocks until the connect listener has registered [userUuid] in the room. CONNECTED can reach the
+     * client before WebSocketEventListener.handleConnect inserts the participant, so a test that stops at
+     * CONNECTED would let cleanup() race that insert. Not transactional: each lookup runs in its own
+     * transaction, so a REPEATABLE READ snapshot can't hide the row.
+     */
+    fun awaitParticipant(roomUuid: UUID, userUuid: UUID) {
+        val deadline = System.currentTimeMillis() + PARTICIPANT_TIMEOUT_MILLIS
+        while (chatParticipantRepository.findByUser_UuidAndRoom_Uuid(userUuid, roomUuid) == null) {
+            if (System.currentTimeMillis() > deadline) {
+                error("Participant never registered. roomUuid=$roomUuid, userUuid=$userUuid")
+            }
+            Thread.sleep(PARTICIPANT_POLL_MILLIS)
+        }
+    }
+
     @Transactional
     fun cleanup() {
         userPartyRepository.deleteAll()
@@ -137,5 +159,10 @@ class ChatTestDataHelper(
         planRepository.deleteAll()
         notificationOutboxRepository.deleteAll()
         userRepository.deleteAll()
+    }
+
+    companion object {
+        private const val PARTICIPANT_TIMEOUT_MILLIS = 5000L
+        private const val PARTICIPANT_POLL_MILLIS = 20L
     }
 }
