@@ -1,0 +1,8 @@
+key: 20261203-delegation-host-read-reset
+title: 파티장 위임 시 대기 신청 읽음 초기화
+size: S
+mode: single
+engine: 1.12.0
+created: '2026-12-03'
+links:
+  notion: https://app.notion.com/p/42b56d9a97d981339bcacb405cc3f300

@@ -54,6 +54,10 @@ class PartyExitProbe(
     fun leave(party: Party, user: User): ResponseEntity<String> =
         call(HttpMethod.POST, "/parties/${party.uuid}/leave", user)
 
+    // The host's "received applications" section read action in the notification center.
+    fun markReceivedApplicationsRead(host: User): ResponseEntity<String> =
+        call(HttpMethod.POST, "/notification-center/received-applications/read", host)
+
     fun revokedFor(user: User): List<ChatAccessRevokedEvent> = revoked.filter { it.userUuid == user.uuid }
 
     fun membership(party: Party, user: User): Membership? = jdbc.query(
