@@ -3,8 +3,6 @@ package com.dogGetDrunk.meetjyou.image.cleanup
 import com.dogGetDrunk.meetjyou.cloud.oracle.OracleObjectStorageService
 import com.dogGetDrunk.meetjyou.common.discord.DiscordAlertService
 import com.dogGetDrunk.meetjyou.image.ImageTarget
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.post.PostRepository
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
@@ -22,18 +20,17 @@ import java.util.UUID
 @Component
 class OrphanImageSweepScheduler(
     private val objectStorage: OracleObjectStorageService,
-    private val partyRepository: PartyRepository,
-    private val postRepository: PostRepository,
+    private val imageOwnerRepository: ImageOwnerRepository,
     private val discordAlertService: DiscordAlertService,
 ) {
     private val log = LoggerFactory.getLogger(OrphanImageSweepScheduler::class.java)
 
     private val owners = listOf(
         SweepOwner(listOf(ImageTarget.PARTY_ORIGINAL, ImageTarget.PARTY_THUMBNAIL)) {
-            partyRepository.findExistingUuids(it)
+            imageOwnerRepository.findExistingPartyUuids(it)
         },
         SweepOwner(listOf(ImageTarget.POST_ORIGINAL, ImageTarget.POST_THUMBNAIL)) {
-            postRepository.findExistingUuids(it)
+            imageOwnerRepository.findExistingPostUuids(it)
         },
     )
 
@@ -107,10 +104,9 @@ class OrphanImageSweepScheduler(
         val prefix: String = targets.first().toObjectName(PREFIX_PROBE).substringBefore(PREFIX_PROBE.toString())
 
         fun parse(name: String): UUID? {
-            if (!name.startsWith(prefix)) return null
-            val uuid = runCatching { UUID.fromString(name.removePrefix(prefix).substringBeforeLast('-')) }
-                .getOrNull() ?: return null
-            return uuid.takeIf { candidate -> targets.any { it.toObjectName(candidate) == name } }
+            val candidate = name.takeIf { it.startsWith(prefix) }
+                ?.let { runCatching { UUID.fromString(it.removePrefix(prefix).substringBeforeLast('-')) }.getOrNull() }
+            return candidate?.takeIf { uuid -> targets.any { it.toObjectName(uuid) == name } }
         }
     }
 

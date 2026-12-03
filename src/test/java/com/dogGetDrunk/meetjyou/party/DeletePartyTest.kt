@@ -94,7 +94,9 @@ class DeletePartyTest : BehaviorSpec() {
                     verify(exactly = 0) { postRepository.delete(any()) }
                     verify(exactly = 1) { userPartyRepository.deleteAllByParty_Uuid(party.uuid) }
                     verify(exactly = 1) { partyRepository.delete(party) }
-                    verify(exactly = 1) { publisher.publishEvent(DeletedImageOwnersEvent(setOf(party.uuid), emptySet())) }
+                    verify(exactly = 1) {
+                        publisher.publishEvent(DeletedImageOwnersEvent(setOf(party.uuid), emptySet()))
+                    }
                 }
             }
 

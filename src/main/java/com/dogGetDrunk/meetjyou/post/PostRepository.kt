@@ -16,10 +16,6 @@ import java.util.UUID
 interface PostRepository : JpaRepository<Post, Long>, PostRowLock {
     fun findByUuid(uuid: UUID): Post?
     fun findByParty_Uuid(partyUuid: UUID): Post?
-
-    // Scalar on purpose: the orphan image sweep only needs to know which uuids still exist.
-    @Query("SELECT p.uuid FROM Post p WHERE p.uuid IN :uuids")
-    fun findExistingUuids(@Param("uuids") uuids: Collection<UUID>): List<UUID>
     fun findAllByParty_UuidIn(partyUuids: Collection<UUID>): List<Post>
     override fun findAll(pageable: Pageable): Page<Post>
     fun findAllByPlan_UuidIn(planUuids: Collection<UUID>): List<Post>

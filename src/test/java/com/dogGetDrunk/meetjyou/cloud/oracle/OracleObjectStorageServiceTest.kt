@@ -189,8 +189,9 @@ class OracleObjectStorageServiceTest : BehaviorSpec() {
             }
             `when`("마지막 페이지면") {
                 then("다음 시작점이 null이다") {
+                    val empty = ListObjects.builder().objects(emptyList()).build()
                     every { objectStorageClient.listObjects(any<ListObjectsRequest>()) } returns
-                        ListObjectsResponse.builder().listObjects(ListObjects.builder().objects(emptyList()).build()).build()
+                        ListObjectsResponse.builder().listObjects(empty).build()
 
                     sut.listObjectNames("image/post/", null).nextStart shouldBe null
                 }

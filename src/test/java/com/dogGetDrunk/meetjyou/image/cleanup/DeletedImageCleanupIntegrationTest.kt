@@ -255,7 +255,8 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
 
                 sweeper.sweep()
 
-                deletes.map { it.objectName } shouldContainExactlyInAnyOrder partyImages(goneParty) + postImages(gonePost)
+                val expected = partyImages(goneParty) + postImages(gonePost)
+                deletes.map { it.objectName } shouldContainExactlyInAnyOrder expected
             }
         }
     }

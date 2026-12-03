@@ -4,8 +4,6 @@ import com.dogGetDrunk.meetjyou.cloud.oracle.OracleObjectStorageService
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ObjectNamePage
 import com.dogGetDrunk.meetjyou.common.discord.DiscordAlertService
 import com.dogGetDrunk.meetjyou.image.ImageTarget
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.oracle.bmc.model.BmcException
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -22,10 +20,9 @@ import java.util.UUID
 /** AT-004: the daily sweep deletes only images whose party or post row is gone. */
 class OrphanImageSweepSchedulerTest : BehaviorSpec() {
     private val storage = mockk<OracleObjectStorageService>()
-    private val partyRepository = mockk<PartyRepository>()
-    private val postRepository = mockk<PostRepository>()
+    private val owners = mockk<ImageOwnerRepository>()
     private val alerts = mockk<DiscordAlertService>(relaxed = true)
-    private val sut = OrphanImageSweepScheduler(storage, partyRepository, postRepository, alerts)
+    private val sut = OrphanImageSweepScheduler(storage, owners, alerts)
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
@@ -46,8 +43,12 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
     }
 
     private fun existing(parties: Set<UUID> = emptySet(), posts: Set<UUID> = emptySet()) {
-        every { partyRepository.findExistingUuids(any()) } answers { firstArg<Collection<UUID>>().filter { it in parties } }
-        every { postRepository.findExistingUuids(any()) } answers { firstArg<Collection<UUID>>().filter { it in posts } }
+        every { owners.findExistingPartyUuids(any()) } answers {
+            firstArg<Collection<UUID>>().filter { it in parties }
+        }
+        every { owners.findExistingPostUuids(any()) } answers {
+            firstArg<Collection<UUID>>().filter { it in posts }
+        }
     }
 
     init {
@@ -88,13 +89,15 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
                     listing(POST_PREFIX, emptyList())
                     existing()
                     val prefixes = mutableListOf<String>()
-                    every { storage.listObjectNames(capture(prefixes), any()) } answers { ObjectNamePage(emptyList(), null) }
+                    every { storage.listObjectNames(capture(prefixes), any()) } answers {
+                        ObjectNamePage(emptyList(), null)
+                    }
 
                     sut.sweep()
 
                     prefixes shouldContainExactlyInAnyOrder listOf(PARTY_PREFIX, POST_PREFIX)
-                    verify(exactly = 0) { partyRepository.findExistingUuids(any()) }
-                    verify(exactly = 0) { postRepository.findExistingUuids(any()) }
+                    verify(exactly = 0) { owners.findExistingPartyUuids(any()) }
+                    verify(exactly = 0) { owners.findExistingPostUuids(any()) }
                 }
             }
         }
@@ -110,7 +113,7 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
 
                     sut.sweep()
 
-                    verify(exactly = 2) { partyRepository.findExistingUuids(any()) }
+                    verify(exactly = 2) { owners.findExistingPartyUuids(any()) }
                     deleted shouldContainExactlyInAnyOrder first + second
                 }
             }
@@ -167,7 +170,7 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
             `when`("정리를 돌리면") {
                 then("예외를 밖으로 던지지 않고 알림 1건을 보내며 그 페이지는 지우지 않는다") {
                     listing(PARTY_PREFIX, partyNames(UUID.randomUUID()))
-                    every { partyRepository.findExistingUuids(any()) } throws DataAccessResourceFailureException("down")
+                    every { owners.findExistingPartyUuids(any()) } throws DataAccessResourceFailureException("down")
 
                     sut.sweep()
 

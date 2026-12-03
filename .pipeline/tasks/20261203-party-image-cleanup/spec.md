@@ -57,7 +57,7 @@
 
 - 요구사항
   - `OrphanImageSweepScheduler` (`M/image/cleanup/`): `@Scheduled(cron = "0 30 4 * * *", zone = "Asia/Seoul")`(탈퇴 정리 04:00 다음). 비`@Transactional`
-  - 대상: 파티(`image/party/`, 존재 확인 `PartyRepository.findExistingUuids`), 모집글(`image/post/`, `PostRepository.findExistingUuids`). 접두사는 `ImageTarget` 에서 얻은 상수로, 다른 접두사는 조회하지 않음
+  - 대상: 파티(`image/party/`, 존재 확인 `ImageOwnerRepository.findExistingPartyUuids`), 모집글(`image/post/`, `ImageOwnerRepository.findExistingPostUuids`). 접두사는 `ImageTarget` 에서 얻은 상수로, 다른 접두사는 조회하지 않음
   - 페이지마다: 이름 → uuid 파싱. 파싱은 이름에서 접두사와 마지막 `-` 사이를 UUID로 읽고, 그 uuid로 해당 소유자의 `ImageTarget`(원본, 썸네일) 이름을 다시 만들어 원래 이름과 같을 때만 인정. 다르면 건너뜀(skipped)
   - 페이지당 존재 확인 쿼리 1회: `@Query("SELECT p.uuid FROM Party p WHERE p.uuid IN :uuids")`, 모집글도 같은 형식. 빈 목록이면 쿼리 안 함
   - 존재하지 않는 uuid의 이름만 `deleteObject`(404 성공), 결과 false면 실패 목록에 추가
@@ -73,7 +73,7 @@
   - 목록 조회나 DB 조회 예외가 메서드 밖으로 나가지 않고 알림 1건
 - 수용 테스트 ID: AT-004
 - 테스트
-  - 새 `T/image/cleanup/OrphanImageSweepSchedulerTest`(단위, mockk). 기존 테스트로 못 하는 이유: 새 클래스. 케이스: 고아 삭제와 존재 유지, 형식 오류 건너뜀, 조회 접두사가 두 개뿐, 두 페이지 → 쿼리 2회, 삭제 실패 → 알림 1건과 다음 실행 재시도, 실패 없음 → 알림 0건, 목록 조회 예외 → 알림 1건과 예외 미전파, `findExistingUuids` 예외 → 알림 1건, 예외 미전파, 그 페이지 삭제 없음(C-r1-04)
+  - 새 `T/image/cleanup/OrphanImageSweepSchedulerTest`(단위, mockk). 기존 테스트로 못 하는 이유: 새 클래스. 케이스: 고아 삭제와 존재 유지, 형식 오류 건너뜀, 조회 접두사가 두 개뿐, 두 페이지 → 쿼리 2회, 삭제 실패 → 알림 1건과 다음 실행 재시도, 실패 없음 → 알림 0건, 목록 조회 예외 → 알림 1건과 예외 미전파, `findExistingPartyUuids` 예외 → 알림 1건, 예외 미전파, 그 페이지 삭제 없음(C-r1-04)
   - `DeletedImageCleanupIntegrationTest` 에 실제 H2 저장소로 정리 1회 실행 케이스 추가: 존재하는 파티와 모집글, 삭제된 uuid가 섞인 목록 stub → 고아만 삭제(`@JdbcTypeCode` VARCHAR uuid 바인딩까지 확인)
 
 ### REQ-005 문서
@@ -91,7 +91,7 @@
 - `data class DeletedImageOwnersEvent(val partyUuids: Set<UUID>, val postUuids: Set<UUID>)`
 - `data class ObjectNamePage(val names: List<String>, val nextStart: String?)`
 - `fun OracleObjectStorageService.listObjectNames(prefix: String, start: String?): ObjectNamePage`
-- `fun PartyRepository.findExistingUuids(uuids: Collection<UUID>): List<UUID>`, `PostRepository` 동일
+- `interface ImageOwnerRepository : Repository<Party, Long>`(`M/image/cleanup/`): `findExistingPartyUuids(uuids: Collection<UUID>): List<UUID>`, `findExistingPostUuids(uuids: Collection<UUID>): List<UUID>`
 - `fun OrphanImageSweepScheduler.sweep()` (스케줄 진입점)
 
 ### DB 스키마
