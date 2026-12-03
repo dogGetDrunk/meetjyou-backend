@@ -100,7 +100,7 @@ class PartyInfoService(
         val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         val userUuid = currentUserProvider.uuid
         validateCurrentHost(partyUuid, userUuid)
-        validateWritable(party)
+        party.requireNotCompleted()
         validateItinStart(party, request.itinStart)
         validateCapacity(party, request.capacity)
         val plan = resolvePlanChange(party, request.planUuid, userUuid)
@@ -144,12 +144,6 @@ class PartyInfoService(
         val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
         if (membership?.isCurrentHost() != true) {
             throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
-        }
-    }
-
-    private fun validateWritable(party: Party) {
-        if (party.progressStatus == PartyProgressStatus.COMPLETED) {
-            throw InvalidInputException(value = party.uuid.toString(), message = "Completed party is read-only.")
         }
     }
 

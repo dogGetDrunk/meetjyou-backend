@@ -123,7 +123,7 @@
 - 닉네임 2~8자·한/영/숫자, 한줄소개 30자, 성격 1~3개 필수 — `user/dto/UserUpdateRequest.kt`, `user/dto/RegistrationRequest.kt`
 - 거절 후 24h 재신청 — `party/PartyService.kt:189`
 - 파티 종료 시 모집글 모집완료 + 계획서 스냅샷 — `party/PartyService.kt:505` 이후 `snapshotPlan`
-- 종료 파티 읽기 전용 / 채팅 전송 차단 — `PartyService.validatePartyWritable`, `chat/ChatService.kt:159`
+- 종료 파티 읽기 전용 / 채팅 전송 차단 — `Party.requireNotCompleted()`(409 `PARTY_COMPLETED`), `chat/ChatService.kt:167`
 - 메시지별 미읽음 인원 — `chat/message/ChatMessageResponse.kt` `unreadCount`
 - 계획서 목록 마지막 수정순 — `/users/me/plans` `updatedAt DESC`
 - 기간 축소 시 기존 Day 마커 보존 — `PlanService.updatePlan`이 마커 미변경

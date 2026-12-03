@@ -73,6 +73,7 @@ enum class ErrorCode(
     PARTY_JOIN_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "No pending join request found"),
     PARTY_JOIN_REJECTED_COOLDOWN(HttpStatus.CONFLICT, "Cannot rejoin within 24 hours of rejection"),
     PARTY_JOIN_CANCEL_NOT_ALLOWED(HttpStatus.CONFLICT, "Only pending join requests can be cancelled"),
+    PARTY_COMPLETED(HttpStatus.CONFLICT, "Completed party is read-only"),
 
     // Chat
     CHATROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "Chat room not found"),

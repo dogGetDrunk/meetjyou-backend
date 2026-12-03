@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -11,6 +13,7 @@ import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
@@ -105,6 +108,27 @@ class BanMemberTest : BehaviorSpec() {
                     sut.banMember(party.uuid, target.uuid)
 
                     party.joined shouldBe joinedBefore
+                }
+            }
+
+            `when`("완료된 파티에서 파티장이 강퇴하면") {
+                then("PartyCompletedException(409)이고 대상과 joined는 그대로다") {
+                    party.complete()
+                    val joinedBefore = party.joined
+
+                    shouldThrow<PartyCompletedException> { sut.banMember(party.uuid, target.uuid) }
+
+                    party.joined shouldBe joinedBefore
+                    targetMembership.memberStatus shouldBe MemberStatus.JOINED
+                }
+            }
+
+            `when`("완료된 파티에서 파티장이 아닌 사람이 강퇴하면") {
+                then("완료 여부보다 권한을 먼저 보고 PartyUpdateAccessDeniedException(403)") {
+                    party.complete()
+                    every { currentUserProvider.uuid } returns target.uuid
+
+                    shouldThrow<PartyUpdateAccessDeniedException> { sut.banMember(party.uuid, host.uuid) }
                 }
             }
         }

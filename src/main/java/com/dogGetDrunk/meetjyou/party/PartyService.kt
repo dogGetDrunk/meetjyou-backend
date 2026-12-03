@@ -11,7 +11,6 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyMemberAcces
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyRecruitmentClosedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.SelfBanNotAllowedException
-import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
@@ -483,7 +482,7 @@ class PartyService(
         val userUuid = currentUserProvider.uuid
         val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         requireActiveHostMembership(partyUuid, userUuid)
-        validatePartyWritable(party)
+        party.requireNotCompleted()
 
         party.notice = request.content?.takeIf { it.isNotBlank() }
         log.info(
@@ -518,23 +517,22 @@ class PartyService(
         }
     }
 
+    // Host check only: a missing party has no membership (false → 403). Callers that write also
+    // call Party.requireNotCompleted() after this, so a non-host gets 403 before a completed 409.
     @Transactional(readOnly = true)
     fun verifyPartyHost(partyUuid: UUID, userUuid: UUID): Boolean {
-        val party = partyRepository.findByUuid(partyUuid) ?: return false
-        if (party.progressStatus == PartyProgressStatus.COMPLETED) {
-            return false
-        }
-
         val userParty = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
         return userParty?.isCurrentHost() == true
     }
 
+    // Guards the image writes (upload PAR, delete) the controller runs outside a party transaction.
     @Transactional(readOnly = true)
     fun assertCurrentUserIsHost(partyUuid: UUID) {
         val userUuid = currentUserProvider.uuid
         if (!verifyPartyHost(partyUuid, userUuid)) {
             throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
         }
+        requireParty(partyUuid).requireNotCompleted()
     }
 
     @Transactional
@@ -549,6 +547,7 @@ class PartyService(
         if (!verifyPartyHost(partyUuid, userUuid)) {
             throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
         }
+        party.requireNotCompleted()
 
         party.name = request.name
         log.info("Party name is updated: uuid=$partyUuid")
@@ -567,7 +566,7 @@ class PartyService(
         if (!verifyPartyHost(partyUuid, userUuid)) {
             throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
         }
-        validatePartyWritable(party)
+        party.requireNotCompleted()
 
         // chat_room, post and user_party all hold FK references to party without
         // ON DELETE CASCADE, so every dependent row must go before the party itself.
@@ -624,8 +623,8 @@ class PartyService(
         )
 
         val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
-        validatePartyWritable(party)
         requireActiveHostMembership(partyUuid, userUuid)
+        party.requireNotCompleted()
 
         if (userUuid == targetUserUuid) {
             throw SelfBanNotAllowedException(userUuid)
@@ -686,8 +685,10 @@ class PartyService(
         if (!verifyPartyHost(partyUuid, userUuid)) {
             throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
         }
+        val party = requireParty(partyUuid)
+        party.requireNotCompleted()
 
-        requireParty(partyUuid).imageState = PartyImageState.CUSTOM
+        party.imageState = PartyImageState.CUSTOM
         log.info("Party image confirmed: uuid=$partyUuid")
     }
 
@@ -733,15 +734,6 @@ class PartyService(
         }
 
         return membership
-    }
-
-    private fun validatePartyWritable(party: Party) {
-        if (party.progressStatus == PartyProgressStatus.COMPLETED) {
-            throw InvalidInputException(
-                value = party.uuid.toString(),
-                message = "Completed party is read-only.",
-            )
-        }
     }
 
     private fun removeFromChatRoom(

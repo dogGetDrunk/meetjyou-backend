@@ -1,8 +1,8 @@
 package com.dogGetDrunk.meetjyou.post
 
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
@@ -128,13 +128,13 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
             }
 
             `when`("연결된 파티가 이미 COMPLETED 상태이면") {
-                then("AT-003-3 InvalidInputException을 던지고 status는 변하지 않는다") {
+                then("AT-003-3 PartyCompletedException(409)을 던지고 status는 변하지 않는다") {
                     party.complete()
 
-                    shouldThrow<InvalidInputException> {
+                    shouldThrow<PartyCompletedException> {
                         sut.updatePostStatus(post.uuid, request)
                     }
-                    shouldThrow<InvalidInputException> {
+                    shouldThrow<PartyCompletedException> {
                         sut.updatePostStatus(post.uuid, UpdatePostStatusRequest(PostStatus.RECRUITING))
                     }
                     post.status shouldBe PostStatus.RECRUITING

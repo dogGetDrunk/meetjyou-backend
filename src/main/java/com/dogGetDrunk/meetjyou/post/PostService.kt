@@ -1,6 +1,5 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PreferenceNotFoundException
@@ -200,7 +199,7 @@ class PostService(
         val post = postRepository.lockByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         val host = requireCurrentUser()
         validateCurrentHost(post, host.uuid)
-        validatePostWritable(postUuid, post)
+        post.party.requireNotCompleted()
 
         post.title = request.title
         post.content = request.content
@@ -225,7 +224,7 @@ class PostService(
         partyService.lockPartyOfPost(postUuid)
         val post = postRepository.lockByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         validateCurrentHost(post, currentUserProvider.uuid)
-        validatePostWritable(postUuid, post)
+        post.party.requireNotCompleted()
 
         post.status = request.status
         syncPartyRecruitment(post.party, request.status)
@@ -238,7 +237,7 @@ class PostService(
         val post = postRepository.findByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         validateCurrentHost(post, currentUserProvider.uuid)
 
-        validatePostWritable(postUuid, post)
+        post.party.requireNotCompleted()
         compPreferenceRepository.deleteAllByPost(post)
         postRepository.delete(post)
         log.info("Post deleted: uuid=$postUuid")
@@ -257,7 +256,7 @@ class PostService(
         if (membership?.isCurrentHost() != true) {
             throw PartyUpdateAccessDeniedException(party.uuid, userUuid)
         }
-        validatePartyNotCompleted(party)
+        party.requireNotCompleted()
         if (postRepository.findUuidByPartyUuid(party.uuid) != null) {
             throw PartyPostAlreadyExistsException(party.uuid)
         }
@@ -364,24 +363,6 @@ class PostService(
 
     private fun resolvePlanResponse(plan: Plan, markersMap: Map<UUID, List<Marker>>): GetPlanResponse {
         return GetPlanResponse.of(plan, markersMap[plan.uuid] ?: emptyList(), regionCatalog.response(plan.regionCode))
-    }
-
-    private fun validatePostWritable(postUuid: UUID, post: Post) {
-        if (post.party.progressStatus == PartyProgressStatus.COMPLETED) {
-            throw InvalidInputException(
-                value = postUuid.toString(),
-                message = "Post linked to a completed party is read-only.",
-            )
-        }
-    }
-
-    private fun validatePartyNotCompleted(party: Party) {
-        if (party.progressStatus == PartyProgressStatus.COMPLETED) {
-            throw InvalidInputException(
-                value = party.uuid.toString(),
-                message = "Completed party is read-only.",
-            )
-        }
     }
 
     // The plan is the party's; the post records its writer and whether that plan is shown.

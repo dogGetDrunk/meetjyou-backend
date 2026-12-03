@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.place.Place
 import com.dogGetDrunk.meetjyou.place.Region
 import com.dogGetDrunk.meetjyou.place.TravelDestination
@@ -77,6 +78,11 @@ class Party(
     fun complete() {
         progressStatus = PartyProgressStatus.COMPLETED
         recruitmentStatus = PartyRecruitmentStatus.CLOSED
+    }
+
+    // The one place a write to a completed party is refused (409); leaving is the only write allowed.
+    fun requireNotCompleted() {
+        if (progressStatus == PartyProgressStatus.COMPLETED) throw PartyCompletedException(uuid)
     }
 
     // Plain assignment: the caller holds the party row lock and validates capacity against joined.

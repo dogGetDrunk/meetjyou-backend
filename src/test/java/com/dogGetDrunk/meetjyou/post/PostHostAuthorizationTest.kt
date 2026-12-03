@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
@@ -104,10 +104,19 @@ class PostHostAuthorizationTest : BehaviorSpec() {
             }
 
             `when`("완료된 파티의 현재 파티장이 수정하면") {
-                then("기존 규칙대로 400") {
+                then("409 PARTY_COMPLETED") {
                     actAs(host, PartyRole.HOST)
                     party.complete()
-                    shouldThrow<InvalidInputException> { sut.updatePost(post.uuid, edit) }
+                    shouldThrow<PartyCompletedException> { sut.updatePost(post.uuid, edit) }
+                }
+            }
+
+            `when`("완료된 파티의 현재 파티장이 삭제하면") {
+                then("409 PARTY_COMPLETED이고 지우지 않는다") {
+                    actAs(host, PartyRole.HOST)
+                    party.complete()
+                    shouldThrow<PartyCompletedException> { sut.deletePost(post.uuid) }
+                    verify(exactly = 0) { postRepository.delete(any()) }
                 }
             }
         }

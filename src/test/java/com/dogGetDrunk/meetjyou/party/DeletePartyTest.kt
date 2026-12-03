@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -106,10 +107,10 @@ class DeletePartyTest : BehaviorSpec() {
             }
 
             `when`("종료된 파티를 삭제하려 하면") {
-                then("PartyUpdateAccessDeniedException을 던지고 아무것도 삭제하지 않는다") {
+                then("PartyCompletedException(409)을 던지고 아무것도 삭제하지 않는다") {
                     party.complete()
 
-                    shouldThrow<PartyUpdateAccessDeniedException> {
+                    shouldThrow<PartyCompletedException> {
                         sut.deleteParty(party.uuid)
                     }
                     verify(exactly = 0) { partyRepository.delete(any()) }

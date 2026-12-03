@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
@@ -160,7 +161,7 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
         }
 
         given("완료된 파티") {
-            then("파티장의 공지 저장은 400이고 파티원은 그대로 조회한다") {
+            then("파티장의 공지 저장은 409 PARTY_COMPLETED이고 파티원은 그대로 조회한다") {
                 val host = user()
                 val member = user()
                 val partyUuid = createParty(host, createPlan(host))
@@ -168,7 +169,9 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
                 ok(put(partyUuid, host, "여행 전 공지"))
                 call(HttpMethod.POST, "/parties/$partyUuid/complete", host).statusCode shouldBe HttpStatus.NO_CONTENT
 
-                put(partyUuid, host, "종료 뒤 공지").statusCode shouldBe HttpStatus.BAD_REQUEST
+                val rejected = put(partyUuid, host, "종료 뒤 공지")
+                rejected.statusCode shouldBe HttpStatus.CONFLICT
+                mapper.readTree(rejected.body).get("errorCode").asText() shouldBe ErrorCode.PARTY_COMPLETED.name
                 content(partyUuid, member) shouldBe "여행 전 공지"
             }
         }

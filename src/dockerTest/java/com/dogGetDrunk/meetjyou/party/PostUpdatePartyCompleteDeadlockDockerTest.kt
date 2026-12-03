@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
@@ -14,7 +15,6 @@ import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
-import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.support.assertWaitedOnLock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
@@ -247,7 +247,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                         val outcome = race(seed, editOf(seed, partyInfo))
                         assertWaitedOnLock(outcome.editWaitedOnLock, outcome.edit)
                         outcome.completion.exceptionOrNull().shouldBeNull()
-                        outcome.edit.exceptionOrNull().shouldBeInstanceOf<InvalidInputException>()
+                        outcome.edit.exceptionOrNull().shouldBeInstanceOf<PartyCompletedException>()
                         tx.executeWithoutResult {
                             val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
                             val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")

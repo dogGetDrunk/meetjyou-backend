@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.party
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCapacityBelowJoinedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
@@ -136,10 +137,10 @@ class UpdatePartyInfoTest : BehaviorSpec() {
             }
 
             `when`("파티가 완료되었으면") {
-                then("기존 완료 파티 규칙대로 400") {
+                then("409 PARTY_COMPLETED") {
                     party.complete()
                     val before = party.capacity
-                    shouldThrow<InvalidInputException> {
+                    shouldThrow<PartyCompletedException> {
                         sut.updatePartyInfo(party.uuid, request(before + 1))
                     }
                     party.capacity shouldBe before

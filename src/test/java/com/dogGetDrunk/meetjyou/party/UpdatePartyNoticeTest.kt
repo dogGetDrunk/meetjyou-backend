@@ -3,7 +3,7 @@ package com.dogGetDrunk.meetjyou.party
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
@@ -107,10 +107,10 @@ class UpdatePartyNoticeTest : BehaviorSpec() {
                 }
             }
             `when`("완료된 파티에 파티장이 저장하면") {
-                then("InvalidInputException(읽기 전용), 공지 그대로") {
+                then("PartyCompletedException(409), 공지 그대로") {
                     party.complete()
                     actAs(host, membership(host, PartyRole.HOST))
-                    shouldThrow<InvalidInputException> {
+                    shouldThrow<PartyCompletedException> {
                         sut.updatePartyNotice(party.uuid, UpdatePartyNoticeRequest("바꿈"))
                     }
                     party.notice shouldBe NOTICE
@@ -130,7 +130,7 @@ class UpdatePartyNoticeTest : BehaviorSpec() {
                         userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid)
                     } returns membership(host, PartyRole.HOST)
 
-                    shouldThrow<InvalidInputException> {
+                    shouldThrow<PartyCompletedException> {
                         sut.updatePartyNotice(party.uuid, UpdatePartyNoticeRequest("바꿈"))
                     }
                     locked.notice shouldBe NOTICE
