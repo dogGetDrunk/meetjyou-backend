@@ -9,6 +9,7 @@ import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.UserImgService
 import com.dogGetDrunk.meetjyou.party.PartyImageDownloadService
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.post.PostService
+import com.dogGetDrunk.meetjyou.user.UserImageDownloadService
 import com.dogGetDrunk.meetjyou.user.UserService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -33,6 +34,7 @@ class OracleObjectStorageController(
     private val partyService: PartyService,
     private val partyImageDownloadService: PartyImageDownloadService,
     private val userService: UserService,
+    private val userImageDownloadService: UserImageDownloadService,
     private val currentUserProvider: CurrentUserProvider,
 ) {
     @Operation(
@@ -45,24 +47,27 @@ class OracleObjectStorageController(
         return ResponseEntity.ok(response)
     }
 
-    @Operation(summary = "유저 프로필 원본 이미지 다운로드 PAR URL 생성")
+    @Operation(
+        summary = "유저 프로필 원본 이미지 다운로드 PAR URL 생성",
+        description = "탈퇴 신청 이후 회원, 없는 회원, 사진 없는 회원은 구분 없이 404(PROFILE_IMAGE_NOT_FOUND)를 반환합니다.",
+    )
     @PostMapping("/users/{userUuid}/img/profile/original/par/download")
     fun createUserOriginalImgDownloadPar(
         @PathVariable userUuid: UUID,
     ): ResponseEntity<ParResponse> {
-        val response = userImgService.createUserProfileOriginalImgDownloadPars(userUuid)
+        val response = userImageDownloadService.resolveOriginal(userUuid)
         return ResponseEntity.ok(response)
     }
 
     @Operation(
         summary = "유저 프로필 썸네일 이미지 다운로드 PAR URL 생성",
-        description = "1명 이상의 프로필 썸네일 이미지 다운로드를 위한 PAR URL을 생성합니다.",
+        description = "요청 순서대로 PAR URL을 생성합니다. 탈퇴 신청 이후 회원, 없는 회원, 사진 없는 회원 자리는 null입니다.",
     )
     @PostMapping("/users/img/profile/thumbnail/par/download")
     fun createUserThumbnailImgDownloadPar(
         @Valid @RequestBody request: BulkRequest,
-    ): ResponseEntity<List<ParResponse>> {
-        val response = userImgService.createUserProfileThumbnailImgDownloadPars(request.uuid)
+    ): ResponseEntity<List<ParResponse?>> {
+        val response = userImageDownloadService.resolveThumbnails(request.uuid)
         return ResponseEntity.ok(response)
     }
 

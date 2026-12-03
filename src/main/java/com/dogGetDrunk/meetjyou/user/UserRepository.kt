@@ -28,6 +28,7 @@ interface UserRepository : JpaRepository<User, Long> {
     fun findBySocialAccount(@Param("provider") provider: AuthProvider, @Param("externalId") externalId: String): User?
 
     fun existsByUuid(uuid: UUID): Boolean
+    fun findAllByUuidIn(uuids: Collection<UUID>): List<User>
     fun existsByNickname(nickname: String): Boolean
     fun findAllByStatus(status: UserStatus): List<User>
 
