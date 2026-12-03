@@ -24,6 +24,7 @@ enum class ErrorCode(
     DUPLICATE_USER(HttpStatus.CONFLICT, "Duplicate email"),
     DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "Duplicate nickname"),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "User not found"),
+    PROFILE_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "Profile image not found"),
 
     // Social account
     SOCIAL_ACCOUNT_ALREADY_LINKED(HttpStatus.CONFLICT, "Social account is linked to another user"),

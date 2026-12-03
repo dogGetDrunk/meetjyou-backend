@@ -1,6 +1,9 @@
 package com.dogGetDrunk.meetjyou.cloud.oracle
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
+import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
+import com.dogGetDrunk.meetjyou.common.exception.ErrorResponse
 import com.dogGetDrunk.meetjyou.image.ImageTarget
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.party.Party
@@ -16,6 +19,8 @@ import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.fasterxml.jackson.core.type.TypeReference
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -45,6 +50,7 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.time.Instant
 import java.util.UUID
 import javax.sql.DataSource
 
@@ -71,6 +77,7 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var memberships: UserPartyRepository
     @Autowired private lateinit var dataSource: DataSource
+    @Autowired private lateinit var objectMapper: ObjectMapper
 
     @Autowired private lateinit var objectStorage: ObjectStorageClient
 
@@ -130,6 +137,20 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
         memberships.save(UserParty(s.party, newHost, PartyRole.HOST))
         return newHost
     }
+
+    private fun profileUser(hasImage: Boolean = true, withdrawn: Boolean = false): User {
+        val tag = UUID.randomUUID().toString().take(NICKNAME_LENGTH)
+        val user = User(null, tag, AuthProvider.KAKAO, tag)
+        user.hasProfileImage = hasImage
+        if (withdrawn) user.withdraw(Instant.now())
+        return users.save(user)
+    }
+
+    private fun ResponseEntity<String>.errorCode(): String =
+        objectMapper.readValue(body, ErrorResponse::class.java).errorCode
+
+    private fun ResponseEntity<String>.parUrls(): List<String?> =
+        objectMapper.readValue(body, object : TypeReference<List<ParResponse?>>() {}).map { it?.url }
 
     private fun call(user: User, method: HttpMethod, path: String, body: Any? = null): ResponseEntity<String> {
         val headers = HttpHeaders()
@@ -214,6 +235,39 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
                     PAR to ImageTarget.PARTY_THUMBNAIL.toObjectName(custom.party.uuid),
                     PAR to ImageTarget.POST_THUMBNAIL.toObjectName(inherited.post.uuid),
                 )
+            }
+        }
+
+        given("AT-001 프로필 원본 다운로드 PAR") {
+            then("사진 있는 정상 회원이면 원본 PAR을 커넥션 없이 발급") {
+                val viewer = profileUser()
+                val target = profileUser()
+                call(viewer, HttpMethod.POST, "/users/${target.uuid}/img/profile/original/par/download")
+                    .statusCode shouldBe HttpStatus.OK
+                assertOciCalls(PAR to ImageTarget.USER_PROFILE_ORIGINAL.toObjectName(target.uuid))
+            }
+            then("탈퇴 신청 회원이면 사진 플래그가 남아 있어도 404 PROFILE_IMAGE_NOT_FOUND, OCI 호출 없음") {
+                val viewer = profileUser()
+                val graced = profileUser(withdrawn = true)
+                val response = call(viewer, HttpMethod.POST, "/users/${graced.uuid}/img/profile/original/par/download")
+                response.statusCode shouldBe HttpStatus.NOT_FOUND
+                response.errorCode() shouldBe ErrorCode.PROFILE_IMAGE_NOT_FOUND.name
+                assertOciCalls()
+            }
+        }
+
+        given("AT-002 프로필 썸네일 일괄 다운로드 PAR") {
+            then("요청 순서대로, 보여주지 않을 회원 자리는 null이고 OCI는 보여줄 회원에만 커넥션 없이") {
+                val viewer = profileUser()
+                val shown = profileUser()
+                val graced = profileUser(withdrawn = true)
+                val photoLess = profileUser(hasImage = false)
+                val body = mapOf("uuid" to listOf(graced.uuid, shown.uuid, photoLess.uuid, UUID.randomUUID()))
+                val response = call(viewer, HttpMethod.POST, "/users/img/profile/thumbnail/par/download", body)
+
+                response.statusCode shouldBe HttpStatus.OK
+                response.parUrls().map { it != null } shouldContainExactly listOf(false, true, false, false)
+                assertOciCalls(PAR to ImageTarget.USER_PROFILE_THUMBNAIL.toObjectName(shown.uuid))
             }
         }
 
