@@ -61,6 +61,7 @@ private val EXPECTED_STATUS: Map<ErrorCode, HttpStatus> = mapOf(
     ErrorCode.PLAN_NOT_FOUND to HttpStatus.NOT_FOUND,
     ErrorCode.POST_NOT_FOUND to HttpStatus.NOT_FOUND,
     ErrorCode.PREFERENCE_NOT_FOUND to HttpStatus.NOT_FOUND,
+    ErrorCode.PROFILE_IMAGE_NOT_FOUND to HttpStatus.NOT_FOUND,
     ErrorCode.PUSH_TOKEN_NOT_FOUND to HttpStatus.NOT_FOUND,
     ErrorCode.SOCIAL_ACCOUNT_NOT_LINKED to HttpStatus.NOT_FOUND,
     ErrorCode.TERMS_NOT_FOUND to HttpStatus.NOT_FOUND,
