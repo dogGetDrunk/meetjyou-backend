@@ -36,7 +36,8 @@
 
 ## gate 근거
 
-- 최종: run `20261203T134102Z-d1930369`, 2026-12-03T13:41:02Z, 118.8초, 커밋 `6be535fba103410006cdded33bcb7a84119cace6`, tests passed, exit 0 (재사용 아님)
+- base 머지 후 최종: run `20261203T135531Z-cca7f676`, 2026-12-03T13:55:31Z, 4.3초, 커밋 `50b790fcd9d997546ffbc9437a9b662405010c6a`, tests passed, exit 0. base `879f86f` 머지. 직전 base `ca038cd` 머지 후 run `20261203T135300Z-2731dcd5`(커밋 `eb03f16`, 140.4초)에서 테스트 실행 통과, 이후 base 변경은 `.claude/rules/auth.md` 와 다른 태스크 문서뿐이라 Gradle 입력 불변(13 up-to-date)
+- base 머지 전: run `20261203T134102Z-d1930369`, 2026-12-03T13:41:02Z, 118.8초, 커밋 `6be535fba103410006cdded33bcb7a84119cace6`, tests passed, exit 0 (재사용 아님)
 - 직전 run `20261203T133830Z-01c689fd`(커밋 `fd3af77`)도 통과, `test` 1072개 중 skip 0, 실패 0
 - `./gradlew dockerTest --tests 'com.dogGetDrunk.meetjyou.deploy.WriteDotenvDockerTest'` 최종 커밋에서 통과. gate는 `dockerTest` 를 돌리지 않음, CI `./gradlew build dockerTest` 가 돌림
 
