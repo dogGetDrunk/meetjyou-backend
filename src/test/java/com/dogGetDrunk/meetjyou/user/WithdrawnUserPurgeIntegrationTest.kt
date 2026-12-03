@@ -138,7 +138,8 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
                 then("JDBC 문장, 엔티티 지연 로딩, 컬렉션 로딩 수가 같다") {
                     // Prepared statements, not queryExecutionCount: the bulk deletes run as executeUpdate,
                     // which that counter skips. Statistics are context-wide and the outbox dispatcher polls
-                    // every 2s, so a tick can land inside one measurement. Noise only adds; a loop query differs on every attempt.
+                    // every 2s, so a tick can land inside one measurement. Noise only adds; a loop query
+                    // differs on every attempt.
                     val measure = { purgeCounts(copies = 1) to purgeCounts(copies = 2) }
                     var measured = measure()
                     var attempt = 1
