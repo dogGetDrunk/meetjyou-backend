@@ -32,3 +32,4 @@ STOMP over WebSocket (`/ws-chat`, pub `/pub/**`, sub `/sub/**`). Key classes:
 - A failed SEND (`@MessageMapping`) keeps the connection: `ChatController`'s `@MessageExceptionHandler` replies to the sender only on `/user/queue/errors` (needs `/queue` on the simple broker)
 
 **Testing:** `@SpringBootTest(webEnvironment = RANDOM_PORT)` + `WebSocketStompClient` — see `ChatIntegrationTest`.
+- CONNECTED does not mean the connect side effects are done: Spring sends it before `SessionConnectEvent` reaches `WebSocketEventListener.handleConnect`, whose `chat_participant` INSERT can land after the test's cleanup and break the `chat_room` delete (FK). After connecting, wait with `ChatTestDataHelper.awaitParticipant` before going on; for a second connection of the same user, `deleteParticipant` first, then wait (PR #318, see `ChatAccessRevocationIntegrationTest.connect` and `connectRaw`)
