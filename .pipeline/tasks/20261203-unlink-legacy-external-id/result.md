@@ -39,7 +39,8 @@
 - `agent-pipeline gate` 실행 ID `20261203T124704Z-85fdba0f`, 2026-12-03T12:47:04Z 시작, 235.2초, 커밋 `d27a1f3f`, `./gradlew test build` exit 0, 재사용 아님
 - base 이동(#317 병합) 후 재실행: 실행 ID `20261203T130158Z-bc5c4b3f`, 2026-12-03T13:01:58Z 시작, 145.7초, 커밋 `5faa5590`(base `be33f74c` 병합), exit 0, 재사용 아님
 - base 재이동(#320 병합, 충돌 없음) 후 재실행: 실행 ID `20261203T131426Z-f2565f6e`, 2026-12-03T13:14:26Z 시작, 129.5초, 커밋 `d919e137`(base `843c2c6b` 병합), exit 0, 재사용 아님
-- `./gradlew dockerTest` 는 로컬 Docker 데몬이 꺼져 있어 실행 못 함. PR CI(`./gradlew build dockerTest`) success로 AT-002, AT-003 확인: run `47109793677`(커밋 `d099ebdf`), run `47111974463`(커밋 `937aa61a`, base `be33f74c` 병합 후). 최종 커밋 CI는 머지 조건
+- base 세 번째 이동(#318 병합, 채팅 테스트만, 충돌 없음) 후 재실행: 실행 ID `20261203T132730Z-0341f55d`, 2026-12-03T13:27:30Z 시작, 340.8초, 커밋 `3bcf1bde`(base `967d2080` 병합), exit 0, 재사용 아님
+- `./gradlew dockerTest` 는 로컬 Docker 데몬이 꺼져 있어 실행 못 함. PR CI(`./gradlew build dockerTest`) success로 AT-002, AT-003 확인: run `47109793677`(커밋 `d099ebdf`), run `47111974463`(커밋 `937aa61a`), run `47114040540`(커밋 `ed02d59a`, base `843c2c6b` 병합 후). 최종 커밋 CI는 머지 조건
 
 ## 핵심 결정과 기각한 대안
 
