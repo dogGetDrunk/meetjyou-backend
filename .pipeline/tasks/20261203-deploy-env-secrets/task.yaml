@@ -1,0 +1,9 @@
+key: 20261203-deploy-env-secrets
+title: 배포 .env 비밀값을 셸 해석 없이 기록
+size: S
+mode: single
+engine: 1.12.0
+created: '2026-12-03'
+links:
+  notion: https://app.notion.com/p/42156d9a97d981148785cdd4d9d266e2
+  issue: dogGetDrunk/meetjyou-backend#303
