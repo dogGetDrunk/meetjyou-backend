@@ -74,6 +74,8 @@ jobs:
       # Secrets reach the script only through env: GitHub pastes ${{ secrets.X }} into script text,
       # so the old remote heredoc let the host shell rewrite (or run) $, backticks and backslashes.
       # write-dotenv.sh also quotes each value for Compose, which interpolates $VAR otherwise.
+      # Keep this after the image build: the Dockerfile's builder stage runs "COPY . .", and the
+      # .env written into the workspace must not end up in the build context.
       - name: .env 생성 (러너, 셸과 compose 해석 없이)
         env:
           DOTENV_SPRING_DATASOURCE_URL: ${{ secrets.SPRING_DATASOURCE_URL }}
