@@ -25,9 +25,9 @@
 
 ## gate 근거
 
-- 최종: gate run `20261203T134500Z-e1a55e3a`, 2026-12-03T13:45:00Z 시작, 225.9초, commit `d505455b9e1cb5110447059a756d8cf77ae0076b`(base `ca038cd` 병합 후), 테스트 직접 실행(재사용 아님), exit 0
-- `./gradlew test build`: 1074개 테스트, 실패 0, 건너뜀 0, detekt 통과
-- 이전 run: `20261203T132432Z-423fb383` 은 테스트 통과 후 base 이동으로 거절, `20261203T132857Z-11937456`(base `967d208` 병합 후, 1073개 통과, exit 0) 뒤 PR 머지 직전 base가 다시 이동해 병합 후 위 run
+- 최종: gate run `20261203T135901Z-ba55ce13`, 2026-12-03T13:59:01Z 시작, 3.7초, commit `f8179a7fb18323fa6c1804d780aa9f710e5cc18b`(base `879f86f` 병합 후), 재사용 아님, exit 0. 병합이 문서(`.pipeline/tasks/`, `.claude/rules/auth.md`)만 바꿔 Gradle이 test, build 를 up-to-date로 판단
+- 그 직전 테스트 실행: run `20261203T134500Z-e1a55e3a`, 2026-12-03T13:45:00Z 시작, 225.9초, commit `d505455b9e1cb5110447059a756d8cf77ae0076b`(base `ca038cd` 병합 후), exit 0. `./gradlew test build` 1074개 테스트, 실패 0, 건너뜀 0, detekt 통과
+- 이전 run: `20261203T132432Z-423fb383` 은 테스트 통과 후 base 이동으로 거절, `20261203T132857Z-11937456`(base `967d208` 병합 후, 1073개 통과, exit 0). 다른 레인 머지로 base가 두 번 더 이동해 매번 병합 후 다시 실행
 - PR CI `build-and-test` 통과
 
 ## 핵심 결정과 기각한 대안
