@@ -20,6 +20,7 @@ on:
       - 'Dockerfile'
       - 'docker-compose.yml'
       - '.github/workflows/deploy.yml'
+      - '.github/scripts/write-dotenv.sh'
 
 jobs:
   build-and-deploy:
@@ -53,10 +54,12 @@ jobs:
       # again, which went unnoticed at 25 min) fails the deploy and triggers the Discord alert.
       - name: Docker 이미지 빌드 & 푸시 (latest + git SHA 태그, amd64+arm64 멀티아치)
         timeout-minutes: 12
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
         run: |
           docker buildx build --platform linux/amd64,linux/arm64 \
-            -t ${{ secrets.DOCKER_USERNAME }}/meetjyou:latest \
-            -t ${{ secrets.DOCKER_USERNAME }}/meetjyou:${{ github.sha }} \
+            -t "$DOCKER_USERNAME/meetjyou:latest" \
+            -t "$DOCKER_USERNAME/meetjyou:${{ github.sha }}" \
             --push .
 
       - name: 서버에 docker-compose.yml 업로드
@@ -68,58 +71,70 @@ jobs:
           source: "docker-compose.yml"
           target: "~/meetjyou/"
 
+      # Secrets reach the script only through env: GitHub pastes ${{ secrets.X }} into script text,
+      # so the old remote heredoc let the host shell rewrite (or run) $, backticks and backslashes.
+      # write-dotenv.sh also quotes each value for Compose, which interpolates $VAR otherwise.
+      # Keep this after the image build: the Dockerfile's builder stage runs "COPY . .", and the
+      # .env written into the workspace must not end up in the build context.
+      - name: .env 생성 (러너, 셸과 compose 해석 없이)
+        env:
+          DOTENV_SPRING_DATASOURCE_URL: ${{ secrets.SPRING_DATASOURCE_URL }}
+          DOTENV_SPRING_DATASOURCE_USERNAME: ${{ secrets.SPRING_DATASOURCE_USERNAME }}
+          DOTENV_SPRING_DATASOURCE_PASSWORD: ${{ secrets.SPRING_DATASOURCE_PASSWORD }}
+          DOTENV_SPRING_SECURITY_USER_NAME: ${{ secrets.SPRING_SECURITY_USER_NAME }}
+          DOTENV_SPRING_SECURITY_USER_PASSWORD: ${{ secrets.SPRING_SECURITY_USER_PASSWORD }}
+          DOTENV_JWT_ISSUER: ${{ secrets.JWT_ISSUER }}
+          DOTENV_JWT_AT_EXP: ${{ secrets.JWT_AT_EXP }}
+          DOTENV_JWT_RT_EXP: ${{ secrets.JWT_RT_EXP }}
+          DOTENV_JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
+          DOTENV_DNS_URL: ${{ secrets.DNS_URL }}
+          DOTENV_OCI_BUCKET_NAME: ${{ secrets.OCI_BUCKET_NAME }}
+          DOTENV_OCI_NAMESPACE: ${{ secrets.OCI_NAMESPACE }}
+          DOTENV_OCI_PAR_EXPIRATION_MINUTES: ${{ secrets.OCI_PAR_EXPIRATION_MINUTES }}
+          DOTENV_OCI_REGION: ${{ secrets.OCI_REGION }}
+          DOTENV_OCI_AUTH_MODE: ${{ secrets.OCI_AUTH_MODE }}
+          DOTENV_OCI_CONFIG_FILE_PATH: ${{ secrets.OCI_CONFIG_FILE_PATH }}
+          DOTENV_OCI_PROFILE: ${{ secrets.OCI_PROFILE }}
+          DOTENV_KAKAO_ISSUER: ${{ secrets.KAKAO_ISSUER }}
+          DOTENV_KAKAO_JWKS_URI: ${{ secrets.KAKAO_JWKS_URI }}
+          DOTENV_KAKAO_ACCESS_TOKEN_INFO_URI: ${{ secrets.KAKAO_ACCESS_TOKEN_INFO_URI }}
+          DOTENV_KAKAO_USER_INFO_URI: ${{ secrets.KAKAO_USER_INFO_URI }}
+          DOTENV_KAKAO_CLIENT_ID: ${{ secrets.KAKAO_CLIENT_ID }}
+          DOTENV_KAKAO_APP_ID: ${{ secrets.KAKAO_APP_ID }}
+          DOTENV_KAKAO_CLOCK_SKEW_SECONDS: ${{ secrets.KAKAO_CLOCK_SKEW_SECONDS }}
+          DOTENV_KAKAO_JWK_CACHE_TTL_MINUTES: ${{ secrets.KAKAO_JWK_CACHE_TTL_MINUTES }}
+          DOTENV_GOOGLE_ISSUER: ${{ secrets.GOOGLE_ISSUER }}
+          DOTENV_GOOGLE_CLIENT_ID_ANDROID: ${{ secrets.GOOGLE_CLIENT_ID_ANDROID }}
+          DOTENV_GOOGLE_CLIENT_ID_WEB: ${{ secrets.GOOGLE_CLIENT_ID_WEB }}
+          DOTENV_GOOGLE_CLIENT_ID_IOS: ${{ secrets.GOOGLE_CLIENT_ID_IOS }}
+          DOTENV_APPLE_ISSUER: ${{ secrets.APPLE_ISSUER }}
+          DOTENV_APPLE_JWKS_URI: ${{ secrets.APPLE_JWKS_URI }}
+          DOTENV_APPLE_CLIENT_ID: ${{ secrets.APPLE_CLIENT_ID }}
+          DOTENV_APPLE_CLOCK_SKEW_SECONDS: ${{ secrets.APPLE_CLOCK_SKEW_SECONDS }}
+          DOTENV_APPLE_JWK_CACHE_TTL_MINUTES: ${{ secrets.APPLE_JWK_CACHE_TTL_MINUTES }}
+          DOTENV_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DOTENV_APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          DOTENV_APPLE_PRIVATE_KEY: ${{ secrets.APPLE_PRIVATE_KEY }}
+          DOTENV_DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DOTENV_PLACE_TOUR_SERVICE_KEY: ${{ secrets.PLACE_TOUR_SERVICE_KEY }}
+          DOTENV_LOAD_TEST_TOKEN_ENABLED: ${{ secrets.LOAD_TEST_TOKEN_ENABLED }}
+          DOTENV_LOAD_TEST_TOKEN_SECRET: ${{ secrets.LOAD_TEST_TOKEN_SECRET }}
+          DOTENV_COMPOSE_PROJECT_NAME: meetjyou
+          DOTENV_IMAGE_TAG: ${{ github.sha }}
+        run: .github/scripts/write-dotenv.sh .env
+
       - name: 서버에 .env 업로드
-        uses: appleboy/ssh-action@master
+        uses: appleboy/scp-action@master
         with:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            cat <<EOF > ~/meetjyou/.env
-            SPRING_DATASOURCE_URL=${{ secrets.SPRING_DATASOURCE_URL }}
-            SPRING_DATASOURCE_USERNAME=${{ secrets.SPRING_DATASOURCE_USERNAME }}
-            SPRING_DATASOURCE_PASSWORD=${{ secrets.SPRING_DATASOURCE_PASSWORD }}
-            SPRING_SECURITY_USER_NAME=${{ secrets.SPRING_SECURITY_USER_NAME }}
-            SPRING_SECURITY_USER_PASSWORD=${{ secrets.SPRING_SECURITY_USER_PASSWORD }}
-            JWT_ISSUER=${{ secrets.JWT_ISSUER }}
-            JWT_AT_EXP=${{ secrets.JWT_AT_EXP }}
-            JWT_RT_EXP=${{ secrets.JWT_RT_EXP }}
-            JWT_SECRET_KEY=${{ secrets.JWT_SECRET_KEY }}
-            DNS_URL=${{ secrets.DNS_URL }}
-            OCI_BUCKET_NAME=${{ secrets.OCI_BUCKET_NAME }}
-            OCI_NAMESPACE=${{ secrets.OCI_NAMESPACE }}
-            OCI_PAR_EXPIRATION_MINUTES=${{ secrets.OCI_PAR_EXPIRATION_MINUTES }}
-            OCI_REGION=${{ secrets.OCI_REGION }}
-            OCI_AUTH_MODE=${{ secrets.OCI_AUTH_MODE }}
-            OCI_CONFIG_FILE_PATH=${{ secrets.OCI_CONFIG_FILE_PATH }}
-            OCI_PROFILE=${{ secrets.OCI_PROFILE }}
-            KAKAO_ISSUER=${{ secrets.KAKAO_ISSUER }}
-            KAKAO_JWKS_URI=${{ secrets.KAKAO_JWKS_URI }}
-            KAKAO_ACCESS_TOKEN_INFO_URI=${{ secrets.KAKAO_ACCESS_TOKEN_INFO_URI }}
-            KAKAO_USER_INFO_URI=${{ secrets.KAKAO_USER_INFO_URI }}
-            KAKAO_CLIENT_ID=${{ secrets.KAKAO_CLIENT_ID }}
-            KAKAO_APP_ID=${{ secrets.KAKAO_APP_ID }}
-            KAKAO_CLOCK_SKEW_SECONDS=${{ secrets.KAKAO_CLOCK_SKEW_SECONDS }}
-            KAKAO_JWK_CACHE_TTL_MINUTES=${{ secrets.KAKAO_JWK_CACHE_TTL_MINUTES }}
-            GOOGLE_ISSUER=${{ secrets.GOOGLE_ISSUER }}
-            GOOGLE_CLIENT_ID_ANDROID=${{ secrets.GOOGLE_CLIENT_ID_ANDROID }}
-            GOOGLE_CLIENT_ID_WEB=${{ secrets.GOOGLE_CLIENT_ID_WEB }}
-            GOOGLE_CLIENT_ID_IOS=${{ secrets.GOOGLE_CLIENT_ID_IOS }}
-            APPLE_ISSUER=${{ secrets.APPLE_ISSUER }}
-            APPLE_JWKS_URI=${{ secrets.APPLE_JWKS_URI }}
-            APPLE_CLIENT_ID=${{ secrets.APPLE_CLIENT_ID }}
-            APPLE_CLOCK_SKEW_SECONDS=${{ secrets.APPLE_CLOCK_SKEW_SECONDS }}
-            APPLE_JWK_CACHE_TTL_MINUTES=${{ secrets.APPLE_JWK_CACHE_TTL_MINUTES }}
-            APPLE_TEAM_ID=${{ secrets.APPLE_TEAM_ID }}
-            APPLE_KEY_ID=${{ secrets.APPLE_KEY_ID }}
-            APPLE_PRIVATE_KEY=${{ secrets.APPLE_PRIVATE_KEY }}
-            DISCORD_WEBHOOK_URL=${{ secrets.DISCORD_WEBHOOK_URL }}
-            PLACE_TOUR_SERVICE_KEY=${{ secrets.PLACE_TOUR_SERVICE_KEY }}
-            LOAD_TEST_TOKEN_ENABLED=${{ secrets.LOAD_TEST_TOKEN_ENABLED }}
-            LOAD_TEST_TOKEN_SECRET=${{ secrets.LOAD_TEST_TOKEN_SECRET }}
-            COMPOSE_PROJECT_NAME=meetjyou
-            IMAGE_TAG=${{ github.sha }}
-            EOF
+          source: ".env"
+          target: "~/meetjyou/"
+
+      - name: 러너의 .env 삭제
+        if: always()
+        run: rm -f .env
 
       # firebase-adminsdk.json / oci/config / oci/private-key.pem are not managed by git or
       # GitHub Secrets — they're placed manually on the server filesystem, so they're easy to
@@ -215,8 +230,10 @@ jobs:
       # if: failure()는 위 단계들 중 하나라도 실패하면(도커 빌드, 업로드, 헬스체크 전부 포함) 실행됨.
       - name: 배포 실패 시 Discord 알림
         if: failure()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          curl -sf -H "Content-Type: application/json" -X POST "${{ secrets.DISCORD_WEBHOOK_URL }}" -d @- <<'PAYLOAD'
+          curl -sf -H "Content-Type: application/json" -X POST "$DISCORD_WEBHOOK_URL" -d @- <<'PAYLOAD'
           {
             "embeds": [{
               "title": "🚨 배포 실패: ${{ github.repository }}",
