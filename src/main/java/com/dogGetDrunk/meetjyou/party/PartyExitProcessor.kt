@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component
  * account withdrawal (every party). Per party, by state:
  * - completed, or the user is a member → leave only
  * - in progress, the user is host, other members → the first accepted member becomes host ([HostSuccession]),
- *   the plan is handed over ([PartyPlanHandover]), pending requests stay
+ *   the plan is handed over ([PartyPlanHandover]), pending requests stay but turn unread for the new host
  * - in progress, the host is alone → the party is deleted ([PartyBulkDeleter]) and its applicants told
  *
  * Callers lock the parties, then their JOINED memberships (party → membership); posts are locked here
@@ -53,16 +53,15 @@ class PartyExitProcessor(
      */
     fun exit(leaver: User, parties: List<Party>, joined: List<UserParty>): Outcome {
         val plan = classify(leaver, parties, joined)
-        val pending = userPartyRepository.lockAllByPartyUuidInAndMemberStatus(
-            plan.deletions.map { it.uuid },
-            MemberStatus.PENDING,
-        )
+        val (pending, delegatedPending) = lockPending(plan)
         val users = loadUsers(plan.delegations.values.map { it.user.id } + pending.map { it.user.id })
         val posts = postRepository.lockAllByPartyUuidIn((plan.delegations.keys + plan.deletions).map { it.uuid })
             .associateBy { it.party.id }
         val rooms = chatRoomRepository.findAllWithPartyByPartyUuidIn(parties.map { it.uuid }).associateBy { it.id }
 
         applyLeaves(plan)
+        // A new host has not seen the party's pending requests, whatever the old host read.
+        delegatedPending.forEach { it.hostRead = false }
         val newHosts = plan.delegations.mapValues { (_, successor) -> users.getValue(successor.user.id) }
         handover.handOver(
             leaver,
@@ -101,6 +100,16 @@ class PartyExitProcessor(
             }
         }
         return Plan(leaves, delegations, deletions)
+    }
+
+    // Pending requests of deleted parties (first: their applicants are told) and of delegated parties
+    // (second: unread again for the new host), in one locked batch after the JOINED memberships.
+    private fun lockPending(plan: Plan): Pair<List<UserParty>, List<UserParty>> {
+        val deletedIds = plan.deletions.map { it.id }.toSet()
+        return userPartyRepository.lockAllByPartyUuidInAndMemberStatus(
+            (plan.deletions + plan.delegations.keys).map { it.uuid },
+            MemberStatus.PENDING,
+        ).partition { it.party.id in deletedIds }
     }
 
     // Counter and roles under the party lock the caller holds (approve/ban/leave keep `joined` the same way).

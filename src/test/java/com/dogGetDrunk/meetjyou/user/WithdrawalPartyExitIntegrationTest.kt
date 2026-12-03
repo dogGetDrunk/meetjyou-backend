@@ -11,6 +11,7 @@ import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -66,6 +67,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var context: ConfigurableApplicationContext
     @Autowired private lateinit var users: UserRepository
+    @Autowired private lateinit var userParties: UserPartyRepository
     @Autowired private lateinit var entityManagerFactory: EntityManagerFactory
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
@@ -171,6 +173,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
             `when`("회원 탈퇴하면") {
                 then("파티마다 탈퇴 API와 같은 결과가 나고 대기 신청은 지워지며 방별 접속 해제 이벤트는 없다") {
                     val m = Mix(seeder.user())
+                    probe.ok(probe.markReceivedApplicationsRead(m.leaver))
 
                     probe.ok(withdraw(m.leaver))
 
@@ -183,6 +186,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     probe.plansOwnedBy(m.successor) shouldBe 1
                     probe.outbox("host_delegated", m.delegated.uuid).map { it.userId } shouldContainExactly
                         listOf(m.successor.id)
+                    tx.execute { userParties.countUnreadPendingRequestsForHost(m.successor.uuid) } shouldBe 1L
 
                     exists(m.solo) shouldBe false
                     probe.outbox("party_deleted", m.solo.uuid).map { it.userId } shouldContainExactly

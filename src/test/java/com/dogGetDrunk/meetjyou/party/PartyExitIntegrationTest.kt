@@ -117,8 +117,10 @@ class PartyExitIntegrationTest : BehaviorSpec() {
 
         given("진행 중 파티의 파티장이 다른 파티원 둘과 대기 신청 1건을 두고 탈퇴하면") {
             `when`("탈퇴 API를 부르면 (AT-001)") {
-                then("가장 먼저 수락된 파티원이 HOST가 되고 대기 신청은 그대로 새 파티장 몫이 된다") {
+                then("가장 먼저 수락된 파티원이 HOST가 되고 대기 신청은 새 파티장 기준 안 읽음으로 넘어간다") {
                     val d = Delegation()
+                    probe.ok(probe.markReceivedApplicationsRead(d.host))
+                    tx.execute { userParties.countUnreadPendingRequestsForHost(d.host.uuid) } shouldBe 0L
 
                     probe.ok(probe.leave(d.party, d.host))
 
@@ -134,6 +136,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                         userParties.findAllPendingRequestsForHost(d.successor.uuid).map { it.party.id to it.user.id }
                     }
                     received shouldBe listOf(d.party.id to d.applicant.id)
+                    tx.execute { userParties.countUnreadPendingRequestsForHost(d.successor.uuid) } shouldBe 1L
                     probe.outbox(HOST_DELEGATED, d.party.uuid).map { it.userId } shouldContainExactly
                         listOf(d.successor.id)
                 }
