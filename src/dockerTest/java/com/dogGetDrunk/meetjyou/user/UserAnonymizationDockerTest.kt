@@ -14,8 +14,8 @@ import org.flywaydb.core.Flyway
 
 /**
  * The purge job writes generated values into columns whose limits exist only in the MySQL schema
- * (`nickname VARCHAR(10) UNIQUE`, `status VARCHAR(10)`, `external_id UNIQUE`). The H2 test schema
- * comes from the entity with default lengths, so an overflow there would pass silently.
+ * (`nickname VARCHAR(10) UNIQUE`, `status VARCHAR(10)`). The H2 test schema comes from the entity
+ * with default lengths, so an overflow there would pass silently.
  */
 class UserAnonymizationDockerTest : BehaviorSpec({
     val mysql = SharedMySql.newDatabase()
@@ -40,17 +40,16 @@ class UserAnonymizationDockerTest : BehaviorSpec({
         }
     }
 
-    Given("익명화된 유저의 원래 external_id로") {
-        When("새 유저가 가입하면") {
-            Then("레거시 UNIQUE(external_id)에 걸리지 않는다") {
+    // V53 dropped the legacy UNIQUE: identity is unique in user_social_account only, so a user
+    // who unlinked the identity they signed up with no longer blocks a new sign-up with it.
+    Given("레거시 external_id가 같은 유저 두 명을") {
+        When("저장하면") {
+            Then("레거시 UNIQUE(external_id)가 없으므로 둘 다 저장된다") {
                 connect(mysql).use { connection ->
-                    val uuid = UUID.randomUUID()
-                    insertUser(connection, PURGED_ID, uuid, nickname = "olduser", externalId = REUSED_EXTERNAL_ID)
-                    anonymize(connection, PURGED_ID, uuid)
+                    insertUser(connection, FIRST_SHARED_ID, UUID.randomUUID(), nickname = "olduser", externalId = SHARED_EXTERNAL_ID)
+                    insertUser(connection, SECOND_SHARED_ID, UUID.randomUUID(), nickname = "newuser", externalId = SHARED_EXTERNAL_ID)
 
-                    insertUser(connection, RENEWED_ID, UUID.randomUUID(), nickname = "newuser", externalId = REUSED_EXTERNAL_ID)
-
-                    countByExternalId(connection, REUSED_EXTERNAL_ID) shouldBe 1
+                    countByExternalId(connection, SHARED_EXTERNAL_ID) shouldBe 2
                 }
             }
         }
@@ -92,11 +91,11 @@ private fun insertWithStatus(connection: Connection, id: Long, nickname: String,
 }
 
 private const val MAX_INT_ID = Int.MAX_VALUE.toLong()
-private const val PURGED_ID = 10L
-private const val RENEWED_ID = 11L
+private const val FIRST_SHARED_ID = 10L
+private const val SECOND_SHARED_ID = 11L
 private const val NO_WITHDRAWN_AT_ID = 20L
 private const val NORMAL_ID = 21L
-private const val REUSED_EXTERNAL_ID = "kakao-reused"
+private const val SHARED_EXTERNAL_ID = "kakao-shared"
 
 private val INSERT_USER = """
     INSERT INTO user (id, uuid, email, nickname, auth_provider, external_id, role, status, withdrawn_at)
