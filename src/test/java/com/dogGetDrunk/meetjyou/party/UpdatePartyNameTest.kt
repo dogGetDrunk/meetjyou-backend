@@ -26,7 +26,6 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import io.mockk.verifyOrder
 import org.springframework.context.ApplicationEventPublisher
 import java.util.UUID
 
@@ -87,13 +86,9 @@ class UpdatePartyNameTest : BehaviorSpec() {
                     party.destination shouldBe destination
                     party.plan shouldBe plan
                     verify(exactly = 1) { partyRepository.lockByUuid(party.uuid) }
-                    // The locked read must come first: if verifyPartyHost's unlocked findByUuid ran
-                    // earlier, the stale entity would stay in the persistence context and its full-column
-                    // flush could revert a concurrent `joined` change.
-                    verifyOrder {
-                        partyRepository.lockByUuid(party.uuid)
-                        partyRepository.findByUuid(party.uuid)
-                    }
+                    // No unlocked party read at all: one before the lock would leave a stale entity in the
+                    // persistence context whose full-column flush could revert a concurrent `joined` change.
+                    verify(exactly = 0) { partyRepository.findByUuid(any()) }
                 }
             }
 

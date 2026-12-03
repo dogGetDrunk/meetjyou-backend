@@ -105,8 +105,9 @@ class PartyImageAndPlanTest : BehaviorSpec() {
                 every { currentUserProvider.uuid } returns host.uuid
 
                 then("PartyCompletedException(409)이고 imageState는 그대로다") {
+                    val before = party.imageState
                     shouldThrow<PartyCompletedException> { sut.confirmPartyImage(party.uuid) }
-                    party.imageState shouldBe PartyImageState.NONE
+                    party.imageState shouldBe before
                 }
             }
 

@@ -216,7 +216,7 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
 
         given("파티 완료 트랜잭션이 파티 행 잠금을 쥐고 있을 때") {
             `when`("호스트가 게시글 상태를 모집 중으로 바꾸는 요청을 보내면") {
-                then("잠금이 풀릴 때까지 기다린 뒤 완료된 파티를 보고 400으로 거절되고, 게시글은 모집 완료로 남는다") {
+                then("잠금이 풀릴 때까지 기다린 뒤 완료된 파티를 보고 409로 거절되고, 게시글은 모집 완료로 남는다") {
                     val host = createUser("lock-host")
                     val (partyUuid, postUuid) = createPartyWithPost(host)
                     // Warm-up through the same path (a no-op: already RECRUITING) so first-request
@@ -238,7 +238,7 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
                     val status = patchPostStatus(postUuid, PostStatus.RECRUITING, host)
                     completion.get(LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 
-                    status shouldBe HttpStatus.BAD_REQUEST
+                    status shouldBe HttpStatus.CONFLICT
                     postRepository.findByUuid(postUuid)?.status shouldBe PostStatus.RECRUITMENT_COMPLETED
                 }
             }
