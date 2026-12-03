@@ -5,6 +5,12 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 기각-오판 | `PartyImgService.deletePartyImg`(`PartyImgService.kt:27`), `PostImgService.deletePostImg`(`PostImgService.kt:27`)는 `deleteObject` 두 번만 호출, 저장소 조회와 `CurrentUserProvider` 와 `@Transactional` 없음. 호스트 확인은 컨트롤러(`OracleObjectStorageController.kt` 의 `assertCurrentUserIsPostHost`, `assertCurrentUserIsHost`)에 있음 | Claude Opus 5.5 | |
+| 1 | C-r1-02 | 기각-오판 | `INHERITED` 파티 이미지는 모집글 행을 조회해 그 uuid로 해석(`PartyImageDownloadService.kt` `originalSourceOf`, `thumbnailSourcesOf`). 모집글 행이 지워지면 이미 null(이미지 없음)로 해석되므로, 살아 있는 파티가 지워진 모집글의 파일을 가리키는 경우가 없음. 파일 삭제로 보이는 이미지가 바뀌지 않음 | Claude Opus 5.5 | |
+| 1 | C-r1-03 | 수용 | `DeletePartyTest` 에 403 케이스, 통합 테스트에 탈퇴(혼자인 파티 2개, 한쪽만 모집글) 케이스와 삭제 없는 탈퇴(멤버 파티만) 케이스 추가. 일괄 삭제가 한 이벤트로 묶이는지와 빈 경우 미발행을 실제 경로로 확인 | Claude Opus 5.5 | |
+| 1 | C-r1-04 | 수용 | `OrphanImageSweepSchedulerTest` 에 `findExistingUuids` 예외 케이스 추가(예외 미전파, 알림 1건, 그 페이지 삭제 없음) | Claude Opus 5.5 | |
+| 1 | C-r1-05 | 수용 | 리스너에 테스트용 `internal fun awaitIdle(timeout)`(실행기에 표지 작업을 넣고 끝날 때까지 대기) 추가, 통합 테스트는 매 케이스 끝에 호출. latch는 `finally` 에서 해제 | Claude Opus 5.5 | |
+| 1 | C-r1-06 | 기각-오판 | 비평 전제(스케줄러 스레드 1개)가 틀림: `ScheduleConfig.kt` `POOL_SIZE = 2`. 정리 작업이 오래 돌아도 `NotificationDispatcher` 는 남은 1개 스레드로 계속 돎. 04:00 탈퇴 정리와 겹치려면 그 작업이 30분 넘게 걸려야 함(유저 수 규모상 없음) | Claude Opus 5.5 | |
 
 ## 구현 후 검증 결정
 
