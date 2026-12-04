@@ -10,6 +10,11 @@ on:
   push:
     branches:
       - main
+  # Merge queue: the required build-and-test check must also run on the queue's temporary
+  # "main + queued PRs" commit, or a queued PR waits for a check that never starts. Inert while
+  # the queue is not required on main.
+  merge_group:
+    types: [checks_requested]
 
 jobs:
   build-and-test:
@@ -24,7 +29,7 @@ jobs:
 
       # Docs-only PRs skip JDK, Gradle and the test report. The Gradle steps run unless this step
       # succeeded on a PR and printed exactly "true": a missing script, a failure or any other
-      # output falls back to the full build. main pushes never skip.
+      # output falls back to the full build. main pushes and merge queue checks never skip.
       - name: Detect docs-only change
         id: docs-only
         if: github.event_name == 'pull_request'
