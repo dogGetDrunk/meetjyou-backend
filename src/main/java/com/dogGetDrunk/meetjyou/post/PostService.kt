@@ -182,10 +182,14 @@ class PostService(
         return posts.map { buildGetPostResponse(it, ctx) }
     }
 
+    // Guards the post image writes (upload PAR, delete) the controller runs outside a transaction.
+    // No row lock, like PartyService.assertCurrentUserIsHost: a completion committing between this
+    // check and the OCI call can let that one request through.
     @Transactional(readOnly = true)
     fun assertCurrentUserIsPostHost(postUuid: UUID) {
         val post = postRepository.findByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         validateCurrentHost(post, currentUserProvider.uuid)
+        post.party.requireNotCompleted()
     }
 
     @Transactional(readOnly = true)
