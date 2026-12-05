@@ -4,9 +4,13 @@ import com.dogGetDrunk.meetjyou.common.discord.DiscordAlertService
 import com.dogGetDrunk.meetjyou.common.exception.business.BusinessException
 import jakarta.servlet.http.HttpServletRequest
 import org.apache.catalina.connector.ClientAbortException
+import org.hibernate.query.sqm.PathElementException
+import org.hibernate.query.sqm.UnknownPathException
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.InvalidDataAccessApiUsageException
 import org.springframework.dao.PessimisticLockingFailureException
+import org.springframework.data.mapping.PropertyReferenceException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -179,6 +183,46 @@ class GlobalExceptionHandler(
         return ResponseEntity(ErrorResponse(errorCode), errorCode.status)
     }
 
+    /**
+     * A paged endpoint's `sort` names a property the entity does not have. Derived queries fail with
+     * PropertyReferenceException; @Query JPQL gets the order by appended and Hibernate rejects the
+     * path, wrapped in InvalidDataAccessApiUsageException. Only a request that actually carries
+     * `sort` is the client's fault: without one the bad path came from server code (a default sort,
+     * a Sort built in a service), a defect that must stay a 500.
+     */
+    @ExceptionHandler(PropertyReferenceException::class)
+    fun handlePropertyReference(
+        e: PropertyReferenceException,
+        request: HttpServletRequest
+    ): ResponseEntity<ErrorResponse> = handleSortFailure(e, request)
+
+    @ExceptionHandler(InvalidDataAccessApiUsageException::class)
+    fun handleInvalidDataAccessApiUsage(
+        e: InvalidDataAccessApiUsageException,
+        request: HttpServletRequest
+    ): ResponseEntity<ErrorResponse> {
+        val unknownPath = generateSequence<Throwable>(e) { it.cause }
+            .any { it is PathElementException || it is UnknownPathException }
+        return if (unknownPath) handleSortFailure(e, request) else handleUnexpectedException(e, request)
+    }
+
+    private fun handleSortFailure(e: Exception, request: HttpServletRequest): ResponseEntity<ErrorResponse> {
+        val requestedSort = request.getParameterValues(SORT_PARAMETER)
+            ?: return handleUnexpectedException(e, request)
+        log.info("Rejected unknown sort property. sort={}", requestedSort.joinToString(), e)
+
+        val errorCode = ErrorCode.INVALID_INPUT_VALUE
+        discordAlertService.sendAlert(
+            request = request,
+            status = errorCode.status.value(),
+            exceptionClass = e.javaClass.simpleName,
+            summary = "[${errorCode.name}] ${errorCode.message}",
+            detail = requestedSort.joinToString(),
+        )
+        // The exception message names entity classes and JPQL; the client only learns which parameter was wrong.
+        return ResponseEntity(ErrorResponse(errorCode, SORT_PARAMETER), errorCode.status)
+    }
+
     public override fun handleNoResourceFoundException(
         e: NoResourceFoundException,
         headers: HttpHeaders,
@@ -303,4 +347,9 @@ class GlobalExceptionHandler(
     }
 
     private fun WebRequest.asServletRequest(): HttpServletRequest = (this as ServletWebRequest).request
+
+    private companion object {
+        // Spring Data's default page-sort request parameter (not overridden in application.yml).
+        const val SORT_PARAMETER = "sort"
+    }
 }
