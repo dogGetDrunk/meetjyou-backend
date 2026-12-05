@@ -17,6 +17,7 @@ import io.micrometer.core.instrument.Timer
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.io.IOException
+import java.security.GeneralSecurityException
 import java.util.concurrent.TimeUnit
 
 @Component
@@ -34,10 +35,36 @@ class GoogleVerifier(
         }
     }
 
-    // verify() returns null for a bad token; an IOException means Google's certs could not be fetched.
-    private fun fetchAndVerify(idToken: String): GoogleIdToken? = try {
-        googleIdTokenVerifier.verify(idToken)
+    // The library's verify(String) runs parse -> payload check -> public key fetch -> signature check and
+    // lets the same IOException out of both a malformed token (header not JSON) and an unreachable
+    // Google, while a token without dots throws IllegalArgumentException. Running the steps here keeps
+    // the client's fault (401) apart from a provider outage (503).
+    private fun fetchAndVerify(idToken: String): GoogleIdToken {
+        val parsed = parse(idToken)
+        fromProvider { googleIdTokenVerifier.publicKeysManager.publicKeys }
+        // A bad signature (wrong key, wrong length) makes verify() return false; it throws only when the
+        // key cache expired in between and the refetch failed, which is again Google's side.
+        val verified = fromProvider { googleIdTokenVerifier.verify(parsed) }
+        return parsed.takeIf { verified } ?: throw InvalidJwtException()
+    }
+
+    // The exception carries no token content (null or a JSON reader position), so it is safe to log.
+    private fun parse(idToken: String): GoogleIdToken = try {
+        GoogleIdToken.parse(googleIdTokenVerifier.jsonFactory, idToken)
+    } catch (e: IllegalArgumentException) {
+        log.warn("Google ID token parsing failed", e)
+        throw InvalidJwtException()
     } catch (e: IOException) {
+        log.warn("Google ID token parsing failed", e)
+        throw InvalidJwtException()
+    }
+
+    // Certificate fetch (cached by the library) and its parsing: any failure here is Google's side.
+    private fun <T> fromProvider(call: () -> T): T = try {
+        call()
+    } catch (e: IOException) {
+        throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
+    } catch (e: GeneralSecurityException) {
         throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
     }
 
@@ -47,7 +74,6 @@ class GoogleVerifier(
 
         return try {
             val verifiedJwt = fetchAndVerify(token.value)
-                ?: throw InvalidJwtException()
 
             val payload = verifiedJwt.payload
             val subject = payload.subject ?: throw InvalidJwtException(message = SocialTokenRejection.MISSING_SUBJECT)

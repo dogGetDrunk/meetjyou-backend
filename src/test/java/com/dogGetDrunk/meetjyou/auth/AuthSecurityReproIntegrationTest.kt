@@ -9,6 +9,7 @@ import com.dogGetDrunk.meetjyou.preference.Preference
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceType
 import com.dogGetDrunk.meetjyou.preference.UserPreferenceRepository
+import com.dogGetDrunk.meetjyou.support.GoogleIdTokenStubs
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
@@ -19,9 +20,7 @@ import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.user.dto.NonceResponse
 import com.dogGetDrunk.meetjyou.user.dto.TokenResponse
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier
-import com.google.api.client.json.webtoken.JsonWebSignature
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -107,6 +106,13 @@ class AuthSecurityReproIntegrationTest : BehaviorSpec() {
     // Auth endpoints are rate-limited per client IP; a distinct forwarded IP per test keeps the
     // tests from sharing buckets (requests arrive from 127.0.0.1, a trusted proxy for RemoteIpValve).
     private var clientIp = ""
+
+    // GoogleVerifier parses the token before the (mocked) verifier sees it, so Google requests carry
+    // the JWT-shaped token minted by the last Google stub; other providers' decoders accept any string.
+    private var googleIdToken = STUB_ID_TOKEN
+
+    private fun idTokenFor(provider: AuthProvider) =
+        if (provider == AuthProvider.GOOGLE) googleIdToken else STUB_ID_TOKEN
     private var testCounter = 0
 
     // Not System.nanoTime(): on Apple Silicon it ticks every ~41.7ns, so `% 1000` yields only ~24
@@ -150,16 +156,9 @@ class AuthSecurityReproIntegrationTest : BehaviorSpec() {
         return nonce to sessionCookie
     }
 
-    /** Makes the Google verifier accept any token as a valid id_token carrying the given claims. */
+    /** Makes the Google verifier accept the next Google request's token as carrying the given claims. */
     private fun stubGoogleIdToken(subject: String, email: String, nonce: String, emailVerified: Boolean = true) {
-        val payload = GoogleIdToken.Payload().apply {
-            this.subject = subject
-            this.email = email
-            this.emailVerified = emailVerified
-            this.nonce = nonce
-        }
-        val idToken = GoogleIdToken(JsonWebSignature.Header(), payload, ByteArray(0), ByteArray(0))
-        `when`(googleIdTokenVerifier.verify(anyString())).thenReturn(idToken)
+        googleIdToken = GoogleIdTokenStubs.acceptAs(googleIdTokenVerifier, subject, email, nonce, emailVerified)
     }
 
     private fun stubKakaoIdTokenWithoutEmail(subject: String, nonce: String) {
@@ -205,7 +204,7 @@ class AuthSecurityReproIntegrationTest : BehaviorSpec() {
             "diet" to emptyList<String>(),
             "etc" to emptyList<String>(),
             "authProvider" to provider.name,
-            "idToken" to STUB_ID_TOKEN,
+            "idToken" to idTokenFor(provider),
             "agreedTermsUuids" to emptyList<String>(),
         )
         return post("/auth/registration", HttpEntity(body, jsonHeaders(sessionCookie)))
@@ -218,7 +217,7 @@ class AuthSecurityReproIntegrationTest : BehaviorSpec() {
     }
 
     private fun login(provider: AuthProvider, sessionCookie: String): HttpStatus {
-        val body = mapOf("authProvider" to provider.name, "idToken" to STUB_ID_TOKEN)
+        val body = mapOf("authProvider" to provider.name, "idToken" to idTokenFor(provider))
         return post("/auth/login", HttpEntity(body, jsonHeaders(sessionCookie))).status()
     }
 

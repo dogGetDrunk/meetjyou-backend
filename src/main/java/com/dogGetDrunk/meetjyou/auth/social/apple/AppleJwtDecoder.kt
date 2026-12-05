@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.auth.social.apple
 
 import com.dogGetDrunk.meetjyou.common.exception.business.jwt.InvalidJwtException
+import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.crypto.RSASSAVerifier
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jwt.JWTClaimsSet
@@ -50,7 +51,14 @@ class AppleJwtDecoder(
         }
 
     // ExternalServiceException from the JWKS lookup propagates as-is (503), never masked as a 401.
+    // Apple signs with RS256 only. The algorithm is checked first because the RSA verifier throws on a
+    // foreign one (e.g. HS256 with a public kid) instead of returning false. Any exception left after
+    // this check comes from the key Apple served, a provider fault that stays visible rather than a 401.
     private fun verifySignature(signed: SignedJWT) {
+        if (signed.header.algorithm != JWSAlgorithm.RS256) {
+            log.warn("Apple JWT rejected: unexpected algorithm. alg={}", signed.header.algorithm)
+            throw InvalidJwtException()
+        }
         val verifier = RSASSAVerifier(resolveSigningKey(signed).toRSAPublicKey())
         if (!signed.verify(verifier)) {
             log.warn("Apple JWT signature verification failed")
