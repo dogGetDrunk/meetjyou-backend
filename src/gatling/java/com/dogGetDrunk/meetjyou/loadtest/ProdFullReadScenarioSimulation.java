@@ -242,17 +242,17 @@ public class ProdFullReadScenarioSimulation extends Simulation {
     private static final ChainBuilder userProfileAuth = group("user profile (auth)").on(
             exec(http("GET /users/me/profile").get("/api/v1/users/me/profile")
                     .header("Authorization", ProdFullReadScenarioSimulation::authHeader)
-                    // 404 PREFERENCE_NOT_FOUND is expected here: the synthetic account never
-                    // goes through PUT /users/me, so it has no gender/age/etc. preference rows.
-                    .check(status().in(200, 404))),
+                    // The token endpoint seeds the required preferences on every issue, so the
+                    // synthetic account's profile reads must succeed.
+                    .check(status().is(200))),
             exec(http("GET /users/{uuid}/basic-info")
                     .get(session -> "/api/v1/users/" + syntheticUserUuid + "/basic-info")
                     .header("Authorization", ProdFullReadScenarioSimulation::authHeader)
-                    .check(status().in(200, 404))),
+                    .check(status().is(200))),
             exec(http("GET /users/{uuid}/advanced-info")
                     .get(session -> "/api/v1/users/" + syntheticUserUuid + "/advanced-info")
                     .header("Authorization", ProdFullReadScenarioSimulation::authHeader)
-                    .check(status().in(200, 404))),
+                    .check(status().is(200))),
             exec(http("GET /users/me/plans").get("/api/v1/users/me/plans")
                     .header("Authorization", ProdFullReadScenarioSimulation::authHeader)
                     .check(status().is(200))),

@@ -27,9 +27,17 @@ STOMP over WebSocket (`/ws-chat`, pub `/pub/**`, sub `/sub/**`). Key classes:
 - SEND rechecks membership and `User.isActive()` per message — covers the gap between commit and close
 - Accepted race: a CONNECT validated just before the removal commits can set its attributes after the close scan and stay open until it reconnects (#221 PR)
 
+**Connect entry:** presence, participant row and read cursor run on CONNECT (`ChatRoomEntry`, called last in the interceptor's CONNECT check), never in a `SessionConnectEvent` listener. Spring publishes that event after the CONNECT went through and only logs a listener's exception, so a failure there left an open, untracked connection (push while in the room, cursor stuck). A failure here becomes an ERROR frame and the connection closes; presence is undone, a committed participant row stays (each step has its own transaction so a lost unique race can be absorbed)
+
+**Message order and read cursor:** the cursor (`user_party.last_read_message_id`) counts every id at or below it as seen
+- `ChatService.handleChatMessage` takes the room row lock first (`ChatRoomRepository.lockByUuid`), so a room's sends commit in id order. Without it a smaller id committing after a larger one was read never counts as unread. A new path that inserts `chat_message` must take the same lock
+- Only `ChatReadCursorStore` writes the cursor: locked read of the rows (`FOR UPDATE`, scalar values), then one guarded bulk UPDATE for the rows that move; read events go only for those rows, with the value read under the lock. Two queries whatever the number of readers. A plain load-compare-flush let the smaller of two overlapping writes land last
+- The bulk UPDATE leaves a managed `UserParty` with its old cursor; `@DynamicUpdate` keeps it from being flushed back, and no caller reads the field after the write in the same transaction
+- Send takes room → membership rows; party exit and deletion lock membership rows, then delete the room (`PartyExitService` → `PartyBulkDeleter`), so a send overlapping a party's deletion can deadlock. Rare, handled like the party rules' accepted deadlocks (409 `CONCURRENT_REQUEST_CONFLICT`)
+
 **Errors to the client:** throw domain exceptions (`BusinessException`), never `IllegalArgumentException` — the app branches on `errorCode`
 - CONNECT / SUBSCRIBE rejected in `ChatStompInterceptor` → `ChatStompErrorHandler` sends an ERROR frame (`message` header = errorCode, body = `ErrorResponse` JSON) and the connection closes. JWT exceptions pass through unchanged: `EXPIRED_TOKEN` means refresh and reconnect
 - A failed SEND (`@MessageMapping`) keeps the connection: `ChatController`'s `@MessageExceptionHandler` replies to the sender only on `/user/queue/errors` (needs `/queue` on the simple broker)
 
 **Testing:** `@SpringBootTest(webEnvironment = RANDOM_PORT)` + `WebSocketStompClient` — see `ChatIntegrationTest`.
-- CONNECTED does not mean the connect side effects are done: Spring sends it before `SessionConnectEvent` reaches `WebSocketEventListener.handleConnect`, whose `chat_participant` INSERT can land after the test's cleanup and break the `chat_room` delete (FK). After connecting, wait with `ChatTestDataHelper.awaitParticipant` before going on; for a second connection of the same user, `deleteParticipant` first, then wait (PR #318, see `ChatAccessRevocationIntegrationTest.connect` and `connectRaw`)
+- CONNECTED means the room entry is done: `ChatRoomEntry` (presence, `chat_participant` row, read cursor) runs inside `ChatStompInterceptor`'s CONNECT check, before the broker answers. Older tests still call `ChatTestDataHelper.awaitParticipant` after connecting; it returns at once now and is harmless

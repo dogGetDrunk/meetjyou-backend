@@ -17,8 +17,10 @@ import jakarta.persistence.UniqueConstraint
 import org.hibernate.annotations.DynamicUpdate
 import java.time.Instant
 
-// Read-cursor and unread-flag writes load memberships without a lock; a full-column UPDATE would
-// revert a concurrent ban/leave/approve (member_status) they never touched (#222).
+// Unread-flag writes load memberships without a lock; a full-column UPDATE would revert a concurrent
+// ban/leave/approve (member_status) they never touched (#222). The read cursor is written by a bulk
+// UPDATE (ChatReadCursorStore) that leaves a managed instance's cursor stale, which only partial
+// UPDATEs keep from being flushed back.
 @Entity
 @DynamicUpdate
 @Table(uniqueConstraints = [UniqueConstraint(name = "uk_user_party", columnNames = ["user_id", "party_id"])])
@@ -49,7 +51,9 @@ class UserParty(
     var memberStatus = MemberStatus.JOINED
     @Column(nullable = false)
     var statusChangedAt: Instant = Instant.now()
+    // Written only by ChatReadCursorStore, under a row lock, so the cursor never moves back.
     var lastReadMessageId: Long? = null
+        protected set
     @Column(length = 500)
     var applicationNote: String? = null
     var hostRead: Boolean = true
@@ -83,11 +87,4 @@ class UserParty(
     // The one "current host" judgment: post writes, the party-info update, the post's displayed
     // representative and the per-user post list all use it. Completed-party checks stay separate.
     fun isCurrentHost(): Boolean = role == PartyRole.HOST && isActiveMember()
-
-    fun updateLastReadMessageId(lastReadMessageId: Long) {
-        val current = this.lastReadMessageId
-        if (current == null || current < lastReadMessageId) {
-            this.lastReadMessageId = lastReadMessageId
-        }
-    }
 }

@@ -243,8 +243,8 @@ class ChatAccessRevocationIntegrationTest : BehaviorSpec() {
         return RawClient(closeStatus)
     }
 
-    // CONNECTED can arrive before the connect listener inserts the participant; waiting for the row
-    // keeps afterEach's cleanup and the removal under test from racing that insert.
+    // CONNECTED now follows the room entry (ChatRoomEntry runs on CONNECT), so the participant wait
+    // returns at once; kept as a guard against the cleanup racing the entry's insert.
     private fun connect(roomUuid: UUID, userUuid: UUID, token: String): TestClient {
         val errorCode = CompletableFuture<String?>()
         val closed = CompletableFuture<Throwable>()

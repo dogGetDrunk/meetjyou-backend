@@ -62,10 +62,15 @@ class MySqlDatabase internal constructor(
      * Lock waits whose requested lock is on a table of this database. data_lock_waits is
      * server-wide, so without the join a wait in another spec's database would count here.
      */
-    fun countLockWaits(): Int =
+    fun countLockWaits(): Int = countWaits(COUNT_LOCK_WAITS, name)
+
+    /** Lock waits whose requested lock is on [table] of this database: pins which row a session waits for. */
+    fun countLockWaitsOn(table: String): Int = countWaits(COUNT_LOCK_WAITS_ON_TABLE, name, table)
+
+    private fun countWaits(sql: String, vararg parameters: String): Int =
         rootConnection().use { connection ->
-            connection.prepareStatement(COUNT_LOCK_WAITS).use { statement ->
-                statement.setString(1, name)
+            connection.prepareStatement(sql).use { statement ->
+                parameters.forEachIndexed { index, value -> statement.setString(index + 1, value) }
                 statement.executeQuery().use { rs ->
                     rs.next()
                     rs.getInt(1)
@@ -81,5 +86,6 @@ class MySqlDatabase internal constructor(
               ON l.ENGINE = w.ENGINE AND l.ENGINE_LOCK_ID = w.REQUESTING_ENGINE_LOCK_ID
             WHERE l.OBJECT_SCHEMA = ?
         """.trimIndent()
+        val COUNT_LOCK_WAITS_ON_TABLE = "$COUNT_LOCK_WAITS AND l.OBJECT_NAME = ?"
     }
 }

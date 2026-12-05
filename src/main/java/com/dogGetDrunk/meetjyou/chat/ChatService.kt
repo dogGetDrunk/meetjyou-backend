@@ -45,7 +45,7 @@ class ChatService(
     fun handleChatMessage(request: ChatMessageRequest, senderUuid: UUID) {
         log.info("Chat message send requested. roomUuid={}, senderUuid={}", request.roomUuid, senderUuid)
 
-        val room = chatRoomRepository.findByUuid(request.roomUuid)
+        val room = chatRoomRepository.lockByUuid(request.roomUuid)
             ?: throw ChatRoomNotFoundException(request.roomUuid.toString())
 
         val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(request.roomUuid)

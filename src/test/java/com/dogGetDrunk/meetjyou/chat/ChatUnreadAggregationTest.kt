@@ -32,6 +32,7 @@ class ChatUnreadAggregationTest : StringSpec({
             membershipsRepository,
             mockk<ChatRoomEventBroadcaster>(),
             currentUser,
+            mockk<ChatReadCursorStore>(),
         )
         val requester = UUID.randomUUID()
         every { currentUser.uuid } returns requester
