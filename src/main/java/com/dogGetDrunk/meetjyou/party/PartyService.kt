@@ -560,10 +560,13 @@ class PartyService(
         val userUuid = currentUserProvider.uuid
         log.info("Party deletion request received: uuid=$partyUuid")
 
-        // Looked up before the host check so a lost-response retry of an already-completed
-        // deletion reports 404 (nothing left to delete) instead of verifyPartyHost's 403, which
-        // is meant for "not your party," not "no longer exists."
-        val party = partyRepository.findByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
+        // Locked and re-read before any check: completeParty writes progressStatus under this lock,
+        // so an unlocked "not completed" read could delete a party that was completed meanwhile.
+        // Party row first is also the order completeParty and leaving use, so they queue instead
+        // of deadlocking. Looked up before the host check so a lost-response retry of an
+        // already-completed deletion reports 404 (nothing left to delete) instead of
+        // verifyPartyHost's 403, which is meant for "not your party," not "no longer exists."
+        val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         if (!verifyPartyHost(partyUuid, userUuid)) {
             throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
         }

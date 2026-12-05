@@ -74,7 +74,7 @@ private class StaleFixture(pauseFirstRead: Boolean = true) {
     init {
         every { platformStoreUrlRepository.findById(any()) } returns Optional.empty()
         every { appVersionRepository.save(any<AppVersion>()) } answers { firstArg() }
-        every { appVersionRepository.findByVersionAndPlatform(NEW_VERSION, Platform.IOS) } returns
+        every { appVersionRepository.findForUpdateByVersionAndPlatform(NEW_VERSION, Platform.IOS) } returns
             version(NEW_VERSION, forceUpdate = false)
         every { appVersionRepository.findAllByPlatform(Platform.IOS) } answers {
             if (readCount.getAndIncrement() == 0 && pauseFirstRead) {
