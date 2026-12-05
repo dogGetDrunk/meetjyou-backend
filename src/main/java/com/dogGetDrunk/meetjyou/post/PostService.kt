@@ -96,7 +96,7 @@ class PostService(
         val requestHash = idempotencyKey?.let { idempotencyKeyService.hashRequest(request) }
         if (idempotencyKey != null && requestHash != null) {
             idempotencyKeyService.resolveExisting(IdempotencyScope.CREATE_POST, host, idempotencyKey, requestHash)
-                ?.let { return buildCreatePostResponse(it) }
+                ?.let { return buildCreatePostResponse(it, host) }
         }
         validatePostCreatable(party, host.uuid)
         val post = buildPost(host, party, request)
@@ -132,14 +132,17 @@ class PostService(
         val resourceUuid = idempotencyKeyService
             .resolveExisting(IdempotencyScope.CREATE_POST, author, idempotencyKey, requestHash)
             ?: return null
-        return buildCreatePostResponse(resourceUuid)
+        return buildCreatePostResponse(resourceUuid, author)
     }
 
-    private fun buildCreatePostResponse(postUuid: UUID): CreatePostResponse {
+    // A replayed create answers the requester's own create: the current host when there is one (it may
+    // have changed since), otherwise the requester, since the create response always names a host.
+    private fun buildCreatePostResponse(postUuid: UUID, requester: User): CreatePostResponse {
         val post = postRepository.findByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         val companionSpec = compPreferenceRepository.findAllByPost(post).toCompanionSpec()
         val region = regionCatalog.response(post.party.regionCode)
-        return CreatePostResponse.of(post, resolveDisplayHost(post), region, companionSpec, requireChatRoom(post.party))
+        val host = findCurrentHost(post) ?: requester
+        return CreatePostResponse.of(post, host, region, companionSpec, requireChatRoom(post.party))
     }
 
     private fun requireChatRoom(party: Party): ChatRoomResponse {
@@ -318,18 +321,9 @@ class PostService(
             .findAllWithUserByPartyUuidInAndRoleAndMemberStatus(partyUuids, PartyRole.HOST, MemberStatus.JOINED)
             .associate { it.party.uuid to it.user }
 
-    private fun resolveDisplayHost(post: Post): User =
-        findCurrentHosts(listOf(post.party.uuid))[post.party.uuid] ?: fallbackToAuthor(post)
-
-    // Not reachable with today's data (a host can neither leave nor be banned); kept so a party
-    // caught mid host change still renders instead of failing the whole list.
-    private fun fallbackToAuthor(post: Post): User {
-        log.warn(
-            "Party has no current host, showing the post's writer. postUuid={}, partyUuid={}",
-            post.uuid, post.party.uuid,
-        )
-        return post.author
-    }
+    // Null when the party has no current host: a completed party's host may leave, and the role row
+    // then stays HOST with status LEFT. The post has no representative of its own to show instead.
+    private fun findCurrentHost(post: Post): User? = findCurrentHosts(listOf(post.party.uuid))[post.party.uuid]
 
     private fun buildGetPostResponse(post: Post, views: Long): GetPostResponse {
         val companionSpec = compPreferenceRepository.findAllByPost(post).toCompanionSpec()
@@ -338,7 +332,7 @@ class PostService(
             .findByParty_UuidAndUser_Uuid(post.party.uuid, currentUserProvider.uuid)
             ?.memberStatus
         val region = regionCatalog.response(post.party.regionCode)
-        val host = resolveDisplayHost(post)
+        val host = findCurrentHost(post)
         return GetPostResponse.of(post, host, region, companionSpec, views, plan, myApplicationStatus)
     }
 
@@ -348,7 +342,7 @@ class PostService(
         val myApplicationStatus = ctx.myStatusMap[post.party.uuid]?.memberStatus
         val views = ctx.viewCountMap[post.id] ?: 0L
         val region = regionCatalog.response(post.party.regionCode)
-        val host = ctx.hostMap[post.party.uuid] ?: fallbackToAuthor(post)
+        val host = ctx.hostMap[post.party.uuid]
         return GetPostResponse.of(post, host, region, companionSpec, views, plan, myApplicationStatus)
     }
 
