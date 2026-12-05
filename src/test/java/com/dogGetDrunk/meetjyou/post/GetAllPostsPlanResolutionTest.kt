@@ -141,6 +141,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
 
                     result.content.single().plan?.uuid shouldBe plan.uuid
                     result.content.single().plan?.memo shouldBe MEMO
+                    result.content.single().partyName shouldBe party.name
                     verify(exactly = 0) { planRepository.findByUuid(any()) }
                 }
             }
