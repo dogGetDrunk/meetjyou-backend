@@ -54,7 +54,9 @@ class AppVersionCacheCommitTest : BehaviorSpec() {
                     val service = AppVersionService(appVersionRepository, platformStoreUrlRepository)
                     tx.executeWithoutResult {
                         appVersionRepository.save(
-                            AppVersion(platform = Platform.IOS, version = LATEST, forceUpdate = false, storeReleased = true)
+                            AppVersion(
+                                platform = Platform.IOS, version = LATEST, forceUpdate = false, storeReleased = true,
+                            )
                         )
                     }
                     service.checkVersion(Platform.IOS, CLIENT).updateRequired shouldBe false
@@ -68,7 +70,8 @@ class AppVersionCacheCommitTest : BehaviorSpec() {
                                 tx.executeWithoutResult {
                                     service.setForceUpdate(LATEST, Platform.IOS, true)
                                     written.countDown()
-                                    check(release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) { "writer release timed out" }
+                                    val released = release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                                    check(released) { "writer release timed out" }
                                 }
                             }
                         }

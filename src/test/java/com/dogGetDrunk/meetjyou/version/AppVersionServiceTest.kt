@@ -255,7 +255,8 @@ class AppVersionServiceTest : BehaviorSpec() {
             `when`("forceUpdate=false인 버전에 true를 설정하면") {
                 then("값이 true로 바뀌고 이전 값(false)을 반환한다") {
                     val appVersion = version("1.0.0", forceUpdate = false)
-                    every { appVersionRepository.findForUpdateByVersionAndPlatform("1.0.0", Platform.IOS) } returns appVersion
+                    every { appVersionRepository.findForUpdateByVersionAndPlatform("1.0.0", Platform.IOS) } returns
+                        appVersion
 
                     val result = sut.setForceUpdate("1.0.0", Platform.IOS, true)
 
@@ -267,7 +268,8 @@ class AppVersionServiceTest : BehaviorSpec() {
             `when`("이미 설정된 값과 동일한 값을 반복 설정하면") {
                 then("상태 변화 없이 매번 같은 이전 값을 반환한다 (멱등)") {
                     val appVersion = version("1.0.0", forceUpdate = true)
-                    every { appVersionRepository.findForUpdateByVersionAndPlatform("1.0.0", Platform.IOS) } returns appVersion
+                    every { appVersionRepository.findForUpdateByVersionAndPlatform("1.0.0", Platform.IOS) } returns
+                        appVersion
 
                     val first = sut.setForceUpdate("1.0.0", Platform.IOS, true)
                     val second = sut.setForceUpdate("1.0.0", Platform.IOS, true)
@@ -319,7 +321,8 @@ class AppVersionServiceTest : BehaviorSpec() {
             `when`("storeReleased=false인 버전에 true를 설정하면") {
                 then("값이 true로 바뀌고 이전 값(false)을 반환한다") {
                     val appVersion = version("1.0.0", storeReleased = false)
-                    every { appVersionRepository.findForUpdateByVersionAndPlatform("1.0.0", Platform.IOS) } returns appVersion
+                    every { appVersionRepository.findForUpdateByVersionAndPlatform("1.0.0", Platform.IOS) } returns
+                        appVersion
 
                     val result = sut.setStoreReleased("1.0.0", Platform.IOS, true)
 
@@ -331,7 +334,8 @@ class AppVersionServiceTest : BehaviorSpec() {
             `when`("이미 설정된 값과 동일한 값을 반복 설정하면") {
                 then("상태 변화 없이 매번 같은 이전 값을 반환한다 (멱등)") {
                     val appVersion = version("1.0.0", storeReleased = true)
-                    every { appVersionRepository.findForUpdateByVersionAndPlatform("1.0.0", Platform.IOS) } returns appVersion
+                    every { appVersionRepository.findForUpdateByVersionAndPlatform("1.0.0", Platform.IOS) } returns
+                        appVersion
 
                     val first = sut.setStoreReleased("1.0.0", Platform.IOS, true)
                     val second = sut.setStoreReleased("1.0.0", Platform.IOS, true)
