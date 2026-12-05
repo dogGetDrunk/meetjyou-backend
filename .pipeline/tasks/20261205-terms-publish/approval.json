@@ -1,0 +1,8 @@
+{
+  "approved_by": "damiannlee",
+  "approved_at": "2026-12-05T03:52:45.296181+00:00",
+  "evidence": "쿼리 결과 보고 승인할게 (운영 DB 활성 2건 조회 결과 Empty set 확인, 2026-12-05)",
+  "intent_sha256": "5d0adbdc2b02264b3677cac5860b1453aef2311ba9f771b9ce58971fc476f54b",
+  "size": "M",
+  "request_sha256": "f369a80581317fb5bdda5d8bfc96b6a2571f00d02cea1430a970630f6c090f81"
+}
