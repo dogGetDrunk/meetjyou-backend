@@ -18,8 +18,10 @@ data class GetPostResponse(
     val lastEditedAt: Instant,
     val postStatus: PostStatus,
     val views: Long,
-    val authorUuid: UUID,
-    val author: PostAuthorSummary,
+    // Null when the party has no current host (a completed party whose host left): a post has no
+    // representative of its own, so its first writer is never shown in that place.
+    val authorUuid: UUID?,
+    val author: PostAuthorSummary?,
     val isInstant: Boolean,
     val itinStart: Instant,
     val itinFinish: Instant,
@@ -43,7 +45,7 @@ data class GetPostResponse(
         // One argument per independently loaded part (list paths batch-load each separately).
         @Suppress("LongParameterList")
         fun of(
-            post: Post, host: User, region: RegionResponse,
+            post: Post, host: User?, region: RegionResponse,
             companionSpec: CompanionSpec?,
             views: Long = 0L,
             plan: GetPlanResponse? = null,
@@ -57,8 +59,8 @@ data class GetPostResponse(
                 lastEditedAt = post.lastEditedAt,
                 postStatus = post.status,
                 views = views,
-                authorUuid = host.uuid,
-                author = PostAuthorSummary.of(host),
+                authorUuid = host?.uuid,
+                author = host?.let { PostAuthorSummary.of(it) },
                 isInstant = post.isInstant,
                 itinStart = post.party.itinStart,
                 itinFinish = post.party.itinFinish,
