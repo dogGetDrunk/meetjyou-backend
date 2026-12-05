@@ -43,9 +43,9 @@ import java.util.UUID
 
 /**
  * AT-006: the G7 example end to end over HTTP — plan reads are owner-only, the post and party paths
- * cut the plan to each party's days, list SQL does not grow with posts, and a snapshot stored in the
- * pre-change shape is cut through the app's ObjectMapper. Non-owners never get the plan memo (the stored
- * snapshot row keeps it); the owner and the admin plan list do.
+ * cut the plan to each party's itinerary (day 1 = the party's first day), list SQL does not grow with
+ * posts, and a snapshot stored in the pre-change shape is cut through the app's ObjectMapper. Non-owners
+ * never get the plan memo (the stored snapshot row keeps it); the owner and the admin plan list do.
  */
 // Same context settings as TravelDestinationApiIntegrationTest on purpose: one cached context.
 @SpringBootTest(
@@ -150,7 +150,7 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
         extensions(SpringExtension())
 
         given("계획서 11/1~11/30을 파티 a(10/25~11/3)와 파티 b(11/15~11/17) 모집글에 공개로 붙이면") {
-            then("소유자가 아닌 사람은 파티마다 겹치는 날만, 계획서 UUID로는 아무것도 못 읽는다") {
+            then("소유자가 아닌 사람은 파티마다 그 파티 일정 기간(파티 첫날 = 1일차)만, 계획서 UUID로는 아무것도 못 읽는다") {
                 val owner = user()
                 val other = user()
                 val planUuid = createPlan(owner)
@@ -158,12 +158,16 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
                 val postB = createPost(owner, planUuid, kst("11-15"), kst("11-17"))
                 join(other, postB.get("partyUuid").asText())
 
+                // Party a starts a week before the plan: day 1 is 10/25, so 11/1 is day 8 on both paths.
                 val viaPostA = ok(call(HttpMethod.GET, "/posts/${postA.get("uuid").asText()}", other)).get("plan")
-                instant(viaPostA, "itinStart") shouldBe kst("11-01")
-                instant(viaPostA, "itinFinish") shouldBe kst("11-03")
-                places(viaPostA) shouldContainExactly listOf("day-1", "day-3")
-                dayNums(viaPostA) shouldContainExactly listOf(1, 3)
-                memo(viaPostA).shouldBeNull()
+                val viaPartyA = ok(call(HttpMethod.GET, "/parties/${postA.get("partyUuid").asText()}/plan", other))
+                listOf(viaPostA, viaPartyA).forEach {
+                    instant(it, "itinStart") shouldBe kst("10-25")
+                    instant(it, "itinFinish") shouldBe kst("11-03")
+                    places(it) shouldContainExactly listOf("day-1", "day-3")
+                    dayNums(it) shouldContainExactly listOf(8, 10)
+                    memo(it).shouldBeNull()
+                }
 
                 val viaPartyB = ok(call(HttpMethod.GET, "/parties/${postB.get("partyUuid").asText()}/plan", other))
                 instant(viaPartyB, "itinStart") shouldBe kst("11-15")

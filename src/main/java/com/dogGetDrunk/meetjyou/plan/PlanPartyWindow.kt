@@ -9,8 +9,11 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /**
- * The only place that decides what a non-owner sees of a plan through a party: the days the plan
- * and the party's itinerary share, by Korean calendar date, and never the plan memo (owner-private).
+ * The only place that decides what a non-owner sees of a plan through a party: the party's itinerary,
+ * by Korean calendar date, with the plan's markers on the days both the plan and the party cover, and
+ * never the plan memo (owner-private). Day 1 is the party's first day, so the response's start date and
+ * every dayNum agree (start date + dayNum - 1 = marker date); days the plan does not cover are days
+ * without markers.
  * Owners always get the whole plan.
  */
 object PlanPartyWindow {
@@ -22,28 +25,24 @@ object PlanPartyWindow {
         viewerUuid: UUID,
         partyStart: Instant,
         partyFinish: Instant,
-    ): GetPlanResponse? =
+    ): GetPlanResponse =
         if (plan.userUuid == viewerUuid) plan else cut(plan, partyStart, partyFinish)
 
-    /** Returns null when the plan and the party share no day. The memo is always dropped. */
-    fun cut(plan: GetPlanResponse, partyStart: Instant, partyFinish: Instant): GetPlanResponse? {
-        val start = maxOf(plan.itinStart, partyStart)
-        val finish = minOf(plan.itinFinish, partyFinish)
-        val startDate = start.toLocalDate()
-        val finishDate = finish.toLocalDate()
-        if (startDate.isAfter(finishDate)) return null
-
+    /** Always spans the party's itinerary; a plan sharing no day with it gives an empty marker list. */
+    fun cut(plan: GetPlanResponse, partyStart: Instant, partyFinish: Instant): GetPlanResponse {
+        val dayOne = partyStart.toLocalDate()
+        // Markers are client-written and may lie outside their plan's own period; only shared days count.
+        val shownFrom = maxOf(plan.itinStart, partyStart).toLocalDate()
+        val shownUntil = minOf(plan.itinFinish, partyFinish).toLocalDate()
         val markers = plan.markers
-            .mapNotNull { renumber(it, startDate, finishDate) }
+            .filter { it.date.toLocalDate() in shownFrom..shownUntil }
+            .map { renumber(it, dayOne) }
             .sortedWith(compareBy({ it.dayNum }, { it.idx }))
-        // Same day but the start time is later than the finish time: keep the range non-inverted.
-        return plan.copy(itinStart = start, itinFinish = maxOf(start, finish), memo = null, markers = markers)
+        return plan.copy(itinStart = partyStart, itinFinish = partyFinish, memo = null, markers = markers)
     }
 
-    private fun renumber(marker: MarkerResponse, startDate: LocalDate, finishDate: LocalDate): MarkerResponse? {
-        val date = marker.date.toLocalDate()
-        if (date.isBefore(startDate) || date.isAfter(finishDate)) return null
-        val dayNum = ChronoUnit.DAYS.between(startDate, date).toInt() + FIRST_DAY_NUM
+    private fun renumber(marker: MarkerResponse, dayOne: LocalDate): MarkerResponse {
+        val dayNum = ChronoUnit.DAYS.between(dayOne, marker.date.toLocalDate()).toInt() + FIRST_DAY_NUM
         return marker.copy(dayNum = dayNum)
     }
 

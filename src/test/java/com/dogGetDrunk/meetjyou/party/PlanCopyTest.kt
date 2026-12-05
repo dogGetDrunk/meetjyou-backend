@@ -17,6 +17,7 @@ import java.time.Instant
 /**
  * AT-002-U: the copy takes the cut period and markers as given (PlanPartyWindow is tested on its
  * own), keeps the plan's descriptive fields, belongs to the new host and carries no memo at all.
+ * Its own start date and dayNums agree, so its owner and the members see the same day numbers.
  */
 class PlanCopyTest : BehaviorSpec({
     val leaver = UserFixtures.user()
@@ -30,16 +31,16 @@ class PlanCopyTest : BehaviorSpec({
         return plan
     }
 
-    given("파티 기간으로 잘린 계획서") {
+    given("계획서보다 먼저 시작하는 파티 기간으로 잘린 계획서") {
         val plan = source()
         val markers = listOf(
             Marker(33.1, 126.1, start.plusSeconds(DAY), 2, 0, "성산", memo = "장소 메모", plan = plan),
             Marker(33.2, 126.2, start.plusSeconds(2 * DAY), 3, 1, "우도", memo = null, plan = plan),
         )
-        val cutStart = start.plusSeconds(DAY)
-        val cutFinish = start.plusSeconds(2 * DAY)
-        val cut = PlanPartyWindow.cut(GetPlanResponse.of(plan, markers, null), cutStart, cutFinish)
-            ?: error("expected an overlap")
+        // The party starts two days before the plan, so the markers are days 4 and 5 of the party.
+        val partyStart = start.minusSeconds(2 * DAY)
+        val partyFinish = start.plusSeconds(2 * DAY)
+        val cut = PlanPartyWindow.cut(GetPlanResponse.of(plan, markers, null), partyStart, partyFinish)
 
         `when`("새 파티장 사본을 만들면") {
             val copy = PlanCopy.forNewHost(plan, cut, newHost)
@@ -63,6 +64,16 @@ class PlanCopyTest : BehaviorSpec({
                 copy.markers.map { it.date } shouldContainExactly cut.markers.map { it.date }
                 copy.markers.map { it.memo } shouldContainExactly listOf(null, null)
                 copy.markers.forEach { it.plan shouldBeSameInstanceAs copy.plan }
+            }
+            then("사본 시작일 + 일차 - 1 = 장소 날짜이고, 사본을 같은 파티로 다시 잘라도 일차가 같다") {
+                copy.markers.map { it.dayNum } shouldContainExactly listOf(4, 5)
+                val copyStartDate = copy.plan.itinStart.atZone(PlanPartyWindow.ZONE).toLocalDate()
+                copy.markers.forEach {
+                    copyStartDate.plusDays(it.dayNum - 1L) shouldBe it.date.atZone(PlanPartyWindow.ZONE).toLocalDate()
+                }
+                val ownerView = GetPlanResponse.of(copy.plan, copy.markers, null)
+                val memberView = PlanPartyWindow.cut(ownerView, partyStart, partyFinish)
+                memberView.markers.map { it.dayNum } shouldContainExactly ownerView.markers.map { it.dayNum }
             }
             then("원본 계획서와 마커는 그대로다") {
                 plan.memo shouldBe "내 메모"

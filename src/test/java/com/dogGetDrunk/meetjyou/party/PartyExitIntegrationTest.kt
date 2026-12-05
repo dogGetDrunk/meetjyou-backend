@@ -17,12 +17,14 @@ import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.workrequests.WorkRequestClient
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -36,6 +38,7 @@ import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.PlatformTransactionManager
@@ -112,6 +115,24 @@ class PartyExitIntegrationTest : BehaviorSpec() {
         ),
     )
 
+    private val json = ObjectMapper()
+
+    /** Period and (date, dayNum) of every marker of a plan read over HTTP. */
+    private class PlanView(val start: Instant, val finish: Instant, val days: List<Pair<Instant, Int>>)
+
+    private fun planView(response: ResponseEntity<String>): PlanView {
+        probe.ok(response)
+        val node = json.readTree(response.body)
+        return PlanView(
+            Instant.parse(node.get("itinStart").asText()),
+            Instant.parse(node.get("itinFinish").asText()),
+            node.get("markers").map { Instant.parse(it.get("date").asText()) to it.get("dayNum").asInt() },
+        )
+    }
+
+    private fun planUuid(planId: Long): String =
+        jdbc.queryForObject("SELECT uuid FROM plan WHERE id = ?", String::class.java, planId) ?: error("plan $planId")
+
     init {
         extensions(SpringExtension())
 
@@ -165,20 +186,43 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     source.markers.size shouldBe MARKERS.size
                     source.markers.map { it.second } shouldContain MARKER_MEMO
                 }
+                then("사본 기간은 파티 일정이고, 새 파티장의 사본 조회와 파티원의 파티 계획서 조회가 같은 일차를 보인다") {
+                    val d = Delegation(planOwner = { it.host })
+
+                    probe.ok(probe.leave(d.party, d.host))
+
+                    val copyId = probe.partyPlanId(d.party) ?: error("copy expected")
+                    val ownerView = planView(probe.call(HttpMethod.GET, "/plans/${planUuid(copyId)}", d.successor))
+                    val memberView =
+                        planView(probe.call(HttpMethod.GET, "/parties/${d.party.uuid}/plan", d.acceptedLater))
+                    ownerView.start shouldBe PARTY_START
+                    ownerView.finish shouldBe PARTY_FINISH
+                    ownerView.days.map { it.second } shouldContainExactly listOf(1, 2)
+                    memberView.days shouldContainExactly ownerView.days
+                }
             }
         }
 
         given("떠나는 파티장 소유 계획서가 파티 기간과 겹치지 않으면") {
             `when`("파티장이 탈퇴하면 (AT-002)") {
-                then("파티와 모집글의 계획서 연결이 끊기고 계획서 행은 늘지 않는다") {
+                then("파티원이 보던 그대로 파티 일정 기간의 장소 없는 새 파티장 사본이 파티와 모집글에 연결된다") {
+                    // The fixture's markers fall on the party's days but outside the plan's own period: the
+                    // plan and the party share no day, so none is shown or copied.
                     val d = Delegation(planOwner = { it.host }, planDays = kst(12, 1) to kst(12, 3))
+                    val original = d.plan ?: error("plan expected")
 
                     probe.ok(probe.leave(d.party, d.host))
 
-                    probe.partyPlanId(d.party) shouldBe null
-                    probe.postPlanId(d.post.id) shouldBe null
+                    val copyId = probe.partyPlanId(d.party) ?: error("copy expected")
+                    copyId shouldNotBe original.id
+                    probe.postPlanId(d.post.id) shouldBe copyId
+                    probe.postPlanPublic(d.post.id) shouldBe true
                     probe.plansOwnedBy(d.host) shouldBe 1
-                    probe.plansOwnedBy(d.successor) shouldBe 0
+                    probe.plansOwnedBy(d.successor) shouldBe 1
+                    val copy = planView(probe.call(HttpMethod.GET, "/plans/${planUuid(copyId)}", d.successor))
+                    copy.start shouldBe PARTY_START
+                    copy.finish shouldBe PARTY_FINISH
+                    copy.days.shouldBeEmpty()
                 }
             }
         }

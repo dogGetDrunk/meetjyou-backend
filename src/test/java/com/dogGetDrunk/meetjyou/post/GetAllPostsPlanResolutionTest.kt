@@ -24,6 +24,7 @@ import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -164,13 +165,17 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
                 }
             }
             `when`("단건으로 조회하면") {
-                then("모집글 파티 기간으로 잘린다") {
-                    val nov = November()
+                then("모집글 파티 일정 기간으로 잘리고 파티 첫날부터 일차가 매겨진다") {
+                    // Party 10/30 ~ 12/05: the plan (11/1 ~ 11/30) starts after and ends before it.
+                    val nov = November(partyStart = "2026-10-30", partyFinish = "2026-12-05")
                     nov.stubAs(nov.viewer.uuid)
 
                     val plan = sut.getPostByUuid(nov.post.uuid).plan.shouldNotBeNull()
 
-                    plan.markers.map { it.place } shouldContainExactly listOf("live-16")
+                    plan.itinStart shouldBe kst("2026-10-30")
+                    plan.itinFinish shouldBe kst("2026-12-05")
+                    plan.markers.map { it.place } shouldContainExactly listOf("live-2", "live-16", "live-20")
+                    plan.markers.map { it.dayNum } shouldContainExactly listOf(4, 18, 22)
                     plan.memo.shouldBeNull()
                 }
             }
@@ -186,12 +191,18 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
                 }
             }
             `when`("계획서와 파티 일정이 겹치지 않으면") {
-                then("plan은 null") {
+                then("목록과 단건 모두 plan은 파티 일정 기간의 장소 없는 계획서다") {
                     val nov = November(partyStart = "2026-12-01", partyFinish = "2026-12-03")
                     nov.stubAs(nov.viewer.uuid)
 
-                    sut.getAllPosts(PageRequest.of(0, 10)).content.single().plan.shouldBeNull()
-                    sut.getPostByUuid(nov.post.uuid).plan.shouldBeNull()
+                    val listed = sut.getAllPosts(PageRequest.of(0, 10)).content.single().plan.shouldNotBeNull()
+                    val single = sut.getPostByUuid(nov.post.uuid).plan.shouldNotBeNull()
+                    listOf(listed, single).forEach {
+                        it.itinStart shouldBe kst("2026-12-01")
+                        it.itinFinish shouldBe kst("2026-12-03")
+                        it.markers.shouldBeEmpty()
+                        it.memo.shouldBeNull()
+                    }
                 }
             }
         }
