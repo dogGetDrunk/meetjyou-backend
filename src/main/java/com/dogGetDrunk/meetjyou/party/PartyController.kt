@@ -189,7 +189,7 @@ class PartyController(
 
     @Operation(
         summary = "파티 여행 계획서 조회",
-        description = "소유자는 전체, 파티원과 계획 공개 모집글 열람자는 파티 일정 기간(시작, 종료 = 파티 일정, 파티 첫날 = 1일차)의 장소만 받습니다. 겹치는 날이 없으면 장소 없는 계획서. 종료된 파티는 종료 시점 기준.",
+        description = "소유자는 전체, 파티원과 계획 공개 모집글 열람자는 파티 일정 기간(첫날 = 1일차, 겹친 날 없으면 장소 없음). 종료 파티는 종료 시점.",
     )
     @GetMapping("/{partyUuid}/plan")
     fun getPartyPlan(@PathVariable partyUuid: UUID): GetPlanResponse {
