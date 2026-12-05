@@ -128,6 +128,13 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
         return Scene(user, party, post)
     }
 
+    private fun completedScene(): Scene {
+        val s = scene()
+        s.party.complete()
+        parties.save(s.party)
+        return s
+    }
+
     // The writer stays a JOINED member and a new user becomes the host, as after a host change.
     private fun moveHost(s: Scene): User {
         val tag = UUID.randomUUID().toString().take(NICKNAME_LENGTH)
@@ -206,6 +213,29 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
 
                 call(host, HttpMethod.POST, "/posts/${s.post.uuid}/img/par/upload").statusCode shouldBe HttpStatus.OK
                 call(host, HttpMethod.DELETE, "/posts/${s.post.uuid}/img").statusCode shouldBe HttpStatus.NO_CONTENT
+            }
+        }
+
+        // A completed party is read-only: its post image writes are refused like every other write.
+        given("완료된 파티의 모집글 이미지 쓰기") {
+            then("현재 파티장은 업로드 PAR과 삭제 모두 409 PARTY_COMPLETED이고 OCI를 부르지 않는다") {
+                val s = completedScene()
+                val upload = call(s.user, HttpMethod.POST, "/posts/${s.post.uuid}/img/par/upload")
+                val delete = call(s.user, HttpMethod.DELETE, "/posts/${s.post.uuid}/img")
+                upload.statusCode shouldBe HttpStatus.CONFLICT
+                upload.errorCode() shouldBe ErrorCode.PARTY_COMPLETED.name
+                delete.statusCode shouldBe HttpStatus.CONFLICT
+                delete.errorCode() shouldBe ErrorCode.PARTY_COMPLETED.name
+                assertOciCalls()
+            }
+            then("파티장이 아니면 완료 여부보다 먼저 403이고 OCI를 부르지 않는다") {
+                val s = completedScene()
+                val stranger = profileUser()
+                call(stranger, HttpMethod.POST, "/posts/${s.post.uuid}/img/par/upload").statusCode shouldBe
+                    HttpStatus.FORBIDDEN
+                call(stranger, HttpMethod.DELETE, "/posts/${s.post.uuid}/img").statusCode shouldBe
+                    HttpStatus.FORBIDDEN
+                assertOciCalls()
             }
         }
 
