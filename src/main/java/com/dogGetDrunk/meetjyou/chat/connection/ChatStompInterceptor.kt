@@ -63,8 +63,7 @@ class ChatStompInterceptor(
             ?: throw ChatRoomNotFoundException(roomUuid.toString())
 
         validateMembership(roomUuid, partyUuid, userUuid)
-        val sessionId = accessor.sessionId
-            ?: throw InvalidInputException(value = SESSION_ID_FIELD, message = "STOMP session id is missing")
+        val sessionId = accessor.requireSessionId()
 
         accessor.sessionAttributes?.put(ChatSessionAttributes.ROOM_UUID, roomUuid)
         accessor.sessionAttributes?.put(ChatSessionAttributes.USER_UUID, userUuid)
@@ -240,8 +239,11 @@ class ChatStompInterceptor(
         private val ROOM_SUBSCRIPTION_PATTERN = Regex("^/sub/chat/room/([^/]+)(/events)?$")
         private const val ERROR_QUEUE_SUBSCRIPTION = "/user${ChatController.ERROR_QUEUE}"
         private const val ROOM_UUID_HEADER = "roomUuid"
-        private const val SESSION_ID_FIELD = "sessionId"
         const val APP_DESTINATION_PREFIX = "/pub"
         private const val SEND_DESTINATION_PREFIX = "$APP_DESTINATION_PREFIX/"
     }
 }
+
+// Spring always sets it on an inbound frame; the room entry tracks presence per session.
+private fun StompHeaderAccessor.requireSessionId(): String =
+    sessionId ?: throw InvalidInputException(value = "sessionId", message = "STOMP session id is missing")

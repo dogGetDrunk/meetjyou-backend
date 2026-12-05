@@ -81,7 +81,9 @@ class ChatStompInterceptorFrameGuardTest : BehaviorSpec() {
                         }
 
                         attributes[ChatSessionAttributes.ROOM_UUID] shouldBe boundRoomUuid
-                        confirmVerified(jwtProvider, chatRoomRepository, userPartyRepository, userRepository, chatRoomEntry)
+                        confirmVerified(
+                            jwtProvider, chatRoomRepository, userPartyRepository, userRepository, chatRoomEntry,
+                        )
                     }
                 }
             }

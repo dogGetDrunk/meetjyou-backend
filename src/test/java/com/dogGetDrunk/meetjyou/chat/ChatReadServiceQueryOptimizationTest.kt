@@ -79,7 +79,7 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
             }
 
             `when`("여러 유저의 읽음 위치를 갱신하면") {
-                then("AT-004-3 파티 조회 1회, 멤버십 배치 조회 1회, 커서 잠금 1회, UPDATE 1회만 하고 앞으로 간 행만 이벤트를 보낸다") {
+                then("AT-004-3 파티, 멤버십 배치, 커서 잠금, UPDATE를 각 1회만 하고 앞으로 간 행만 이벤트를 보낸다") {
                     stubMemberships(membership(MEMBERSHIP_A, userA), membership(MEMBERSHIP_B, userB))
                     every { chatReadCursorStore.lockCursors(setOf(MEMBERSHIP_A, MEMBERSHIP_B)) } returns
                         mapOf(MEMBERSHIP_A to null, MEMBERSHIP_B to AHEAD_CURSOR)
@@ -87,12 +87,16 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
                     sut.markLatestMessageAsReadForUsers(roomUuid, targetUuids, MESSAGE_ID)
 
                     verify(exactly = 1) { chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) }
-                    verify(exactly = 1) { userPartyRepository.findAllByParty_UuidAndUser_UuidIn(party.uuid, targetUuids) }
+                    verify(exactly = 1) {
+                        userPartyRepository.findAllByParty_UuidAndUser_UuidIn(party.uuid, targetUuids)
+                    }
                     verify(exactly = 0) { userPartyRepository.findByParty_UuidAndUser_Uuid(any(), any()) }
                     verify(exactly = 1) { chatReadCursorStore.lockCursors(any()) }
                     verify(exactly = 1) { chatReadCursorStore.advance(setOf(MEMBERSHIP_A), MESSAGE_ID) }
                     verify(exactly = 1) {
-                        chatRoomEventBroadcaster.broadcastChatReadUpdated(roomUuid, party.uuid, userA.uuid, null, MESSAGE_ID)
+                        chatRoomEventBroadcaster.broadcastChatReadUpdated(
+                            roomUuid, party.uuid, userA.uuid, null, MESSAGE_ID,
+                        )
                     }
                     verify(exactly = 0) {
                         chatRoomEventBroadcaster.broadcastChatReadUpdated(any(), any(), userB.uuid, any(), any())
@@ -121,7 +125,9 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
 
                     verify(exactly = 1) { chatReadCursorStore.lockCursors(any()) }
                     verify(exactly = 0) { chatReadCursorStore.advance(any(), any()) }
-                    verify(exactly = 0) { chatRoomEventBroadcaster.broadcastChatReadUpdated(any(), any(), any(), any(), any()) }
+                    verify(exactly = 0) {
+                        chatRoomEventBroadcaster.broadcastChatReadUpdated(any(), any(), any(), any(), any())
+                    }
                 }
             }
         }
