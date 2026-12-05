@@ -32,9 +32,12 @@
   - 거절 케이스 중 만료 토큰과 헤더 없음에 입장 미호출 확인 누락(V-r1-01) → 추가, 거절 6개 전부 확인
   - 방 잠금 메서드 KDoc에 "트랜잭션의 첫 방 읽기, locked refresh 불필요" 누락(V-r1-02) → 추가
 - 2라운드: 두 항목 모두 닫힘, `No defects found.`
+- 3라운드: PR CI 실패 수정(아래) 뒤 코드가 바뀌어 실행. 결과 기입 예정
 - 실행 실패와 재시도: 없음
 
 ## gate 근거
+
+- PR #333 첫 CI 실패: MySQL 테스트 21개가 `Too many connections`. 원인은 앱 설정(커넥션 풀 50, 유휴 50 유지)을 그대로 쓰는 dockerTest 컨텍스트가 `max_connections=500` 서버 하나를 공유하는데, 새 테스트 2개의 컨텍스트가 100개를 더해 상한을 넘김. 로컬 전체 실행으로 같은 21개 실패를 재현하고, 실행 중 DB별 연결 수를 찍어 컨텍스트당 50개 확인. 새 테스트 2개의 풀을 기존 동시성 MySQL 테스트처럼 5로 고정해 전체 dockerTest 통과(로컬)
 
 - 최종 gate: 실행 `20261205T042627Z-7b6f1fc1`, 2026-12-05 04:26:27 UTC 시작, 123.4초, 커밋 `953dde7`, `./gradlew test build` 통과(exit 0, 재사용 아님)
 - gate 경고: `verification round 2 still stands: since b41e81e228ea only the base changed (31752485280d to 5bdebb2ef3a0), in files the task does not change, and the task's own diff is unchanged`
@@ -49,6 +52,8 @@
 - 감수한 위험: 보내기(방 → 멤버십 잠금)와 파티 삭제(멤버십 → 방 삭제)가 겹치면 교착 가능. 드묾, 기존 규칙대로 409 `CONCURRENT_REQUEST_CONFLICT` 와 알림으로 빈도 측정
 
 ## 남은 후속 작업
+
+- dockerTest 커넥션 상한: Spring 컨텍스트를 쓰는 MySQL 테스트가 풀 크기를 직접 줄이지 않으면 컨텍스트마다 50개를 잡음. 지금 남은 여유는 몇 컨텍스트뿐이라 다음 새 MySQL 테스트도 같은 실패를 낼 수 있음. 테스트 공통 설정에서 dockerTest 풀 크기를 한 번에 낮추는 정리가 필요(이 태스크 범위 밖)
 
 - 앱 팀 공유: 연결 시 처리 실패가 이제 ERROR 프레임(실패 원인 errorCode)과 연결 종료로 옴. 기존 CONNECT 거절과 같은 처리 경로라 앱 변경은 필요 없을 것으로 보지만 확인 필요
 - 기존 채팅 통합 테스트의 `awaitParticipant` 호출은 이제 즉시 반환. 남겨 둠(무해), 정리는 별도
