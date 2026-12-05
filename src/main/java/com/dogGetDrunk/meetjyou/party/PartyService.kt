@@ -237,6 +237,8 @@ class PartyService(
     private fun notifyHostOfJoinRequest(party: Party, partyUuid: UUID, userUuid: UUID, membership: UserParty) {
         userPartyRepository.findByParty_UuidAndRole(partyUuid, PartyRole.HOST)?.let { host ->
             val applicant = userRepository.findByUuid(userUuid) ?: throw UserNotFoundException(userUuid)
+            // The row's time, not a fresh clock read: a resubmitted PENDING request keeps its original time.
+            val appliedAt = membership.joinedAt.toString()
             publisher.publishEvent(
                 NotificationEvent(
                     userUuid = host.user.uuid,
@@ -248,7 +250,9 @@ class PartyService(
                             "partyName" to party.name,
                             "applicantUuid" to userUuid.toString(),
                             "applicantNickname" to applicant.nickname,
-                            "requestedAt" to Instant.now().toString(),
+                            "appliedAt" to appliedAt,
+                            // Old key kept for the app's transition; same value as appliedAt.
+                            "requestedAt" to appliedAt,
                         ),
                         // statusChangedAt distinguishes re-applications (cancel + re-apply, or
                         // re-apply after the rejection cooldown) from the original request, so
@@ -429,7 +433,9 @@ class PartyService(
     fun getPendingJoinRequests(partyUuid: UUID): GetPendingJoinRequestsResponse {
         requireActiveHostMembership(partyUuid, currentUserProvider.uuid)
 
+        // Ordered here, not in the shared query: chat and the members list read the same query.
         val pending = userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(partyUuid, MemberStatus.PENDING)
+            .sortedWith(PENDING_ORDER)
         val postUuid = postRepository.findByParty_Uuid(partyUuid)?.uuid
 
         return GetPendingJoinRequestsResponse(
@@ -443,7 +449,7 @@ class PartyService(
                     hasProfileImage = applicant.hasProfileImage,
                     isWithdrawn = applicant.isWithdrawn,
                     applicationNote = up.applicationNote,
-                    requestedAt = up.joinedAt,
+                    appliedAt = up.joinedAt,
                 )
             },
         )
@@ -749,5 +755,10 @@ class PartyService(
     ) {
         val chatRoom = chatRoomRepository.findByParty_Uuid(partyUuid) ?: return
         chatParticipantService.removeParticipant(chatRoom.uuid, targetUserUuid, reason)
+    }
+
+    private companion object {
+        // Oldest application first; equal times (whole-second column) fall back to insertion order.
+        val PENDING_ORDER: Comparator<UserParty> = compareBy<UserParty>({ it.joinedAt }, { it.id })
     }
 }

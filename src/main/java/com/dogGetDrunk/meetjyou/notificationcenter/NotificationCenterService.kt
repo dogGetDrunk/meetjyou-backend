@@ -68,7 +68,7 @@ class NotificationCenterService(
                 partyName = up.party.name,
                 postUuid = postByPartyUuid[up.party.uuid]?.uuid,
                 applicationNote = up.applicationNote,
-                requestedAt = up.joinedAt,
+                appliedAt = up.joinedAt,
                 read = up.hostRead,
             )
         }

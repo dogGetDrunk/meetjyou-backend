@@ -6,12 +6,14 @@ import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinAlreadyMemberException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
@@ -22,6 +24,7 @@ import io.kotest.matchers.shouldNotBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.test.util.ReflectionTestUtils
@@ -98,6 +101,26 @@ class RequestJoinPartyTest : BehaviorSpec() {
                     response.status shouldBe "PENDING"
                     verify(exactly = 0) { userPartyRepository.save(any()) }
                     pendingMembership.joinedAt shouldBe EARLIER_APPLICATION
+                }
+
+                // The push carries the row's application time, not a fresh clock read: the fixed past
+                // instant tells them apart regardless of clock or column precision.
+                then("호스트 알림 데이터의 appliedAt과 옛 키 requestedAt이 행의 신청 시각과 같다") {
+                    val host = UserFixtures.user(email = "host@test.com", nickname = "host", externalId = "host-ext")
+                    val pendingMembership = NotificationCenterFixtures.pendingUserParty(party, applicant)
+                    ReflectionTestUtils.setField(pendingMembership, "joinedAt", EARLIER_APPLICATION)
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns pendingMembership
+                    every {
+                        userPartyRepository.findByParty_UuidAndRole(partyUuid, PartyRole.HOST)
+                    } returns NotificationCenterFixtures.hostUserParty(party, host)
+
+                    sut.requestJoinParty(partyUuid, "hi")
+
+                    val event = slot<Any>()
+                    verify(exactly = 1) { publisher.publishEvent(capture(event)) }
+                    val data = (event.captured as NotificationEvent).payload.data
+                    data["appliedAt"] shouldBe EARLIER_APPLICATION.toString()
+                    data["requestedAt"] shouldBe EARLIER_APPLICATION.toString()
                 }
             }
 
