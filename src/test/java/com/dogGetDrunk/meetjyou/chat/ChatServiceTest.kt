@@ -57,7 +57,7 @@ class ChatServiceTest : BehaviorSpec() {
             val request = ChatMessageRequest(roomUuid = roomUuid, message = "hello")
 
             beforeEach {
-                every { chatRoomRepository.findByUuid(roomUuid) } returns room
+                every { chatRoomRepository.lockByUuid(roomUuid) } returns room
                 every { chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) } returns partyUuid
                 every { userRepository.findByUuid(senderUuid) } returns sender
                 every { partyRepository.findByUuid(partyUuid) } returns party

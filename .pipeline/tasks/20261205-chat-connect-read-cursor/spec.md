@@ -22,7 +22,7 @@ Intent success criteria map: SC1 → REQ-001, SC2 → REQ-002, SC3 → REQ-003, 
 - 요구사항: REQ-001 이동의 결과. 인터셉터 `preSend` 는 브로커가 CONNECTED를 보내기 전에 끝나므로, CONNECTED 수신 시점에 처리가 끝나 있음
 - 수용 기준: CONNECTED 수신 직후(대기 없이) 참여 행이 있고, 연결 사용자의 `lastReadMessageId` 가 방의 최신 메시지 id이고, tracker에 등록됨
 - 수용 테스트 ID: AT-002-1
-- 테스트: `ChatConnectEntryIntegrationTest`(AT-001-2와 같은 새 파일, 같은 이유). `@SpyBean ChatReadService` 의 `markLatestMessageAsRead` 를 300ms 늦춘 뒤 실제 메서드 호출. CONNECTED 수신 즉시 세 조건 확인. 수정 전 코드(CONNECTED 뒤 이벤트에서 처리)는 늦춤 때문에 확정적으로 red. 기존 테스트의 `awaitParticipant` 는 그대로 둠(intent 제외 범위)
+- 테스트: `ChatConnectEntryIntegrationTest`(AT-001-2와 같은 새 파일, 같은 이유). 테스트 설정의 `@Primary` `ChatSessionTracker` 하위 클래스가 접속 등록을 300ms 늦춤(Mockito 매처는 Kotlin non-null UUID 인자에 null을 넘겨 쓰지 않음). CONNECTED 수신 즉시 세 조건 확인. 수정 전 코드(CONNECTED 뒤 이벤트에서 처리)는 늦춤 때문에 확정적으로 red. 기존 테스트의 `awaitParticipant` 는 그대로 둠(intent 제외 범위)
 
 ### REQ-003 같은 방 메시지 저장 직렬화
 
@@ -34,7 +34,7 @@ Intent success criteria map: SC1 → REQ-001, SC2 → REQ-002, SC3 → REQ-003, 
 
 ### REQ-004 읽음 커서 단조 갱신과 정확한 이벤트
 
-- 요구사항: 커서 쓰기 4경로(연결 시 `markLatestMessageAsRead`, `getMessages` 최신 페이지, `markAsRead`, 보내기 시 `markLatestMessageAsReadForUsers`)를 하나의 private 헬퍼로 통일. 헬퍼는 대상 멤버십 id 목록에 대해 ① 잠금 읽기 1회: `UserPartyRepository.lockReadCursors(ids)` = `select id, last_read_message_id ... where id in (:ids) for update`(스칼라 결과라 영속성 컨텍스트의 이전 값에 영향받지 않음) ② 새 id보다 작거나 null인 행만 골라 ③ 일괄 UPDATE 1회: `advanceReadCursors(ids, messageId)` = `update ... set last_read_message_id = :messageId where id in :ids and (last_read_message_id is null or last_read_message_id < :messageId)` ④ ②에서 고른 행마다 잠금 읽기 값을 previous로 `broadcastChatReadUpdated` 발행. 대상 수와 무관하게 쿼리 2회(N+1 없음)
+- 요구사항: 커서 쓰기 4경로(연결 시 `markLatestMessageAsRead`, `getMessages` 최신 페이지, `markAsRead`, 보내기 시 `markLatestMessageAsReadForUsers`)를 하나의 private 헬퍼로 통일. 헬퍼는 대상 멤버십 id 목록에 대해 ① 잠금 읽기 1회: `ChatReadCursorStore.lockCursors(ids)` = `select id, last_read_message_id ... where id in (:ids) for update`(스칼라 결과라 영속성 컨텍스트의 이전 값에 영향받지 않음) ② 새 id보다 작거나 null인 행만 골라 ③ 일괄 UPDATE 1회: `ChatReadCursorStore.advance(ids, messageId)` = `update ... set last_read_message_id = :messageId where id in :ids and (last_read_message_id is null or last_read_message_id < :messageId)` ④ ②에서 고른 행마다 잠금 읽기 값을 previous로 `broadcastChatReadUpdated` 발행. 대상 수와 무관하게 쿼리 2회(N+1 없음)
 - intent와 다른 점(C-r1-03, 사람 승인): intent는 "조건부 UPDATE 한 번"이라 적었으나, MySQL 다중 행 UPDATE는 어느 행이 바뀌었는지와 이전 값을 돌려주지 않아 성공 기준 4(바뀐 행만, 정확한 이전 값으로 이벤트)를 만족할 수 없음. 행마다 UPDATE는 N+1 금지 위반. 그래서 잠금 읽기 1회 + 조건부 일괄 UPDATE 1회. 잠금 읽기는 이 행들이 원래 커밋 시 UPDATE에서 잡히던 잠금을 앞당긴 것이고, 조회 경로(`getMessages`, `markAsRead`)는 자기 멤버십 한 행만 잠가 다른 잠금과 순서가 엇갈리지 않음. intent의 "읽기 경로 잠금 없음"(채팅방 행 잠금)은 그대로
 - 경계: 대상 id 목록이 비면 쿼리 0회로 반환(접속자 없는 방 보내기). 잠금 읽기에서 전진할 행이 없으면 UPDATE 생략, 이벤트 0 (C-r1-06)
 - 작성 경로 전수: `last_read_message_id` 쓰기는 지금 `UserParty.kt:84`(`updateLastReadMessageId`) 하나(C-r1-05). 이 메서드를 삭제하고 `lastReadMessageId` setter를 private로 막아, 쓰는 곳은 위 일괄 UPDATE 하나만 남김
@@ -43,7 +43,7 @@ Intent success criteria map: SC1 → REQ-001, SC2 → REQ-002, SC3 → REQ-003, 
 - 수용 테스트 ID: AT-004-1(MySQL 동시성), AT-004-2(단조 규칙), AT-004-3(쿼리 수)
 - 테스트:
   - AT-004-1 `ReadCursorMonotonicDockerTest`(새 파일): 잠금 대기와 커밋 순서 역전은 MySQL에서만 재현되고 기존 테스트에 없음. T1이 `markLatestMessageAsReadForUsers(..., 11)` 후 커밋 보류, T2가 같은 사용자에 10 → T2 대기 관측(`performance_schema.data_lock_waits`, 대상 `user_party`) → T1 커밋 → 저장값 11, T2의 이벤트 0건(`ChatRoomEventBroadcaster` 발행 이벤트를 테스트 리스너로 수집). 수정 전에는 T2의 flush가 10을 덮어써 red
-  - AT-004-2: `UserPartyTest` 의 커서 3케이스(null→설정, 큰 값→갱신, 작거나 같은 값→무시)를 저장소 수준 테스트로 옮김(합침: 검사 동일, 대상이 엔티티 메서드에서 `advanceReadCursors` 로). `ChatUnreadAggregationIntegrationTest` 의 데이터 준비 4줄(`updateLastReadMessageId`)은 같은 의미의 저장소 호출로 바꿈(고침, 검사 변화 없음)
+  - AT-004-2: `UserPartyTest` 의 커서 3케이스(null→설정, 큰 값→갱신, 작거나 같은 값→무시)를 `UserPartyLostUpdateIntegrationTest` 로 옮김(합침: 검사 동일, 대상이 엔티티 메서드에서 `ChatReadCursorStore.advance` 로, H2 실DB). 같은 파일의 "잠금 없이 읽어 둔 멤버십 + 커서 쓰기" 케이스는 커서를 저장소로 쓰고 다른 칸 하나를 바꿔, 오래된 관리 엔티티가 상태와 커서를 되돌리지 않음을 확인(고침, `@DynamicUpdate` 유지 근거). `ChatUnreadAggregationIntegrationTest` 의 데이터 준비 4줄(`updateLastReadMessageId`)은 같은 의미의 저장소 호출로 바꿈(고침, 검사 변화 없음)
   - AT-004-3 `ChatReadServiceQueryOptimizationTest`(고침): 기존 "파티 uuid 1회, 멤버십 일괄 로드" 검증 유지 + 잠금 읽기 1회와 UPDATE 1회만 호출되는지, 바뀐 행만 이벤트 발행되는지로 mock 기대값 갱신. 케이스 추가: 대상 빈 목록 → 저장소 호출 0회, 전진할 행 없음 → 잠금 읽기 1회와 UPDATE 0회, 이벤트 0
 
 ### REQ-005 기존 채팅 동작 유지
@@ -60,8 +60,8 @@ Intent success criteria map: SC1 → REQ-001, SC2 → REQ-002, SC3 → REQ-003, 
 - 내부:
   - `ChatRoomEntry.enter(roomUuid: UUID, userUuid: UUID, sessionId: String)` (`chat/connection/`)
   - `ChatRoomRepository.lockByUuid(uuid: UUID): ChatRoom?`
-  - `UserPartyRepository.lockReadCursors(ids: Collection<Long>): List<ReadCursorProjection>`(id, lastReadMessageId), `UserPartyRepository.advanceReadCursors(ids: Collection<Long>, messageId: Long): Int`
-- `ChatStompInterceptor` 는 CONNECT의 `accessor.sessionId` 가 없으면 `InvalidInputException`(Spring이 항상 채우므로 방어용)
+  - `ChatReadCursorStore.lockCursors(membershipIds: Collection<Long>): Map<Long, Long?>`(멤버십 id → 커서, 행이 없으면 키 없음), `ChatReadCursorStore.advance(membershipIds: Collection<Long>, messageId: Long): Int` (`chat/`, EntityManager 기반 `@Repository`)
+- `ChatStompInterceptor` 는 CONNECT의 `accessor.sessionId` 가 없으면 `InvalidInputException`(Spring이 항상 채우므로 방어용). 검사 위치는 기존 거절 검사(토큰, 탈퇴, 방, 멤버십) 뒤라 기존 거절의 errorCode는 그대로
 
 ### DB 스키마
 

@@ -26,7 +26,10 @@ class ChatStompInterceptorFrameGuardTest : BehaviorSpec() {
     private val userPartyRepository = mockk<UserPartyRepository>()
     private val userRepository = mockk<UserRepository>()
     private val channel = mockk<MessageChannel>()
-    private val sut = ChatStompInterceptor(jwtProvider, chatRoomRepository, userPartyRepository, userRepository)
+    private val chatRoomEntry = mockk<ChatRoomEntry>(relaxed = true)
+    private val sut = ChatStompInterceptor(
+        jwtProvider, chatRoomRepository, userPartyRepository, userRepository, chatRoomEntry,
+    )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
@@ -78,7 +81,7 @@ class ChatStompInterceptorFrameGuardTest : BehaviorSpec() {
                         }
 
                         attributes[ChatSessionAttributes.ROOM_UUID] shouldBe boundRoomUuid
-                        confirmVerified(jwtProvider, chatRoomRepository, userPartyRepository, userRepository)
+                        confirmVerified(jwtProvider, chatRoomRepository, userPartyRepository, userRepository, chatRoomEntry)
                     }
                 }
             }

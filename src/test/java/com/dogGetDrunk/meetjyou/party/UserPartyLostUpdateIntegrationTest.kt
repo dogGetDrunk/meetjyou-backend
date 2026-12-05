@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.chat.ChatReadCursorStore
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRequestNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository
@@ -70,6 +71,9 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
 
     @Autowired
     private lateinit var transactionManager: PlatformTransactionManager
+
+    @Autowired
+    private lateinit var chatReadCursorStore: ChatReadCursorStore
 
     private data class Fixture(val partyUuid: UUID, val host: User, val applicant: User)
 
@@ -146,19 +150,60 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
         afterEach { cleanup() }
 
         given("잠금 없이 멤버십을 읽어 둔 트랜잭션이 있을 때") {
-            `when`("그 사이 다른 트랜잭션이 강퇴를 커밋하고, 원 트랜잭션은 읽음 커서만 바꿔 커밋하면") {
-                then("강퇴 상태는 덮어써지지 않고 읽음 커서도 남는다") {
+            `when`("그 사이 다른 트랜잭션이 강퇴를 커밋하고, 원 트랜잭션은 읽음 커서와 다른 칸 하나를 바꿔 커밋하면") {
+                then("강퇴 상태와 읽음 커서 모두 이전 값으로 덮어써지지 않는다") {
                     val fixture = createPartyWithApplicant(MemberStatus.JOINED)
 
+                    // The bulk cursor UPDATE leaves the managed row holding the old cursor; only a
+                    // partial UPDATE keeps the unrelated write from flushing it (and the old status) back.
                     inTransaction {
                         val stale = preload(fixture)
                         inNewTransaction { preload(fixture).ban() }
-                        stale.updateLastReadMessageId(LAST_READ_MESSAGE_ID)
+                        chatReadCursorStore.advance(listOf(stale.id), LAST_READ_MESSAGE_ID)
+                        stale.applicationNote = UNRELATED_NOTE
                     }
 
                     val stored = storedMembership(fixture) ?: error("membership missing")
                     stored.memberStatus shouldBe MemberStatus.BANNED
                     stored.lastReadMessageId shouldBe LAST_READ_MESSAGE_ID
+                    stored.applicationNote shouldBe UNRELATED_NOTE
+                }
+            }
+        }
+
+        given("AT-004-2 커서 저장소로 읽음 위치를 옮길 때") {
+            fun advance(fixture: Fixture, messageId: Long): Int =
+                inTransaction { chatReadCursorStore.advance(listOf(preload(fixture).id), messageId) }
+
+            fun storedCursor(fixture: Fixture): Long? = storedMembership(fixture)?.lastReadMessageId
+
+            `when`("아직 값이 없으면") {
+                then("전달된 값으로 설정된다") {
+                    val fixture = createPartyWithApplicant(MemberStatus.JOINED)
+
+                    advance(fixture, LOWER_CURSOR) shouldBe 1
+                    storedCursor(fixture) shouldBe LOWER_CURSOR
+                }
+            }
+
+            `when`("더 큰 값이 들어오면") {
+                then("갱신된다") {
+                    val fixture = createPartyWithApplicant(MemberStatus.JOINED)
+                    advance(fixture, LOWER_CURSOR)
+
+                    advance(fixture, HIGHER_CURSOR) shouldBe 1
+                    storedCursor(fixture) shouldBe HIGHER_CURSOR
+                }
+            }
+
+            `when`("더 작거나 같은 값이 들어오면") {
+                then("무시하고 기존 값을 유지한다") {
+                    val fixture = createPartyWithApplicant(MemberStatus.JOINED)
+                    advance(fixture, HIGHER_CURSOR)
+
+                    advance(fixture, LOWER_CURSOR) shouldBe 0
+                    advance(fixture, HIGHER_CURSOR) shouldBe 0
+                    storedCursor(fixture) shouldBe HIGHER_CURSOR
                 }
             }
         }
@@ -228,5 +273,8 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
         private const val CAPACITY = 4
         private const val TRIP_DAYS = 3L
         private const val LAST_READ_MESSAGE_ID = 42L
+        private const val LOWER_CURSOR = 5L
+        private const val HIGHER_CURSOR = 10L
+        private const val UNRELATED_NOTE = "note"
     }
 }
