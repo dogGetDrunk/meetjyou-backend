@@ -86,7 +86,7 @@ class LoadTestTokenService(
         val catalog = preferenceRepository.findAllByTypeIn(missing.keys)
         val added = missing.map { (type, name) ->
             val preference = catalog.firstOrNull { it.type == type && it.name == name }
-                ?: throw IllegalStateException("Preference catalog is missing type=$type, name=$name")
+                ?: error("Preference catalog is missing type=$type, name=$name")
             UserPreference(user, preference)
         }
         userPreferenceRepository.saveAll(added)
