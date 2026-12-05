@@ -5,6 +5,13 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 재발송 판단의 현재 버전 조회가 잠금 대기 중 커밋된 게시를 못 보면 밀려난 버전에 푸시가 나감. 불변식 명시: `resend` 의 REQUIRES_NEW 트랜잭션에서 첫 조회는 `findByUuidForUpdate`, 현재 버전 조회는 그 뒤(InnoDB 스냅샷은 첫 비잠금 조회 시점에 생기므로 잠금 획득 뒤 커밋분을 봄). 1단계는 게시가 이전 ACTIVE 행을 UPDATE하므로 잠금으로도 직렬화됨. 조회 순서는 고정 시각 테스트의 verifyOrder로 고정, Docker 경합 테스트는 추가하지 않음(표준 InnoDB 의미론, 순서만 지키면 성립) | Claude | |
+| 1 | C-r1-02 | 수용 | `TermsServiceTest` 의 `recordConsentChange` when 2건(`findByTypeAndStatus` stub)과 재발송 고정 시각 테스트를 "고침"으로 spec에 명시. 목록, 가입 검증은 기존 단위 테스트가 없음(grep 확인) | Claude | |
+| 1 | C-r1-03 | 수용 | 같은 시행일 두 버전의 tie-break를 AT-001 클래스에 별도 테스트로 추가(목록, 가입, 동의 기록) | Claude | |
+| 1 | C-r1-04 | 수용 | REQ-003 확인 grep 패턴과 허용 예외를 spec에 명시 | Claude | |
+| 1 | C-r1-05 | 수용 | 확인 SQL, 기록 위치(`result.md`), 전제가 틀리면 머지 중단 후 사람 결정 분기를 spec에 명시 | Claude | |
+| 1 | C-r1-06 | 수용 | 성공 기준 4 "아무것도 저장되지 않음"을 OCI 사본까지 포함해 읽음. 이른 시행일 검사를 OCI 복사 앞의 짧은 읽기 전용 트랜잭션으로 옮기고, 그 DB 접근 때문에 `POST /terms` 를 open-in-view에서 제외(커넥션을 OCI 호출 중 잡지 않게). 경합 대비 쓰기 트랜잭션 안 재검사 유지(그 경우만 사본이 남음). 거부 시 재동의 이벤트 없음도 테스트에서 확인 | Claude | damiannlee, "OCI 복사도 막기" |
+| 1 | C-r1-07 | 수용 | 마일스톤 4에 `result.md` 후속 작업(2단계: status 쓰기 중단, `status`/`active_type`/`uk_terms_active_type` 삭제, 1단계 운영 안정 확인 뒤, 그 배포 롤백은 앞으로 고친 배포만) 기록 추가 | Claude | |
 
 ## 구현 후 검증 결정
 
