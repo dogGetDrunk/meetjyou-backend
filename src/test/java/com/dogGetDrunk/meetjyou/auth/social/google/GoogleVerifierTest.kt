@@ -145,6 +145,15 @@ class GoogleVerifierTest : BehaviorSpec() {
                     e.errorCode shouldBe ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE
                 }
             }
+            `when`("키 캐시가 검증 도중 만료돼 다시 가져오다 실패하면") {
+                then("토큰 오류로 위장하지 않고 공급자 장애(503)로 던진다") {
+                    every { keysManager.publicKeys } returns listOf(TRUSTED_KEYS.public) andThenThrows
+                        GeneralSecurityException("bad certificate on refetch")
+
+                    val e = shouldThrow<ExternalServiceException> { sut.verifyAndExtract(IdToken(signedToken()), NONCE) }
+                    e.errorCode shouldBe ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE
+                }
+            }
         }
     }
 

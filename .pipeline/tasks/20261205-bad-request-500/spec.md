@@ -25,7 +25,7 @@ Base: 3175248. All six cases reproduced there with a throwaway integration probe
 - 요구사항: `GoogleVerifier` splits verification into three steps:
   1. Parse: `GoogleIdToken.parse(googleIdTokenVerifier.jsonFactory, token)`. `IllegalArgumentException` or `IOException` → `InvalidJwtException` (401).
   2. Keys: `googleIdTokenVerifier.publicKeysManager.publicKeys` (fetch/cached certs). `IOException` or `GeneralSecurityException` → `ExternalServiceException(SOCIAL_PROVIDER_UNAVAILABLE)` (503).
-  3. Verify: `googleIdTokenVerifier.verify(parsedToken)`. `false` → `InvalidJwtException`. `GeneralSecurityException` (e.g. signature bytes of the wrong length) → `InvalidJwtException`. `IOException` (keys refresh inside verify) → 503.
+  3. Verify: `googleIdTokenVerifier.verify(parsedToken)`. `false` → `InvalidJwtException` (wrong key and wrong-length signature both land here: the library returns false, it does not throw). `IOException` or `GeneralSecurityException` → 503: past step 2 they only come from a key refetch inside verify (cache expired in between).
 - 수용 기준: token `abc` → 401 `INVALID_JWT`; token with non-JSON header (`QUJD.e30.c2ln`) → 401 `INVALID_JWT`; key fetch IOException → 503 `SOCIAL_PROVIDER_UNAVAILABLE`; valid token path unchanged.
 - 수용 테스트 ID: AT-003
 - 테스트: change `GoogleVerifierTest` (its mocks target `verify(String)`, which the code no longer calls; re-point them to the new steps, keep every existing check). Add cases using a real `GoogleIdTokenVerifier` built over a mocked `GooglePublicKeysManager` returning a generated RSA key (no network):

@@ -7,3 +7,4 @@
 | 2026-12-05 | REQ-004 | sort 파라미터가 있을 때만 400, 없으면 500 유지 + 가드 케이스 | C-r1-03 | claude-opus-5-5 |
 | 2026-12-05 | REQ-002 | JOSEException catch 제거, RS256 확인만 유지, RS384 가드 케이스 | C-r1-04 (사람 결정) | claude-opus-5-5 |
 | 2026-12-05 | REQ-003 | 실제 검증기 성공 케이스와 키 조회 실패 가드 추가 | C-r1-05 | claude-opus-5-5 |
+| 2026-12-05 | REQ-003 | 검증 단계의 GeneralSecurityException을 401에서 503으로 | red 확인에서 길이가 틀린 서명이 base에서도 401(라이브러리가 예외 없이 false 반환)로 확인됨. 검증 단계에서 남는 GeneralSecurityException은 키 재조회(구글 측)뿐이라, 애플 C-r1-04와 같은 원칙(제공자 장애를 401로 숨기지 않음)으로 503. 성공 기준(형식 오류 401, 조회 실패 503)과 일치 | claude-opus-5-5 |

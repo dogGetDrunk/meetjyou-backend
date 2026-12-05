@@ -42,13 +42,13 @@ class GoogleVerifier(
     private fun fetchAndVerify(idToken: String): GoogleIdToken {
         val parsed = parse(idToken)
         loadPublicKeys()
+        // A bad signature (wrong key, wrong length) makes verify() return false; it throws only when the
+        // key cache expired in between and the refetch failed, which is again Google's side.
         val verified = try {
             googleIdTokenVerifier.verify(parsed)
-        } catch (e: GeneralSecurityException) {
-            // Keys are already loaded, so this comes from the token's signature bytes (e.g. wrong length).
-            log.warn("auth.verify.google.idToken signature unreadable ex={}", e::class.java.simpleName)
-            throw InvalidJwtException()
         } catch (e: IOException) {
+            throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
+        } catch (e: GeneralSecurityException) {
             throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
         }
         return parsed.takeIf { verified } ?: throw InvalidJwtException()
