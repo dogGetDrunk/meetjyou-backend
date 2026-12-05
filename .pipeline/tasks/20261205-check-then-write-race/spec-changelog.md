@@ -2,3 +2,6 @@
 
 | 일시 | 요구사항 ID | 변경 | 이유 | 메인 설계자 |
 |---|---|---|---|---|
+| 2026-12-05 | REQ-001 | AC-1a test seeds a chat room and asserts chat room and HOST membership survive a rejected delete | C-r1-04 | claude-opus-5-5 |
+| 2026-12-05 | REQ-005 | AC-5a test setup fixed: no test-managed transaction, writer paused before commit on its own thread, /check on another thread | C-r1-01 | claude-opus-5-5 |
+| 2026-12-05 | REQ-006 | AC-6 test moved to MySQL dockerTest; AC-6b per-batch commit checked by annotation test | C-r1-02, C-r1-03 | claude-opus-5-5 |
