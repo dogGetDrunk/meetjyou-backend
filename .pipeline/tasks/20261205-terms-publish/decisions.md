@@ -5,6 +5,10 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 기각-감수 | 배포 헬스체크 실패 시 자동 롤백(deploy.yml:218-226)되면 V54가 남은 채 이전 코드가 insert-then-deactivate 순서로 써서 관리자 게시가 500. 영향은 관리자 게시뿐(동의 변경, 가입 정상), 롤백 드묾. 배포 분리는 태스크 추가와 그 사이 동시 게시 무방비 비용. 복구(수정본 재배포 또는 `ALTER TABLE terms DROP INDEX uk_terms_active_type, DROP COLUMN active_type`)를 spec, result.md, rules에 기록 | claude-opus-5-5 | damiannlee, "감수하고 기록 (Recommended)" |
+| 1 | C-r1-02 | 수용 | barrier가 순차 케이스나 다른 호출자에 걸리면 멈추거나 겹침 없이 통과. 두 게시 작업 스레드에만 armed, 시간 제한 await, 두 스레드 통과 확인 assertion을 spec에 명시 | claude-opus-5-5 | |
+| 1 | C-r1-03 | 수용 | 이전 활성 조회에 시행일 필터가 붙으면 미래 시행일 ACTIVE 행이 남아 동시성 없이 409. 상태만으로 조회를 요구사항으로 고정, 미래 시행일 ACTIVE 행 + 순차 게시 경계 케이스 추가 | claude-opus-5-5 | |
+| 1 | C-r1-04 | 수용 | SDK 기본 재시도에서 저장 성공 후 응답 유실 시 재시도가 같은 새 키에 412를 받으므로 버그 아님. 412도 `ExternalServiceException`(503)으로 분류(관리자 재시도 시 새 키), 덮어쓰기는 여전히 없음. 테스트가 503을 단언 | claude-opus-5-5 | |
 
 ## 구현 후 검증 결정
 
