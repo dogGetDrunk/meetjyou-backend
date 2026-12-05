@@ -26,7 +26,7 @@ data class GetMyPartyResponse(
     val progressStatus: PartyProgressStatus,
     val recruitmentStatus: PartyRecruitmentStatus,
     val role: PartyRole,
-    // Latest application time; on the host's own row the party creation time, since the host never applied.
+    /** Latest application time; on the host's own row the party creation time, since the host never applied. */
     val appliedAt: Instant,
     val createdAt: Instant,
     val lastEditedAt: Instant,

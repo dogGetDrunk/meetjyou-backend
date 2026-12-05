@@ -13,7 +13,7 @@ data class PartyMemberResponse(
     val hasProfileImage: Boolean,
     val isWithdrawn: Boolean,
     val role: PartyRole,
-    // Latest application time; on the host's own row the party creation time, since the host never applied.
+    /** Latest application time; on the host's own row the party creation time, since the host never applied. */
     val appliedAt: Instant,
 ) {
     // Old name kept for the app's transition; same value as appliedAt.

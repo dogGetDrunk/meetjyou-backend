@@ -124,7 +124,7 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
                     partyService.requestJoinParty(scene.partyUuid, "again")
 
                     val reapplied = storedApplicationTime(scene, scene.reapplicant)
-                    val data = objectMapper.readTree(joinRequestOutboxData())
+                    val data = objectMapper.readTree(joinRequestOutboxData(scene))
                     val pushed = Instant.parse(data.path(APPLIED_AT).asText())
                     Duration.between(pushed, reapplied).abs() shouldBeLessThanOrEqualTo Duration.ofSeconds(1)
                     data.path(OLD_REQUESTED_AT).asText() shouldBe data.path(APPLIED_AT).asText()
@@ -216,8 +216,12 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         approvedAt
     }
 
-    private fun joinRequestOutboxData(): String =
-        notificationOutboxRepository.findAll().single { it.type == NotificationType.PARTY_JOIN_REQUEST }.dataJson
+    // Scoped to this scene's party, so rows another test left behind cannot match.
+    private fun joinRequestOutboxData(scene: Scene): String =
+        notificationOutboxRepository.findAll()
+            .filter { it.type == NotificationType.PARTY_JOIN_REQUEST }
+            .map { it.dataJson }
+            .single { objectMapper.readTree(it).path("partyUuid").asText() == scene.partyUuid.toString() }
 
     // Serialised with the application's ObjectMapper, so the keys are the ones the app reads.
     private fun json(response: Any): JsonNode = objectMapper.readTree(objectMapper.writeValueAsString(response))
