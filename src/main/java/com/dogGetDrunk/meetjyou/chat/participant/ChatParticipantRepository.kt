@@ -8,10 +8,6 @@ import java.util.UUID
 
 interface ChatParticipantRepository : JpaRepository<ChatParticipant, Long> {
 
-    @Modifying
-    @Query("delete from ChatParticipant cp where cp.room.uuid = :roomUuid")
-    fun deleteAllByRoomUuid(@Param("roomUuid") roomUuid: UUID)
-
     fun findByUser_UuidAndRoom_Uuid(
         userUuid: UUID,
         roomUuid: UUID,

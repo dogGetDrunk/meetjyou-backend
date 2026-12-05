@@ -2,8 +2,9 @@ package com.dogGetDrunk.meetjyou.image.cleanup
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.image.ImageTarget
-import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -12,6 +13,7 @@ import com.dogGetDrunk.meetjyou.support.ExternalCallTestConfig
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -28,6 +30,7 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import org.mockito.ArgumentMatchers
@@ -42,6 +45,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.http.HttpEntity
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.PlatformTransactionManager
@@ -58,6 +62,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * AT-002, AT-004: images of deleted parties and posts are deleted after commit on the cleanup thread,
  * never on the request thread or inside a transaction, and the daily sweep deletes only orphans.
+ * AT-001: there is no direct party delete API, so a DELETE on a party deletes neither rows nor
+ * images; a party goes only when its lone host leaves or withdraws.
  * Same context annotations as ImageParConnectionIntegrationTest, so Spring reuses one context.
  */
 @SpringBootTest(
@@ -80,6 +86,9 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var publisher: ApplicationEventPublisher
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
     @Autowired private lateinit var posts: PostRepository
+    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var rooms: ChatRoomRepository
+    @Autowired private lateinit var memberships: UserPartyRepository
 
     private data class DeleteCall(val objectName: String, val thread: String, val transactionActive: Boolean)
 
@@ -160,16 +169,29 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
             drain()
         }
 
-        given("AT-002 삭제 경로가 커밋되면") {
-            then("파티 삭제 API: 파티와 모집글의 원본, 썸네일을 정리 스레드에서 트랜잭션 없이 지운다") {
+        given("AT-001 제거된 파티 삭제 API로 요청하면") {
+            then("파티원이 있는 파티도 405이고 파티, 채팅방, 모집글, 멤버십과 이미지가 모두 남는다") {
                 val host = seeder.user()
-                val (party, _) = loneParty(host, withPost = false)
-                // No child rows: deleteParty relies on MySQL's ON DELETE CASCADE for them (V14, V16),
-                // which the Hibernate-generated H2 schema lacks.
-                val post = posts.save(NotificationCenterFixtures.post(party, host))
-                call(host, HttpMethod.DELETE, "/parties/${party.uuid}").statusCode.is2xxSuccessful shouldBe true
-                assertDeletedAfterCommit(partyImages(party.uuid), postImages(post.uuid))
+                val member = seeder.user()
+                val party = seeder.party(joinedCount = 2)
+                seeder.member(party, host, PartyRole.HOST, MemberStatus.JOINED)
+                seeder.member(party, member, PartyRole.MEMBER, MemberStatus.JOINED)
+                seeder.room(party, listOf(host, member))
+                val post = seeder.post(party, host)
+
+                call(host, HttpMethod.DELETE, "/parties/${party.uuid}").statusCode shouldBe HttpStatus.METHOD_NOT_ALLOWED
+
+                parties.findByUuid(party.uuid).shouldNotBeNull()
+                rooms.findByParty_Uuid(party.uuid).shouldNotBeNull()
+                posts.findByUuid(post.uuid).shouldNotBeNull()
+                memberships.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid).shouldNotBeNull()
+                memberships.findByParty_UuidAndUser_Uuid(party.uuid, member.uuid).shouldNotBeNull()
+                drain()
+                deletes.shouldBeEmpty()
             }
+        }
+
+        given("AT-002 삭제 경로가 커밋되면") {
             then("모집글 삭제 API: 모집글의 원본, 썸네일만 지운다") {
                 val host = seeder.user()
                 val (_, post) = loneParty(host, withPost = true)
@@ -222,13 +244,13 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
         }
 
         given("AT-002 OCI 삭제가 막혀 있을 때") {
-            then("삭제 API는 기다리지 않고 성공하며, 막힌 동안 커넥션 풀에 쥔 커넥션이 없다") {
+            then("나가기 API(혼자인 파티장)는 기다리지 않고 성공하며, 막힌 동안 커넥션 풀에 쥔 커넥션이 없다") {
                 val host = seeder.user()
                 val (party, _) = loneParty(host, withPost = false)
                 val latch = CountDownLatch(1)
                 gate = latch
                 try {
-                    call(host, HttpMethod.DELETE, "/parties/${party.uuid}").statusCode.is2xxSuccessful shouldBe true
+                    call(host, HttpMethod.POST, "/parties/${party.uuid}/leave").statusCode.is2xxSuccessful shouldBe true
                     entered.await(GATE_TIMEOUT_SECONDS, TimeUnit.SECONDS) shouldBe true
                     eventually(2.seconds) { pool.hikariPoolMXBean.activeConnections shouldBe 0 }
                     deletes.shouldBeEmpty()

@@ -5,6 +5,10 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 직접 삭제를 지우면 호출자가 사라지는 메서드 4개 확인(`purgeRoomData`, `ChatMessageRepository.deleteAllByRoomUuid`, `ChatParticipantRepository.deleteAllByRoomUuid`, `UserPartyRepository.deleteAllByParty_Uuid`). intent 포함 범위 "그 메서드에만 쓰이던 의존"에 해당해 REQ-002에서 제거 | claude-opus-5-5 | |
+| 1 | C-r1-02 | 수용 | 메서드 이름 grep은 성공 기준 2(삭제 경로는 `PartyBulkDeleter` 하나)를 증명하지 못함. 파티 하드 삭제 grep 추가 | claude-opus-5-5 | |
+| 1 | C-r1-03 | 수용 | `\b` 패턴과 기대 결과가 모순이고 산문 서술을 못 잡음. 단어 일치 grep, 산문 grep과 잔여 분류, 테스트 파일 상단 주석을 REQ-004에 추가 | claude-opus-5-5 | |
+| 1 | C-r1-04 | 수용 | 405 케이스가 "삭제가 커밋되면"과 다른 태스크의 AT-002 제목 아래 있으면 근거로 약함. 별도 given으로 분리 | claude-opus-5-5 | |
 
 ## 구현 후 검증 결정
 

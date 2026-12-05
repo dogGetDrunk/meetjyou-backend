@@ -1,7 +1,6 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
-import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -55,9 +54,9 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
- * Completion and every other party-aggregate write (edit, post delete, party delete) serialize on the
- * party row: whichever comes second waits and then sees the other's committed result, so a
- * completed party is never edited or deleted, and a deleted party is never completed.
+ * Completion and every other party-aggregate write (edit, post delete) serialize on the party row:
+ * the write that comes second waits and then sees the committed completion, so a completed party
+ * is never edited and its post is never deleted.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -154,11 +153,10 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
         POST_EDIT("모집글 수정"),
         PARTY_INFO_EDIT("파티 정보 수정(계획서 교체 포함)"),
         POST_DELETE("모집글 삭제"),
-        PARTY_DELETE("파티 삭제"),
     }
 
     // The writers a completion can race: the post edit (title only), the party info edit (capacity,
-    // itinerary, destination and a plan switch) and the two deletes.
+    // itinerary, destination and a plan switch) and the post delete.
     private fun writerOf(seed: Seed, writer: Writer): () -> Unit = when (writer) {
         Writer.POST_EDIT -> {
             val request = UpdatePostRequest(title = "New title", content = "content", isInstant = false, companionSpec = null)
@@ -166,7 +164,6 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
         }
         Writer.PARTY_INFO_EDIT -> partyInfoEdit(seed)
         Writer.POST_DELETE -> ({ postService.deletePost(seed.postUuid) })
-        Writer.PARTY_DELETE -> ({ partyService.deleteParty(seed.partyUuid) })
     }
 
     private fun partyInfoEdit(seed: Seed): () -> Unit {
@@ -293,22 +290,6 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                             userPartyRepository.findByParty_UuidAndUser_Uuid(seed.partyUuid, seed.host.uuid)
                                 ?.memberStatus shouldBe MemberStatus.JOINED
                         }
-                    }
-                }
-            }
-        }
-
-        given("파티 삭제 트랜잭션이 파티 락을 보유한 경우") {
-            `when`("AT-001 완료가 대기하면") {
-                then("완료는 삭제 커밋 뒤 파티를 찾지 못해 404이고 파티는 지워진 채로 남는다") {
-                    val seed = seed()
-                    val outcome = race(seed, writerOf(seed, Writer.PARTY_DELETE), complete(seed))
-                    assertWaitedOnLock(outcome.contenderWaitedOnLock, outcome.contender)
-                    outcome.holder.exceptionOrNull().shouldBeNull()
-                    outcome.contender.exceptionOrNull().shouldBeInstanceOf<PartyNotFoundException>()
-                    tx.executeWithoutResult {
-                        partyRepository.findByUuid(seed.partyUuid).shouldBeNull()
-                        postRepository.findByUuid(seed.postUuid).shouldBeNull()
                     }
                 }
             }

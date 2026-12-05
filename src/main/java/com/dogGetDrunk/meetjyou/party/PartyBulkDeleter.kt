@@ -15,12 +15,13 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 
 /**
- * Deletes whole parties in a fixed number of statements, in the FK order `PartyService.deleteParty`
- * uses for one party (no FK to party cascades): chat data → chat rooms → post children → posts →
- * memberships → parties. Every step is a bulk JPQL delete that flushes first and clears nothing, so
- * the caller's pending changes on other rows survive. The caller must not have modified the deleted
- * rows (a later flush would update rows that are gone). Party and post images in Object Storage are
- * deleted after commit, same as `deleteParty`: one [DeletedImageOwnersEvent] for the whole batch.
+ * Deletes whole parties in a fixed number of statements, in FK order because no FK to party
+ * cascades: chat data → chat rooms → post children → posts → memberships → parties. It is the only
+ * code that hard-deletes a party (a lone host leaving or withdrawing). Every step is a bulk JPQL
+ * delete that flushes first and clears nothing, so the caller's pending changes on other rows
+ * survive. The caller must not have modified the deleted rows (a later flush would update rows that
+ * are gone). Party and post images in Object Storage are deleted after commit: one
+ * [DeletedImageOwnersEvent] for the whole batch.
  */
 @Suppress("LongParameterList") // one repository per table of the delete chain
 @Component

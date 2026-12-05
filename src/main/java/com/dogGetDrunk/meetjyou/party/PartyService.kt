@@ -19,7 +19,6 @@ import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDen
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinNotAllowedException
@@ -553,38 +552,6 @@ class PartyService(
         party.name = request.name
         log.info("Party name is updated: uuid=$partyUuid")
         return UpdatePartyResponse.of(party, regionCatalog.response(party.regionCode))
-    }
-
-    @Transactional
-    fun deleteParty(partyUuid: UUID) {
-        val userUuid = currentUserProvider.uuid
-        log.info("Party deletion request received: uuid=$partyUuid")
-
-        // Locked and re-read before any check: completeParty writes progressStatus under this lock,
-        // so an unlocked "not completed" read could delete a party that was completed meanwhile.
-        // Party row first is also the order completeParty and leaving use, so they queue instead
-        // of deadlocking. Looked up before the host check so a lost-response retry of an
-        // already-completed deletion reports 404 (nothing left to delete) instead of
-        // verifyPartyHost's 403, which is meant for "not your party," not "no longer exists."
-        val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
-        if (!verifyPartyHost(partyUuid, userUuid)) {
-            throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
-        }
-        party.requireNotCompleted()
-
-        // chat_room, post and user_party all hold FK references to party without
-        // ON DELETE CASCADE, so every dependent row must go before the party itself.
-        // PartyBulkDeleter runs the same order for leave and withdrawal: change both together.
-        chatRoomRepository.findByParty_Uuid(partyUuid)?.let { chatRoom ->
-            chatParticipantService.purgeRoomData(chatRoom.uuid)
-            chatRoomRepository.delete(chatRoom)
-        }
-        val post = postRepository.findByParty_Uuid(partyUuid)
-        post?.let { postRepository.delete(it) }
-        userPartyRepository.deleteAllByParty_Uuid(partyUuid)
-        partyRepository.delete(party)
-        publisher.publishEvent(DeletedImageOwnersEvent(setOf(partyUuid), setOfNotNull(post?.uuid)))
-        log.info("Party is deleted: uuid=$partyUuid")
     }
 
     @Transactional
