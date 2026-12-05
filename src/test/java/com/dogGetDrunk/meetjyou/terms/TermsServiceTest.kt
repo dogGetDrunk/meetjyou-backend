@@ -19,7 +19,9 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.transaction.PlatformTransactionManager
 import java.time.Instant
 
 class TermsServiceTest : BehaviorSpec() {
@@ -34,6 +36,7 @@ class TermsServiceTest : BehaviorSpec() {
         termsContentUrlGenerator,
         publisher,
         mockk<TermsReconsentBroadcaster>(),
+        mockk<PlatformTransactionManager>(relaxed = true),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -137,10 +140,13 @@ class TermsServiceTest : BehaviorSpec() {
                 required = true,
                 contentHash = "hash-v2",
             )
-            val objectKey = TermsType.TERMS_OF_SERVICE.toObjectKey(request.version)
+            val publishedKey = "terms/published/7d0c2f0e-0000-4000-8000-000000000000.html"
 
             `when`("동일한 타입·버전의 약관이 이미 존재하면") {
-                then("DuplicateTermsVersionException을 던지고 본문 검증이나 저장을 하지 않는다") {
+                then("DuplicateTermsVersionException을 던지고 약관 저장이나 재동의 이벤트가 없다") {
+                    every {
+                        termsContentUrlGenerator.publishContent(request.type, request.version, request.contentHash)
+                    } returns publishedKey
                     every {
                         termsRepository.existsByTypeAndVersion(TermsType.TERMS_OF_SERVICE, "2.0")
                     } returns true
@@ -149,56 +155,65 @@ class TermsServiceTest : BehaviorSpec() {
                         sut.publishTerms(request)
                     }
 
-                    verify(exactly = 0) { termsContentUrlGenerator.verifyContent(any(), any()) }
                     verify(exactly = 0) { termsRepository.save(any()) }
+                    verify(exactly = 0) { termsRepository.saveAndFlush(any()) }
                     verify(exactly = 0) { publisher.publishEvent(any<TermsReconsentEvent>()) }
                 }
             }
 
-            `when`("본문 오브젝트 검증에 실패하면") {
-                then("TermsContentVerificationException을 던지고 약관을 저장하지 않는다") {
+            `when`("본문이 없거나 해시가 달라 게시 경로에 복사하지 못하면") {
+                then("TermsContentVerificationException을 던지고 DB를 건드리지 않는다") {
                     every {
-                        termsContentUrlGenerator.verifyContent(objectKey, request.contentHash)
-                    } returns false
+                        termsContentUrlGenerator.publishContent(request.type, request.version, request.contentHash)
+                    } returns null
 
                     shouldThrow<TermsContentVerificationException> {
                         sut.publishTerms(request)
                     }
 
+                    verify(exactly = 0) { termsRepository.existsByTypeAndVersion(any(), any()) }
                     verify(exactly = 0) { termsRepository.save(any()) }
                 }
             }
 
             `when`("동일 타입의 기존 활성 약관이 없으면") {
-                then("새 약관만 저장하고 재동의 이벤트는 발행하지 않는다") {
+                then("게시 경로를 가리키는 새 약관만 저장하고 재동의 이벤트는 발행하지 않는다") {
+                    val saved = slot<Terms>()
                     every {
-                        termsContentUrlGenerator.verifyContent(objectKey, request.contentHash)
-                    } returns true
+                        termsContentUrlGenerator.publishContent(request.type, request.version, request.contentHash)
+                    } returns publishedKey
                     every {
                         termsRepository.findByTypeAndStatus(TermsType.TERMS_OF_SERVICE, TermsStatus.ACTIVE)
                     } returns null
-                    every { termsRepository.save(any()) } answers { firstArg() }
+                    every { termsRepository.save(capture(saved)) } answers { firstArg() }
 
                     sut.publishTerms(request)
 
+                    saved.captured.contentObjectKey shouldBe publishedKey
+                    saved.captured.contentHash shouldBe request.contentHash
                     verify(exactly = 0) { publisher.publishEvent(any<TermsReconsentEvent>()) }
                 }
             }
 
             `when`("동일 타입의 기존 활성 약관이 있으면") {
-                then("기존 약관을 INACTIVE로 전환하고 재동의 이벤트를 발행한다") {
+                then("기존 약관을 INACTIVE로 먼저 flush한 뒤 새 약관을 저장하고 재동의 이벤트를 발행한다") {
                     val previousTerms = termsOf(TermsType.TERMS_OF_SERVICE)
                     every {
-                        termsContentUrlGenerator.verifyContent(objectKey, request.contentHash)
-                    } returns true
+                        termsContentUrlGenerator.publishContent(request.type, request.version, request.contentHash)
+                    } returns publishedKey
                     every {
                         termsRepository.findByTypeAndStatus(TermsType.TERMS_OF_SERVICE, TermsStatus.ACTIVE)
                     } returns previousTerms
+                    every { termsRepository.saveAndFlush(any()) } answers { firstArg() }
                     every { termsRepository.save(any()) } answers { firstArg() }
 
                     sut.publishTerms(request)
 
                     previousTerms.status shouldBe TermsStatus.INACTIVE
+                    verifyOrder {
+                        termsRepository.saveAndFlush(previousTerms)
+                        termsRepository.save(match { it.contentObjectKey == publishedKey })
+                    }
                     verify(exactly = 1) { publisher.publishEvent(any<TermsReconsentEvent>()) }
                 }
             }

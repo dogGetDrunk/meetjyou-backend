@@ -45,4 +45,11 @@ class Terms(
     @Column(name = "updated_at", insertable = false, updatable = false)
     var updatedAt: Instant? = null
         protected set
+
+    companion object {
+        // MySQL-only (V54): unique over a generated column that holds `type` while the row is ACTIVE
+        // and NULL otherwise, so each type has at most one ACTIVE row. H2 builds the schema from this
+        // entity and lacks it; src/dockerTest pins it.
+        const val UNIQUE_ACTIVE_TYPE = "uk_terms_active_type"
+    }
 }

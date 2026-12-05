@@ -4,6 +4,7 @@ import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipant
 import com.dogGetDrunk.meetjyou.notification.push.PushToken
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.preference.CompPreference
+import com.dogGetDrunk.meetjyou.terms.Terms
 import org.springframework.dao.DataIntegrityViolationException
 
 /**
@@ -31,6 +32,8 @@ object UniqueConstraintConflicts {
         // Admin writes: the existence check already returns these codes, this covers the race.
         "uk_terms_type_version" to ErrorCode.DUPLICATE_TERMS_VERSION,
         "uk_version_platform" to ErrorCode.DUPLICATE_VERSION,
+        // Two publishes of the same type that read the same previous ACTIVE row: the loser is refused.
+        Terms.UNIQUE_ACTIVE_TYPE to ErrorCode.CONCURRENT_REQUEST_CONFLICT,
     )
 
     fun errorCodeFor(e: DataIntegrityViolationException): ErrorCode? =

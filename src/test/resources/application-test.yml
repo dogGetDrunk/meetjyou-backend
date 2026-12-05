@@ -4,6 +4,11 @@ spring:
     url: jdbc:h2:mem:testdb;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER,VALUE
     username: sa
     password:
+    # application.yml pins minimum-idle to the production pool size (50), so every cached test context
+    # would open 50 connections up front. dockerTest contexts share one MySQL (max_connections 500),
+    # and ten such contexts already exhaust it; tests open only what they use instead.
+    hikari:
+      minimum-idle: 2
   jpa:
     hibernate:
       ddl-auto: create-drop

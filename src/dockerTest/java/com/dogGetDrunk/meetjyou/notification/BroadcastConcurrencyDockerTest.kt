@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.notification
 
+import com.dogGetDrunk.meetjyou.terms.TermsContentKeys
 import com.dogGetDrunk.meetjyou.notice.Notice
 import com.dogGetDrunk.meetjyou.notice.NoticeRepository
 import com.dogGetDrunk.meetjyou.support.SqlPausePoint
@@ -26,6 +27,7 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
@@ -214,7 +216,8 @@ class BroadcastConcurrencyDockerTest : BehaviorSpec() {
             jdbc.update("DELETE FROM notice")
             jdbc.update("DELETE FROM terms")
             jdbc.update("UPDATE user SET notified = false")
-            `when`(content.verifyContent(anyString(), anyString())).thenReturn(true)
+            `when`(content.publishContent(anyType(), anyString(), anyString()))
+                .thenAnswer { TermsContentKeys.newPublished() }
         }
         given("AT-005-3 simultaneous resend requests") {
             `when`("the source is a notice") { then("one complete set is committed") { race(false, false) } }
@@ -245,4 +248,7 @@ class BroadcastConcurrencyDockerTest : BehaviorSpec() {
             registry.add("spring.jpa.properties.hibernate.session_factory.statement_inspector") { SqlPausePoint::class.java.name }
         }
     }
+
+    // Mockito's any() returns null, which a Kotlin non-null parameter rejects; the elvis keeps the matcher.
+    private fun anyType(): TermsType = any(TermsType::class.java) ?: TermsType.TERMS_OF_SERVICE
 }

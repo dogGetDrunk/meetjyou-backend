@@ -18,7 +18,9 @@ import com.dogGetDrunk.meetjyou.user.User
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -32,8 +34,10 @@ class TermsService(
     private val termsContentUrlGenerator: TermsContentUrlGenerator,
     private val publisher: ApplicationEventPublisher,
     private val termsReconsentBroadcaster: TermsReconsentBroadcaster,
+    transactionManager: PlatformTransactionManager,
 ) {
     private val log = LoggerFactory.getLogger(TermsService::class.java)
+    private val writeTransaction = TransactionTemplate(transactionManager)
 
     @Transactional(readOnly = true)
     fun getAllActiveTerms(): List<GetTermsResponse> {
@@ -174,40 +178,19 @@ class TermsService(
         return termsContentUrlGenerator.generateUploadPar(type, version)
     }
 
-    @Transactional
+    // No outer transaction on purpose: both OCI calls (read staged content, write the published copy)
+    // run before any DB access, so neither a transaction nor an open-in-view connection is held during
+    // them. The DB writes then run in one short transaction.
     fun publishTerms(request: PublishTermsRequest): GetTermsResponse {
         log.info("Starting terms publish. type={}, version={}", request.type, request.version)
 
-        if (termsRepository.existsByTypeAndVersion(request.type, request.version)) {
-            throw DuplicateTermsVersionException("${request.type} ${request.version}")
-        }
+        val publishedKey = termsContentUrlGenerator.publishContent(request.type, request.version, request.contentHash)
+            ?: throw TermsContentVerificationException(TermsContentKeys.staging(request.type, request.version))
 
-        val objectKey = request.type.toObjectKey(request.version)
-        if (!termsContentUrlGenerator.verifyContent(objectKey, request.contentHash)) {
-            throw TermsContentVerificationException(objectKey)
-        }
+        val newTerms = writeTransaction.execute { recordPublishedTerms(request, publishedKey) }
+            ?: error("Terms publish transaction returned no result")
 
-        val previousActiveTerms = termsRepository.findByTypeAndStatus(request.type, TermsStatus.ACTIVE)
-
-        val newTerms = termsRepository.save(
-            Terms(
-                type = request.type,
-                version = request.version,
-                displayText = request.displayText,
-                required = request.required,
-                contentObjectKey = objectKey,
-                contentHash = request.contentHash,
-                // terms.effective_at has no fractional seconds and MySQL rounds them up, so truncate
-                // to keep an immediate publish from being stored up to 0.5s in the future
-                effectiveAt = request.effectiveAt ?: Instant.now().truncatedTo(ChronoUnit.SECONDS),
-            ),
-        )
-
-        if (previousActiveTerms != null) {
-            supersede(previousActiveTerms, newTerms)
-        }
-
-        log.info("Completed terms publish. termsUuid={}", newTerms.uuid)
+        log.info("Completed terms publish. termsUuid={}, contentObjectKey={}", newTerms.uuid, publishedKey)
 
         return GetTermsResponse.of(newTerms)
     }
@@ -220,10 +203,43 @@ class TermsService(
         return BroadcastResultResponse.of(count)
     }
 
-    private fun supersede(previousTerms: Terms, newTerms: Terms) {
-        previousTerms.status = TermsStatus.INACTIVE
-        termsRepository.save(previousTerms)
+    // A concurrent publish of the same type that read the same previous state loses on
+    // uk_terms_active_type (one ACTIVE row per type) and is answered 409 by UniqueConstraintConflicts.
+    private fun recordPublishedTerms(request: PublishTermsRequest, publishedKey: String): Terms {
+        if (termsRepository.existsByTypeAndVersion(request.type, request.version)) {
+            throw DuplicateTermsVersionException("${request.type} ${request.version}")
+        }
 
+        // By status alone, never by effectiveAt: a pending future-dated ACTIVE row must be superseded
+        // too, or it would stay ACTIVE beside the new row and trip uk_terms_active_type.
+        val previousActiveTerms = termsRepository.findByTypeAndStatus(request.type, TermsStatus.ACTIVE)
+        // Deactivate and flush before inserting: Hibernate flushes inserts before updates, so the new
+        // ACTIVE row would otherwise meet the old one in uk_terms_active_type on every publish.
+        previousActiveTerms?.let(::deactivate)
+
+        val newTerms = termsRepository.save(buildTerms(request, publishedKey))
+        previousActiveTerms?.let { publishReconsent(it, newTerms) }
+        return newTerms
+    }
+
+    private fun buildTerms(request: PublishTermsRequest, publishedKey: String): Terms = Terms(
+        type = request.type,
+        version = request.version,
+        displayText = request.displayText,
+        required = request.required,
+        contentObjectKey = publishedKey,
+        contentHash = request.contentHash,
+        // terms.effective_at has no fractional seconds and MySQL rounds them up, so truncate
+        // to keep an immediate publish from being stored up to 0.5s in the future
+        effectiveAt = request.effectiveAt ?: Instant.now().truncatedTo(ChronoUnit.SECONDS),
+    )
+
+    private fun deactivate(previousTerms: Terms) {
+        previousTerms.status = TermsStatus.INACTIVE
+        termsRepository.saveAndFlush(previousTerms)
+    }
+
+    private fun publishReconsent(previousTerms: Terms, newTerms: Terms) {
         publisher.publishEvent(
             TermsReconsentEvent(
                 termsUuid = newTerms.uuid,

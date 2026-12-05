@@ -1,0 +1,9 @@
+key: 20261205-terms-publish
+title: 약관 게시 경로 정리
+size: M
+mode: single
+engine: 1.16.0
+created: '2026-12-05'
+links:
+  notion: https://app.notion.com/p/42156d9a97d98135aa8acf971c48c61e
+  issue: dogGetDrunk/meetjyou-backend#304

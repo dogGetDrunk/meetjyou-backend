@@ -15,8 +15,10 @@ import com.oracle.bmc.objectstorage.model.PreauthenticatedRequest
 import com.oracle.bmc.objectstorage.requests.DeleteObjectRequest
 import com.oracle.bmc.objectstorage.requests.GetObjectRequest
 import com.oracle.bmc.objectstorage.requests.ListObjectsRequest
+import com.oracle.bmc.objectstorage.requests.PutObjectRequest
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import java.io.ByteArrayInputStream
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -33,6 +35,7 @@ class OracleObjectStorageService(
         private const val NOT_FOUND_STATUS = 404
         private const val LIST_PAGE_LIMIT = 1000
         private const val LIST_FIELDS = "name"
+        private const val IF_NONE_MATCH_ANY = "*"
     }
 
     private val downloadParCache: Cache<String, ParResponse> = Caffeine.newBuilder()
@@ -79,8 +82,34 @@ class OracleObjectStorageService(
                 log.warn("Object not found in OCI Object Storage. objectKey={}", objectKey)
                 return null
             }
-            throw exception
+            throw ExternalServiceException(ErrorCode.IMAGE_STORAGE_UNAVAILABLE, objectKey, exception)
         }
+    }
+
+    /**
+     * Writes [content] to [objectKey] only if no object exists there (`If-None-Match: *`), so a stored
+     * object can never be replaced through this call. Every OCI failure, the 412 "already exists" included,
+     * surfaces as a storage outage: with a fresh key a 412 most likely means the SDK retried a PUT whose
+     * first attempt was stored but whose response was lost, which is not a bug in the caller.
+     */
+    fun putObjectIfAbsent(objectKey: String, content: ByteArray, contentType: String) {
+        val request = PutObjectRequest.builder()
+            .namespaceName(props.namespace)
+            .bucketName(props.bucketName)
+            .objectName(objectKey)
+            .ifNoneMatch(IF_NONE_MATCH_ANY)
+            .contentType(contentType)
+            .contentLength(content.size.toLong())
+            .putObjectBody(ByteArrayInputStream(content))
+            .build()
+
+        try {
+            objectStorageClient.putObject(request)
+        } catch (e: BmcException) {
+            log.error("Failed to put object to OCI Object Storage. objectKey={}, status={}", objectKey, e.statusCode)
+            throw ExternalServiceException(ErrorCode.IMAGE_STORAGE_UNAVAILABLE, objectKey, e)
+        }
+        log.info("Put object to OCI Object Storage. objectKey={}, size={}", objectKey, content.size)
     }
 
     /** Lists object names under [prefix], one page per call. Failures are thrown as they are. */
