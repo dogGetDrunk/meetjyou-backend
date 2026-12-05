@@ -27,7 +27,8 @@
 
 ## gate 근거
 
-- 실행 `20261205T050851Z-6f88168d`, 2026-12-05 05:08:51~05:13:02 UTC(약 4분 11초), `./gradlew test build`, 테스트 1132개 실패 0 건너뜀 0, BUILD SUCCESSFUL
+- 최종: 실행 `20261205T052510Z-7db3a088`, 2026-12-05 05:25:10~05:27:43 UTC(약 2분 33초), 커밋 `020cd8d`(base `abb67cc` 머지 후), `./gradlew test build`, 테스트 1136개 실패 0 건너뜀 0, exit 0
+- base 머지 전: 실행 `20261205T050851Z-6f88168d`, 2026-12-05 05:08:51~05:13:02 UTC(약 4분 11초), 테스트 1132개 실패 0 건너뜀 0
 - 직전 실행 `20261205T050822Z-1fab3268` 은 detekt `UseCheckOrError` 로 실패 → `error()` 로 고쳐 재실행
 - `./gradlew dockerTest`: 커밋 `71ec2e3`(base 머지 전) 기준 199개 실패 0 건너뜀 0, BUILD SUCCESSFUL in 11m 34s. base 머지는 다른 태스크의 장소 검색과 파티 변경만 들여옴
 
