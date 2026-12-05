@@ -180,13 +180,6 @@ class PartyController(
         partyExitService.leaveParty(partyUuid)
     }
 
-    @Operation(summary = "파티 삭제", description = "파티 UUID로 특정 파티를 삭제합니다.")
-    @DeleteMapping("/{partyUuid}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteParty(@PathVariable partyUuid: UUID) {
-        partyService.deleteParty(partyUuid)
-    }
-
     @Operation(
         summary = "파티 여행 계획서 조회",
         description = "소유자는 전체, 파티원과 계획 공개 모집글 열람자는 파티 일정과 겹치는 날만 받습니다. 종료된 파티는 종료 시점 기준.",

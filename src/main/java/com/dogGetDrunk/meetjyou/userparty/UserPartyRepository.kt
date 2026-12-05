@@ -104,8 +104,6 @@ interface UserPartyRepository : JpaRepository<UserParty, Long>, UserPartyRowLock
         pageable: Pageable,
     ): Page<UserParty>
 
-    fun deleteAllByParty_Uuid(partyUuid: UUID): Int
-
     fun deleteByParty_UuidAndUser_Uuid(partyUuid: UUID, userUuid: UUID): Int
 
     // Scalar on purpose: the withdrawal reads party ids without loading parties or memberships, so

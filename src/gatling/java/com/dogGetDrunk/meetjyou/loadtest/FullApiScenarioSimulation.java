@@ -32,7 +32,7 @@ import static io.gatling.javaapi.http.HttpDsl.*;
 //   version row (see below); it never touches OCI, unlike Terms.publishTerms.
 // - Chat message send (ChatController.handleMessage is a STOMP @MessageMapping, not REST —
 //   needs a SockJS/STOMP client, see .claude/rules/chat.md for the integration-test pattern).
-// - PartyController.banMember / deleteParty / leaveParty / completeParty — destructive to the
+// - PartyController.banMember / leaveParty / completeParty — destructive to the
 //   shared party the user itself owns and not needed to exercise the read/write paths.
 //
 // KNOWN GAP: PATCH /users/me/marketing-consent 404s on a fresh DB because it requires a

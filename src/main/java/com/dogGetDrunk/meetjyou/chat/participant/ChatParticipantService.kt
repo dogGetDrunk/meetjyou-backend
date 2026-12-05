@@ -88,21 +88,13 @@ class ChatParticipantService(
         roomUuids.forEach { eventPublisher.publishEvent(ChatAccessRevokedEvent(it, userUuid, reason)) }
     }
 
-    /** [purgeRoomData] for several rooms in two statements. */
+    /** Deletes the messages and participants of these rooms in two statements, before the rooms themselves go. */
     @Transactional
     fun purgeRoomsData(roomUuids: Collection<UUID>) {
         if (roomUuids.isEmpty()) return
         chatMessageRepository.deleteAllByRoomUuidIn(roomUuids)
         chatParticipantRepository.deleteAllByRoomUuidIn(roomUuids)
         log.info("Chat room data purged. roomCount={}", roomUuids.size)
-    }
-
-    @Transactional
-    fun purgeRoomData(roomUuid: UUID) {
-        chatMessageRepository.deleteAllByRoomUuid(roomUuid)
-        chatParticipantRepository.deleteAllByRoomUuid(roomUuid)
-
-        log.info("Chat room data purged. roomUuid={}", roomUuid)
     }
 
     private fun validateMembership(
