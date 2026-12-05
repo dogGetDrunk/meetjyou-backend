@@ -1,9 +1,10 @@
 package com.dogGetDrunk.meetjyou.common.exception.business.terms
 
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
-import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.BusinessException
 
+// A well-formed request for a version a later one has replaced: rejected for the current state, not bad input.
 class InactiveTermsAccessException(
     value: String,
     message: String? = null,
-) : InvalidInputException(ErrorCode.INACTIVE_TERMS_ACCESS, value, message)
+) : BusinessException(ErrorCode.INACTIVE_TERMS_ACCESS, value, message)

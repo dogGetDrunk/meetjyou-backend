@@ -92,7 +92,7 @@ enum class ErrorCode(
     // Terms
     INVALID_TERMS_UUID(HttpStatus.BAD_REQUEST, "Invalid terms UUID"),
     TERMS_NOT_FOUND(HttpStatus.NOT_FOUND, "Terms not found"),
-    INACTIVE_TERMS_ACCESS(HttpStatus.BAD_REQUEST, "Inactive terms cannot be accessed"),
+    INACTIVE_TERMS_ACCESS(HttpStatus.CONFLICT, "Inactive terms cannot be accessed"),
     INVALID_TERMS_AGREEMENT(HttpStatus.BAD_REQUEST, "Invalid terms agreement"),
     MISSING_REQUIRED_TERMS_AGREEMENT(HttpStatus.BAD_REQUEST, "Missing required terms agreement"),
     TERMS_CONTENT_VERIFICATION_FAILED(HttpStatus.BAD_REQUEST, "Terms content object could not be verified"),

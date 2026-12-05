@@ -209,16 +209,10 @@ class GlobalExceptionHandler(
     private fun handleSortFailure(e: Exception, request: HttpServletRequest): ResponseEntity<ErrorResponse> {
         val requestedSort = request.getParameterValues(SORT_PARAMETER)
             ?: return handleUnexpectedException(e, request)
+        // A client error: logged only, no Discord alert. The server-defect case above alerts through the 500 path.
         log.info("Rejected unknown sort property. sort={}", requestedSort.joinToString(), e)
 
         val errorCode = ErrorCode.INVALID_INPUT_VALUE
-        discordAlertService.sendAlert(
-            request = request,
-            status = errorCode.status.value(),
-            exceptionClass = e.javaClass.simpleName,
-            summary = "[${errorCode.name}] ${errorCode.message}",
-            detail = requestedSort.joinToString(),
-        )
         // The exception message names entity classes and JPQL; the client only learns which parameter was wrong.
         return ResponseEntity(ErrorResponse(errorCode, SORT_PARAMETER), errorCode.status)
     }

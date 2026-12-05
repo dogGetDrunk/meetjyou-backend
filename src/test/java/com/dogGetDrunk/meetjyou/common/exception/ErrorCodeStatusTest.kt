@@ -30,7 +30,6 @@ private val EXPECTED_STATUS: Map<ErrorCode, HttpStatus> = mapOf(
     // 400
     ErrorCode.CHAT_MESSAGE_TOO_LONG to HttpStatus.BAD_REQUEST,
     ErrorCode.EMPTY_CHAT_MESSAGE to HttpStatus.BAD_REQUEST,
-    ErrorCode.INACTIVE_TERMS_ACCESS to HttpStatus.BAD_REQUEST,
     ErrorCode.INVALID_INPUT_VALUE to HttpStatus.BAD_REQUEST,
     ErrorCode.INVALID_TERMS_AGREEMENT to HttpStatus.BAD_REQUEST,
     ErrorCode.INVALID_TERMS_UUID to HttpStatus.BAD_REQUEST,
@@ -82,6 +81,7 @@ private val EXPECTED_STATUS: Map<ErrorCode, HttpStatus> = mapOf(
     ErrorCode.DUPLICATE_USER to HttpStatus.CONFLICT,
     ErrorCode.DUPLICATE_VERSION to HttpStatus.CONFLICT,
     ErrorCode.IDEMPOTENCY_KEY_REUSED to HttpStatus.CONFLICT,
+    ErrorCode.INACTIVE_TERMS_ACCESS to HttpStatus.CONFLICT,
     ErrorCode.LAST_SOCIAL_ACCOUNT_UNLINK to HttpStatus.CONFLICT,
     // AT-002-3
     ErrorCode.PARTY_CAPACITY_BELOW_JOINED to HttpStatus.CONFLICT,

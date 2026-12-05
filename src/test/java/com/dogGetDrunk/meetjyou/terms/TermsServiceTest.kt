@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.terms
 
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
+import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.TermsNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.terms.DuplicateTermsVersionException
 import com.dogGetDrunk.meetjyou.common.exception.business.terms.InactiveTermsAccessException
@@ -297,13 +298,16 @@ class TermsServiceTest : BehaviorSpec() {
             }
 
             `when`("더 늦은 버전에 밀려난 버전이면") {
-                then("InactiveTermsAccessException을 던지고 URL을 발급하지 않는다") {
+                then("상태 거부(409) INACTIVE_TERMS_ACCESS를 던지고 URL을 발급하지 않는다") {
                     every { termsRepository.findByUuid(superseded.uuid) } returns superseded
                     every { currentTermsOf(TermsType.TERMS_OF_SERVICE) } returns current
 
-                    shouldThrow<InactiveTermsAccessException> {
+                    val exception = shouldThrow<InactiveTermsAccessException> {
                         sut.getTermsContentUrl(superseded.uuid.toString())
                     }
+
+                    exception.errorCode shouldBe ErrorCode.INACTIVE_TERMS_ACCESS
+                    exception.errorCode.status shouldBe HttpStatus.CONFLICT
 
                     verify(exactly = 0) { termsContentUrlGenerator.generateDownloadPar(any()) }
                 }
