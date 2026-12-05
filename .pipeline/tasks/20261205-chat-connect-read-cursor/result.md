@@ -40,9 +40,10 @@
 
 - PR #333 첫 CI 실패: MySQL 테스트 21개가 `Too many connections`. 원인은 앱 설정(커넥션 풀 50, 유휴 50 유지)을 그대로 쓰는 dockerTest 컨텍스트가 `max_connections=500` 서버 하나를 공유하는데, 새 테스트 2개의 컨텍스트가 100개를 더해 상한을 넘김. 로컬 전체 실행으로 같은 21개 실패를 재현하고, 실행 중 DB별 연결 수를 찍어 컨텍스트당 50개 확인. 새 테스트 2개의 풀을 기존 동시성 MySQL 테스트처럼 5로 고정해 전체 dockerTest 통과(로컬)
 
-- 최종 gate: 실행 `20261205T042627Z-7b6f1fc1`, 2026-12-05 04:26:27 UTC 시작, 123.4초, 커밋 `953dde7`, `./gradlew test build` 통과(exit 0, 재사용 아님)
-- gate 경고: `verification round 2 still stands: since b41e81e228ea only the base changed (31752485280d to 5bdebb2ef3a0), in files the task does not change, and the task's own diff is unchanged`
-- gate 밖 MySQL 테스트: `./gradlew dockerTest --tests "com.dogGetDrunk.meetjyou.chat.*"` 3개 통과(새 2개 포함, 로컬 Docker)
+- 최종 gate: 실행 `20261205T053122Z-ad71dd03`(2026-12-05 05:31:22 UTC, 1.2초, 커밋 `48c2b41`)이 실행 `20261205T052152Z-350fe83d`(2026-12-05 05:21:53 UTC, 215.0초, 커밋 `d6e522e`, `./gradlew test build` 통과)의 통과를 재사용, exit 0
+- gate 경고: `code changed after the last verification round is unverified (commits after 7d4e46bd9b26 change code outside the task folder); accepted by the human`
+- 이전 gate: 실행 `20261205T042627Z-7b6f1fc1`(커밋 `953dde7`, 123.4초) 통과
+- gate 밖 MySQL 테스트: 풀 수정 뒤 로컬 `./gradlew detekt dockerTest` 전체 통과, PR CI(`build dockerTest`)에서 다시 확인
 
 ## 핵심 결정과 기각한 대안
 
