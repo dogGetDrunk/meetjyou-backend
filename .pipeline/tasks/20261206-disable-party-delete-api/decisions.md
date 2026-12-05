@@ -20,3 +20,5 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+
+1라운드(`9ba881a`): `No defects found.` 결정할 V 항목 없음. `## Follow-ups` 1건(detekt baseline의 `deleteAllByParty_Uuid` 항목)은 `result.md` 남은 후속 작업으로.
