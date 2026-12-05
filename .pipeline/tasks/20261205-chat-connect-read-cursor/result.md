@@ -33,6 +33,7 @@
   - 방 잠금 메서드 KDoc에 "트랜잭션의 첫 방 읽기, locked refresh 불필요" 누락(V-r1-02) → 추가
 - 2라운드: 두 항목 모두 닫힘, `No defects found.`
 - 3라운드: PR CI 실패 수정(아래) 뒤 코드가 바뀌어 실행, `No defects found.`
+- 3라운드 뒤 base 머지 2회(`38dc6d0`, `abb67cc`)가 이 태스크가 고친 `UserParty.kt`, `party.md` 에 다른 태스크 변경(재신청 시각, 삭제 시 파티 잠금)을 자동 병합. 커서와 연결 처리와 무관, gate 통과 확인 후 검증 상한 사람 승인(damiannlee, 커밋 `d6e522e`)
 - 실행 실패와 재시도: 3라운드 첫 실행이 실행 중 `result.md` 수정으로 실패(`checkout changed during verification`), 커밋 후 재실행 성공
 
 ## gate 근거
