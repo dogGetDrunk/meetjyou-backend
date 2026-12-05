@@ -7,6 +7,9 @@ import com.dogGetDrunk.meetjyou.common.util.SemVer
 import com.dogGetDrunk.meetjyou.version.dto.VersionCheckResponse
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.concurrent.ConcurrentHashMap
 
 @Service
@@ -16,10 +19,11 @@ class AppVersionService(
 ) {
     private val log = LoggerFactory.getLogger(AppVersionService::class.java)
 
-    // Populated on demand from the DB and invalidated on every write below.
+    // Populated on demand from the DB and invalidated after every write below commits.
     // /check is hit on every app launch, so avoid re-scanning all versions each time.
     private val summaryCache = ConcurrentHashMap<Platform, VersionSummary>()
 
+    @Transactional(readOnly = true)
     fun checkVersion(platform: Platform, clientVersion: String): VersionCheckResponse {
         // computeIfAbsent holds the bin lock while computing, so a write's remove() waits and then
         // clears the result: a summary built from pre-write data can't stay cached.
@@ -55,6 +59,7 @@ class AppVersionService(
         )
     }
 
+    @Transactional(readOnly = true)
     fun getLatestVersion(platform: Platform): AppVersionDto {
         val versions = appVersionRepository.findAllByPlatform(platform).filter { it.storeReleased }
         return versions
@@ -63,9 +68,11 @@ class AppVersionService(
             ?: throw VersionNotFoundException("No released version registered for platform $platform")
     }
 
+    @Transactional(readOnly = true)
     fun getAllVersions(platform: Platform): List<AppVersionDto> =
         appVersionRepository.findAllByPlatform(platform).map { AppVersionDto.fromEntity(it) }
 
+    @Transactional
     fun addVersion(platform: Platform, dto: AppVersionDto) {
         validateVersionFormat(dto.version)
         if (appVersionRepository.findByVersionAndPlatform(dto.version, platform) != null) {
@@ -80,12 +87,13 @@ class AppVersionService(
             message = dto.message,
         )
         appVersionRepository.save(appVersion)
-        summaryCache.remove(platform)
+        evictAfterCommit(platform)
         log.info("New version registered (unreleased): {} ({})", dto.version, platform)
     }
 
+    @Transactional
     fun updateVersion(version: String, platform: Platform, dto: AppVersionDto) {
-        val appVersion = appVersionRepository.findByVersionAndPlatform(version, platform)
+        val appVersion = appVersionRepository.findForUpdateByVersionAndPlatform(version, platform)
             ?: throw VersionNotFoundException("$version (${platform.name})")
 
         val prevForceUpdate = appVersion.forceUpdate
@@ -93,8 +101,7 @@ class AppVersionService(
 
         appVersion.forceUpdate = dto.forceUpdate
         appVersion.message = dto.message
-        appVersionRepository.save(appVersion)
-        summaryCache.remove(platform)
+        evictAfterCommit(platform)
 
         log.info(
             "Version updated: forceUpdate {} -> {}, message {} -> {} (version: {}, platform: {})",
@@ -102,45 +109,62 @@ class AppVersionService(
         )
     }
 
+    @Transactional
     fun setForceUpdate(version: String, platform: Platform, forceUpdate: Boolean): Boolean {
-        val appVersion = appVersionRepository.findByVersionAndPlatform(version, platform)
+        val appVersion = appVersionRepository.findForUpdateByVersionAndPlatform(version, platform)
             ?: throw VersionNotFoundException("$version (${platform.name})")
 
         val previous = appVersion.forceUpdate
         appVersion.forceUpdate = forceUpdate
-        appVersionRepository.save(appVersion)
-        summaryCache.remove(platform)
+        evictAfterCommit(platform)
 
         log.info("Force update set: {} -> {} (version: {}, platform: {})", previous, forceUpdate, version, platform)
         return previous
     }
 
+    @Transactional
     fun setStoreReleased(version: String, platform: Platform, storeReleased: Boolean): Boolean {
-        val appVersion = appVersionRepository.findByVersionAndPlatform(version, platform)
+        val appVersion = appVersionRepository.findForUpdateByVersionAndPlatform(version, platform)
             ?: throw VersionNotFoundException("$version (${platform.name})")
 
         val previous = appVersion.storeReleased
         appVersion.storeReleased = storeReleased
-        appVersionRepository.save(appVersion)
-        summaryCache.remove(platform)
+        evictAfterCommit(platform)
 
         log.info("Store release set: {} -> {} (version: {}, platform: {})", previous, storeReleased, version, platform)
         return previous
     }
 
+    @Transactional
     fun updateStoreUrl(platform: Platform, newUrl: String) {
         val oldUrl = platformStoreUrlRepository.findById(platform).orElse(null)?.downloadUrl
         platformStoreUrlRepository.save(PlatformStoreUrl(platform, newUrl))
         log.info("Store URL updated: {} -> {} (platform: {})", oldUrl, newUrl, platform)
     }
 
+    @Transactional
     fun deleteVersion(version: String, platform: Platform) {
-        val appVersion = appVersionRepository.findByVersionAndPlatform(version, platform)
+        val appVersion = appVersionRepository.findForUpdateByVersionAndPlatform(version, platform)
             ?: throw VersionNotFoundException("$version (${platform.name})")
 
         appVersionRepository.delete(appVersion)
-        summaryCache.remove(platform)
+        evictAfterCommit(platform)
         log.info("Version deleted: {} ({})", version, platform)
+    }
+
+    // Evicting inside the write transaction would leave a window before commit in which /check
+    // rebuilds the summary from the old committed rows and caches it until the next write, so a
+    // forced update could silently not apply. Without a transaction there is no such window.
+    private fun evictAfterCommit(platform: Platform) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            summaryCache.remove(platform)
+            return
+        }
+        TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
+            override fun afterCommit() {
+                summaryCache.remove(platform)
+            }
+        })
     }
 
     private fun validateVersionFormat(version: String) {
