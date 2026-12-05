@@ -159,17 +159,7 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         val other = createUser("other")
         val partyUuid = inTransaction {
             val now = Instant.now()
-            val party = partyRepository.save(
-                Party(
-                    itinStart = now.plus(1, ChronoUnit.DAYS),
-                    itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-                    destination = "Busan",
-                    joined = 1,
-                    capacity = CAPACITY,
-                    name = "Party",
-                )
-            )
-            userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
+            val party = saveHostedParty(host, now)
             val rejected = UserParty(party, reapplicant, PartyRole.MEMBER).also { it.pending() }
             rejected.reject()
             rejected.statusChangedAt = now.minus(REJECTED_HOURS_AGO, ChronoUnit.HOURS)
@@ -178,10 +168,26 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
             val pending = UserParty(party, other, PartyRole.MEMBER).also { it.pending() }
             ReflectionTestUtils.setField(pending, "joinedAt", now.minus(OTHER_APPLIED_HOURS_AGO, ChronoUnit.HOURS))
             userPartyRepository.save(pending)
-            chatRoomRepository.save(ChatRoom(party = party))
             party.uuid
         }
         return Scene(partyUuid, host, reapplicant, other)
+    }
+
+    // Party with its host membership and chat room, as createParty leaves it (my parties needs the room).
+    private fun saveHostedParty(host: User, now: Instant): Party {
+        val party = partyRepository.save(
+            Party(
+                itinStart = now.plus(1, ChronoUnit.DAYS),
+                itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
+                destination = "Busan",
+                joined = 1,
+                capacity = CAPACITY,
+                name = "Party",
+            )
+        )
+        userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
+        chatRoomRepository.save(ChatRoom(party = party))
+        return party
     }
 
     private fun createUser(prefix: String): User {

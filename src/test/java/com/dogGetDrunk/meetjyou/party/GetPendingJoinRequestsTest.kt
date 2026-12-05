@@ -95,8 +95,9 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
 
                     val requests = sut.getPendingJoinRequests(party.uuid).requests
 
-                    requests.map { it.userUuid } shouldBe listOf(oldest, tiedEarlier, tiedLater, latest).map { it.user.uuid }
-                    requests.map { it.appliedAt } shouldBe listOf(oldest, tiedEarlier, tiedLater, latest).map { it.joinedAt }
+                    val expected = listOf(oldest, tiedEarlier, tiedLater, latest)
+                    requests.map { it.userUuid } shouldBe expected.map { it.user.uuid }
+                    requests.map { it.appliedAt } shouldBe expected.map { it.joinedAt }
                 }
             }
 
