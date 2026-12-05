@@ -1,7 +1,9 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
@@ -20,6 +22,7 @@ import com.dogGetDrunk.meetjyou.support.assertWaitedOnLock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
@@ -28,6 +31,7 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -50,7 +54,11 @@ import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
-/** Completion and editing serialize on the party row; a completed party rejects the edit. */
+/**
+ * Completion and every other party-aggregate write (edit, post delete, party delete) serialize on the
+ * party row: whichever comes second waits and then sees the other's committed result, so a
+ * completed party is never edited or deleted, and a deleted party is never completed.
+ */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -110,6 +118,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
         party.plan = plan
         partyRepository.save(party)
         userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
+        chatRoomRepository.save(ChatRoom(party = party))
         val post = buildPost(party)
         post.author = host
         post.plan = plan
@@ -141,13 +150,26 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
 
     private fun buildPost(party: Party) = Post(party = party, isInstant = false, title = "Old title", content = "content")
 
-    // The two writers a completion can race: the post edit (title only) and the party info edit
-    // (capacity, itinerary, destination and a plan switch).
-    private fun editOf(seed: Seed, partyInfo: Boolean): () -> Unit {
-        if (!partyInfo) {
+    private enum class Writer(val label: String) {
+        POST_EDIT("모집글 수정"),
+        PARTY_INFO_EDIT("파티 정보 수정(계획서 교체 포함)"),
+        POST_DELETE("모집글 삭제"),
+        PARTY_DELETE("파티 삭제"),
+    }
+
+    // The writers a completion can race: the post edit (title only), the party info edit (capacity,
+    // itinerary, destination and a plan switch) and the two deletes.
+    private fun writerOf(seed: Seed, writer: Writer): () -> Unit = when (writer) {
+        Writer.POST_EDIT -> {
             val request = UpdatePostRequest(title = "New title", content = "content", isInstant = false, companionSpec = null)
-            return { postService.updatePost(seed.postUuid, request) }
+            ({ postService.updatePost(seed.postUuid, request) })
         }
+        Writer.PARTY_INFO_EDIT -> partyInfoEdit(seed)
+        Writer.POST_DELETE -> ({ postService.deletePost(seed.postUuid) })
+        Writer.PARTY_DELETE -> ({ partyService.deleteParty(seed.partyUuid) })
+    }
+
+    private fun partyInfoEdit(seed: Seed): () -> Unit {
         val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
         val request = UpdatePartyInfoRequest(
             capacity = NEW_CAPACITY,
@@ -158,26 +180,32 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
         return { partyInfoService.updatePartyInfo(seed.partyUuid, request) }
     }
 
-    private class Outcome(val completion: Result<Unit>, val edit: Result<Unit>, val editWaitedOnLock: Boolean)
+    private fun complete(seed: Seed): () -> Unit = { partyService.completeParty(seed.partyUuid) }
 
-    /** Completion holds the party lock until the edit is seen waiting on a lock, then commits. */
-    private fun race(seed: Seed, editAction: () -> Unit): Outcome {
+    private class Outcome(val holder: Result<Unit>, val contender: Result<Unit>, val contenderWaitedOnLock: Boolean)
+
+    /** [holder] runs and keeps its locks until [contender] is seen waiting on a lock, then commits. */
+    private fun race(seed: Seed, holder: () -> Unit, contender: () -> Unit): Outcome {
         val locked = CountDownLatch(1)
         val release = CountDownLatch(1)
         val executor = Executors.newFixedThreadPool(2)
         try {
-            val completion = executor.submit<Result<Unit>> {
+            val holderResult = executor.submit<Result<Unit>> {
                 runAs(seed.host) {
-                    partyService.completeParty(seed.partyUuid)
+                    holder()
                     locked.countDown()
-                    check(release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) { "completion release timed out" }
+                    check(release.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) { "holder release timed out" }
                 }
             }
             locked.await(TIMEOUT_SECONDS, TimeUnit.SECONDS) shouldBe true
-            val edit = executor.submit<Result<Unit>> { runAs(seed.host, editAction) }
+            val contenderResult = executor.submit<Result<Unit>> { runAs(seed.host, contender) }
             val waited = awaitLockWait()
             release.countDown()
-            return Outcome(completion.get(TIMEOUT_SECONDS, TimeUnit.SECONDS), edit.get(TIMEOUT_SECONDS, TimeUnit.SECONDS), waited)
+            return Outcome(
+                holderResult.get(TIMEOUT_SECONDS, TimeUnit.SECONDS),
+                contenderResult.get(TIMEOUT_SECONDS, TimeUnit.SECONDS),
+                waited,
+            )
         } finally {
             release.countDown()
             executor.shutdownNow()
@@ -235,19 +263,18 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
         }
 
         given("완료 트랜잭션이 파티 락을 보유한 경우") {
-            listOf(false, true).forEach { partyInfo ->
-                val target = if (partyInfo) "파티 정보 수정(계획서 교체 포함)" else "모집글 수정"
-                `when`("AT-004-1 AT-003-8 $target 이 대기하면") {
-                    then("완료 후 편집은 거부되고 기존 데이터가 유지된다") {
+            Writer.entries.forEach { writer ->
+                `when`("AT-004-1 AT-003-8 AT-001 AT-002 ${writer.label} 이 대기하면") {
+                    then("완료 후 그 쓰기는 거부되고 기존 데이터가 유지된다") {
                         val seed = seed()
                         val original = tx.execute {
                             val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
                             party.itinStart to party.itinFinish
                         } ?: error("snapshot missing")
-                        val outcome = race(seed, editOf(seed, partyInfo))
-                        assertWaitedOnLock(outcome.editWaitedOnLock, outcome.edit)
-                        outcome.completion.exceptionOrNull().shouldBeNull()
-                        outcome.edit.exceptionOrNull().shouldBeInstanceOf<PartyCompletedException>()
+                        val outcome = race(seed, complete(seed), writerOf(seed, writer))
+                        assertWaitedOnLock(outcome.contenderWaitedOnLock, outcome.contender)
+                        outcome.holder.exceptionOrNull().shouldBeNull()
+                        outcome.contender.exceptionOrNull().shouldBeInstanceOf<PartyCompletedException>()
                         tx.executeWithoutResult {
                             val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
                             val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
@@ -262,7 +289,26 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                             post.plan?.uuid shouldBe seed.oldPlan
                             party.plan?.uuid shouldBe seed.oldPlan
                             post.isPlanPublic shouldBe true
+                            chatRoomRepository.findByParty_Uuid(seed.partyUuid).shouldNotBeNull()
+                            userPartyRepository.findByParty_UuidAndUser_Uuid(seed.partyUuid, seed.host.uuid)
+                                ?.memberStatus shouldBe MemberStatus.JOINED
                         }
+                    }
+                }
+            }
+        }
+
+        given("파티 삭제 트랜잭션이 파티 락을 보유한 경우") {
+            `when`("AT-001 완료가 대기하면") {
+                then("완료는 삭제 커밋 뒤 파티를 찾지 못해 404이고 파티는 지워진 채로 남는다") {
+                    val seed = seed()
+                    val outcome = race(seed, writerOf(seed, Writer.PARTY_DELETE), complete(seed))
+                    assertWaitedOnLock(outcome.contenderWaitedOnLock, outcome.contender)
+                    outcome.holder.exceptionOrNull().shouldBeNull()
+                    outcome.contender.exceptionOrNull().shouldBeInstanceOf<PartyNotFoundException>()
+                    tx.executeWithoutResult {
+                        partyRepository.findByUuid(seed.partyUuid).shouldBeNull()
+                        postRepository.findByUuid(seed.postUuid).shouldBeNull()
                     }
                 }
             }
