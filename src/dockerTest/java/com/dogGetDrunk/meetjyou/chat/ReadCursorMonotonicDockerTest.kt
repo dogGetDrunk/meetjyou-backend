@@ -172,6 +172,10 @@ class ReadCursorMonotonicDockerTest : BehaviorSpec() {
         private const val TRIP_SECONDS = 86_400L
         private const val TAG_LENGTH = 8
         private const val USER_PARTY_TABLE = "user_party"
+
+        // The app's pool keeps 50 idle connections per cached context, and every dockerTest context
+        // shares one server with max_connections=500; a handful of concurrent transactions needs far fewer.
+        private const val POOL_SIZE = 5
         private const val LOCK_WAIT_TIMEOUT_MILLIS = 5_000L
         private const val POLL_INTERVAL_MILLIS = 50L
         private const val HOLD_TIMEOUT_SECONDS = 10L
@@ -190,6 +194,8 @@ class ReadCursorMonotonicDockerTest : BehaviorSpec() {
             registry.add("spring.jpa.database-platform") { "org.hibernate.dialect.MySQLDialect" }
             registry.add("spring.jpa.hibernate.ddl-auto") { "none" }
             registry.add("spring.flyway.enabled") { true }
+            registry.add("spring.datasource.hikari.maximum-pool-size") { POOL_SIZE }
+            registry.add("spring.datasource.hikari.minimum-idle") { POOL_SIZE }
         }
     }
 }

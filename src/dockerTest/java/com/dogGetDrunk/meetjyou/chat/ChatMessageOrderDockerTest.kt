@@ -156,6 +156,10 @@ class ChatMessageOrderDockerTest : BehaviorSpec() {
         private const val BODY_B = "second"
         private const val BODY_C = "other room"
         private const val CHAT_ROOM_TABLE = "chat_room"
+
+        // The app's pool keeps 50 idle connections per cached context, and every dockerTest context
+        // shares one server with max_connections=500; a handful of concurrent transactions needs far fewer.
+        private const val POOL_SIZE = 5
         private const val LOCK_WAIT_TIMEOUT_MILLIS = 5_000L
         private const val POLL_INTERVAL_MILLIS = 50L
         private const val HOLD_TIMEOUT_SECONDS = 10L
@@ -172,6 +176,8 @@ class ChatMessageOrderDockerTest : BehaviorSpec() {
             registry.add("spring.jpa.database-platform") { "org.hibernate.dialect.MySQLDialect" }
             registry.add("spring.jpa.hibernate.ddl-auto") { "none" }
             registry.add("spring.flyway.enabled") { true }
+            registry.add("spring.datasource.hikari.maximum-pool-size") { POOL_SIZE }
+            registry.add("spring.datasource.hikari.minimum-idle") { POOL_SIZE }
         }
     }
 }
