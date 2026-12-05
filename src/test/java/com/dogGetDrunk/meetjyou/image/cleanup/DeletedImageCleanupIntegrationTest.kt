@@ -179,7 +179,8 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
                 seeder.room(party, listOf(host, member))
                 val post = seeder.post(party, host)
 
-                call(host, HttpMethod.DELETE, "/parties/${party.uuid}").statusCode shouldBe HttpStatus.METHOD_NOT_ALLOWED
+                call(host, HttpMethod.DELETE, "/parties/${party.uuid}")
+                    .statusCode shouldBe HttpStatus.METHOD_NOT_ALLOWED
 
                 parties.findByUuid(party.uuid).shouldNotBeNull()
                 rooms.findByParty_Uuid(party.uuid).shouldNotBeNull()
