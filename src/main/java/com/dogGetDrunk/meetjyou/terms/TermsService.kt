@@ -188,7 +188,7 @@ class TermsService(
             ?: throw TermsContentVerificationException(TermsContentKeys.staging(request.type, request.version))
 
         val newTerms = writeTransaction.execute { recordPublishedTerms(request, publishedKey) }
-            ?: throw IllegalStateException("Terms publish transaction returned no result")
+            ?: error("Terms publish transaction returned no result")
 
         log.info("Completed terms publish. termsUuid={}, contentObjectKey={}", newTerms.uuid, publishedKey)
 

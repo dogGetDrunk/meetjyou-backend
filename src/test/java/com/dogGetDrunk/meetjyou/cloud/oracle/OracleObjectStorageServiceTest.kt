@@ -172,7 +172,8 @@ class OracleObjectStorageServiceTest : BehaviorSpec() {
                 then("If-None-Match: * 와 길이, 콘텐츠 타입을 붙여 바이트를 그대로 보낸다") {
                     val request = slot<PutObjectRequest>()
                     val content = "<html>terms</html>".toByteArray()
-                    every { objectStorageClient.putObject(capture(request)) } returns PutObjectResponse.builder().build()
+                    every { objectStorageClient.putObject(capture(request)) } returns
+                        PutObjectResponse.builder().build()
 
                     sut.putObjectIfAbsent("terms/published/a.html", content, "text/html; charset=utf-8")
 

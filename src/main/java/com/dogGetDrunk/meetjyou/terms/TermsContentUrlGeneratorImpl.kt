@@ -30,16 +30,21 @@ class TermsContentUrlGeneratorImpl(
     // the published object differ from the stored hash.
     override fun publishContent(type: TermsType, version: String, expectedHash: String): String? {
         val stagingKey = TermsContentKeys.staging(type, version)
-        val content = oracleObjectStorageService.getObjectContent(stagingKey) ?: return null
-        if (!sha256Hex(content).equals(expectedHash, ignoreCase = true)) {
-            log.warn("Terms content hash mismatch. stagingKey={}", stagingKey)
-            return null
-        }
+        val content = verifiedContent(stagingKey, expectedHash) ?: return null
 
         val publishedKey = TermsContentKeys.newPublished()
         oracleObjectStorageService.putObjectIfAbsent(publishedKey, content, HTML_CONTENT_TYPE)
         log.info("Published terms content. stagingKey={}, publishedKey={}", stagingKey, publishedKey)
         return publishedKey
+    }
+
+    private fun verifiedContent(stagingKey: String, expectedHash: String): ByteArray? {
+        val content = oracleObjectStorageService.getObjectContent(stagingKey) ?: return null
+        val matches = sha256Hex(content).equals(expectedHash, ignoreCase = true)
+        if (!matches) {
+            log.warn("Terms content hash mismatch. stagingKey={}", stagingKey)
+        }
+        return content.takeIf { matches }
     }
 
     private fun sha256Hex(content: ByteArray): String {

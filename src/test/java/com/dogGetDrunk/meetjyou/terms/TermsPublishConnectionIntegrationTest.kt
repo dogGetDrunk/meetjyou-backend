@@ -113,7 +113,10 @@ class TermsPublishConnectionIntegrationTest : BehaviorSpec() {
                     val type = TermsType.MARKETING_EMAIL_EVENTS
                     val version = UUID.randomUUID().toString().take(VERSION_LENGTH)
                     terms.saveAndFlush(
-                        Terms(type, "prev-$version", "이메일 마케팅", false, "legacy", "hash", TermsStatus.ACTIVE, Instant.now()),
+                        Terms(
+                            type, "prev-$version", "이메일 마케팅", false, "legacy", "hash",
+                            TermsStatus.ACTIVE, Instant.now(),
+                        ),
                     )
                     val actor = admin()
 

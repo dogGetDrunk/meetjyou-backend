@@ -34,7 +34,11 @@ class TermsContentUrlGeneratorImplTest : BehaviorSpec() {
         given("업로드 PAR 발급") {
             `when`("타입과 버전이 주어지면") {
                 then("스테이징 키로만 PAR을 발급하고 그 키를 돌려준다") {
-                    val par = ParResponse(url = "https://example.com/p/x", httpMethod = "PUT", expiresAt = Instant.now())
+                    val par = ParResponse(
+                        url = "https://example.com/p/x",
+                        httpMethod = "PUT",
+                        expiresAt = Instant.now(),
+                    )
                     every { storage.createUploadPar(stagingKey) } returns par
 
                     val result = sut.generateUploadPar(type, version)
