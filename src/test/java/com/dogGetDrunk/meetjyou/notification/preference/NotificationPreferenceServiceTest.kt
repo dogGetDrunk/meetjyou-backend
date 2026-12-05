@@ -13,6 +13,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 
@@ -95,6 +96,7 @@ class NotificationPreferenceServiceTest : BehaviorSpec() {
                     sut.updateSettings(request)
 
                     user.notified shouldBe false
+                    verify(exactly = 0) { preferenceRepository.findAllByUser(any()) }
                     verify(exactly = 0) { preferenceRepository.findByUserAndNotificationType(any(), any()) }
                 }
             }
@@ -102,13 +104,9 @@ class NotificationPreferenceServiceTest : BehaviorSpec() {
             `when`("categories만 전달된 경우") {
                 then("global 설정은 변경되지 않고 카테고리 설정만 변경된다") {
                     val existing = UserNotificationPreference(user, NotificationType.CHAT_MESSAGE, enabled = true)
-                    every {
-                        preferenceRepository.findByUserAndNotificationType(user, NotificationType.CHAT_MESSAGE)
-                    } returns existing
-                    every {
-                        preferenceRepository.findByUserAndNotificationType(user, NotificationType.NOTICE)
-                    } returns null
-                    every { preferenceRepository.save(any()) } answers { firstArg() }
+                    every { preferenceRepository.findAllByUser(user) } returns listOf(existing)
+                    val saved = slot<List<UserNotificationPreference>>()
+                    every { preferenceRepository.saveAll(capture(saved)) } answers { firstArg() }
 
                     val request = UpdateNotificationSettingsRequest(
                         globalEnabled = null,
@@ -122,16 +120,19 @@ class NotificationPreferenceServiceTest : BehaviorSpec() {
 
                     user.notified shouldBe true
                     existing.enabled shouldBe false
-                    verify(exactly = 1) { preferenceRepository.save(any()) }
+                    saved.captured.map { it.notificationType to it.enabled } shouldBe
+                        listOf(NotificationType.NOTICE to false)
+                    // One read for all categories, never one per category.
+                    verify(exactly = 1) { preferenceRepository.findAllByUser(user) }
+                    verify(exactly = 0) { preferenceRepository.findByUserAndNotificationType(any(), any()) }
+                    verify(exactly = 1) { preferenceRepository.saveAll(any<List<UserNotificationPreference>>()) }
                 }
             }
 
             `when`("기존 카테고리 설정이 존재하는 경우") {
                 then("새로운 row를 추가하지 않고 기존 row를 수정한다") {
                     val existing = UserNotificationPreference(user, NotificationType.NOTICE, enabled = true)
-                    every {
-                        preferenceRepository.findByUserAndNotificationType(user, NotificationType.NOTICE)
-                    } returns existing
+                    every { preferenceRepository.findAllByUser(user) } returns listOf(existing)
 
                     val request = UpdateNotificationSettingsRequest(
                         globalEnabled = null,
@@ -142,6 +143,7 @@ class NotificationPreferenceServiceTest : BehaviorSpec() {
 
                     existing.enabled shouldBe false
                     verify(exactly = 0) { preferenceRepository.save(any()) }
+                    verify(exactly = 0) { preferenceRepository.saveAll(any<List<UserNotificationPreference>>()) }
                 }
             }
 

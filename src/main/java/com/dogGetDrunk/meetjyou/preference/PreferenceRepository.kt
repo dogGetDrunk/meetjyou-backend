@@ -6,4 +6,5 @@ import org.springframework.stereotype.Repository
 @Repository
 interface PreferenceRepository : JpaRepository<Preference, Long> {
     fun findAllByTypeAndNameIn(type: PreferenceType, names: Collection<String>): List<Preference>
+    fun findAllByTypeIn(types: Collection<PreferenceType>): List<Preference>
 }
