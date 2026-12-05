@@ -267,7 +267,8 @@ class GlobalExceptionHandlerTest : BehaviorSpec({
         )
 
         `when`("요청에 sort 파라미터가 있으면") {
-            then("메서드 이름 쿼리와 JPQL 경로 오류 모두 400 INVALID_INPUT_VALUE를 반환한다") {
+            then("메서드 이름 쿼리와 JPQL 경로 오류 모두 400 INVALID_INPUT_VALUE를 반환하고 디스코드 알림을 부르지 않는다") {
+                clearMocks(discordAlertService)
                 val sortRequest = mockk<HttpServletRequest>(relaxed = true)
                 every { sortRequest.getParameterValues("sort") } returns arrayOf("nope")
 
@@ -275,11 +276,13 @@ class GlobalExceptionHandlerTest : BehaviorSpec({
                 val response = sut.handleInvalidDataAccessApiUsage(pathException, sortRequest)
                 response.statusCode shouldBe HttpStatus.BAD_REQUEST
                 response.body?.errorCode shouldBe ErrorCode.INVALID_INPUT_VALUE.name
+                verify(exactly = 0) { discordAlertService.sendAlert(any(), any(), any(), any(), any()) }
             }
         }
 
         `when`("요청에 sort 파라미터가 없으면") {
-            then("서버 코드의 결함이므로 500으로 남긴다") {
+            then("서버 코드의 결함이므로 500으로 남기고 예외마다 500 알림을 한 번 보낸다") {
+                clearMocks(discordAlertService)
                 val noSortRequest = mockk<HttpServletRequest>(relaxed = true)
                 every { noSortRequest.getParameterValues("sort") } returns null
 
@@ -287,6 +290,10 @@ class GlobalExceptionHandlerTest : BehaviorSpec({
                     HttpStatus.INTERNAL_SERVER_ERROR
                 sut.handleInvalidDataAccessApiUsage(pathException, noSortRequest).statusCode shouldBe
                     HttpStatus.INTERNAL_SERVER_ERROR
+                verify(exactly = 2) {
+                    discordAlertService.sendAlert(any(), HttpStatus.INTERNAL_SERVER_ERROR.value(), any(), any(), any())
+                }
+                verify(exactly = 2) { discordAlertService.sendAlert(any(), any(), any(), any(), any()) }
             }
         }
 
