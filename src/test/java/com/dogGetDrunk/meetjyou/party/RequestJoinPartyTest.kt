@@ -106,7 +106,9 @@ class RequestJoinPartyTest : BehaviorSpec() {
                     val rejected = NotificationCenterFixtures.pendingUserParty(party, applicant).also { it.reject() }
                     ReflectionTestUtils.setField(rejected, "joinedAt", EARLIER_APPLICATION)
                     rejected.statusChangedAt = Instant.now().minus(REJECTION_AGE_HOURS, ChronoUnit.HOURS)
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns rejected
+                    every {
+                        userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid)
+                    } returns rejected
 
                     sut.requestJoinParty(partyUuid, "again")
 
