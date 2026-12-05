@@ -32,8 +32,8 @@
   - 거절 케이스 중 만료 토큰과 헤더 없음에 입장 미호출 확인 누락(V-r1-01) → 추가, 거절 6개 전부 확인
   - 방 잠금 메서드 KDoc에 "트랜잭션의 첫 방 읽기, locked refresh 불필요" 누락(V-r1-02) → 추가
 - 2라운드: 두 항목 모두 닫힘, `No defects found.`
-- 3라운드: PR CI 실패 수정(아래) 뒤 코드가 바뀌어 실행. 결과 기입 예정
-- 실행 실패와 재시도: 없음
+- 3라운드: PR CI 실패 수정(아래) 뒤 코드가 바뀌어 실행, `No defects found.`
+- 실행 실패와 재시도: 3라운드 첫 실행이 실행 중 `result.md` 수정으로 실패(`checkout changed during verification`), 커밋 후 재실행 성공
 
 ## gate 근거
 
