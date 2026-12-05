@@ -99,7 +99,6 @@ class PartyService(
         if (plan.userUuid == viewerUuid) return plan
         validatePartyPlanAccess(party, plan, viewerUuid)
         return PlanPartyWindow.cut(plan, party.itinStart, party.itinFinish)
-            ?: throw PlanNotFoundException(partyUuid, "Plan ${plan.uuid} shares no day with party $partyUuid")
     }
 
     /** The stored completion snapshot; null when there is none or it can't be read (logged). Runs no query. */

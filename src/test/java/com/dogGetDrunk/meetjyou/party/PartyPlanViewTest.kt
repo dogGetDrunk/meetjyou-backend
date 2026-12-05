@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -139,13 +140,16 @@ class PartyPlanViewTest : BehaviorSpec() {
                 }
             }
             `when`("JOINED 파티원이 조회하면") {
-                then("파티 기간으로 잘리고 일차가 다시 매겨진다") {
+                then("기간은 파티 일정 그대로이고 파티 첫날부터 일차가 매겨진다") {
+                    // Party 10/30 ~ 12/05: the plan (11/1 ~ 11/30) starts after and ends before it.
+                    party.itinStart = kst("2026-10-30")
+                    party.itinFinish = kst("2026-12-05")
                     arrange(viewer.uuid, membership(viewer), publicPost = false)
                     val result = sut.getPartyPlan(party.uuid)
-                    result.itinStart shouldBe kst("2026-11-15")
-                    result.itinFinish shouldBe kst("2026-11-17")
-                    result.markers.map { it.place } shouldContainExactly listOf("live-16")
-                    result.markers.single().dayNum shouldBe 2
+                    result.itinStart shouldBe kst("2026-10-30")
+                    result.itinFinish shouldBe kst("2026-12-05")
+                    result.markers.map { it.place } shouldContainExactly listOf("live-2", "live-16", "live-20")
+                    result.markers.map { it.dayNum } shouldContainExactly listOf(4, 18, 22)
                     result.memo.shouldBeNull()
                 }
             }
@@ -180,11 +184,22 @@ class PartyPlanViewTest : BehaviorSpec() {
                 }
             }
             `when`("계획서와 파티 일정이 겹치지 않으면") {
-                then("PlanNotFoundException") {
+                then("파티 계획서 조회와 종료 뒤 파티 상세 스냅샷 모두 파티 일정 기간의 장소 없는 계획서다") {
                     party.itinStart = kst("2026-12-01")
                     party.itinFinish = kst("2026-12-03")
                     arrange(viewer.uuid, membership(viewer))
-                    shouldThrow<PlanNotFoundException> { sut.getPartyPlan(party.uuid) }
+                    val live = sut.getPartyPlan(party.uuid)
+                    live.itinStart shouldBe kst("2026-12-01")
+                    live.itinFinish shouldBe kst("2026-12-03")
+                    live.markers.shouldBeEmpty()
+                    live.memo.shouldBeNull()
+
+                    complete(legacySnapshot(owner.uuid))
+                    val snapshot = sut.getPartyByUuid(party.uuid).planSnapshot.shouldNotBeNull()
+                    snapshot.itinStart shouldBe kst("2026-12-01")
+                    snapshot.itinFinish shouldBe kst("2026-12-03")
+                    snapshot.markers.shouldBeEmpty()
+                    snapshot.memo.shouldBeNull()
                 }
             }
             `when`("연결된 계획서가 없으면") {
@@ -250,13 +265,17 @@ class PartyPlanViewTest : BehaviorSpec() {
                 }
             }
             `when`("JOINED 파티원이 조회하면") {
-                then("옛 형태 스냅샷도 파티 기간으로 잘린다") {
+                then("옛 형태 스냅샷도 파티 일정 기간으로 잘리고 파티 첫날부터 일차가 매겨진다") {
+                    // Party 10/30 ~ 12/05: the snapshot plan (11/1 ~ 11/30) starts after and ends before it.
+                    party.itinStart = kst("2026-10-30")
+                    party.itinFinish = kst("2026-12-05")
                     complete(legacySnapshot(owner.uuid))
                     arrange(viewer.uuid, membership(viewer))
                     val snapshot = sut.getPartyByUuid(party.uuid).planSnapshot.shouldNotBeNull()
-                    snapshot.itinStart shouldBe kst("2026-11-15")
-                    snapshot.itinFinish shouldBe kst("2026-11-17")
-                    snapshot.markers.map { it.dayNum } shouldContainExactly listOf(1, 3)
+                    snapshot.itinStart shouldBe kst("2026-10-30")
+                    snapshot.itinFinish shouldBe kst("2026-12-05")
+                    snapshot.markers.map { it.place } shouldContainExactly listOf("snap-15", "snap-17", "snap-25")
+                    snapshot.markers.map { it.dayNum } shouldContainExactly listOf(17, 19, 27)
                     snapshot.memo.shouldBeNull()
                 }
             }

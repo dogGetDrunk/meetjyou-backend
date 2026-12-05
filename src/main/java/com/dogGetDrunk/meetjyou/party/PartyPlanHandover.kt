@@ -12,9 +12,10 @@ import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
 /**
- * G5: when a host hands a party over, the party's plan, if it is the leaving host's, is replaced by
- * a copy for the new host cut to the party's days ([PlanCopy]). Party and post then point at the
- * copy (post visibility kept); no shared day → both lose the plan. The original stays with its owner.
+ * When a host hands a party over, the party's plan, if it is the leaving host's, is replaced by a copy
+ * for the new host of what the party saw ([PlanPartyWindow.cut], [PlanCopy]). Party and post then point
+ * at the copy (post visibility kept). A plan sharing no day with the party gives an empty copy over the
+ * party's days, the same empty plan members saw. The original stays with its owner.
  */
 @Component
 class PartyPlanHandover(
@@ -42,24 +43,24 @@ class PartyPlanHandover(
                 handover.party.itinStart,
                 handover.party.itinFinish,
             )
-            handover to cut?.let { PlanCopy.forNewHost(source, it, handover.newHost) }
+            handover to PlanCopy.forNewHost(source, cut, handover.newHost)
         }
         saveAndLink(copies)
     }
 
-    private fun saveAndLink(copies: List<Pair<Handover, PlanCopy.Result?>>) {
-        val results = copies.mapNotNull { it.second }
+    private fun saveAndLink(copies: List<Pair<Handover, PlanCopy.Result>>) {
+        val results = copies.map { it.second }
         planRepository.saveAll(results.map { it.plan })
         markerRepository.saveAll(results.flatMap { it.markers })
-        copies.forEach { (handover, copy) -> link(handover, copy?.plan) }
+        copies.forEach { (handover, copy) -> link(handover, copy.plan) }
     }
 
-    private fun link(handover: Handover, plan: Plan?) {
+    private fun link(handover: Handover, plan: Plan) {
         handover.party.plan = plan
         handover.post?.followPartyPlan(plan, null)
         log.info(
             "Party plan handed over. partyUuid={}, newHostUuid={}, planUuid={}",
-            handover.party.uuid, handover.newHost.uuid, plan?.uuid,
+            handover.party.uuid, handover.newHost.uuid, plan.uuid,
         )
     }
 }

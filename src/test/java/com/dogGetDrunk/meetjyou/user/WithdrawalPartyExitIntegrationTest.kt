@@ -225,6 +225,31 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
             }
         }
 
+        given("파티와 하루도 겹치지 않는 자기 계획서를 붙인 파티의 파티장") {
+            `when`("회원 탈퇴하면") {
+                then("탈퇴 API와 같이 장소 없는 새 파티장 사본이 파티와 모집글에 연결된다") {
+                    val leaver = seeder.user()
+                    val successor = seeder.user()
+                    val party = seeder.party(joinedCount = 2)
+                    val plan = seeder.plan(leaver, kst(12, 1), kst(12, 3), listOf(kst(12, 2) to null))
+                    seeder.member(party, leaver, PartyRole.HOST, MemberStatus.JOINED, ACCEPTED)
+                    seeder.member(party, successor, PartyRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusSeconds(1))
+                    seeder.room(party, listOf(leaver, successor))
+                    seeder.linkPlan(party, plan)
+                    val post = seeder.post(party, leaver, isPlanPublic = true)
+
+                    probe.ok(withdraw(leaver))
+
+                    val copyId = probe.partyPlanId(party) ?: error("copy expected")
+                    copyId shouldNotBe plan.id
+                    probe.postPlanId(post.id) shouldBe copyId
+                    probe.postPlanPublic(post.id) shouldBe true
+                    probe.plansOwnedBy(successor) shouldBe 1
+                    probe.count("SELECT COUNT(*) FROM marker WHERE plan_id = ?", copyId) shouldBe 0
+                }
+            }
+        }
+
         given("모든 쓰기가 끝난 뒤 마지막 단계(채팅 방 브로드캐스트)가 실패하는 회원 탈퇴 (AT-006 롤백)") {
             `when`("회원 탈퇴하면") {
                 then("요청은 실패하고 계정, 대기 신청, 사본, 삭제될 파티, 멤버십이 모두 그대로다") {

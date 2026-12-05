@@ -4,9 +4,11 @@ import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.user.User
 
 /**
- * The plan a new host receives when the previous host leaves (G5): built from what the party
- * already saw ([PlanPartyWindow.cut]), owned by the new host, without the plan memo and without the
- * place memos (human decision 2026-12-03). The source plan stays untouched with its owner.
+ * The plan a new host receives when the previous host leaves: built from what the party already saw
+ * ([PlanPartyWindow.cut]), owned by the new host, without the plan memo and without the place memos
+ * (human decision 2026-12-03). It takes the cut's period (the party's itinerary) and its dayNums, which
+ * count from that period's first day, so the copy numbers its days from its own start date and its
+ * owner sees the same day numbers as the members. The source plan stays untouched with its owner.
  */
 object PlanCopy {
     class Result(val plan: Plan, val markers: List<Marker>)
