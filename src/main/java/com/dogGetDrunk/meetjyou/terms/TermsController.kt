@@ -35,7 +35,9 @@ class TermsController(
 
     @Operation(
         summary = "약관 본문 다운로드 PAR URL 조회",
-        description = "특정 약관의 본문 파일 다운로드를 위한 OCI PAR URL을 발급합니다.",
+        description = "특정 약관의 본문 파일 다운로드를 위한 OCI PAR URL을 발급합니다. " +
+            "현재 시행 중인 버전과 시행 예정 버전만 발급하며, 새 버전에 밀려난 버전은 409(INACTIVE_TERMS_ACCESS), " +
+            "없는 약관은 404(TERMS_NOT_FOUND)를 반환합니다.",
     )
     @GetMapping("/{termsUuid}/content-url")
     fun getTermsContentUrl(
