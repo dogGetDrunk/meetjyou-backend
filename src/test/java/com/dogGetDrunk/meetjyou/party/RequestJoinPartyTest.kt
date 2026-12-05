@@ -11,17 +11,22 @@ import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.test.util.ReflectionTestUtils
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class RequestJoinPartyTest : BehaviorSpec() {
 
@@ -83,13 +88,33 @@ class RequestJoinPartyTest : BehaviorSpec() {
             }
 
             `when`("이미 PENDING 상태인 신청을 다시 제출하면(응답 유실 재시도)") {
-                then("예외 없이 동일한 PENDING 응답을 반환하고 새 레코드를 만들지 않는다") {
+                then("예외 없이 동일한 PENDING 응답을 반환하고 새 레코드를 만들지 않으며 신청 시각도 그대로다") {
                     val pendingMembership = NotificationCenterFixtures.pendingUserParty(party, applicant)
+                    ReflectionTestUtils.setField(pendingMembership, "joinedAt", EARLIER_APPLICATION)
                     every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns pendingMembership
 
                     val response = sut.requestJoinParty(partyUuid, "hi")
 
                     response.status shouldBe "PENDING"
+                    verify(exactly = 0) { userPartyRepository.save(any()) }
+                    pendingMembership.joinedAt shouldBe EARLIER_APPLICATION
+                }
+            }
+
+            `when`("거절된 지 24시간이 지난 신청자가 다시 신청하면") {
+                then("같은 행이 PENDING이 되고 신청 시각이 재신청 시각으로 바뀐다") {
+                    val rejected = NotificationCenterFixtures.pendingUserParty(party, applicant).also { it.reject() }
+                    ReflectionTestUtils.setField(rejected, "joinedAt", EARLIER_APPLICATION)
+                    rejected.statusChangedAt = Instant.now().minus(REJECTION_AGE_HOURS, ChronoUnit.HOURS)
+                    every {
+                        userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid)
+                    } returns rejected
+
+                    sut.requestJoinParty(partyUuid, "again")
+
+                    rejected.memberStatus shouldBe MemberStatus.PENDING
+                    rejected.joinedAt shouldNotBe EARLIER_APPLICATION
+                    rejected.joinedAt shouldBe rejected.statusChangedAt
                     verify(exactly = 0) { userPartyRepository.save(any()) }
                 }
             }
@@ -105,5 +130,10 @@ class RequestJoinPartyTest : BehaviorSpec() {
                 }
             }
         }
+    }
+
+    private companion object {
+        val EARLIER_APPLICATION: Instant = Instant.parse("2026-11-01T00:00:00Z")
+        const val REJECTION_AGE_HOURS = 25L
     }
 }
