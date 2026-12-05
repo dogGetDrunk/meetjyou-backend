@@ -66,6 +66,7 @@ private const val STATEMENT_INSPECTOR_KEY = "spring.jpa.properties.hibernate.ses
 class ChatUnreadAggregationIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var entityManager: EntityManager
     @Autowired private lateinit var chatReadService: ChatReadService
+    @Autowired private lateinit var chatReadCursorStore: ChatReadCursorStore
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
     @MockBean private lateinit var currentUserProvider: CurrentUserProvider
 
@@ -83,14 +84,14 @@ class ChatUnreadAggregationIntegrationTest : BehaviorSpec() {
                         repeat(2) { message(r1.first, a) }
                         val r2 = room(a)
                         val k = message(r2.first, b)
-                        r2.second.updateLastReadMessageId(k.id)
+                        r2.second.readUpTo(k.id)
                         repeat(2) { message(r2.first, b) }
                         message(r2.first, a)
                         val otherMembership = membership(r2.first, b)
-                        otherMembership.updateLastReadMessageId(k.id + 1)
+                        otherMembership.readUpTo(k.id + 1)
                         val r3 = room(a)
                         val last = message(r3.first, b)
-                        r3.second.updateLastReadMessageId(last.id)
+                        r3.second.readUpTo(last.id)
                         val r4 = room(a)
                         val outside = room(b)
                         message(outside.first, b)
@@ -122,7 +123,7 @@ class ChatUnreadAggregationIntegrationTest : BehaviorSpec() {
                             val rooms = (0 until roomCount).map { index ->
                                 val (room, member) = room(a)
                                 val first = message(room, b)
-                                if (index % 2 == 0) member.updateLastReadMessageId(first.id)
+                                if (index % 2 == 0) member.readUpTo(first.id)
                                 message(room, b)
                                 room.uuid to if (index % 2 == 0) 1L else 2L
                             }.toMap()
@@ -173,6 +174,10 @@ class ChatUnreadAggregationIntegrationTest : BehaviorSpec() {
         val membership = UserParty(party = room.party, user = user, role = PartyRole.MEMBER)
         entityManager.persist(membership)
         return membership
+    }
+
+    private fun UserParty.readUpTo(messageId: Long) {
+        chatReadCursorStore.advance(listOf(id), messageId)
     }
 
     private fun message(room: ChatRoom, sender: User): ChatMessage {

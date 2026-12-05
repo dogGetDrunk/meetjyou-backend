@@ -13,7 +13,6 @@ import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDen
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.PageRequest
@@ -28,6 +27,7 @@ class ChatReadService(
     private val userPartyRepository: UserPartyRepository,
     private val chatRoomEventBroadcaster: ChatRoomEventBroadcaster,
     private val currentUserProvider: CurrentUserProvider,
+    private val chatReadCursorStore: ChatReadCursorStore,
 ) {
 
     private val log = LoggerFactory.getLogger(ChatReadService::class.java)
@@ -303,39 +303,11 @@ class ChatReadService(
             return
         }
 
-        val membershipByUserUuid = userPartyRepository.findAllByParty_UuidAndUser_UuidIn(partyUuid, userUuids)
-            .associateBy { it.user.uuid }
+        val userUuidByMembershipId = userPartyRepository.findAllByParty_UuidAndUser_UuidIn(partyUuid, userUuids)
+            .filter { it.isActiveMember() }
+            .associate { it.id to it.user.uuid }
 
-        userUuids.forEach { userUuid ->
-            updateMembershipReadPosition(roomUuid, partyUuid, membershipByUserUuid[userUuid], userUuid, messageId)
-        }
-    }
-
-    private fun updateMembershipReadPosition(
-        roomUuid: UUID,
-        partyUuid: UUID,
-        membership: UserParty?,
-        userUuid: UUID,
-        messageId: Long,
-    ) {
-        if (membership == null || !membership.isActiveMember()) {
-            log.debug("Read position update skipped. roomUuid={}, userUuid={}", roomUuid, userUuid)
-            return
-        }
-
-        val previousLastReadMessageId = membership.lastReadMessageId
-        membership.updateLastReadMessageId(messageId)
-
-        val currentLastReadMessageId = membership.lastReadMessageId
-        if (currentLastReadMessageId != null && currentLastReadMessageId != previousLastReadMessageId) {
-            chatRoomEventBroadcaster.broadcastChatReadUpdated(
-                roomUuid = roomUuid,
-                partyUuid = partyUuid,
-                readerUserUuid = userUuid,
-                previousLastReadMessageId = previousLastReadMessageId,
-                currentLastReadMessageId = currentLastReadMessageId,
-            )
-        }
+        advanceReadCursors(roomUuid, partyUuid, userUuidByMembershipId, messageId)
     }
 
     private fun updateLastReadPosition(
@@ -352,17 +324,37 @@ class ChatReadService(
             throw ChatRoomAccessDeniedException(requesterUuid.toString())
         }
 
-        val previousLastReadMessageId = membership.lastReadMessageId
-        membership.updateLastReadMessageId(messageId)
+        advanceReadCursors(roomUuid, partyUuid, mapOf(membership.id to requesterUuid), messageId)
+    }
 
-        val currentLastReadMessageId = membership.lastReadMessageId
-        if (currentLastReadMessageId != null && currentLastReadMessageId != previousLastReadMessageId) {
+    /**
+     * Moves each membership's read cursor forward to [messageId], never back. The cursors are read
+     * under a row lock, so of two overlapping writes the smaller one can't land last, and only the
+     * rows that actually moved get a read event, carrying the value read under that lock. After
+     * this a managed UserParty in the transaction still holds its old cursor (bulk UPDATE).
+     */
+    private fun advanceReadCursors(
+        roomUuid: UUID,
+        partyUuid: UUID,
+        userUuidByMembershipId: Map<Long, UUID>,
+        messageId: Long,
+    ) {
+        if (userUuidByMembershipId.isEmpty()) return
+
+        val cursorByMembershipId = chatReadCursorStore.lockCursors(userUuidByMembershipId.keys)
+        val movingMembershipIds = cursorByMembershipId
+            .filter { (_, cursor) -> cursor == null || cursor < messageId }
+            .keys
+        if (movingMembershipIds.isEmpty()) return
+
+        chatReadCursorStore.advance(movingMembershipIds, messageId)
+        movingMembershipIds.forEach { membershipId ->
             chatRoomEventBroadcaster.broadcastChatReadUpdated(
                 roomUuid = roomUuid,
                 partyUuid = partyUuid,
-                readerUserUuid = requesterUuid,
-                previousLastReadMessageId = previousLastReadMessageId,
-                currentLastReadMessageId = currentLastReadMessageId,
+                readerUserUuid = userUuidByMembershipId.getValue(membershipId),
+                previousLastReadMessageId = cursorByMembershipId[membershipId],
+                currentLastReadMessageId = messageId,
             )
         }
     }

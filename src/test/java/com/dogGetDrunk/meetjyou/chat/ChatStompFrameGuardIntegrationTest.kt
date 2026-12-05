@@ -227,8 +227,8 @@ class ChatStompFrameGuardIntegrationTest : BehaviorSpec() {
         client.closeStatus.get(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).shouldNotBeNull()
     }
 
-    // CONNECTED can arrive before the connect listener inserts the participant; waiting for the row
-    // keeps afterEach's cleanup from racing that insert.
+    // CONNECTED now follows the room entry (ChatRoomEntry runs on CONNECT), so the participant wait
+    // returns at once; kept as a guard against the cleanup racing the entry's insert.
     private fun connected(
         roomUuid: UUID,
         userUuid: UUID,

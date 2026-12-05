@@ -115,40 +115,5 @@ class UserPartyTest : BehaviorSpec() {
                 }
             }
         }
-
-        given("마지막으로 읽은 메시지 id를 갱신할 때") {
-            `when`("아직 값이 없으면") {
-                then("전달된 값으로 설정된다") {
-                    val userParty = newUserParty()
-
-                    userParty.updateLastReadMessageId(5L)
-
-                    userParty.lastReadMessageId shouldBe 5L
-                }
-            }
-
-            `when`("더 큰 값이 들어오면") {
-                then("갱신된다") {
-                    val userParty = newUserParty()
-                    userParty.updateLastReadMessageId(5L)
-
-                    userParty.updateLastReadMessageId(10L)
-
-                    userParty.lastReadMessageId shouldBe 10L
-                }
-            }
-
-            `when`("더 작거나 같은 값이 들어오면") {
-                then("무시하고 기존 값을 유지한다") {
-                    val userParty = newUserParty()
-                    userParty.updateLastReadMessageId(10L)
-
-                    userParty.updateLastReadMessageId(3L)
-                    userParty.updateLastReadMessageId(10L)
-
-                    userParty.lastReadMessageId shouldBe 10L
-                }
-            }
-        }
     }
 }

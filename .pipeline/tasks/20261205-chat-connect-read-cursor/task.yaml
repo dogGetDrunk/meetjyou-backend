@@ -1,0 +1,9 @@
+key: 20261205-chat-connect-read-cursor
+title: 채팅 연결 처리 오류와 읽음 누락
+size: M
+mode: single
+engine: 1.16.0
+created: '2026-12-05'
+links:
+  notion: https://app.notion.com/p/40f56d9a97d981f6ab91c81960728926
+  issue: dogGetDrunk/meetjyou-backend#231

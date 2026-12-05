@@ -28,6 +28,7 @@ class ChatStompInterceptor(
     private val chatRoomRepository: ChatRoomRepository,
     private val userPartyRepository: UserPartyRepository,
     private val userRepository: UserRepository,
+    private val chatRoomEntry: ChatRoomEntry,
 ) : ChannelInterceptor {
 
     private val log = LoggerFactory.getLogger(ChatStompInterceptor::class.java)
@@ -62,12 +63,16 @@ class ChatStompInterceptor(
             ?: throw ChatRoomNotFoundException(roomUuid.toString())
 
         validateMembership(roomUuid, partyUuid, userUuid)
+        val sessionId = accessor.requireSessionId()
 
         accessor.sessionAttributes?.put(ChatSessionAttributes.ROOM_UUID, roomUuid)
         accessor.sessionAttributes?.put(ChatSessionAttributes.USER_UUID, userUuid)
         accessor.user = ChatPrincipal(userUuid)
 
         log.info("STOMP CONNECT authorized. roomUuid={}, userUuid={}", roomUuid, userUuid)
+        // Runs before the broker sends CONNECTED, so a failed entry becomes an ERROR frame and the
+        // connection closes instead of staying open untracked.
+        chatRoomEntry.enter(roomUuid, userUuid, sessionId)
 
         return MessageBuilder.createMessage(message.payload, accessor.messageHeaders)
     }
@@ -238,3 +243,7 @@ class ChatStompInterceptor(
         private const val SEND_DESTINATION_PREFIX = "$APP_DESTINATION_PREFIX/"
     }
 }
+
+// Spring always sets it on an inbound frame; the room entry tracks presence per session.
+private fun StompHeaderAccessor.requireSessionId(): String =
+    sessionId ?: throw InvalidInputException(value = "sessionId", message = "STOMP session id is missing")

@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.chat.support
 
+import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
@@ -134,10 +135,10 @@ class ChatTestDataHelper(
     }
 
     /**
-     * Blocks until the connect listener has registered [userUuid] in the room. CONNECTED can reach the
-     * client before WebSocketEventListener.handleConnect inserts the participant, so a test that stops at
-     * CONNECTED would let cleanup() race that insert. Not transactional: each lookup runs in its own
-     * transaction, so a REPEATABLE READ snapshot can't hide the row.
+     * Blocks until [userUuid]'s participant row exists. CONNECTED now follows the room entry
+     * (ChatRoomEntry runs in the CONNECT interceptor), so this returns at once after a connect; it
+     * stays as a cheap guard in tests written when the entry ran after CONNECTED. Not transactional:
+     * each lookup runs in its own transaction, so a REPEATABLE READ snapshot can't hide the row.
      */
     fun awaitParticipant(roomUuid: UUID, userUuid: UUID) {
         val deadline = System.currentTimeMillis() + PARTICIPANT_TIMEOUT_MILLIS
@@ -148,6 +149,24 @@ class ChatTestDataHelper(
             Thread.sleep(PARTICIPANT_POLL_MILLIS)
         }
     }
+
+    /** Saves a message from [senderUuid] in the room and returns its id. */
+    @Transactional
+    fun addMessage(roomUuid: UUID, senderUuid: UUID): Long {
+        val room = chatRoomRepository.findByUuid(roomUuid) ?: error("Room not found: $roomUuid")
+        val sender = userRepository.findByUuid(senderUuid) ?: error("User not found: $senderUuid")
+        return chatMessageRepository.save(ChatMessage(room = room, sender = sender, body = "message")).id
+    }
+
+    @Transactional(readOnly = true)
+    fun readCursor(roomUuid: UUID, userUuid: UUID): Long? {
+        val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) ?: error("Room not found: $roomUuid")
+        return userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)?.lastReadMessageId
+    }
+
+    @Transactional(readOnly = true)
+    fun hasParticipant(roomUuid: UUID, userUuid: UUID): Boolean =
+        chatParticipantRepository.findByUser_UuidAndRoom_Uuid(userUuid, roomUuid) != null
 
     @Transactional
     fun cleanup() {
