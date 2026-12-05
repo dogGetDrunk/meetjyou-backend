@@ -146,6 +146,16 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
         userPartyRepository.save(UserParty(partyEntity, to, PartyRole.HOST))
     }
 
+    // The state the leave path leaves behind for a COMPLETED party: the host row keeps HOST and turns LEFT.
+    private fun completeAndLeaveAsHost(party: UUID, host: User) {
+        val partyEntity = partyRepository.findByUuid(party) ?: error("party missing")
+        partyEntity.complete()
+        partyRepository.save(partyEntity)
+        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(party, host.uuid) ?: error("membership missing")
+        membership.leave()
+        userPartyRepository.save(membership)
+    }
+
     private fun updatePost(post: UUID, user: User): Int {
         val body = UpdatePostRequest(title = "edited", content = "content", isInstant = false, companionSpec = null)
         return restTemplate.exchange(
@@ -281,6 +291,31 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
 
                     updatePost(ref.post, writer) shouldBe HttpStatus.FORBIDDEN.value()
                     updatePost(ref.post, host) shouldBe HttpStatus.OK.value()
+                }
+            }
+        }
+
+        given("AT-001 AT-002 완료된 파티의 파티장(작성자)이 나가 현재 파티장이 없을 때") {
+            `when`("목록, 상세, 작성자별 목록을 조회하면") {
+                then("대표자는 null이고 작성자를 대신 보여주지 않으며, 작성자별 목록에도 없다") {
+                    val viewer = saveUser()
+                    val writer = saveUser(hasProfileImage = true)
+                    val otherHost = saveUser()
+                    val hostless = createPost(writer)
+                    val hosted = createPost(otherHost)
+                    completeAndLeaveAsHost(hostless.party, writer)
+
+                    val listItems = getJson("/posts", viewer).get("content")
+                        .associateBy { it.get("uuid").asText() }
+                    val detail = getJson("/posts/${hostless.post}", viewer)
+                    for (post in listOf(listItems.getValue(hostless.post.toString()), detail)) {
+                        post.get("authorUuid").isNull shouldBe true
+                        post.get("author").isNull shouldBe true
+                        post.toString().contains(writer.uuid.toString()) shouldBe false
+                    }
+                    listItems.getValue(hosted.post.toString())
+                        .get("authorUuid").asText() shouldBe otherHost.uuid.toString()
+                    getJson("/posts/author/${writer.uuid}", viewer).get("content").size() shouldBe 0
                 }
             }
         }

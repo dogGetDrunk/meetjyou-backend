@@ -16,6 +16,9 @@ import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -67,6 +70,7 @@ class PostDetailConnectionIntegrationTest {
     @Autowired private lateinit var parties: PartyRepository
     @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var plans: PlanRepository
+    @Autowired private lateinit var userParties: UserPartyRepository
     @Autowired private lateinit var logs: PostViewLogRepository
     @Autowired private lateinit var transaction: TransactionTemplate
     @Autowired private lateinit var entityManager: EntityManager
@@ -83,6 +87,8 @@ class PostDetailConnectionIntegrationTest {
         val user = users.save(User(null, suffix.take(10), AuthProvider.KAKAO, suffix))
         val now = Instant.now()
         val party = parties.save(Party(now, now.plusSeconds(3600), "Seoul", 1, 4, "Trip"))
+        // Every party is created with its HOST row; the representative is the current host.
+        userParties.save(UserParty(party, user, PartyRole.HOST))
         val plan = plans.save(Plan("Plan", now, now.plusSeconds(3600), "Seoul", 37.5, 127.0, owner = user))
         val post = Post(party, false, "Title", "Content")
         post.author = user
@@ -109,8 +115,8 @@ class PostDetailConnectionIntegrationTest {
         assertEquals("Title", response.title)
         assertEquals("Content", response.content)
         assertEquals(f.user, response.authorUuid)
-        assertEquals(f.user, response.author.uuid)
-        assertEquals(f.nickname, response.author.nickname)
+        assertEquals(f.user, response.author?.uuid)
+        assertEquals(f.nickname, response.author?.nickname)
         assertEquals(f.party, response.partyUuid)
         assertEquals("Trip", response.partyName)
         assertEquals(1, response.joined)
