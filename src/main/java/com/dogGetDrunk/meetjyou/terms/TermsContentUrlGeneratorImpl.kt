@@ -19,22 +19,35 @@ class TermsContentUrlGeneratorImpl(
     }
 
     override fun generateUploadPar(type: TermsType, version: String): TermsUploadPar {
-        val objectKey = type.toObjectKey(version)
+        val objectKey = TermsContentKeys.staging(type, version)
         log.info("Generating terms upload PAR. type={}, objectKey={}", type, objectKey)
 
         val par = oracleObjectStorageService.createUploadPar(objectKey)
         return TermsUploadPar(objectKey = objectKey, par = par)
     }
 
-    override fun verifyContent(objectKey: String, expectedHash: String): Boolean {
-        val content = oracleObjectStorageService.getObjectContent(objectKey) ?: return false
-        val actualHash = sha256Hex(content)
+    // The bytes written are the bytes hashed, so a staging overwrite racing this call cannot make
+    // the published object differ from the stored hash.
+    override fun publishContent(type: TermsType, version: String, expectedHash: String): String? {
+        val stagingKey = TermsContentKeys.staging(type, version)
+        val content = oracleObjectStorageService.getObjectContent(stagingKey) ?: return null
+        if (!sha256Hex(content).equals(expectedHash, ignoreCase = true)) {
+            log.warn("Terms content hash mismatch. stagingKey={}", stagingKey)
+            return null
+        }
 
-        return actualHash.equals(expectedHash, ignoreCase = true)
+        val publishedKey = TermsContentKeys.newPublished()
+        oracleObjectStorageService.putObjectIfAbsent(publishedKey, content, HTML_CONTENT_TYPE)
+        log.info("Published terms content. stagingKey={}, publishedKey={}", stagingKey, publishedKey)
+        return publishedKey
     }
 
     private fun sha256Hex(content: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(content)
         return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    companion object {
+        private const val HTML_CONTENT_TYPE = "text/html; charset=utf-8"
     }
 }

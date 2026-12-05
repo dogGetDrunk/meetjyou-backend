@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.notification
 
+import com.dogGetDrunk.meetjyou.terms.TermsContentKeys
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
@@ -31,6 +32,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import org.hibernate.resource.jdbc.spi.StatementInspector
+import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito
 import org.slf4j.LoggerFactory
@@ -108,7 +110,8 @@ class TermsReconsentFailureIntegrationTest : BehaviorSpec() {
     init {
         extensions(SpringExtension())
         beforeEach {
-            Mockito.`when`(contentUrlGenerator.verifyContent(anyString(), anyString())).thenReturn(true)
+            Mockito.`when`(contentUrlGenerator.publishContent(anyType(), anyString(), anyString()))
+                .thenAnswer { TermsContentKeys.newPublished() }
             Mockito.clearInvocations(discord)
             logs.start()
             handlerLogger.addAppender(logs)
@@ -249,4 +252,7 @@ class TermsReconsentFailureIntegrationTest : BehaviorSpec() {
 
     private data class Fixture(val previousUuid: UUID, val token: String)
     private data class FailureResult(val uuid: UUID, val source: String, val exceptionClass: String)
+
+    // Mockito's any() returns null, which a Kotlin non-null parameter rejects; the elvis keeps the matcher.
+    private fun anyType(): TermsType = any(TermsType::class.java) ?: TermsType.TERMS_OF_SERVICE
 }

@@ -10,11 +10,13 @@ import com.oracle.bmc.objectstorage.requests.CreatePreauthenticatedRequestReques
 import com.oracle.bmc.objectstorage.requests.DeleteObjectRequest
 import com.oracle.bmc.objectstorage.requests.GetObjectRequest
 import com.oracle.bmc.objectstorage.requests.ListObjectsRequest
+import com.oracle.bmc.objectstorage.requests.PutObjectRequest
 import com.oracle.bmc.objectstorage.model.ListObjects
 import com.oracle.bmc.objectstorage.model.ObjectSummary
 import com.oracle.bmc.objectstorage.responses.ListObjectsResponse
 import com.oracle.bmc.objectstorage.responses.CreatePreauthenticatedRequestResponse
 import com.oracle.bmc.objectstorage.responses.GetObjectResponse
+import com.oracle.bmc.objectstorage.responses.PutObjectResponse
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -153,13 +155,63 @@ class OracleObjectStorageServiceTest : BehaviorSpec() {
 
         given("오브젝트 조회 중 404가 아닌 오류가 발생하면") {
             `when`("getObjectContent를 호출하면") {
-                then("예외를 그대로 전파한다") {
+                then("일반 500이 아닌 저장소 장애(ExternalServiceException, 503)로 던진다") {
                     every { objectStorageClient.getObject(any<GetObjectRequest>()) } throws
                         BmcException(500, "Internal error", "InternalError", "req-id")
 
-                    shouldThrow<BmcException> {
+                    val e = shouldThrow<ExternalServiceException> {
                         sut.getObjectContent("image/post/x-original.jpg")
                     }
+                    e.errorCode shouldBe ErrorCode.IMAGE_STORAGE_UNAVAILABLE
+                }
+            }
+        }
+
+        given("오브젝트를 조건부로 저장하면") {
+            `when`("putObjectIfAbsent를 호출하면") {
+                then("If-None-Match: * 와 길이, 콘텐츠 타입을 붙여 바이트를 그대로 보낸다") {
+                    val request = slot<PutObjectRequest>()
+                    val content = "<html>terms</html>".toByteArray()
+                    every { objectStorageClient.putObject(capture(request)) } returns PutObjectResponse.builder().build()
+
+                    sut.putObjectIfAbsent("terms/published/a.html", content, "text/html; charset=utf-8")
+
+                    request.captured.objectName shouldBe "terms/published/a.html"
+                    request.captured.bucketName shouldBe "test-bucket"
+                    request.captured.namespaceName shouldBe "test-namespace"
+                    request.captured.ifNoneMatch shouldBe "*"
+                    request.captured.contentType shouldBe "text/html; charset=utf-8"
+                    request.captured.contentLength shouldBe content.size.toLong()
+                    request.captured.putObjectBody.readBytes() shouldBe content
+                }
+            }
+        }
+
+        given("같은 키에 이미 오브젝트가 있어 OCI가 412를 돌려주면") {
+            `when`("putObjectIfAbsent를 호출하면") {
+                then("덮어쓰지 않고 저장소 장애(ExternalServiceException, 503)로 던진다") {
+                    every { objectStorageClient.putObject(any<PutObjectRequest>()) } throws
+                        BmcException(412, "Precondition failed", "IfNoneMatchFailed", "req-id")
+
+                    val e = shouldThrow<ExternalServiceException> {
+                        sut.putObjectIfAbsent("terms/published/a.html", byteArrayOf(1), "text/html")
+                    }
+                    e.errorCode shouldBe ErrorCode.IMAGE_STORAGE_UNAVAILABLE
+                    verify(exactly = 1) { objectStorageClient.putObject(any<PutObjectRequest>()) }
+                }
+            }
+        }
+
+        given("저장 중 OCI가 다른 오류를 돌려주면") {
+            `when`("putObjectIfAbsent를 호출하면") {
+                then("저장소 장애(ExternalServiceException, 503)로 던진다") {
+                    every { objectStorageClient.putObject(any<PutObjectRequest>()) } throws
+                        BmcException(500, "Internal error", "InternalError", "req-id")
+
+                    val e = shouldThrow<ExternalServiceException> {
+                        sut.putObjectIfAbsent("terms/published/a.html", byteArrayOf(1), "text/html")
+                    }
+                    e.errorCode shouldBe ErrorCode.IMAGE_STORAGE_UNAVAILABLE
                 }
             }
         }

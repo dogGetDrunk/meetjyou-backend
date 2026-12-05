@@ -46,8 +46,9 @@ class TermsController(
 
     @Operation(
         summary = "[admin] 약관 본문 업로드 PAR URL 발급",
-        description = "약관 본문 파일을 OCI에 업로드하기 위한 오브젝트 키와 PAR URL을 발급합니다. " +
-            "오브젝트 키는 타입과 버전으로 결정되며, 업로드 완료 후 동일한 타입·버전으로 약관 게시를 요청해야 합니다.",
+        description = "약관 본문 파일을 OCI 임시(staging) 경로에 업로드하기 위한 오브젝트 키와 PAR URL을 발급합니다. " +
+            "오브젝트 키는 타입과 버전으로 결정되며, 업로드 완료 후 동일한 타입·버전으로 약관 게시를 요청해야 합니다. " +
+            "게시 전까지는 다시 발급받아 덮어쓸 수 있고, 게시된 본문은 서버가 별도 경로에 복사해 보관하므로 이 URL로 바꿀 수 없습니다.",
     )
     @PreAuthorize("hasAuthority('ADMIN')")
     @PostMapping("/content/par/upload")
@@ -62,7 +63,10 @@ class TermsController(
         summary = "[admin] 약관 게시",
         description = "새로운 약관 버전을 게시합니다. 타입·버전으로 결정되는 본문 오브젝트가 OCI에 실제로 업로드되었는지와 " +
             "해시가 일치하는지 검증하며, 동일 타입의 기존 활성 약관을 대체하고 이전 약관에 동의했던 사용자에게 재동의 알림을 발송합니다. " +
-            "동일한 타입·버전으로 이미 게시된 약관이 있으면 409를 반환하며, 이 경우 새 약관 저장이나 재동의 알림 발송은 일어나지 않습니다.",
+            "검증한 본문은 덮어쓸 수 없는 게시 경로에 복사되어 약관이 그 경로를 가리킵니다. " +
+            "동일한 타입·버전으로 이미 게시된 약관이 있으면 409(DUPLICATE_TERMS_VERSION), " +
+            "같은 타입의 다른 게시와 동시에 실행되어 경합에서 지면 409(CONCURRENT_REQUEST_CONFLICT)를 반환하며, " +
+            "이 경우 새 약관 저장이나 재동의 알림 발송은 일어나지 않습니다.",
     )
     @PreAuthorize("hasAuthority('ADMIN')")
     @PostMapping

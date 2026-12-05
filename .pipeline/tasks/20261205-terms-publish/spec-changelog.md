@@ -6,3 +6,5 @@
 | 2026-12-05 | REQ-003 | barrier를 게시 작업 스레드 2개에만 armed, 시간 제한, 통과 확인 | C-r1-02 | claude-opus-5-5 |
 | 2026-12-05 | REQ-003, REQ-005 | 이전 활성 조회는 상태만(시행일 필터 없음), 미래 시행일 ACTIVE 행 순차 게시 경계 케이스 | C-r1-03 | claude-opus-5-5 |
 | 2026-12-05 | 설계 요약 | 롤백 시 게시 500 감수와 복구 DDL 기록 | C-r1-01, 사람 결정 | claude-opus-5-5 |
+| 2026-12-05 | REQ-003 | 겹침 강제를 `@SpyBean` barrier에서 `SqlPausePoint`(작업 스레드별 첫 쓰기 직전 정지, 둘 다 도착 후 해제)로 | Spring Data 레포지토리 프록시 spy는 `callRealMethod` 불가(Mockito 오류). 보장은 같음: 두 트랜잭션 모두 읽은 뒤 쓰기, 다른 스레드와 순차 케이스는 정지 안 함 | claude-opus-5-5 |
+| 2026-12-05 | REQ-002 | `getObjectContent` 의 404 외 OCI 오류를 원시 `BmcException`(500)에서 `ExternalServiceException`(503)으로, 기존 테스트 고침 | C-r1-04와 같은 분류: 게시 경로 OCI 장애는 503(프로젝트 규칙), 호출자는 약관 게시뿐 | claude-opus-5-5 |

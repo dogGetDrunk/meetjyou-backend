@@ -27,6 +27,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
+import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
@@ -192,7 +193,8 @@ class TermsReconsentBroadcastApiIntegrationTest : FunSpec() {
             val previous = term(TermsType.MARKETING_EMAIL_EVENTS, TermsStatus.ACTIVE, Instant.now().minusSeconds(3600))
             val recipient = user()
             consents.saveAndFlush(UserTerms(previous, recipient))
-            `when`(contentGenerator.verifyContent(anyString(), anyString())).thenReturn(true)
+            `when`(contentGenerator.publishContent(anyType(), anyString(), anyString()))
+                .thenAnswer { TermsContentKeys.newPublished() }
             val response = request("", admin, mapOf(
                 "type" to previous.type.name, "version" to UUID.randomUUID().toString().take(20),
                 "displayText" to "미래 약관", "required" to true, "contentHash" to "hash",
@@ -253,4 +255,7 @@ class TermsReconsentBroadcastApiIntegrationTest : FunSpec() {
             verify(exactly = 0) { box.existsByDedupKeyStartingWith("terms_reconsent:${future.uuid}:") }
         }
     }
+
+    // Mockito's any() returns null, which a Kotlin non-null parameter rejects; the elvis keeps the matcher.
+    private fun anyType(): TermsType = any(TermsType::class.java) ?: TermsType.TERMS_OF_SERVICE
 }
