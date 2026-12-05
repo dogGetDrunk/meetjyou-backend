@@ -4,12 +4,23 @@ on:
   pull_request:
     branches:
       - main
-  # Runs after each merge so the Gradle dependency cache is saved in main's scope: a cache saved
-  # by a pull_request run is visible only to that PR, while every PR can restore main's.
-  # Also checks the merged main itself.
+  # Saves the Gradle dependency cache in main's scope: a cache saved by a pull_request run is
+  # visible only to that PR, while every PR can restore main's. setup-java keys the cache on a hash
+  # of the files below and skips saving on an exact key hit, so a merge that leaves them unchanged
+  # would rerun the full build and save nothing. The merged code itself is already checked by the
+  # merge queue's merge_group run. Keep these paths in step with setup-java's gradle key patterns;
+  # this file is listed too because a setup-java or JDK change here can change what is cached.
   push:
     branches:
       - main
+    paths:
+      - '**/*.gradle*'
+      - '**/gradle-wrapper.properties'
+      - 'buildSrc/**/Versions.kt'
+      - 'buildSrc/**/Dependencies.kt'
+      - 'gradle/*.versions.toml'
+      - '**/versions.properties'
+      - '.github/workflows/ci.yml'
   # Merge queue: the required build-and-test check must also run on the queue's temporary
   # "main + queued PRs" commit, or a queued PR waits for a check that never starts. Inert while
   # the queue is not required on main.
