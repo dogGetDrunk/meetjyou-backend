@@ -46,13 +46,24 @@ class NotificationPreferenceService(
 
         request.globalEnabled?.let { user.notified = it }
 
-        request.categories?.forEach { (type, enabled) ->
-            val existing = preferenceRepository.findByUserAndNotificationType(user, type)
-            if (existing != null) {
-                existing.enabled = enabled
+        request.categories?.let { applyCategories(user, it) }
+    }
+
+    // One read for every category: existing rows change in place, only missing ones are inserted.
+    private fun applyCategories(user: User, categories: Map<NotificationType, Boolean>) {
+        if (categories.isEmpty()) return
+        val existingByType = preferenceRepository.findAllByUser(user).associateBy { it.notificationType }
+        val created = categories.mapNotNull { (type, enabled) ->
+            val existing = existingByType[type]
+            if (existing == null) {
+                UserNotificationPreference(user, type, enabled)
             } else {
-                preferenceRepository.save(UserNotificationPreference(user, type, enabled))
+                existing.enabled = enabled
+                null
             }
+        }
+        if (created.isNotEmpty()) {
+            preferenceRepository.saveAll(created)
         }
     }
 }
