@@ -96,7 +96,10 @@ enum class ErrorCode(
     INVALID_TERMS_AGREEMENT(HttpStatus.BAD_REQUEST, "Invalid terms agreement"),
     MISSING_REQUIRED_TERMS_AGREEMENT(HttpStatus.BAD_REQUEST, "Missing required terms agreement"),
     TERMS_CONTENT_VERIFICATION_FAILED(HttpStatus.BAD_REQUEST, "Terms content object could not be verified"),
-    TERMS_EFFECTIVE_AT_BEFORE_CURRENT(HttpStatus.BAD_REQUEST, "Terms effective date precedes the current version"),
+    TERMS_EFFECTIVE_AT_BEFORE_CURRENT(
+        HttpStatus.BAD_REQUEST,
+        "Terms effective date must not precede the current version",
+    ),
     DUPLICATE_TERMS_VERSION(HttpStatus.CONFLICT, "Duplicate terms version for type"),
     TERMS_RECONSENT_NOT_APPLICABLE(HttpStatus.CONFLICT, "Terms are not eligible for a reconsent broadcast"),
 

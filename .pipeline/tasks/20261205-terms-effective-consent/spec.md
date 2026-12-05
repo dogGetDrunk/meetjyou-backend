@@ -57,7 +57,7 @@
 
 ### REQ-004 현재 버전보다 이른 시행일 게시 거부
 
-- 요구사항: 요청 `effectiveAt`(없으면 지금)이 그 타입 현재 버전의 `effectiveAt` 보다 이르면 400 `TERMS_EFFECTIVE_AT_BEFORE_CURRENT`, 약관 저장과 재동의 이벤트 없음. 같으면 허용(같은 시각이면 나중 저장이 현재)
+- 요구사항: 요청에 명시한 `effectiveAt` 이(생략한 즉시 게시는 검사 안 함, spec-changelog 참고) 그 타입 현재 버전의 `effectiveAt` 보다 이르면 400 `TERMS_EFFECTIVE_AT_BEFORE_CURRENT`, 약관 저장과 재동의 이벤트 없음. 같으면 허용(같은 시각이면 나중 저장이 현재)
 - 비교 대상은 현재 버전만(시행 예정 버전보다 이른 것은 허용. Mastodon과 같음). 즉시 게시가 시행 예정 버전 때문에 막히지 않게 함
 - 검사 위치(사람 결정 C-r1-06, "OCI 복사도 막기"): OCI 본문 읽기와 복사 전에 짧은 읽기 전용 트랜잭션으로 현재 버전을 조회해 검사 → 거부 시 OCI 호출, DB 저장, 재동의 이벤트 모두 없음. 경합(검사와 쓰기 사이 다른 게시) 대비 쓰기 트랜잭션 안에서 같은 검사를 한 번 더 함(그 경우만 사본이 남음)
 - 그 DB 접근 때문에 `POST /api/v1/terms` 를 open-in-view에서 제외(`OpenInViewConfig.EXCLUDED_PATHS` 에 `/terms` 추가). 제외하지 않으면 검사 조회가 잡은 커넥션을 요청 끝까지 들고 OCI 호출을 함. `/terms` 패턴은 다른 약관 경로(`/terms/active`, `/terms/{uuid}/...`)와 겹치지 않음

@@ -24,6 +24,7 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import io.mockk.verifyOrder
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.http.HttpStatus
 import org.springframework.transaction.PlatformTransactionManager
 import java.time.Instant
 
@@ -233,9 +234,12 @@ class TermsServiceTest : BehaviorSpec() {
                 then("본문 복사 전에 TermsEffectiveAtBeforeCurrentException을 던지고 저장과 재동의 이벤트가 없다") {
                     every { currentTermsOf(TermsType.TERMS_OF_SERVICE) } returns current
 
-                    shouldThrow<TermsEffectiveAtBeforeCurrentException> {
+                    val error = shouldThrow<TermsEffectiveAtBeforeCurrentException> {
                         sut.publishTerms(requestAt(current.effectiveAt.minusSeconds(1)))
                     }
+
+                    error.errorCode.status shouldBe HttpStatus.BAD_REQUEST
+                    error.errorCode.message shouldBe "Terms effective date must not precede the current version"
 
                     verify(exactly = 0) { termsContentUrlGenerator.publishContent(any(), any(), any()) }
                     verify(exactly = 0) { termsRepository.save(any()) }
