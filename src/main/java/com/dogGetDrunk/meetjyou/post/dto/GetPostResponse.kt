@@ -31,6 +31,9 @@ data class GetPostResponse(
     val joined: Int,
     val companionSpec: CompanionSpec?,
     val partyUuid: UUID,
+    // The post belongs to the party, so the app labels it by the party name rather than a person
+    // (the host can change on delegation; the party name does not).
+    val partyName: String,
     val planUuid: UUID?,
     val isPlanPublic: Boolean?,
     val plan: GetPlanResponse?,
@@ -67,6 +70,7 @@ data class GetPostResponse(
                 joined = post.party.joined,
                 companionSpec = companionSpec,
                 partyUuid = post.party.uuid,
+                partyName = post.party.name,
                 planUuid = post.plan?.uuid,
                 isPlanPublic = post.isPlanPublic,
                 plan = plan,

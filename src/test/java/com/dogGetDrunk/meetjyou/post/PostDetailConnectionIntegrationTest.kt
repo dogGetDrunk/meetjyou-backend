@@ -112,6 +112,7 @@ class PostDetailConnectionIntegrationTest {
         assertEquals(f.user, response.author.uuid)
         assertEquals(f.nickname, response.author.nickname)
         assertEquals(f.party, response.partyUuid)
+        assertEquals("Trip", response.partyName)
         assertEquals(1, response.joined)
         assertEquals(f.plan, response.planUuid)
         assertEquals(true, response.isPlanPublic)
