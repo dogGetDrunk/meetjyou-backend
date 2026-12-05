@@ -108,12 +108,12 @@ class PostController(
     )
     @GetMapping("/author/{authorUuid}")
     fun getPostsByAuthorId(
-        @PathVariable authorUuid: String,
+        @PathVariable authorUuid: UUID,
         @ParameterObject
         @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable
     ): Page<GetPostResponse> {
-        return postService.getPostsByHostUuid(UUID.fromString(authorUuid), pageable)
+        return postService.getPostsByHostUuid(authorUuid, pageable)
     }
 
     @Operation(summary = "모집글 단건 조회", description = "uuid를 통해 특정 모집글을 조회합니다.")

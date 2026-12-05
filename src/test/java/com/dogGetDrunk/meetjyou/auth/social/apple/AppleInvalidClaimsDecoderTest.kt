@@ -8,6 +8,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.ExternalServiceExcepti
 import com.dogGetDrunk.meetjyou.common.exception.business.jwt.InvalidJwtException
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.MACSigner
 import com.nimbusds.jose.crypto.RSASSASigner
 import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jose.jwk.RSAKey
@@ -42,6 +43,7 @@ class AppleInvalidClaimsDecoderTest : BehaviorSpec() {
         preservedBehaviorCases()
         claimMismatchCases()
         jwksFailureCases()
+        algorithmCases()
     }
 
     private fun missingClaimCases() {
@@ -152,6 +154,23 @@ class AppleInvalidClaimsDecoderTest : BehaviorSpec() {
         }
     }
 
+    private fun algorithmCases() {
+        given("a token whose header names an algorithm other than RS256 under a trusted kid") {
+            val decoder = decoder()
+
+            `when`("it is HS256-signed (algorithm confusion with the public kid)") {
+                then("InvalidJwtException, not the RSA verifier's JOSEException (500)") {
+                    shouldThrow<InvalidJwtException> { decoder.decode(hs256Token()) }
+                }
+            }
+            `when`("it is RS384-signed with the trusted key itself") {
+                then("InvalidJwtException: Apple signs with RS256 only") {
+                    shouldThrow<InvalidJwtException> { decoder.decode(token(algorithm = JWSAlgorithm.RS384)) }
+                }
+            }
+        }
+    }
+
     private fun assertMissingClaimRejected(decoder: AppleJwtDecoder, token: String, claim: String) {
         val logs = captureWarnings {
             shouldThrow<InvalidJwtException> { decoder.decode(token) }
@@ -204,6 +223,7 @@ class AppleInvalidClaimsDecoderTest : BehaviorSpec() {
         const val EXPIRED_MESSAGE = "Token has expired"
         const val LIFETIME_SECONDS = 600L
         const val PAST_SECONDS = 3600L
+        const val HMAC_SECRET_BYTES = 32
 
         val LONG_TTL: Duration = Duration.ofMinutes(10)
         val PAST: Instant = Instant.now().minusSeconds(PAST_SECONDS)
@@ -223,6 +243,7 @@ class AppleInvalidClaimsDecoderTest : BehaviorSpec() {
         @Suppress("LongParameterList")
         fun token(
             signer: RSAKey = TRUSTED_KEY,
+            algorithm: JWSAlgorithm = JWSAlgorithm.RS256,
             issuer: String = PROPS.issuer,
             audience: String = PROPS.clientId,
             sub: String? = SUBJECT,
@@ -233,9 +254,18 @@ class AppleInvalidClaimsDecoderTest : BehaviorSpec() {
             sub?.let { claims.subject(it) }
             iat?.let { claims.issueTime(Date.from(it)) }
             exp?.let { claims.expirationTime(Date.from(it)) }
-            val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(TRUSTED_KID).build()
+            val header = JWSHeader.Builder(algorithm).keyID(TRUSTED_KID).build()
             val jwt = SignedJWT(header, claims.build())
             jwt.sign(RSASSASigner(signer))
+            return jwt.serialize()
+        }
+
+        // Valid claims, HMAC-signed with an arbitrary secret: only the algorithm can make it fail.
+        fun hs256Token(): String {
+            val claims = JWTClaimsSet.Builder().issuer(PROPS.issuer).audience(PROPS.clientId).subject(SUBJECT)
+                .issueTime(Date()).expirationTime(Date.from(Instant.now().plusSeconds(LIFETIME_SECONDS)))
+            val jwt = SignedJWT(JWSHeader.Builder(JWSAlgorithm.HS256).keyID(TRUSTED_KID).build(), claims.build())
+            jwt.sign(MACSigner(ByteArray(HMAC_SECRET_BYTES) { 1 }))
             return jwt.serialize()
         }
     }

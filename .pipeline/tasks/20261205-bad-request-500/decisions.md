@@ -5,6 +5,11 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 지난 임시 테스트 결과로 대신하는 길을 없애고, src/main만 base로 되돌린 로컬 임시 커밋에서 [reproduction] 케이스 실패를 직접 확인. 케이스마다 reproduction/guard 표시 | claude-opus-5-5 | |
+| 1 | C-r1-02 | 수용 | 페이지 목록 16개 엔드포인트를 쿼리 종류별로 나열(JPQL @Query, 메서드 이름 쿼리 두 종류, 페이지 native 쿼리 없음은 grep으로 확인). 종류마다 통합 테스트 케이스 | claude-opus-5-5 | |
+| 1 | C-r1-03 | 수용 | 정렬 경로 오류는 요청에 sort 파라미터가 있을 때만 400, 없으면 서버 코드 결함이라 500 유지. intent의 "내부 버그를 숨기지 않음" 취지와 같은 방향으로 좁힘 | claude-opus-5-5 | |
+| 1 | C-r1-04 | 수용 | 비평 제안 중 "도달할 입력이 없으면 catch를 요구사항에서 뺌"을 택함. RS256 확인 뒤 JOSEException은 애플이 내려준 키 손상(InvalidKeyException)뿐이라 401로 바꾸면 제공자 문제를 숨김. intent 포함 범위 문구("서명 검증 중 라이브러리 오류 → 401")와 달라져 사람에게 물음 | claude-opus-5-5 | damiannlee, "catch 빼기 (Recommended)" 선택 (2026-12-05) |
+| 1 | C-r1-05 | 수용 | 생성한 RSA 키 위에 실제 GoogleIdTokenVerifier로 정상 토큰 성공 케이스 추가, 새 3단계 호출을 mock이 아닌 실제 라이브러리로 증명 | claude-opus-5-5 | |
 
 ## 구현 후 검증 결정
 

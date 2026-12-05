@@ -10,13 +10,18 @@ import com.dogGetDrunk.meetjyou.common.exception.business.user.DuplicateNickname
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.clearMocks
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import jakarta.servlet.http.HttpServletRequest
 import org.apache.catalina.connector.ClientAbortException
 import org.hibernate.exception.ConstraintViolationException
+import org.hibernate.query.sqm.PathElementException
 import org.springframework.dao.CannotAcquireLockException
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.InvalidDataAccessApiUsageException
+import org.springframework.data.mapping.PropertyReferenceException
+import org.springframework.data.util.TypeInformation
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
@@ -249,6 +254,49 @@ class GlobalExceptionHandlerTest : BehaviorSpec({
                 val resolver = ExceptionHandlerMethodResolver(GlobalExceptionHandler::class.java)
 
                 resolver.resolveMethodByThrowable(exception)?.name shouldBe "handlePessimisticLockingFailure"
+            }
+        }
+    }
+
+    // A bad sort path is the client's fault only when the request carried `sort`; otherwise it came from server code.
+    given("정렬 경로를 해석하지 못한 예외가 발생하면") {
+        val propertyException = PropertyReferenceException("nope", TypeInformation.of(String::class.java), emptyList())
+        val pathException = InvalidDataAccessApiUsageException(
+            "could not resolve attribute",
+            IllegalArgumentException(PathElementException("Could not resolve attribute 'nope' of 'Post'")),
+        )
+
+        `when`("요청에 sort 파라미터가 있으면") {
+            then("메서드 이름 쿼리와 JPQL 경로 오류 모두 400 INVALID_INPUT_VALUE를 반환한다") {
+                val sortRequest = mockk<HttpServletRequest>(relaxed = true)
+                every { sortRequest.getParameterValues("sort") } returns arrayOf("nope")
+
+                sut.handlePropertyReference(propertyException, sortRequest).statusCode shouldBe HttpStatus.BAD_REQUEST
+                val response = sut.handleInvalidDataAccessApiUsage(pathException, sortRequest)
+                response.statusCode shouldBe HttpStatus.BAD_REQUEST
+                response.body?.errorCode shouldBe ErrorCode.INVALID_INPUT_VALUE.name
+            }
+        }
+
+        `when`("요청에 sort 파라미터가 없으면") {
+            then("서버 코드의 결함이므로 500으로 남긴다") {
+                val noSortRequest = mockk<HttpServletRequest>(relaxed = true)
+                every { noSortRequest.getParameterValues("sort") } returns null
+
+                sut.handlePropertyReference(propertyException, noSortRequest).statusCode shouldBe
+                    HttpStatus.INTERNAL_SERVER_ERROR
+                sut.handleInvalidDataAccessApiUsage(pathException, noSortRequest).statusCode shouldBe
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            }
+        }
+
+        `when`("경로 오류가 아닌 InvalidDataAccessApiUsageException이면") {
+            then("sort 파라미터가 있어도 500으로 남긴다") {
+                val sortRequest = mockk<HttpServletRequest>(relaxed = true)
+                every { sortRequest.getParameterValues("sort") } returns arrayOf("createdAt")
+                val other = InvalidDataAccessApiUsageException("unrelated API misuse")
+
+                sut.handleInvalidDataAccessApiUsage(other, sortRequest).statusCode shouldBe HttpStatus.INTERNAL_SERVER_ERROR
             }
         }
     }

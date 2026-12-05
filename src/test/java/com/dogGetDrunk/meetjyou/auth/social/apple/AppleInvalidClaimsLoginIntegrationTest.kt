@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.MACSigner
 import com.nimbusds.jose.crypto.RSASSASigner
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
@@ -135,7 +136,17 @@ class AppleInvalidClaimsLoginIntegrationTest : BehaviorSpec() {
         "wrong signature, expired exp" to { hash ->
             token(OTHER_KEY, hash, expiresAt = Instant.now().minusSeconds(EXPIRED_AGO_SECONDS))
         },
+        "HS256 signed under the served kid" to { hash -> hs256Token(hash) },
     )
+
+    // Valid claims and nonce, HMAC-signed: algorithm confusion against the public kid.
+    private fun hs256Token(nonceHash: String): String {
+        val claims = JWTClaimsSet.Builder().issuer(ISSUER).audience(CLIENT_ID).claim(NONCE_CLAIM, nonceHash)
+            .subject(SUBJECT).issueTime(Date()).expirationTime(Date.from(Instant.now().plusSeconds(TOKEN_LIFETIME_SECONDS)))
+        val jwt = SignedJWT(JWSHeader.Builder(JWSAlgorithm.HS256).keyID(KID).build(), claims.build())
+        jwt.sign(MACSigner(ByteArray(HMAC_SECRET_BYTES) { 1 }))
+        return jwt.serialize()
+    }
 
     init {
         extensions(SpringExtension())
@@ -186,6 +197,7 @@ class AppleInvalidClaimsLoginIntegrationTest : BehaviorSpec() {
         const val EXPIRED_AGO_SECONDS = 3_600L
         const val UNAUTHORIZED = 401
         const val SERVICE_UNAVAILABLE = 503
+        const val HMAC_SECRET_BYTES = 32
 
         val SIGNING_KEY: RSAKey = RSAKeyGenerator(RSA_KEY_SIZE).keyID(KID).generate()
         val OTHER_KEY: RSAKey = RSAKeyGenerator(RSA_KEY_SIZE).keyID(KID).generate()
