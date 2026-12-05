@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
+import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 import java.util.UUID
 
@@ -25,11 +26,18 @@ data class GetMyPartyResponse(
     val progressStatus: PartyProgressStatus,
     val recruitmentStatus: PartyRecruitmentStatus,
     val role: PartyRole,
-    val joinedAt: Instant,
+    /** Latest application time; on the host's own row the party creation time, since the host never applied. */
+    val appliedAt: Instant,
     val createdAt: Instant,
     val lastEditedAt: Instant,
     val planUuid: UUID?,
 ) {
+    // Old name kept for the app's transition; same value as appliedAt.
+    @Deprecated("Use appliedAt")
+    @get:Schema(deprecated = true, description = "Same value as appliedAt")
+    val joinedAt: Instant
+        get() = appliedAt
+
     companion object {
         fun of(userParty: UserParty, region: RegionResponse, chatRoom: ChatRoom): GetMyPartyResponse {
             val party = userParty.party
@@ -48,7 +56,7 @@ data class GetMyPartyResponse(
                 progressStatus = party.progressStatus,
                 recruitmentStatus = party.recruitmentStatus,
                 role = userParty.role,
-                joinedAt = userParty.joinedAt,
+                appliedAt = userParty.joinedAt,
                 createdAt = party.createdAt,
                 lastEditedAt = party.lastEditedAt,
                 planUuid = party.plan?.uuid,

@@ -26,6 +26,9 @@ import io.mockk.mockk
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
+import org.springframework.test.util.ReflectionTestUtils
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 class GetPendingJoinRequestsTest : BehaviorSpec() {
 
@@ -73,6 +76,28 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                     result.requests.size shouldBe 1
                     result.requests[0].applicationNote shouldBe "Hi!"
                     result.requests[0].hasProfileImage shouldBe applicant.hasProfileImage
+                }
+            }
+
+            `when`("대기 신청이 신청 시각과 무관한 순서로 조회되고 두 건의 신청 시각이 같으면") {
+                then("신청 시각 오래된순, 같은 시각은 행 id 오름차순으로 반환한다") {
+                    val hostMembership = NotificationCenterFixtures.hostUserParty(party, host)
+                    val base = Instant.parse("2026-12-01T00:00:00Z")
+                    val latest = pendingAt(party, "latest", base.plus(2, ChronoUnit.HOURS), id = 1L)
+                    val tiedLater = pendingAt(party, "tied-later", base, id = 7L)
+                    val tiedEarlier = pendingAt(party, "tied-earlier", base, id = 3L)
+                    val oldest = pendingAt(party, "oldest", base.minus(1, ChronoUnit.HOURS), id = 9L)
+                    every { currentUserProvider.uuid } returns host.uuid
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
+                    every {
+                        userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(party.uuid, MemberStatus.PENDING)
+                    } returns listOf(latest, tiedLater, oldest, tiedEarlier)
+
+                    val requests = sut.getPendingJoinRequests(party.uuid).requests
+
+                    val expected = listOf(oldest, tiedEarlier, tiedLater, latest)
+                    requests.map { it.userUuid } shouldBe expected.map { it.user.uuid }
+                    requests.map { it.appliedAt } shouldBe expected.map { it.joinedAt }
                 }
             }
 
@@ -134,5 +159,13 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                 }
             }
         }
+    }
+
+    private fun pendingAt(party: Party, name: String, appliedAt: Instant, id: Long): UserParty {
+        val user = UserFixtures.user(email = "$name@test.com", nickname = name, externalId = "ext-$name")
+        val membership = NotificationCenterFixtures.pendingUserParty(party, user)
+        ReflectionTestUtils.setField(membership, "joinedAt", appliedAt)
+        ReflectionTestUtils.setField(membership, "id", id)
+        return membership
     }
 }
