@@ -17,8 +17,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
  * zero active connections during the call. A path whose outside call comes before any DB access holds
  * nothing and stays under open-in-view.
  *
- * Excluded today: the place search (관광공사) and the OCI image routes of OracleObjectStorageController.
- * Pinned by OpenInViewExclusionTest, PlaceSearchTourApiIntegrationTest and ImageParConnectionIntegrationTest.
+ * Excluded today: the place search (관광공사), the terms publish (OCI) and the OCI image routes of
+ * OracleObjectStorageController. Pinned by OpenInViewExclusionTest, PlaceSearchTourApiIntegrationTest,
+ * ImageParConnectionIntegrationTest and TermsPublishConnectionIntegrationTest.
  */
 @Configuration
 class OpenInViewConfig(
@@ -46,6 +47,10 @@ class OpenInViewConfig(
             "/parties/img/**",
         )
 
-        val EXCLUDED_PATHS = listOf("/places/search").plus(IMAGE_PATHS).map { "${ApiVersionConfig.V1}$it" }
+        // POST /terms (publish) reads the DB before its OCI calls; the pattern matches no other terms route.
+        private const val TERMS_PUBLISH_PATH = "/terms"
+
+        val EXCLUDED_PATHS = listOf("/places/search", TERMS_PUBLISH_PATH).plus(IMAGE_PATHS)
+            .map { "${ApiVersionConfig.V1}$it" }
     }
 }

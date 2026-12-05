@@ -12,7 +12,6 @@ import com.dogGetDrunk.meetjyou.notification.template.NotificationTemplateFactor
 import com.dogGetDrunk.meetjyou.terms.Terms
 import com.dogGetDrunk.meetjyou.terms.TermsAgreementAction
 import com.dogGetDrunk.meetjyou.terms.TermsRepository
-import com.dogGetDrunk.meetjyou.terms.TermsStatus
 import com.dogGetDrunk.meetjyou.terms.UserTermsRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserStatus
@@ -38,7 +37,7 @@ class TermsReconsentBroadcaster(
     private val outboxRepository: NotificationOutboxRepository,
     private val templateFactory: NotificationTemplateFactory,
     private val objectMapper: ObjectMapper,
-    // Used by the resend eligibility check (effectiveAt <= now); injectable for fixed-time tests.
+    // Decides which version is current for the resend eligibility check; injectable for fixed-time tests.
     private val clock: Clock = Clock.systemUTC(),
 ) {
     /**
@@ -65,10 +64,17 @@ class TermsReconsentBroadcaster(
     private fun lockTerms(termsUuid: UUID): Terms =
         termsRepository.findByUuidForUpdate(termsUuid) ?: throw TermsNotFoundException(termsUuid.toString())
 
-    // Resend is only for the terms currently in force that replaced an earlier version.
+    // Resend is only for the terms currently in force that replaced an earlier version. The row lock in
+    // lockTerms must stay this transaction's first read: InnoDB takes the snapshot for these plain reads
+    // at the first non-locking read, so they then see a publish that committed while the lock was awaited.
     private fun validateResendable(termsUuid: UUID, terms: Terms) {
-        val inForce = terms.status == TermsStatus.ACTIVE && !terms.effectiveAt.isAfter(clock.instant())
-        if (!inForce || !termsRepository.existsByTypeAndStatus(terms.type, TermsStatus.INACTIVE)) {
+        val current = termsRepository.findFirstByTypeAndEffectiveAtLessThanEqualOrderByEffectiveAtDescIdDesc(
+            terms.type,
+            clock.instant(),
+        )
+        val replacedEarlier = current?.uuid == terms.uuid &&
+            termsRepository.existsByTypeAndIdNotAndEffectiveAtLessThanEqual(terms.type, terms.id, terms.effectiveAt)
+        if (!replacedEarlier) {
             throw TermsReconsentNotApplicableException(termsUuid)
         }
     }

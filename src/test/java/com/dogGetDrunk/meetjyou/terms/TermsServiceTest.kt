@@ -3,7 +3,9 @@ package com.dogGetDrunk.meetjyou.terms
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.TermsNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.terms.DuplicateTermsVersionException
+import com.dogGetDrunk.meetjyou.common.exception.business.terms.InactiveTermsAccessException
 import com.dogGetDrunk.meetjyou.common.exception.business.terms.TermsContentVerificationException
+import com.dogGetDrunk.meetjyou.common.exception.business.terms.TermsEffectiveAtBeforeCurrentException
 import com.dogGetDrunk.meetjyou.notification.broadcast.TermsReconsentBroadcaster
 import com.dogGetDrunk.meetjyou.notification.event.TermsReconsentEvent
 import com.dogGetDrunk.meetjyou.terms.dto.PublishTermsRequest
@@ -14,6 +16,7 @@ import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
+import io.mockk.MockKMatcherScope
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -87,9 +90,7 @@ class TermsServiceTest : BehaviorSpec() {
                     every {
                         userTermsRepository.findTopByUser_IdAndTerms_TypeOrderByIdDesc(user.id, TermsType.MARKETING_SNS_EVENTS)
                     } returns null
-                    every {
-                        termsRepository.findByTypeAndStatus(TermsType.MARKETING_SNS_EVENTS, TermsStatus.ACTIVE)
-                    } returns activeTerms
+                    every { currentTermsOf(TermsType.MARKETING_SNS_EVENTS) } returns activeTerms
 
                     val saved = slot<UserTerms>()
                     every { userTermsRepository.save(capture(saved)) } answers { saved.captured }
@@ -114,14 +115,12 @@ class TermsServiceTest : BehaviorSpec() {
                 }
             }
 
-            `when`("해당 타입의 ACTIVE 약관이 존재하지 않으면") {
+            `when`("해당 타입의 시행 중인 약관이 존재하지 않으면") {
                 then("TermsNotFoundException을 던진다") {
                     every {
                         userTermsRepository.findTopByUser_IdAndTerms_TypeOrderByIdDesc(user.id, TermsType.MARKETING_SNS_EVENTS)
                     } returns null
-                    every {
-                        termsRepository.findByTypeAndStatus(TermsType.MARKETING_SNS_EVENTS, TermsStatus.ACTIVE)
-                    } returns null
+                    every { currentTermsOf(TermsType.MARKETING_SNS_EVENTS) } returns null
 
                     shouldThrow<TermsNotFoundException> {
                         sut.recordConsentChange(user, TermsType.MARKETING_SNS_EVENTS, true)
@@ -219,6 +218,94 @@ class TermsServiceTest : BehaviorSpec() {
             }
         }
 
+        given("현재 시행 버전이 있는 타입에 시행일을 지정해 publishTerms 호출 시") {
+            val current = termsOf(TermsType.TERMS_OF_SERVICE, effectiveAt = Instant.parse("2026-12-01T00:00:00Z"))
+            fun requestAt(effectiveAt: Instant) = PublishTermsRequest(
+                type = TermsType.TERMS_OF_SERVICE,
+                version = "2.0",
+                displayText = "이용약관",
+                required = true,
+                contentHash = "hash-v2",
+                effectiveAt = effectiveAt,
+            )
+
+            `when`("시행일이 현재 버전보다 이르면") {
+                then("본문 복사 전에 TermsEffectiveAtBeforeCurrentException을 던지고 저장과 재동의 이벤트가 없다") {
+                    every { currentTermsOf(TermsType.TERMS_OF_SERVICE) } returns current
+
+                    shouldThrow<TermsEffectiveAtBeforeCurrentException> {
+                        sut.publishTerms(requestAt(current.effectiveAt.minusSeconds(1)))
+                    }
+
+                    verify(exactly = 0) { termsContentUrlGenerator.publishContent(any(), any(), any()) }
+                    verify(exactly = 0) { termsRepository.save(any()) }
+                    verify(exactly = 0) { termsRepository.saveAndFlush(any()) }
+                    verify(exactly = 0) { publisher.publishEvent(any<TermsReconsentEvent>()) }
+                }
+            }
+
+            `when`("시행일이 현재 버전과 같으면") {
+                then("게시해 새 약관을 저장한다") {
+                    val request = requestAt(current.effectiveAt)
+                    every { currentTermsOf(TermsType.TERMS_OF_SERVICE) } returns current
+                    every {
+                        termsContentUrlGenerator.publishContent(request.type, request.version, request.contentHash)
+                    } returns "terms/published/7d0c2f0e-0000-4000-8000-000000000001.html"
+                    every {
+                        termsRepository.findByTypeAndStatus(TermsType.TERMS_OF_SERVICE, TermsStatus.ACTIVE)
+                    } returns null
+                    every { termsRepository.save(any()) } answers { firstArg() }
+
+                    sut.publishTerms(request)
+
+                    verify(exactly = 1) { termsRepository.save(match { it.effectiveAt == current.effectiveAt }) }
+                }
+            }
+        }
+
+        // ── getTermsContentUrl ──────────────────────────────────────────────
+
+        given("getTermsContentUrl 호출 시") {
+            val now = Instant.now()
+            val current = termsOf(TermsType.TERMS_OF_SERVICE, effectiveAt = now.minusSeconds(HOUR))
+            val superseded = termsOf(TermsType.TERMS_OF_SERVICE, effectiveAt = now.minusSeconds(2 * HOUR))
+            val scheduled = termsOf(TermsType.TERMS_OF_SERVICE, effectiveAt = now.plusSeconds(HOUR))
+            val par = ParResponse(url = "https://example.com/download", httpMethod = "GET", expiresAt = now)
+
+            `when`("현재 시행 버전이면") {
+                then("다운로드 URL을 발급한다") {
+                    every { termsRepository.findByUuid(current.uuid) } returns current
+                    every { currentTermsOf(TermsType.TERMS_OF_SERVICE) } returns current
+                    every { termsContentUrlGenerator.generateDownloadPar(current.contentObjectKey) } returns par
+
+                    sut.getTermsContentUrl(current.uuid.toString()).downloadUrl shouldBe par.url
+                }
+            }
+
+            `when`("시행 예정 버전이면") {
+                then("다운로드 URL을 발급한다") {
+                    every { termsRepository.findByUuid(scheduled.uuid) } returns scheduled
+                    every { currentTermsOf(TermsType.TERMS_OF_SERVICE) } returns current
+                    every { termsContentUrlGenerator.generateDownloadPar(scheduled.contentObjectKey) } returns par
+
+                    sut.getTermsContentUrl(scheduled.uuid.toString()).downloadUrl shouldBe par.url
+                }
+            }
+
+            `when`("더 늦은 버전에 밀려난 버전이면") {
+                then("InactiveTermsAccessException을 던지고 URL을 발급하지 않는다") {
+                    every { termsRepository.findByUuid(superseded.uuid) } returns superseded
+                    every { currentTermsOf(TermsType.TERMS_OF_SERVICE) } returns current
+
+                    shouldThrow<InactiveTermsAccessException> {
+                        sut.getTermsContentUrl(superseded.uuid.toString())
+                    }
+
+                    verify(exactly = 0) { termsContentUrlGenerator.generateDownloadPar(any()) }
+                }
+            }
+        }
+
         // ── createContentUploadPar ──────────────────────────────────────────
 
         given("createContentUploadPar 호출 시") {
@@ -244,12 +331,21 @@ class TermsServiceTest : BehaviorSpec() {
         }
     }
 
-    private fun termsOf(type: TermsType): Terms = Terms(
+    private fun termsOf(type: TermsType, effectiveAt: Instant = Instant.now()): Terms = Terms(
         type = type,
         version = "1.0",
         displayText = "$type display text",
         required = false,
         contentObjectKey = type.toObjectKey("1.0"),
         contentHash = "hash-${type.name}",
+        effectiveAt = effectiveAt,
     )
+
+    // Stub target for "the version of this type in force now", whatever the clock reads.
+    private fun MockKMatcherScope.currentTermsOf(type: TermsType): Terms? =
+        termsRepository.findFirstByTypeAndEffectiveAtLessThanEqualOrderByEffectiveAtDescIdDesc(type, any())
+
+    private companion object {
+        const val HOUR = 3600L
+    }
 }
