@@ -122,6 +122,7 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     every { jwtProvider.validateAccessTokenOrThrow("expired") } throws CustomExpiredJwtException(null)
 
                     shouldThrow<CustomExpiredJwtException> { sut.preSend(connectMessage("expired"), channel) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any(), any()) }
                 }
             }
 
@@ -135,6 +136,7 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     }
 
                     shouldThrow<UnauthenticatedException> { sut.preSend(message, channel) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any(), any()) }
                 }
             }
 

@@ -19,6 +19,10 @@ interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
      * send's INSERT, and so its id, waits for this transaction's commit, so a room's messages become
      * visible in id order: the read cursor counts every id at or below it as seen, and a smaller id
      * committing after a larger one was read would never count as unread.
+     *
+     * Make it the transaction's first read of the room. The row lock is taken either way, but a room
+     * already loaded in the transaction comes back as that managed instance, not re-read under the
+     * lock; the send path only needs the lock, so no locked refresh as in PartyRowLock.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select cr from ChatRoom cr where cr.uuid = :uuid")

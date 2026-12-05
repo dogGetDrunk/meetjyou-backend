@@ -23,3 +23,5 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | V-r1-01 | 수용 | spec은 기존 거절 케이스 전부에 `enter` 미호출 검증을 요구. 같은 종류 전수 확인: `ChatStompInterceptorConnectTest` 의 거절 케이스 6개(refresh, 탈퇴, 만료, 헤더 없음, 방 없음, 멤버 아님) 모두에 추가(만료, 헤더 없음 2개 누락분), `ChatStompInterceptorFrameGuardTest` 의 재CONNECT 거절은 이미 `confirmVerified(..., chatRoomEntry)` 로 확인. 기존 테스트 고침, 새 테스트 없음 | claude-opus-5-5 | |
+| 1 | V-r1-02 | 수용 | `ChatRoomRepository.lockByUuid` KDoc에 "트랜잭션의 첫 채팅방 읽기, 이미 로드된 방은 관리 인스턴스로 돌아오지만 보내기는 잠금만 필요해 locked refresh 없음" 추가. 같은 종류(새 잠금 메서드의 전제 문서화) 전수: 이번 변경의 다른 잠금 읽기 `ChatReadCursorStore.lockCursors` 는 스칼라 값을 반환해 관리 인스턴스 문제가 없고 KDoc에 그 이유가 있음 | claude-opus-5-5 | |
