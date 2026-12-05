@@ -151,7 +151,8 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
         val partyEntity = partyRepository.findByUuid(party) ?: error("party missing")
         partyEntity.complete()
         partyRepository.save(partyEntity)
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(party, host.uuid) ?: error("membership missing")
+        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(party, host.uuid)
+            ?: error("membership missing")
         membership.leave()
         userPartyRepository.save(membership)
     }
