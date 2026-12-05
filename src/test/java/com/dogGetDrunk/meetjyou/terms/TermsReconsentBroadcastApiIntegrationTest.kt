@@ -170,7 +170,8 @@ class TermsReconsentBroadcastApiIntegrationTest : FunSpec() {
         test("AT-005-2 each ineligible state is rejected") {
             val admin = user(Role.ADMIN)
             // Statuses as a publish writes them; eligibility follows effectiveAt alone.
-            val superseded = term(TermsType.PRIVACY_COLLECTION_USE, TermsStatus.INACTIVE, Instant.now().minusSeconds(7200))
+            val type = TermsType.PRIVACY_COLLECTION_USE
+            val superseded = term(type, TermsStatus.INACTIVE, Instant.now().minusSeconds(7200))
             term(superseded.type, TermsStatus.INACTIVE, Instant.now().minusSeconds(3600))
             val rejected = listOf(
                 superseded,
