@@ -82,6 +82,7 @@ class CreatePostOnPartyTest : BehaviorSpec() {
                     response.itinStart shouldBe party.itinStart
                     response.itinFinish shouldBe party.itinFinish
                     response.authorUuid shouldBe host.uuid
+                    response.partyName shouldBe party.name
                 }
             }
         }

@@ -83,6 +83,7 @@ class PostHostAuthorizationTest : BehaviorSpec() {
                     val response = sut.updatePost(post.uuid, edit)
                     post.title shouldBe "Edited"
                     response.authorUuid shouldBe host.uuid
+                    response.partyName shouldBe post.party.name
                 }
             }
 
