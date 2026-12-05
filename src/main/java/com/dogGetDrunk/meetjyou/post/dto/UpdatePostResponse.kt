@@ -26,6 +26,8 @@ data class UpdatePostResponse(
     val capacity: Int,
     val joined: Int,
     val companionSpec: CompanionSpec?,
+    // Same label the read responses carry: the app names a post by its party, not a person.
+    val partyName: String,
     val planUuid: UUID?,
     val isPlanPublic: Boolean?,
 ) {
@@ -49,6 +51,7 @@ data class UpdatePostResponse(
                 capacity = post.party.capacity,
                 joined = post.party.joined,
                 companionSpec = companionSpec,
+                partyName = post.party.name,
                 planUuid = post.plan?.uuid,
                 isPlanPublic = post.isPlanPublic,
             )
