@@ -8,14 +8,13 @@ import com.dogGetDrunk.meetjyou.preference.Preference
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceType
 import com.dogGetDrunk.meetjyou.preference.UserPreferenceRepository
+import com.dogGetDrunk.meetjyou.support.GoogleIdTokenStubs
 import com.dogGetDrunk.meetjyou.user.dto.NonceResponse
 import com.dogGetDrunk.meetjyou.user.dto.SocialAccountResponse
 import com.dogGetDrunk.meetjyou.user.dto.TokenResponse
 import com.fasterxml.jackson.module.kotlin.readValue
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier
-import com.google.api.client.json.webtoken.JsonWebSignature
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -87,6 +86,13 @@ class SocialAccountIntegrationTest : BehaviorSpec() {
 
     // Auth endpoints are rate-limited per client IP; a distinct forwarded IP per test avoids shared buckets.
     private var clientIp = ""
+
+    // GoogleVerifier parses the token before the (mocked) verifier sees it, so Google requests carry
+    // the JWT-shaped token minted by the last Google stub; other providers' decoders accept any string.
+    private var googleIdToken = STUB_ID_TOKEN
+
+    private fun idTokenFor(provider: AuthProvider) =
+        if (provider == AuthProvider.GOOGLE) googleIdToken else STUB_ID_TOKEN
     private var testCounter = 0
     private val nicknameCounter = AtomicInteger()
 
@@ -118,14 +124,7 @@ class SocialAccountIntegrationTest : BehaviorSpec() {
     }
 
     private fun stubGoogle(subject: String, email: String, nonce: String) {
-        val payload = GoogleIdToken.Payload().apply {
-            this.subject = subject
-            this.email = email
-            this.emailVerified = true
-            this.nonce = nonce
-        }
-        `when`(googleIdTokenVerifier.verify(anyString()))
-            .thenReturn(GoogleIdToken(JsonWebSignature.Header(), payload, ByteArray(0), ByteArray(0)))
+        googleIdToken = GoogleIdTokenStubs.acceptAs(googleIdTokenVerifier, subject, email, nonce)
     }
 
     private fun stubKakao(subject: String, email: String, nonce: String) {
@@ -159,7 +158,7 @@ class SocialAccountIntegrationTest : BehaviorSpec() {
             "diet" to emptyList<String>(),
             "etc" to emptyList<String>(),
             "authProvider" to provider.name,
-            "idToken" to STUB_ID_TOKEN,
+            "idToken" to idTokenFor(provider),
             "agreedTermsUuids" to emptyList<String>(),
         )
         return exchange("/auth/registration", HttpMethod.POST, HttpEntity(body, headers(cookie)))
@@ -174,14 +173,14 @@ class SocialAccountIntegrationTest : BehaviorSpec() {
     private fun link(accessToken: String, provider: AuthProvider, subject: String): ResponseEntity<String> {
         val (nonce, cookie) = issueNonce()
         stub(provider, subject, nonce)
-        val body = mapOf("authProvider" to provider.name, "idToken" to STUB_ID_TOKEN)
+        val body = mapOf("authProvider" to provider.name, "idToken" to idTokenFor(provider))
         return exchange(SOCIAL_ACCOUNTS, HttpMethod.POST, HttpEntity(body, headers(cookie, accessToken)))
     }
 
     private fun login(provider: AuthProvider, subject: String): ResponseEntity<String> {
         val (nonce, cookie) = issueNonce()
         stub(provider, subject, nonce)
-        val body = mapOf("authProvider" to provider.name, "idToken" to STUB_ID_TOKEN)
+        val body = mapOf("authProvider" to provider.name, "idToken" to idTokenFor(provider))
         return exchange("/auth/login", HttpMethod.POST, HttpEntity(body, headers(cookie)))
     }
 

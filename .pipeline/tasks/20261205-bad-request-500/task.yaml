@@ -1,0 +1,9 @@
+key: 20261205-bad-request-500
+title: 잘못된 요청이 500으로 나가는 곳
+size: M
+mode: single
+engine: 1.16.0
+created: '2026-12-05'
+links:
+  notion: https://app.notion.com/p/42156d9a97d98135aa8acf971c48c61e
+  issue: dogGetDrunk/meetjyou-backend#304
