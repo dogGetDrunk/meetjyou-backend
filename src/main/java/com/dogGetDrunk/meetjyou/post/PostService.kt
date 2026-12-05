@@ -347,8 +347,9 @@ class PostService(
     }
 
     /**
-     * A public plan as this viewer may see it: the owner gets it whole, anyone else only the days it shares
-     * with the post's party. A COMPLETED party shows its completion snapshot, not edits made afterwards.
+     * A public plan as this viewer may see it: the owner gets it whole, anyone else the post's party's
+     * itinerary with day 1 = the party's first day ([PlanPartyWindow]), an empty plan when they share no
+     * day. A COMPLETED party shows its completion snapshot, not edits made afterwards.
      */
     private fun resolvePlanView(post: Post, viewerUuid: UUID, live: (Plan) -> GetPlanResponse?): GetPlanResponse? {
         if (post.isPlanPublic != true) return null

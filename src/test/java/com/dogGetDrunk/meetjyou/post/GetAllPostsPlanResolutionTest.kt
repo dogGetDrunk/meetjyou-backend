@@ -43,8 +43,9 @@ import java.time.LocalDate
 import java.util.UUID
 
 /**
- * Post responses embed a public plan: the author (its owner) sees it whole, anyone else only the days
- * it shares with the post's party (AT-004), and a COMPLETED party shows its completion snapshot.
+ * Post responses embed a public plan: the author (its owner) sees it whole, anyone else the post's
+ * party's itinerary with day 1 = the party's first day (AT-004), and a COMPLETED party shows its
+ * completion snapshot.
  */
 class GetAllPostsPlanResolutionTest : BehaviorSpec() {
 
