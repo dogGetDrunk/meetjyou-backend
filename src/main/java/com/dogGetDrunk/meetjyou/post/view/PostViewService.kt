@@ -16,6 +16,10 @@ class PostViewService(
 
     // Default propagation: the only caller (PostService.getPostByUuid) has no outer transaction,
     // so this commits or rolls back on its own without holding a second connection.
+    // Known limit, accepted: the log check and the upsert are not atomic, so two concurrent views
+    // by the same user (a double tap) can both pass the check and count twice. The harm is one
+    // extra view on a low-precision metric; making it atomic needs insert-or-lock ordering to
+    // avoid gap-lock deadlocks, which was judged not worth it.
     @Transactional
     fun incrementIfEligible(postId: Long, userId: Long) {
         val tenMinutesAgo = Instant.now().minus(10, ChronoUnit.MINUTES)
@@ -40,11 +44,21 @@ class PostViewService(
         return postViewCountRepository.findAllByPostIdIn(postIds).associate { it.postId to it.views }
     }
 
+    // Not @Transactional: every batch commits on its own (deleteOldLogs has its own transaction),
+    // so a large backlog never holds one long transaction with all its deleted rows locked.
+    // Repeats until a batch comes back short, so a backlog over one batch is drained in one run.
     @Scheduled(fixedDelay = 600_000L)
-    @Transactional
     fun cleanupOldViewLogs() {
         val cutoff = Instant.now().minus(10, ChronoUnit.MINUTES)
-        postViewLogRepository.deleteOldLogs(cutoff, 1000)
-        log.debug("Cleaned up post_view_logs older than {}", cutoff)
+        var total = 0
+        do {
+            val deleted = postViewLogRepository.deleteOldLogs(cutoff, CLEANUP_BATCH_SIZE)
+            total += deleted
+        } while (deleted == CLEANUP_BATCH_SIZE)
+        log.debug("Cleaned up {} post_view_logs older than {}", total, cutoff)
+    }
+
+    private companion object {
+        const val CLEANUP_BATCH_SIZE = 1000
     }
 }

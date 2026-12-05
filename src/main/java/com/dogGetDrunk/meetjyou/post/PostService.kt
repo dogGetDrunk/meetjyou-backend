@@ -241,7 +241,10 @@ class PostService(
 
     @Transactional
     fun deletePost(postUuid: UUID) {
-        val post = postRepository.findByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
+        // Same party -> post locks as updatePost: completeParty writes the post under the party
+        // lock, so an unlocked "not completed" read could delete a completed party's post.
+        partyService.lockPartyOfPost(postUuid)
+        val post = postRepository.lockByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         validateCurrentHost(post, currentUserProvider.uuid)
 
         post.party.requireNotCompleted()

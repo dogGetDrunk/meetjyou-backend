@@ -59,7 +59,7 @@ class DeletePartyTest : BehaviorSpec() {
 
             beforeEach {
                 every { currentUserProvider.uuid } returns host.uuid
-                every { partyRepository.findByUuid(party.uuid) } returns party
+                every { partyRepository.lockByUuid(party.uuid) } returns party
                 every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
             }
 
@@ -102,7 +102,7 @@ class DeletePartyTest : BehaviorSpec() {
 
             `when`("이미 삭제된 파티를 재삭제 시도하면(응답 유실 재시도)") {
                 then("PartyUpdateAccessDeniedException(403) 대신 PartyNotFoundException(404)을 던진다") {
-                    every { partyRepository.findByUuid(party.uuid) } returns null
+                    every { partyRepository.lockByUuid(party.uuid) } returns null
 
                     shouldThrow<PartyNotFoundException> {
                         sut.deleteParty(party.uuid)

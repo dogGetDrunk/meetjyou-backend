@@ -25,7 +25,6 @@ import com.dogGetDrunk.meetjyou.support.firstLostDeadlock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
@@ -330,10 +329,12 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
 
         given("멤버가 파티를 나가는 중일 때") {
             `when`("호스트가 같은 파티를 동시에 삭제하면") {
-                then("교착으로 한쪽이 409 대상 예외로 통째로 롤백되고, 이긴 쪽 변경만 남는다") {
+                then("AT-003 삭제는 파티 행에서 기다렸다가 교착 없이 나가기 커밋 뒤에 파티를 지운다") {
                     val seed = seed()
                     // Leave locks the party first, writes user_party and party, then deletes its
-                    // chat_participant row with a bulk delete after every other write.
+                    // chat_participant row with a bulk delete after every other write. Delete also
+                    // takes the party row first, so it queues behind the leave instead of
+                    // deadlocking on the rows the leave writes later.
                     val outcome = race(
                         pauseBeforeSql = DELETE_LEAVER_CHAT_PARTICIPANT,
                         holder = seed.member to { partyExitService.leaveParty(seed.partyUuid) },
@@ -342,15 +343,10 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
                     report(outcome)
 
                     outcome.contenderWaitedOnLock shouldBe true
-                    val leaveLost = firstLostDeadlock(outcome.holder, outcome.contender)
-                    if (leaveLost) {
-                        partyRepository.findByUuid(seed.partyUuid).shouldBeNull()
-                        chatRoomRepository.findByParty_Uuid(seed.partyUuid).shouldBeNull()
-                    } else {
-                        val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
-                        party.joined shouldBe 1
-                        tx.execute { userPartyRepository.findByParty_UuidAndUser_Uuid(seed.partyUuid, seed.member.uuid)?.memberStatus } shouldBe MemberStatus.LEFT
-                    }
+                    outcome.holder.exceptionOrNull().shouldBeNull()
+                    outcome.contender.exceptionOrNull().shouldBeNull()
+                    partyRepository.findByUuid(seed.partyUuid).shouldBeNull()
+                    chatRoomRepository.findByParty_Uuid(seed.partyUuid).shouldBeNull()
                 }
             }
         }
