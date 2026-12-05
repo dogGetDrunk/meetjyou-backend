@@ -28,6 +28,7 @@
 ## gate 근거
 
 - `agent-pipeline gate` 통과: 실행 `20261205T170740Z-35a27256`, 2026-12-05T17:07:40Z 시작, 243.2초(테스트 241.8초), 커밋 `0ffe7eac5c6c5d467578bb87ef2128f7f98bfc6d`, exit 0
+- 최종 gate(result 커밋 뒤): 테스트를 다시 돌리지 않고 위 실행 `20261205T170740Z-35a27256` 의 통과를 재사용(코드 동일, 작업 폴더만 바뀜), exit 0
 - 그 전 실행 `20261205T170315Z-c46589e0` 은 detekt 줄 길이 위반 1건으로 실패 → 테스트 헬퍼 줄을 나눠 고침
 - 고치기 전 코드에서 새 시나리오 실패 확인(`./gradlew test --tests PostAuthorSummaryIntegrationTest`: 5개 중 1개 실패)
 
