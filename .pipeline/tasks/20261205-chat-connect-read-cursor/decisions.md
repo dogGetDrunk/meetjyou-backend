@@ -5,6 +5,13 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 수정 전에도 A가 먼저 INSERT하므로 id 비교는 무의미. AT-003-1을 "A 미커밋 동안 B 스레드 미반환, B 행 미가시" + `data_lock_waits` 의 OBJECT_NAME = `chat_room` 확인으로 바꾸고, 보내는 사람을 달리하고 접속자 없이 구성. AT-004-1도 `data_lock_waits` 로 대기 관측 명시 | claude-opus-5-5 | |
+| 1 | C-r1-02 | 수용 | `ChatRoomEntry.enter` 는 트랜잭션 없음, 각 서비스 호출이 자기 트랜잭션(기존과 같음, 유니크 경합 흡수가 가능한 유일한 경계). 읽음 처리 실패 시 이미 커밋된 참여 행은 남김: 참여 행은 "방에 들어온 적 있음" 기록이고 강퇴 경로(`removeParticipant`)가 지우므로 남아도 접근 권한을 주지 않음. AT-001-2에 참여 행 존재 단언 추가 | claude-opus-5-5 | |
+| 1 | C-r1-03 | 수용 | intent의 "조건부 UPDATE 한 번"은 성공 기준 4(바뀐 행만 정확한 이전 값으로 이벤트)를 만족할 수 없음(MySQL 다중 행 UPDATE는 바뀐 행과 이전 값을 반환하지 않음). 잠금 읽기 1회 + 조건부 일괄 UPDATE 1회로 하고 spec과 changelog에 차이 기록. intent의 "읽기 경로 잠금 없음"은 채팅방 행 잠금에 대한 것이고 유지됨 | claude-opus-5-5 | damiannlee, "잠금 읽기 + 일괄 UPDATE 승인 (Recommended)" |
+| 1 | C-r1-04 | 기각-오판 | 같은 트랜잭션에서 헬퍼 뒤에 관리 중 엔티티의 커서를 읽는 곳이 없음: `getMessages` 는 응답(`toChatMessageResponses`, ChatReadService.kt:80)을 커서 갱신(84-91) 전에 계산, `markAsRead`/`markLatestMessageAsRead`/`markLatestMessageAsReadForUsers` 는 Unit, 보내기의 unreadCount(ChatService.kt:92)도 갱신(109) 전, `getUnreadCount` 는 별도 읽기 전용 트랜잭션. 헬퍼 KDoc에 "갱신 뒤 관리 엔티티 커서는 이전 값" 명시 | claude-opus-5-5 | |
+| 1 | C-r1-05 | 수용 | 전수 확인: `chat_message` INSERT는 `ChatService.kt:77` 하나, `last_read_message_id` 쓰기는 `UserParty.kt:84`(`updateLastReadMessageId`) 하나. 메서드 삭제와 함께 `lastReadMessageId` setter를 private로 막아 다른 쓰기 경로가 생기지 않게 함. spec에 목록 기록 | claude-opus-5-5 | |
+| 1 | C-r1-06 | 수용 | 대상 목록이 비면 쿼리 0회로 반환, 잠금 읽기에서 전진할 행이 없으면 UPDATE 생략(쿼리 1회, 이벤트 0). AT-004-3에 두 케이스 추가 | claude-opus-5-5 | |
+| 1 | C-r1-07 | 수용 | `.claude/rules/party.md` 의 "chat read cursor" 무잠금 쓰기 설명을 고치고, 일괄 UPDATE 뒤 오래된 관리 엔티티 값이 다시 쓰이지 않도록 `@DynamicUpdate` 유지가 필요하다는 이유 추가. intent 범위 밖 문서라 사람에게 확인 | claude-opus-5-5 | damiannlee, "같이 고침 (Recommended)" |
 
 ## 구현 후 검증 결정
 
