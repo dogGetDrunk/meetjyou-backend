@@ -38,6 +38,7 @@ private val EXPECTED_STATUS: Map<ErrorCode, HttpStatus> = mapOf(
     ErrorCode.PARTY_HOST_BAN_NOT_ALLOWED to HttpStatus.BAD_REQUEST,
     ErrorCode.PARTY_SELF_BAN_NOT_ALLOWED to HttpStatus.BAD_REQUEST,
     ErrorCode.TERMS_CONTENT_VERIFICATION_FAILED to HttpStatus.BAD_REQUEST,
+    ErrorCode.TERMS_EFFECTIVE_AT_BEFORE_CURRENT to HttpStatus.BAD_REQUEST,
     // 401
     ErrorCode.AUTHENTICATION_FAILED to HttpStatus.UNAUTHORIZED,
     ErrorCode.EXPIRED_TOKEN to HttpStatus.UNAUTHORIZED,

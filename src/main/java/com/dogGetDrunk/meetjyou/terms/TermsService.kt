@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.terms.InvalidTermsAgre
 import com.dogGetDrunk.meetjyou.common.exception.business.terms.InvalidTermsUuidException
 import com.dogGetDrunk.meetjyou.common.exception.business.terms.MissingRequiredTermsAgreementException
 import com.dogGetDrunk.meetjyou.common.exception.business.terms.TermsContentVerificationException
+import com.dogGetDrunk.meetjyou.common.exception.business.terms.TermsEffectiveAtBeforeCurrentException
 import com.dogGetDrunk.meetjyou.notification.broadcast.TermsReconsentBroadcaster
 import com.dogGetDrunk.meetjyou.notification.broadcast.dto.BroadcastResultResponse
 import com.dogGetDrunk.meetjyou.notification.event.TermsReconsentEvent
@@ -38,13 +39,13 @@ class TermsService(
 ) {
     private val log = LoggerFactory.getLogger(TermsService::class.java)
     private val writeTransaction = TransactionTemplate(transactionManager)
+    private val readTransaction = TransactionTemplate(transactionManager).apply { isReadOnly = true }
 
     @Transactional(readOnly = true)
     fun getAllActiveTerms(): List<GetTermsResponse> {
         log.info("Starting retrieval of active terms.")
 
-        val now = Instant.now()
-        val terms = termsRepository.findActiveTerms(TermsStatus.ACTIVE, now)
+        val terms = termsRepository.findCurrentTerms(Instant.now())
 
         log.info("Completed retrieval of active terms. count={}", terms.size)
 
@@ -59,9 +60,7 @@ class TermsService(
         val terms = termsRepository.findByUuid(termsUuid)
             ?: throw TermsNotFoundException(termsUuidString)
 
-        if (terms.status != TermsStatus.ACTIVE) {
-            throw InactiveTermsAccessException(terms.uuid.toString())
-        }
+        validateContentAccessible(terms)
 
         val par = termsContentUrlGenerator.generateDownloadPar(terms.contentObjectKey)
 
@@ -92,17 +91,16 @@ class TermsService(
             throw InvalidTermsAgreementException(agreedTermsUuids.joinToString(","))
         }
 
-        if (agreedTerms.any { it.status != TermsStatus.ACTIVE }) {
+        val currentTerms = termsRepository.findCurrentTerms(Instant.now())
+        val currentTermsIdSet = currentTerms.map { it.id }.toSet()
+        if (agreedTerms.any { it.id !in currentTermsIdSet }) {
             throw InvalidTermsAgreementException(
                 agreedTerms.joinToString(",") { it.uuid.toString() },
             )
         }
 
-        val now = Instant.now()
-        val requiredActiveTerms = termsRepository.findRequiredActiveTerms(TermsStatus.ACTIVE, now)
         val agreedTermsIdSet = agreedTerms.map { it.id }.toSet()
-
-        val missingRequiredTerms = requiredActiveTerms.filter { it.id !in agreedTermsIdSet }
+        val missingRequiredTerms = currentTerms.filter { it.required && it.id !in agreedTermsIdSet }
         if (missingRequiredTerms.isNotEmpty()) {
             val missingTermsValue = missingRequiredTerms.joinToString(",") { it.uuid.toString() }
 
@@ -159,7 +157,8 @@ class TermsService(
             return
         }
 
-        val terms = termsRepository.findByTypeAndStatus(type, TermsStatus.ACTIVE)
+        // The version in force now, not a scheduled one: users have only been shown the current version.
+        val terms = findCurrentTerms(type, Instant.now())
             ?: throw TermsNotFoundException(type.name)
 
         userTermsRepository.save(UserTerms(terms = terms, user = user, action = desiredAction))
@@ -179,15 +178,20 @@ class TermsService(
     }
 
     // No outer transaction on purpose: both OCI calls (read staged content, write the published copy)
-    // run before any DB access, so neither a transaction nor an open-in-view connection is held during
-    // them. The DB writes then run in one short transaction.
+    // run with no transaction or connection held. The effective-date check runs first in its own short
+    // read-only transaction, so a rejected publish copies nothing; the route is excluded from
+    // open-in-view (OpenInViewConfig) so that read does not pin its connection through the OCI calls.
+    // The DB writes then run in one short transaction.
     fun publishTerms(request: PublishTermsRequest): GetTermsResponse {
         log.info("Starting terms publish. type={}, version={}", request.type, request.version)
+
+        val effectiveAt = resolveEffectiveAt(request)
+        readTransaction.executeWithoutResult { validateNotBeforeCurrent(request, effectiveAt) }
 
         val publishedKey = termsContentUrlGenerator.publishContent(request.type, request.version, request.contentHash)
             ?: throw TermsContentVerificationException(TermsContentKeys.staging(request.type, request.version))
 
-        val newTerms = writeTransaction.execute { recordPublishedTerms(request, publishedKey) }
+        val newTerms = writeTransaction.execute { recordPublishedTerms(request, publishedKey, effectiveAt) }
             ?: error("Terms publish transaction returned no result")
 
         log.info("Completed terms publish. termsUuid={}, contentObjectKey={}", newTerms.uuid, publishedKey)
@@ -205,34 +209,69 @@ class TermsService(
 
     // A concurrent publish of the same type that read the same previous state loses on
     // uk_terms_active_type (one ACTIVE row per type) and is answered 409 by UniqueConstraintConflicts.
-    private fun recordPublishedTerms(request: PublishTermsRequest, publishedKey: String): Terms {
+    private fun recordPublishedTerms(request: PublishTermsRequest, publishedKey: String, effectiveAt: Instant): Terms {
         if (termsRepository.existsByTypeAndVersion(request.type, request.version)) {
             throw DuplicateTermsVersionException("${request.type} ${request.version}")
         }
+        // Checked again here: another publish of the type may have committed during the OCI calls.
+        validateNotBeforeCurrent(request, effectiveAt)
 
-        // By status alone, never by effectiveAt: a pending future-dated ACTIVE row must be superseded
-        // too, or it would stay ACTIVE beside the new row and trip uk_terms_active_type.
+        // Status is written only so a rolled-back image, which still reads it, keeps working. By status
+        // alone, never by effectiveAt: a pending future-dated ACTIVE row must be superseded too, or it
+        // would stay ACTIVE beside the new row and trip uk_terms_active_type.
         val previousActiveTerms = termsRepository.findByTypeAndStatus(request.type, TermsStatus.ACTIVE)
         // Deactivate and flush before inserting: Hibernate flushes inserts before updates, so the new
         // ACTIVE row would otherwise meet the old one in uk_terms_active_type on every publish.
         previousActiveTerms?.let(::deactivate)
 
-        val newTerms = termsRepository.save(buildTerms(request, publishedKey))
+        val newTerms = termsRepository.save(buildTerms(request, publishedKey, effectiveAt))
         previousActiveTerms?.let { publishReconsent(it, newTerms) }
         return newTerms
     }
 
-    private fun buildTerms(request: PublishTermsRequest, publishedKey: String): Terms = Terms(
+    private fun buildTerms(request: PublishTermsRequest, publishedKey: String, effectiveAt: Instant): Terms = Terms(
         type = request.type,
         version = request.version,
         displayText = request.displayText,
         required = request.required,
         contentObjectKey = publishedKey,
         contentHash = request.contentHash,
-        // terms.effective_at has no fractional seconds and MySQL rounds them up, so truncate
-        // to keep an immediate publish from being stored up to 0.5s in the future
-        effectiveAt = request.effectiveAt ?: Instant.now().truncatedTo(ChronoUnit.SECONDS),
+        effectiveAt = effectiveAt,
     )
+
+    // terms.effective_at has no fractional seconds and MySQL rounds them up, so truncate
+    // to keep an immediate publish from being stored up to 0.5s in the future
+    private fun resolveEffectiveAt(request: PublishTermsRequest): Instant =
+        request.effectiveAt ?: Instant.now().truncatedTo(ChronoUnit.SECONDS)
+
+    // A version dated before the current one could never become current, so it is refused. A version
+    // dated before a scheduled one is allowed: it takes effect first and the scheduled one follows.
+    // An immediate publish (no effectiveAt) is not checked: it means now, which no version in force
+    // follows, while its whole-second truncation can look a fraction earlier than a row stored the same second.
+    private fun validateNotBeforeCurrent(request: PublishTermsRequest, effectiveAt: Instant) {
+        if (request.effectiveAt == null) {
+            return
+        }
+        val current = findCurrentTerms(request.type, Instant.now()) ?: return
+        if (effectiveAt.isBefore(current.effectiveAt)) {
+            throw TermsEffectiveAtBeforeCurrentException("${request.type} $effectiveAt < ${current.effectiveAt}")
+        }
+    }
+
+    // Scheduled versions stay readable: the reconsent push sent at publish links to them. A version a
+    // later one has replaced is not served.
+    private fun validateContentAccessible(terms: Terms) {
+        val now = Instant.now()
+        if (terms.effectiveAt.isAfter(now)) {
+            return
+        }
+        if (findCurrentTerms(terms.type, now)?.uuid != terms.uuid) {
+            throw InactiveTermsAccessException(terms.uuid.toString())
+        }
+    }
+
+    private fun findCurrentTerms(type: TermsType, now: Instant): Terms? =
+        termsRepository.findFirstByTypeAndEffectiveAtLessThanEqualOrderByEffectiveAtDescIdDesc(type, now)
 
     private fun deactivate(previousTerms: Terms) {
         previousTerms.status = TermsStatus.INACTIVE

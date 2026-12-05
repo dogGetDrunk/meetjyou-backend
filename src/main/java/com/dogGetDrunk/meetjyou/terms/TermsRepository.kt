@@ -10,33 +10,28 @@ import java.util.UUID
 
 @Repository
 interface TermsRepository : JpaRepository<Terms, Long> {
+    // The current version of each type: in force (effectiveAt <= now) with no later version also in
+    // force; on equal effectiveAt the later-saved row (larger id) wins. Status is not read: a scheduled
+    // publish still marks the previous row INACTIVE, which only a rolled-back image relies on.
     @Query(
         """
         SELECT t
         FROM Terms t
-        WHERE t.status = :status
-          AND t.effectiveAt <= :now
+        WHERE t.effectiveAt <= :now
+          AND NOT EXISTS (
+              SELECT 1
+              FROM Terms later
+              WHERE later.type = t.type
+                AND later.effectiveAt <= :now
+                AND (later.effectiveAt > t.effectiveAt OR (later.effectiveAt = t.effectiveAt AND later.id > t.id))
+          )
         ORDER BY t.required DESC, t.id ASC
         """,
     )
-    fun findActiveTerms(
-        status: TermsStatus,
-        now: Instant,
-    ): List<Terms>
+    fun findCurrentTerms(now: Instant): List<Terms>
 
-    @Query(
-        """
-        SELECT t
-        FROM Terms t
-        WHERE t.status = :status
-          AND t.required = true
-          AND t.effectiveAt <= :now
-        """,
-    )
-    fun findRequiredActiveTerms(
-        status: TermsStatus,
-        now: Instant,
-    ): List<Terms>
+    // Same rule as findCurrentTerms, for one type.
+    fun findFirstByTypeAndEffectiveAtLessThanEqualOrderByEffectiveAtDescIdDesc(type: TermsType, now: Instant): Terms?
 
     fun findAllByUuidIn(uuids: Collection<UUID>): List<Terms>
 
@@ -46,9 +41,10 @@ interface TermsRepository : JpaRepository<Terms, Long> {
     @Query("SELECT t FROM Terms t WHERE t.uuid = :uuid")
     fun findByUuidForUpdate(uuid: UUID): Terms?
 
+    // Publish only: finds the row it marks INACTIVE. Reads that decide the current version never filter by status.
     fun findByTypeAndStatus(type: TermsType, status: TermsStatus): Terms?
 
     fun existsByTypeAndVersion(type: TermsType, version: String): Boolean
 
-    fun existsByTypeAndStatus(type: TermsType, status: TermsStatus): Boolean
+    fun existsByTypeAndIdNotAndEffectiveAtLessThanEqual(type: TermsType, id: Long, effectiveAt: Instant): Boolean
 }

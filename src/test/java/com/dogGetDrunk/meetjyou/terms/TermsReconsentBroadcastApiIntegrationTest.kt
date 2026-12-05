@@ -169,11 +169,13 @@ class TermsReconsentBroadcastApiIntegrationTest : FunSpec() {
 
         test("AT-005-2 each ineligible state is rejected") {
             val admin = user(Role.ADMIN)
-            val old = term(TermsType.PRIVACY_COLLECTION_USE, TermsStatus.INACTIVE, Instant.now().minusSeconds(3600))
+            // Statuses as a publish writes them; eligibility follows effectiveAt alone.
+            val type = TermsType.PRIVACY_COLLECTION_USE
+            val superseded = term(type, TermsStatus.INACTIVE, Instant.now().minusSeconds(7200))
+            term(superseded.type, TermsStatus.INACTIVE, Instant.now().minusSeconds(3600))
             val rejected = listOf(
-                term(old.type, TermsStatus.DRAFT, Instant.now().minusSeconds(3600)),
-                term(old.type, TermsStatus.INACTIVE, Instant.now().minusSeconds(3600)),
-                term(old.type, TermsStatus.ACTIVE, Instant.now().plusSeconds(3600)),
+                superseded,
+                term(superseded.type, TermsStatus.ACTIVE, Instant.now().plusSeconds(3600)),
                 term(TermsType.AGE_OVER_14, TermsStatus.ACTIVE, Instant.now().minusSeconds(3600)),
                 term(TermsType.MARKETING_SNS_EVENTS, TermsStatus.ACTIVE, Instant.now().minusSeconds(3600)),
             )
@@ -239,7 +241,11 @@ class TermsReconsentBroadcastApiIntegrationTest : FunSpec() {
             )
             every { repository.findByUuidForUpdate(equal.uuid) } returns equal
             every { repository.findByUuidForUpdate(future.uuid) } returns future
-            every { repository.existsByTypeAndStatus(equal.type, TermsStatus.INACTIVE) } returns true
+            // At `now` the version in force is `equal`; `future` starts one nanosecond later.
+            every {
+                repository.findFirstByTypeAndEffectiveAtLessThanEqualOrderByEffectiveAtDescIdDesc(equal.type, now)
+            } returns equal
+            every { repository.existsByTypeAndIdNotAndEffectiveAtLessThanEqual(equal.type, equal.id, now) } returns true
             every { box.existsByDedupKeyStartingWith(any()) } returns false
             every { userTerms.findLatestByTermsType(equal.type, TermsAgreementAction.AGREED) } returns emptyList()
             every { prefs.findDisabledUserIdsByType(NotificationType.TERMS_RECONSENT) } returns emptySet()
@@ -247,7 +253,8 @@ class TermsReconsentBroadcastApiIntegrationTest : FunSpec() {
             broadcaster.resend(equal.uuid) shouldBe 0
             verifyOrder {
                 repository.findByUuidForUpdate(equal.uuid)
-                repository.existsByTypeAndStatus(equal.type, TermsStatus.INACTIVE)
+                repository.findFirstByTypeAndEffectiveAtLessThanEqualOrderByEffectiveAtDescIdDesc(equal.type, now)
+                repository.existsByTypeAndIdNotAndEffectiveAtLessThanEqual(equal.type, equal.id, now)
                 box.existsByDedupKeyStartingWith("terms_reconsent:${equal.uuid}:")
             }
             shouldThrow<TermsReconsentNotApplicableException> { broadcaster.resend(future.uuid) }
