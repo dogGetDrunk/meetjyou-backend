@@ -22,7 +22,11 @@ data class RegisterPushTokenRequest(
             throw InvalidInputException(
                 errorCode = ErrorCode.INVALID_INPUT_VALUE,
                 value = platform,
-                message = "Platform must be one of: ${PushToken.PushPlatform.entries.joinToString { it.name.lowercase() }}",
+                message = "Platform must be one of: $ALLOWED_PLATFORMS",
             )
         }
+
+    private companion object {
+        val ALLOWED_PLATFORMS = PushToken.PushPlatform.entries.joinToString { it.name.lowercase() }
+    }
 }

@@ -59,7 +59,12 @@ class SortParameterIntegrationTest : BehaviorSpec() {
     private fun get(path: String): ResponseEntity<String> {
         val suffix = UUID.randomUUID().toString().take(UNIQUE_SUFFIX_LENGTH)
         val user = userRepository.save(
-            User(email = null, nickname = "sort$suffix", authProvider = AuthProvider.KAKAO, externalId = "sort-$suffix"),
+            User(
+                email = null,
+                nickname = "sort$suffix",
+                authProvider = AuthProvider.KAKAO,
+                externalId = "sort-$suffix",
+            ),
         )
         val headers = HttpHeaders().apply { setBearerAuth(jwtProvider.generateAccessToken(user.uuid, Role.USER)) }
         return restTemplate.exchange(

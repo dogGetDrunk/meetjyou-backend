@@ -133,16 +133,14 @@ class GoogleVerifierTest : BehaviorSpec() {
                 then("토큰 오류가 아닌 공급자 장애(ExternalServiceException, 503)로 던진다") {
                     every { keysManager.publicKeys } throws IOException("certs unreachable")
 
-                    val e = shouldThrow<ExternalServiceException> { sut.verifyAndExtract(IdToken(signedToken()), NONCE) }
-                    e.errorCode shouldBe ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE
+                    assertProviderUnavailable()
                 }
             }
             `when`("인증서를 해석하지 못하면(GeneralSecurityException)") {
                 then("공급자 장애(ExternalServiceException, 503)로 던진다") {
                     every { keysManager.publicKeys } throws GeneralSecurityException("bad certificate")
 
-                    val e = shouldThrow<ExternalServiceException> { sut.verifyAndExtract(IdToken(signedToken()), NONCE) }
-                    e.errorCode shouldBe ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE
+                    assertProviderUnavailable()
                 }
             }
             `when`("키 캐시가 검증 도중 만료돼 다시 가져오다 실패하면") {
@@ -150,11 +148,15 @@ class GoogleVerifierTest : BehaviorSpec() {
                     every { keysManager.publicKeys } returns listOf(TRUSTED_KEYS.public) andThenThrows
                         GeneralSecurityException("bad certificate on refetch")
 
-                    val e = shouldThrow<ExternalServiceException> { sut.verifyAndExtract(IdToken(signedToken()), NONCE) }
-                    e.errorCode shouldBe ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE
+                    assertProviderUnavailable()
                 }
             }
         }
+    }
+
+    private fun assertProviderUnavailable() {
+        val e = shouldThrow<ExternalServiceException> { sut.verifyAndExtract(IdToken(signedToken()), NONCE) }
+        e.errorCode shouldBe ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE
     }
 
     private companion object {

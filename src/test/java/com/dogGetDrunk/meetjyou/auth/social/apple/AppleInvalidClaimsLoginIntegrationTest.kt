@@ -142,7 +142,8 @@ class AppleInvalidClaimsLoginIntegrationTest : BehaviorSpec() {
     // Valid claims and nonce, HMAC-signed: algorithm confusion against the public kid.
     private fun hs256Token(nonceHash: String): String {
         val claims = JWTClaimsSet.Builder().issuer(ISSUER).audience(CLIENT_ID).claim(NONCE_CLAIM, nonceHash)
-            .subject(SUBJECT).issueTime(Date()).expirationTime(Date.from(Instant.now().plusSeconds(TOKEN_LIFETIME_SECONDS)))
+            .subject(SUBJECT).issueTime(Date())
+            .expirationTime(Date.from(Instant.now().plusSeconds(TOKEN_LIFETIME_SECONDS)))
         val jwt = SignedJWT(JWSHeader.Builder(JWSAlgorithm.HS256).keyID(KID).build(), claims.build())
         jwt.sign(MACSigner(ByteArray(HMAC_SECRET_BYTES) { 1 }))
         return jwt.serialize()

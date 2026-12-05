@@ -41,36 +41,31 @@ class GoogleVerifier(
     // the client's fault (401) apart from a provider outage (503).
     private fun fetchAndVerify(idToken: String): GoogleIdToken {
         val parsed = parse(idToken)
-        loadPublicKeys()
+        fromProvider { googleIdTokenVerifier.publicKeysManager.publicKeys }
         // A bad signature (wrong key, wrong length) makes verify() return false; it throws only when the
         // key cache expired in between and the refetch failed, which is again Google's side.
-        val verified = try {
-            googleIdTokenVerifier.verify(parsed)
-        } catch (e: IOException) {
-            throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
-        } catch (e: GeneralSecurityException) {
-            throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
-        }
+        val verified = fromProvider { googleIdTokenVerifier.verify(parsed) }
         return parsed.takeIf { verified } ?: throw InvalidJwtException()
     }
 
+    // The exception carries no token content (null or a JSON reader position), so it is safe to log.
     private fun parse(idToken: String): GoogleIdToken = try {
         GoogleIdToken.parse(googleIdTokenVerifier.jsonFactory, idToken)
     } catch (e: IllegalArgumentException) {
+        log.warn("Google ID token parsing failed", e)
         throw InvalidJwtException()
     } catch (e: IOException) {
+        log.warn("Google ID token parsing failed", e)
         throw InvalidJwtException()
     }
 
-    // Fetches Google's certificates (cached by the library); any failure here is Google's side.
-    private fun loadPublicKeys() {
-        try {
-            googleIdTokenVerifier.publicKeysManager.publicKeys
-        } catch (e: IOException) {
-            throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
-        } catch (e: GeneralSecurityException) {
-            throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
-        }
+    // Certificate fetch (cached by the library) and its parsing: any failure here is Google's side.
+    private fun <T> fromProvider(call: () -> T): T = try {
+        call()
+    } catch (e: IOException) {
+        throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
+    } catch (e: GeneralSecurityException) {
+        throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, GOOGLE, e)
     }
 
     fun verifyIdToken(token: IdToken, nonce: String?): SocialPrincipal {

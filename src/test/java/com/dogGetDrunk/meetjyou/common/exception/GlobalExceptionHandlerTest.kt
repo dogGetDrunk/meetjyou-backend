@@ -296,7 +296,8 @@ class GlobalExceptionHandlerTest : BehaviorSpec({
                 every { sortRequest.getParameterValues("sort") } returns arrayOf("createdAt")
                 val other = InvalidDataAccessApiUsageException("unrelated API misuse")
 
-                sut.handleInvalidDataAccessApiUsage(other, sortRequest).statusCode shouldBe HttpStatus.INTERNAL_SERVER_ERROR
+                sut.handleInvalidDataAccessApiUsage(other, sortRequest).statusCode shouldBe
+                    HttpStatus.INTERNAL_SERVER_ERROR
             }
         }
     }
