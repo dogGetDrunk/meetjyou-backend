@@ -19,8 +19,7 @@ class PlaceSearchService(
         val compactQuery = validateQuery(query)
         validateSize(size)
         val regionCodes = regionCode?.let { resolveRegionFilter(it) }
-        val regions = regionCatalog.search(compactQuery, REGION_RESULT_LIMIT)
-            .filter { regionCodes == null || it.code in regionCodes }
+        val regions = regionCatalog.search(compactQuery, REGION_RESULT_LIMIT, regionCodes)
         val places = searchPlaces(PlaceSearchQuery.of(compactQuery), regionCodes, size)
             .map { PlaceSearchItem.of(it, regionCatalog.response(it.regionCode)) }
         return PlaceSearchResponse(regions, places)

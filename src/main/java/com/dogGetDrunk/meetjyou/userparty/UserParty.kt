@@ -14,7 +14,6 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
-import org.hibernate.annotations.CreationTimestamp
 import org.hibernate.annotations.DynamicUpdate
 import java.time.Instant
 
@@ -43,8 +42,9 @@ class UserParty(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
-    @CreationTimestamp
-    val joinedAt: Instant = Instant.now()
+    // Time of the latest application, not of the row: a rejected applicant re-applies on the same row.
+    var joinedAt: Instant = Instant.now()
+        protected set
     @Enumerated(EnumType.STRING)
     var memberStatus = MemberStatus.JOINED
     @Column(nullable = false)
@@ -55,7 +55,13 @@ class UserParty(
     var hostRead: Boolean = true
     var applicantRead: Boolean = true
 
-    fun pending() { memberStatus = MemberStatus.PENDING;   statusChangedAt = Instant.now(); hostRead = false }
+    fun pending() {
+        val now = Instant.now()
+        memberStatus = MemberStatus.PENDING
+        statusChangedAt = now
+        joinedAt = now
+        hostRead = false
+    }
     fun approve() { memberStatus = MemberStatus.JOINED;    statusChangedAt = Instant.now(); applicantRead = false }
     fun reject()  { memberStatus = MemberStatus.REJECTED;  statusChangedAt = Instant.now(); applicantRead = false }
     fun ban()     { memberStatus = MemberStatus.BANNED;    statusChangedAt = Instant.now() }

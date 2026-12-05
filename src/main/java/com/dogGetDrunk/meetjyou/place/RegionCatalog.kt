@@ -48,10 +48,14 @@ class RegionCatalog(
     /** Every searchable region code: the "whole country" region filter. */
     fun searchableCodes(): Set<String> = snapshot.searchableCodes
 
-    /** Searchable regions whose name contains [query], whitespace ignored. Exact names first, 시·도 before districts. */
-    fun search(query: String, limit: Int): List<RegionResponse> {
+    /**
+     * Searchable regions whose name contains [query], whitespace ignored. Exact names first, 시·도 before districts.
+     * [allowedCodes] is applied before [limit], so regions outside it never take a slot.
+     */
+    fun search(query: String, limit: Int, allowedCodes: Set<String>? = null): List<RegionResponse> {
         val needle = compact(query)
         return snapshot.searchable
+            .filter { allowedCodes == null || it.code in allowedCodes }
             .filter { compact(it.name).contains(needle) || compact(it.fullName).contains(needle) }
             .sortedWith(compareBy({ compact(it.name) != needle }, { it.level }, { it.code }))
             .take(limit)
