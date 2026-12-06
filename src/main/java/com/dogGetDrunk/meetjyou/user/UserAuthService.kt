@@ -129,7 +129,7 @@ class UserAuthService(
      * immediately-preceding token in the chain (its replacement has not itself been consumed yet)
      * and the rotation happened within the overlap window — this covers a client retry after a
      * lost response, matching the Auth0/Okta "rotation overlap period" pattern. Any other reuse of
-     * a revoked token is treated as a breach: the entire session family is revoked.
+     * a revoked token is treated as a breach of that login session, which is revoked as a whole.
      */
     private fun resolveActiveRecord(record: RefreshToken): RefreshToken {
         if (record.isValid) return record
@@ -137,8 +137,12 @@ class UserAuthService(
         resolveGraceRetryRecord(record)?.let { return it }
 
         if (record.revoked) {
-            log.warn("Refresh token reuse detected outside rotation grace window. uuid: {}", record.user.uuid)
-            refreshTokenRepository.revokeAllByUser(record.user)
+            log.warn(
+                "Refresh token reuse detected outside rotation grace window. uuid: {}, sessionId: {}",
+                record.user.uuid,
+                record.sessionId,
+            )
+            revokeSessionOf(record)
             throw RefreshTokenReuseDetectedException(message = "Revoked refresh token reused")
         }
         throw InvalidJwtException(message = "Refresh token is revoked or expired")
@@ -156,14 +160,40 @@ class UserAuthService(
     }
 
     /**
+     * A reused token proves only that this one login session leaked; the user's other devices
+     * hold tokens of their own sessions, so they stay signed in (RFC 9700 4.14.2, Auth0 token
+     * family). Tokens issued before session ids existed have no session to name, so the whole
+     * user is revoked as before; they are gone once their 30-day lifetime ends.
+     */
+    private fun revokeSessionOf(record: RefreshToken) {
+        val sessionId = record.sessionId
+        if (sessionId == null) {
+            refreshTokenRepository.revokeAllByUser(record.user)
+            return
+        }
+        refreshTokenRepository.revokeAllBySessionId(sessionId, Instant.now())
+    }
+
+    /**
      * Ends the session the token belongs to, not just the presented token: if it was already
      * rotated (a refresh racing the logout, or a lost refresh response), the token that replaced
      * it would otherwise stay usable. Rows already revoked are left untouched so the chain links
-     * survive for reuse detection.
+     * survive for reuse detection. With a session id that is one update whatever the chain
+     * length; tokens issued before session ids existed still walk the chain to its head.
      */
     @Transactional
     fun logout(rawRefreshToken: String) {
         val record = lockPresentedRecord(rawRefreshToken)
+        val sessionId = record.sessionId
+        if (sessionId != null) {
+            refreshTokenRepository.revokeAllBySessionId(sessionId, Instant.now())
+            log.info("User logged out, refresh token session revoked. sessionId: {}", sessionId)
+            return
+        }
+        logoutLegacyChain(record)
+    }
+
+    private fun logoutLegacyChain(record: RefreshToken) {
         val head = refreshTokenRepository.findChainHeadForUpdate(record)
         if (head == null) {
             log.warn("Rotation chain too long on logout, revoking all sessions. uuid: {}", record.user.uuid)

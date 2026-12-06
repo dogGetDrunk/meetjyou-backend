@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.Instant
+import java.util.UUID
 
 @Repository
 interface RefreshTokenRepository : JpaRepository<RefreshToken, Long> {
@@ -21,6 +23,18 @@ interface RefreshTokenRepository : JpaRepository<RefreshToken, Long> {
     @Modifying
     @Query("update RefreshToken r set r.revoked = true where r.user = :user")
     fun revokeAllByUser(user: User): Int
+
+    // Rows already revoked keep their revokedAt and replacedByJti: the chain links and the grace
+    // window evidence stay as they were. The rows revoked here get no replacedByJti, so the grace
+    // retry never accepts them.
+    @Modifying
+    @Query(
+        """
+            update RefreshToken r set r.revoked = true, r.revokedAt = :now
+            where r.sessionId = :sessionId and r.revoked = false
+        """
+    )
+    fun revokeAllBySessionId(@Param("sessionId") sessionId: UUID, @Param("now") now: Instant): Int
 
     @Modifying
     @Query("delete from RefreshToken r where r.user.id in :userIds")

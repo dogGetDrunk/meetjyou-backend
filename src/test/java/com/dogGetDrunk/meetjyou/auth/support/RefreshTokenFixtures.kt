@@ -8,19 +8,22 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 object RefreshTokenFixtures {
+    // Named defaults let each case set only the state it is about.
+    @Suppress("LongParameterList")
     fun refreshToken(
         user: User = UserFixtures.user(),
         jti: String = UUID.randomUUID().toString(),
         expiresAt: LocalDateTime = LocalDateTime.now().plusDays(30),
+        // null = a token issued before session ids existed (legacy revocation paths)
+        sessionId: UUID? = UUID.randomUUID(),
         revoked: Boolean = false,
         revokedAt: Instant? = null,
         replacedByJti: String? = null,
-    ) = RefreshToken(
-        jti = jti,
-        user = user,
-        expiresAt = expiresAt,
-        revoked = revoked,
-        revokedAt = revokedAt,
-        replacedByJti = replacedByJti,
-    )
+    ): RefreshToken {
+        val token = RefreshToken(jti = jti, user = user, expiresAt = expiresAt, sessionId = sessionId)
+        token.revoked = revoked
+        token.revokedAt = revokedAt
+        token.replacedByJti = replacedByJti
+        return token
+    }
 }
