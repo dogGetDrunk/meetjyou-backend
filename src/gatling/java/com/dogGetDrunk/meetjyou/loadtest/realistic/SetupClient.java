@@ -46,6 +46,10 @@ final class SetupClient {
         return send("POST", path, token, json);
     }
 
+    JsonNode put(String path, String token, String json) {
+        return send("PUT", path, token, json);
+    }
+
     JsonNode get(String path, String token) {
         return send("GET", path, token, null);
     }

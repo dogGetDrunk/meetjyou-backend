@@ -58,6 +58,8 @@
 | `chat` 채팅 | `GET /users/me/parties` (채팅 목록) → `GET /chat/rooms/{uuid}/messages` (size=30) → `WS open /ws-chat` → `STOMP CONNECT` → SUBSCRIBE `/user/queue/errors` 와 `/sub/chat/room/{uuid}` → `POST /chat/rooms/{uuid}/read` → 메시지마다 `STOMP SEND echo` → 연결 닫기 → `GET /users/me/parties` | `UI/Screen/Main/Chat/ChatView.swift`, `UI/Screen/Main/Chat/ChatRoomView.swift` (onAppear, onDisappear), `VM/ChatViewModel.swift`, `Backend/API/Chat/ChatAPI.swift` | 확인 |
 | `my-page` 마이페이지 | `GET /users/{me}/basic-info` → 50% 확률로 `GET /posts/author/{me}` | `UI/Screen/Main/MyPage/MyPageView.swift`, `UI/Screen/Main/MyPage/Subview/MyPostsView.swift` | 확인(50%는 가정) |
 
+- 수락 호출 빈도: 파티장 세션은 자기 파티에 대기 신청이 있을 때만 수락함. 신청은 세션이 본 가짜 글의 파티로 흩어지므로 수락 표본은 다른 API보다 훨씬 적음(계정 n개, 단계당 신청 k건이면 파티장 세션 하나가 수락할 확률 약 k/n). 낮은 단계에서는 "실행 안 됨"이나 "표본 부족"이 정상(로컬 0.1, 0.2 단계에서 0건)
+
 ### STOMP 연결 (확인)
 
 - 연결은 채팅방 화면이 열려 있는 동안만. 연결당 CONNECT 1회, native header `Authorization` 과 `roomUuid`, heart-beat `0,0`

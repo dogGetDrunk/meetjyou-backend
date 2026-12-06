@@ -1,7 +1,6 @@
 package com.dogGetDrunk.meetjyou.loadtest.realistic.judge;
 
 import java.util.List;
-import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -10,14 +9,16 @@ import java.util.regex.Pattern;
  *
  * <p>Gatling prints the global statistics block several times during a run and once more at the end,
  * so the last "request count" line is the final one. Older versions print {@code (OK=x KO=y)}, newer
- * ones a {@code | total | OK | KO} table row; both are accepted.
+ * ones a {@code | total | OK | KO} table row (KO shown as {@code -} when zero); both are accepted.
  */
 public final class GatlingConsoleParser {
 
     private static final Pattern REQUEST_COUNT = Pattern.compile("(?i)^>\\s*request count\\b(.*)$");
     private static final Pattern KO_ASSIGNMENT = Pattern.compile("KO=\\s*(\\d+)");
     private static final Pattern NUMBER = Pattern.compile("\\d+");
-    private static final int TABLE_COLUMNS = 3;
+    // Cells after splitting the rest of the line on "|": [label padding, total, OK, KO].
+    private static final int KO_COLUMN = 3;
+    private static final String NO_VALUE = "-";
 
     private GatlingConsoleParser() {
     }
@@ -42,10 +43,15 @@ public final class GatlingConsoleParser {
         if (assignment.find()) {
             return Long.parseLong(assignment.group(1));
         }
-        List<String> numbers = NUMBER.matcher(rest).results().map(MatchResult::group).toList();
-        if (numbers.size() < TABLE_COLUMNS) {
+        // Table form: "| total | OK | KO"; the KO cell is "-" when no request failed.
+        String[] cells = rest.split("\\|");
+        if (cells.length <= KO_COLUMN) {
             return null;
         }
-        return Long.parseLong(numbers.get(TABLE_COLUMNS - 1));
+        String ko = cells[KO_COLUMN].strip();
+        if (NO_VALUE.equals(ko)) {
+            return 0L;
+        }
+        return NUMBER.matcher(ko).matches() ? Long.parseLong(ko) : null;
     }
 }

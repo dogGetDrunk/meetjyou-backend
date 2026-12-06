@@ -67,9 +67,27 @@ public final class FixturePreparer {
         List<Account> accounts = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             String nickname = lastChars("l" + runId + Integer.toString(i, RADIX), NICKNAME_LENGTH);
-            accounts.add(client.register("loadtest-%s-%d@local.test".formatted(runId, i), nickname));
+            Account account = client.register("loadtest-%s-%d@local.test".formatted(runId, i), nickname);
+            completeProfile(account, nickname);
+            accounts.add(account);
         }
         return accounts;
+    }
+
+    /**
+     * The dev register API skips the preferences a real sign-up requires, and without them every
+     * profile read of the account is a 404. Same arbitrary values the production load-test token
+     * path fills in (LoadTestTokenService).
+     */
+    private void completeProfile(Account account, String nickname) {
+        client.put("/api/v1/users/me", account.accessToken(), Json.write(Map.of(
+                "nickname", nickname,
+                "gender", "O",
+                "age", "TWENTY",
+                "personalities", List.of("INTROVERTED"),
+                "travelStyles", List.of(),
+                "diet", List.of(),
+                "etc", List.of())));
     }
 
     private static String lastChars(String value, int length) {

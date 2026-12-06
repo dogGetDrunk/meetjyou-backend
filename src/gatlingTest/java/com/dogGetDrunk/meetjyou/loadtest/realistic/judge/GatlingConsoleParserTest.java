@@ -28,6 +28,15 @@ class GatlingConsoleParserTest {
     }
 
     @Test
+    void tableDashMeansNoKo() {
+        // Gatling 3.15 prints "-" instead of 0 in the KO column when no request failed.
+        List<String> lines = List.of(
+                "> request count                                               |       432 |       432 |         -");
+
+        assertEquals(0L, GatlingConsoleParser.lastKoTotal(lines));
+    }
+
+    @Test
     void missingLineGivesNull() {
         assertNull(GatlingConsoleParser.lastKoTotal(List.of("Simulation finished")));
     }
