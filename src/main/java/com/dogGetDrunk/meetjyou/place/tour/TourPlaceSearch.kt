@@ -75,18 +75,18 @@ class TourPlaceSearch(
 
     private fun elapsedMs(startedAt: Long): Long = (System.nanoTime() - startedAt) / NANOS_PER_MILLI
 
-    // The 시·군·구 goes to the API only for a plain one (right under its 시·도, no general-gu below): how the
-    // API codes general-gu and their cities is unverified, and a wrong code would empty the group. Every
-    // other filter sends the 시·도 alone and is narrowed afterwards by toItem.
+    // The 시·군·구 goes to the API only for a district with no general-gu below it, general-gu included.
+    // Checked live 2026-12-06 (issue #350): 장안구 '111' returns only 41111, while 수원시 '110' returns
+    // nothing because the API files a city's places under its general-gu. So a city with general-gu, a
+    // 시·도 or no filter sends the 시·도 alone and is narrowed afterwards by toItem.
     private fun areaOf(regionCode: String?): TourArea {
         if (regionCode == null) return TourArea(null, null)
         val sidoCode = regionCode.take(Region.SIDO_CODE_LENGTH)
         val region = regionCatalog.find(regionCode)
-        val plainDistrict = region != null &&
+        val leafDistrict = region != null &&
             region.level == RegionLevel.SIGUNGU &&
-            region.parentCode == sidoCode &&
             !regionCatalog.hasChildren(regionCode)
-        return TourArea(sidoCode, if (plainDistrict) regionCode.drop(Region.SIDO_CODE_LENGTH) else null)
+        return TourArea(sidoCode, if (leafDistrict) regionCode.drop(Region.SIDO_CODE_LENGTH) else null)
     }
 
     private data class TourArea(val sidoCode: String?, val signguCode: String?)
@@ -111,8 +111,9 @@ class TourPlaceSearch(
 
     private fun coordinate(value: String): Double? = value.toDoubleOrNull()?.takeIf { it.isFinite() && it != 0.0 }
 
-    // 시·도 2 digits + 시·군·구 3 digits = our 5-digit 법정동 code (assumed from the Swagger, unverified live);
-    // a district we do not know falls back to its 시·도, an unknown 시·도 drops the item.
+    // 시·도 2 digits + 시·군·구 3 digits = our 5-digit 법정동 code (checked live: 경주 47130 on 2026-11-22,
+    // 서울 and 경기 districts and general-gu on 2026-12-06); a district we do not know falls back to its
+    // 시·도, an unknown 시·도 drops the item.
     private fun resolveRegion(place: TourPlace): String? =
         listOf("${place.lDongRegnCd}${place.lDongSignguCd}", place.lDongRegnCd)
             .firstOrNull { regionCatalog.find(it)?.searchable == true }

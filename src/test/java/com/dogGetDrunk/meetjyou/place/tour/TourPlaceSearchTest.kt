@@ -18,7 +18,8 @@ import java.time.ZoneOffset
 
 /**
  * Task 20261122-tour-api-realtime AT-002/AT-003 (types, regions, coordinates, failure, disabled) and task
- * 20261126-tour-quota-region-filter AT-002 (quota pause) and AT-003 (시·군·구 sent to the API).
+ * 20261126-tour-quota-region-filter AT-002 (quota pause) and AT-003 (시·군·구 sent to the API), widened to
+ * general-gu by task 20261206-tour-general-gu-signgu AT-001.
  */
 class TourPlaceSearchTest : BehaviorSpec() {
 
@@ -58,6 +59,7 @@ class TourPlaceSearchTest : BehaviorSpec() {
                 Region(GYEONGGI, "경기도", "경기도", RegionLevel.SIDO, null, true),
                 Region(SUWON, "수원시", "경기도 수원시", RegionLevel.SIGUNGU, GYEONGGI, true),
                 Region(JANGAN, "수원시 장안구", "경기도 수원시 장안구", RegionLevel.SIGUNGU, SUWON, true),
+                Region(GWONSEON, "수원시 권선구", "경기도 수원시 권선구", RegionLevel.SIGUNGU, SUWON, true),
             )
         },
     )
@@ -128,8 +130,19 @@ class TourPlaceSearchTest : BehaviorSpec() {
                 (source.lastSido to source.lastSigngu) shouldBe (SEOUL to "110")
                 result.places.map { it.contentId } shouldBe listOf("jongno")
             }
-            then("일반구, 시·도, 필터 없음은 시·군·구 코드를 넘기지 않는다") {
-                val expected = mapOf(JANGAN to GYEONGGI, SEOUL to SEOUL, null to null)
+            then("일반구도 자기 시·군·구 코드를 넘기고 결과는 그대로 다시 거른다") {
+                val source = FakeSource {
+                    listOf(
+                        place(id = "jangan", regn = GYEONGGI, signgu = "111"),
+                        place(id = "gwonseon", regn = GYEONGGI, signgu = "113"),
+                    )
+                }
+                val result = search(source, region = JANGAN)
+                (source.lastSido to source.lastSigngu) shouldBe (GYEONGGI to "111")
+                result.places.map { it.contentId } shouldBe listOf("jangan")
+            }
+            then("시·도와 필터 없음은 시·군·구 코드를 넘기지 않는다") {
+                val expected = mapOf(SEOUL to SEOUL, null to null)
                 expected.forEach { (region, sido) ->
                     val source = FakeSource()
                     search(source, region = region)
@@ -223,5 +236,6 @@ class TourPlaceSearchTest : BehaviorSpec() {
         const val GYEONGGI = "41"
         const val SUWON = "41110"
         const val JANGAN = "41111"
+        const val GWONSEON = "41113"
     }
 }
