@@ -1,10 +1,11 @@
-package com.dogGetDrunk.meetjyou.common
+package com.dogGetDrunk.meetjyou.schema
 
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -60,7 +61,7 @@ class EntityColumnWidthDockerTest : BehaviorSpec() {
                     val required = requiredWidths[column.key] ?: return@mapNotNull null
                     if (column.width >= required) null else "${column.key}: mapped ${column.width}, MySQL needs $required"
                 }
-                narrower.shouldBeEmpty()
+                withClue(narrower.joinToString("\n")) { narrower.shouldBeEmpty() }
             }
         }
     }
