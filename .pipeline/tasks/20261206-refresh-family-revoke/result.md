@@ -11,7 +11,7 @@
 
 ## 변경 내용
 
-- migration `V55__add_refresh_token_session_id.sql`: nullable `session_id CHAR(36)` 와 인덱스 `idx_refresh_token_session_id`, backfill 없음
+- migration `V57__add_refresh_token_session_id.sql`: nullable `session_id CHAR(36)` 와 인덱스 `idx_refresh_token_session_id`, backfill 없음. 처음엔 V55였으나 병렬 태스크 `20261206-application-membership-split`(#359)이 V55, V56으로 먼저 머지돼 다음 빈 번호로 옮김(나중에 머지되는 쪽이 바꾸기로 한 출발 전 합의)
 - `RefreshToken`: `sessionId` 추가(기본값 없음), 폐기 상태 칸 3개는 생성자 밖 본문 속성으로 이동(새 행은 항상 비어 있음, detekt 파라미터 수 상한)
 - `RefreshTokenRepository.revokeAllBySessionId`: 같은 세션의 폐기 안 된 행만 폐기하고 `revoked_at` 기록, 이미 폐기된 행의 체인 연결과 시각은 그대로
 - `TokenPairIssuer`: 회전 원본이 없거나 세션 번호가 없으면 새 번호, 있으면 상속. 개발용 토큰 발급(`DevUserAuthService`)도 이곳을 쓰도록 합쳐 행 생성 위치를 한 곳으로
@@ -34,13 +34,15 @@
 ## 구현 후 검증
 
 - 1라운드, 검증 커밋 `dd2d6bf`, 결과 `No defects found.`, 실행 실패와 재시도 없음
-- 후속 메모 3건은 아래 "남은 후속 작업"으로
+- 2라운드(migration 번호 변경과 base 머지 뒤), 검증 커밋 `7ed0d00`, 결과 `No defects found.`, 실행 실패와 재시도 없음. 후속 메모 1건(`result.md` 의 V55 표기)은 이 문서에서 V57로 고침
+- 1라운드 후속 메모 3건은 아래 "남은 후속 작업"으로
 
 ## gate 근거
 
-- 최종 gate: run `20261206T074018Z-ddf1129f`(2026-12-06T07:40:18Z) exit 0, 테스트는 직전 통과 재사용
-- 재사용한 원래 실행: run `20261206T073145Z-78ce97e6`(시작 2026-12-06T07:31:46Z, 360.2초, 커밋 `dd2d6bff34dc2df3e7d2146e8c495efc74e104e3`), `./gradlew test build` 통과(검증 미완료로 그때는 exit 2)
-- gate 밖 MySQL 확인: `./gradlew dockerTest` 로 `RefreshTokenRotationConcurrencyDockerTest` 12, `RefreshTokenSessionIdMigrationDockerTest` 2, `EntityColumnWidthDockerTest` 1 통과(로컬, 같은 코드). CI도 `dockerTest` 실행
+- 최종 gate(base 머지와 migration 번호 변경 뒤): run `20261206T091133Z-ca64bfeb`(2026-12-06T09:11:33Z) exit 0, 테스트는 직전 통과 재사용
+- 재사용한 원래 실행: run `20261206T090227Z-c1044b9d`(시작 2026-12-06T09:02:27Z, 144.0초, 커밋 `7ed0d0015106c910436028a772ba1b0862277ad2`), `./gradlew test build` 통과(검증 2라운드 전이라 그때는 exit 2)
+- 이전 최종 gate(1라운드 뒤, base 머지 전): run `20261206T074018Z-ddf1129f` exit 0, 원래 실행 `20261206T073145Z-78ce97e6`(커밋 `dd2d6bf`)
+- gate 밖 MySQL 확인: base 머지 뒤 `./gradlew dockerTest` 전체 42개 스펙 220건 통과(실패, 건너뜀 0). 그중 `RefreshTokenRotationConcurrencyDockerTest` 12, `RefreshTokenSessionIdMigrationDockerTest` 2(V56까지 적용 후 V57), `EntityColumnWidthDockerTest` 1. CI도 `dockerTest` 실행
 
 ## 핵심 결정과 기각한 대안
 
@@ -53,8 +55,7 @@
 
 ## 남은 후속 작업
 
-- 머지 = 운영 배포와 Flyway(V55). `db/migration/` 포함 PR이라 머지 직전 사람 확인
-- 병렬 태스크 `20261206-application-membership-split`(#344)이 먼저 머지되면 이 태스크의 migration 번호와 `RefreshTokenSessionIdMigrationDockerTest` 의 버전 상수를 다음 번호로 바꿈
+- 머지 = 운영 배포와 Flyway(V57). `db/migration/` 포함 PR이라 머지 직전 사람 확인(2026-12-06 "수정해서 저 세션 끝나면 바로 머지해")
 - 검증 후속(결정 행 없음)
   - `ConventionTest` 의 생성 허용 목록이 경로가 아니라 파일 이름(`RefreshToken`, `TokenPairIssuer`)이라, 다른 패키지에 같은 이름 파일이 생기면 그 파일은 검사에서 빠짐
   - 단위 테스트 "유효한 토큰이고 DB 레코드가 존재하면"(로그아웃)은 체인 조회가 없음을 따로 확인하지 않음(회전된 토큰 케이스와 12회 회전 MySQL 케이스가 확인)
