@@ -52,7 +52,7 @@ import com.dogGetDrunk.meetjyou.partyapplication.ApplicationSort
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
-import com.dogGetDrunk.meetjyou.partyapplication.ViewerApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PostApplicationStatus
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
@@ -567,7 +567,7 @@ class PartyService(
      * (memberships, then latest applications), so post lists stay free of per-post lookups.
      */
     @Transactional(readOnly = true)
-    fun viewerApplicationStatuses(partyUuids: List<UUID>, viewerUuid: UUID): Map<UUID, ViewerApplicationStatus> {
+    fun viewerApplicationStatuses(partyUuids: List<UUID>, viewerUuid: UUID): Map<UUID, PostApplicationStatus> {
         if (partyUuids.isEmpty()) return emptyMap()
         val memberStatus = userPartyRepository.findAllByParty_UuidInAndUser_Uuid(partyUuids, viewerUuid)
             .associate { it.party.uuid to it.memberStatus }
@@ -575,7 +575,7 @@ class PartyService(
             partyApplicationRepository.findLatestByApplicantUuidAndPartyUuidIn(viewerUuid, partyUuids)
             .associate { it.party.uuid to it.status }
         return partyUuids.mapNotNull { partyUuid ->
-            ViewerApplicationStatus.of(memberStatus[partyUuid], applicationStatus[partyUuid])?.let { partyUuid to it }
+            PostApplicationStatus.of(memberStatus[partyUuid], applicationStatus[partyUuid])?.let { partyUuid to it }
         }.toMap()
     }
 

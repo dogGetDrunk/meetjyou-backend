@@ -41,7 +41,7 @@ import com.dogGetDrunk.meetjyou.preference.PreferenceType
 import com.dogGetDrunk.meetjyou.preference.toCompanionSpec
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.partyapplication.ViewerApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PostApplicationStatus
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
@@ -295,7 +295,7 @@ class PostService(
     private data class PostContextMaps(
         val compPrefsMap: Map<Long, List<CompPreference>>,
         val markersMap: Map<UUID, List<Marker>>,
-        val myStatusMap: Map<UUID, ViewerApplicationStatus>,
+        val myStatusMap: Map<UUID, PostApplicationStatus>,
         val viewCountMap: Map<Long, Long>,
         val hostMap: Map<UUID, User>,
         val viewerUuid: UUID,

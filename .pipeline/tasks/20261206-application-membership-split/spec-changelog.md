@@ -20,3 +20,6 @@
 | 2026-12-06 | REQ-006 | 승인과 탈퇴 경합 테스트를 WithdrawalPartyExitFreshReadDockerTest 대신 새 파일 WithdrawalApproveRaceDockerTest로, 두 순서와 "탈퇴가 신청 잠금 직전에 멈춘 사이 승인" 순서 3개. 멤버십 먼저 잠그는 순서로 바꾸면 세 번째가 실패함을 확인 | 기존 파일은 스냅샷 신선도 주제라 분리, 앞의 두 순서만으로는 잠금 순서 회귀를 못 잡음 | claude-opus-5-5 |
 | 2026-12-06 | REQ-003 | JoinRequestRaceDockerTest는 sleep 대신 latch로 첫 트랜잭션을 연 채 유지, 다른 사람 두 명의 다른 파티 첫 신청 케이스 추가. 신청 경로에 평문 선읽기와 FOR UPDATE를 넣으면 세 케이스 모두 실패함을 확인 | 타이밍 의존 제거, 갭 잠금 회귀 검출 | claude-opus-5-5 |
 | 2026-12-06 | REQ-005 | 쓰지 않게 된 멤버십 단건 잠금(lockByPartyUuidAndUserUuid, lockAllByPartyUuidAndMemberStatus) 삭제 | 신청 결정이 신청 행 잠금으로 옮겨 호출처 없음 | claude-opus-5-5 |
+| 2026-12-06 | REQ-006 | 탈퇴 순서 선택: UserService.withdrawUser가 exitAllParties를 user.withdraw와 세션 철회(revokeAll)보다 먼저 호출. 이유: user 행 쓰기가 신청과 멤버십 잠금보다 먼저 flush되면 승인의 멤버십 INSERT가 FK 검사로 user 행을 기다리는 동안 탈퇴가 신청 행을 기다려 순환. 세션 철회는 커밋 후 이벤트로 소켓을 닫으므로 순서를 바꿔도 결과 같음 | 검증 V-r1-04 수용 | claude-opus-5-5 |
+| 2026-12-06 | REQ-008 | 내 파티 목록 순서 수용 기준을 기본 정렬(합류 시각 최신순) 기준으로 확인: A 먼저 신청, B 먼저 합류 → A, B 순(최신 합류 위). 멤버 목록은 오름차순이라 먼저 합류한 사람이 위. 두 목록 모두 신청 시각이 아니라 합류 시각을 따른다는 기준 그대로 | 검증 V-r1-02 수용, 목록마다 기본 정렬 방향이 다름 | claude-opus-5-5 |
+| 2026-12-06 | REQ-008 | 관리자 목록 고정 테스트와 내 파티 순서 테스트를 ReapplicationTimeIntegrationTest의 새 장면으로 | 검증 V-r1-01, V-r1-02 수용 | claude-opus-5-5 |

@@ -7,7 +7,7 @@ import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
-import com.dogGetDrunk.meetjyou.partyapplication.ViewerApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PostApplicationStatus
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -65,9 +65,9 @@ class ViewerApplicationStatusesTest : BehaviorSpec() {
             `when`("viewerApplicationStatuses를 부르면") {
                 then("멤버십이 있으면 그 상태, 없으면 최근 신청 상태이고 보여 줄 것이 없는 파티는 빠진다") {
                     sut.viewerApplicationStatuses(partyUuids, viewer.uuid) shouldBe mapOf(
-                        joined.uuid to ViewerApplicationStatus.JOINED,
-                        left.uuid to ViewerApplicationStatus.LEFT,
-                        rejected.uuid to ViewerApplicationStatus.REJECTED,
+                        joined.uuid to PostApplicationStatus.JOINED,
+                        left.uuid to PostApplicationStatus.LEFT,
+                        rejected.uuid to PostApplicationStatus.REJECTED,
                     )
                 }
 

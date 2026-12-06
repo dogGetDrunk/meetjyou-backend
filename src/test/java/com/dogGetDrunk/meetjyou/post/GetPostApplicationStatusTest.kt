@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.partyapplication.ViewerApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PostApplicationStatus
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.auth.CustomUserPrincipal
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -66,7 +66,7 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
 
         afterEach { SecurityContextHolder.clearContext() }
 
-        // The standing itself is decided in PartyService (ViewerApplicationStatusTest,
+        // The standing itself is decided in PartyService (PostApplicationStatusTest,
         // ViewerApplicationStatusesTest); the post response only carries it.
         given("getPostByUuid 호출 시") {
             `when`("파티에서의 내 상태가 없으면") {
@@ -77,7 +77,7 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
                 }
             }
 
-            ViewerApplicationStatus.entries.forEach { status ->
+            PostApplicationStatus.entries.forEach { status ->
                 `when`("파티에서의 내 상태가 ${status}이면") {
                     then("myApplicationStatus가 ${status}이다") {
                         every {

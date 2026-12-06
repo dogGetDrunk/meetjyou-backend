@@ -211,6 +211,65 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
                 }
             }
         }
+
+        given("한 사용자가 파티 A에 먼저, 파티 B에 나중에 신청했고 파티 C는 대기, 파티 D는 거절일 때") {
+            `when`("B가 먼저 수락되고 A가 나중에 수락되면") {
+                // Human decision for this task: my parties follow the real join time (newest first by
+                // default), not the application time, while each item keeps its own application time.
+                then("내 파티 목록은 합류 순서대로 A가 B보다 위에 오고 각 항목은 신청 시각을 보여준다") {
+                    val scene = seedJoinOrderAgainstApplicationOrder()
+                    actAs(scene.user)
+
+                    val myParties = partyService.getMyParties(myPartiesPage()).content
+
+                    myParties.map { it.partyUuid } shouldBe listOf(scene.first.uuid, scene.second.uuid)
+                    myParties.map { it.appliedAt } shouldBe listOf(scene.firstApplied, scene.secondApplied)
+                }
+
+                then("관리자용 사용자 파티 목록에는 멤버십인 A와 B만 있고 대기, 거절 신청 파티는 없다") {
+                    val scene = seedJoinOrderAgainstApplicationOrder()
+
+                    val listed = partyService.getPartiesByUserUuid(scene.user.uuid, myPartiesPage()).content
+
+                    listed.map { it.uuid }.toSet() shouldBe setOf(scene.first.uuid, scene.second.uuid)
+                }
+            }
+        }
+    }
+
+    private class JoinOrderScene(
+        val user: User,
+        val first: Party,
+        val second: Party,
+        val firstApplied: Instant,
+        val secondApplied: Instant,
+    )
+
+    // A applied before B, but B's membership is an hour older: application order and join order disagree.
+    private fun seedJoinOrderAgainstApplicationOrder(): JoinOrderScene {
+        val host = createUser("host")
+        val user = createUser("member")
+        val now = Instant.now().truncatedTo(ChronoUnit.MILLIS)
+        val firstApplied = now.minus(FIRST_APPLIED_HOURS_AGO, ChronoUnit.HOURS)
+        val secondApplied = now.minus(OTHER_APPLIED_HOURS_AGO, ChronoUnit.HOURS)
+        val (first, second) = inTransaction {
+            val parties = List(PARTIES_IN_JOIN_ORDER_SCENE) { saveHostedParty(host, now) }
+            partyApplicationRepository.save(PartyApplication.submit(parties[0], user, null, firstApplied))
+            partyApplicationRepository.save(PartyApplication.submit(parties[1], user, null, secondApplied))
+            partyApplicationRepository.save(PartyApplication.submit(parties[2], user, null, now))
+            val rejected = PartyApplication.submit(parties[3], user, null, now)
+            rejected.reject(now)
+            partyApplicationRepository.save(rejected)
+            parties[0] to parties[1]
+        }
+        actAs(host)
+        partyService.approveJoinRequest(first.uuid, user.uuid)
+        partyService.approveJoinRequest(second.uuid, user.uuid)
+        jdbc.update(
+            "UPDATE user_party SET joined_at = ? WHERE party_id = ? AND user_id = ?",
+            Timestamp.from(now.minus(1, ChronoUnit.HOURS)), second.id, user.id,
+        )
+        return JoinOrderScene(user, first, second, firstApplied, secondApplied)
     }
 
     // The re-applicant applied first and was rejected over a day ago; the other applicant came in between.
@@ -353,5 +412,6 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         const val OLD_REQUESTED_AT = "requestedAt"
         const val OLD_JOINED_AT = "joinedAt"
         const val FIRST_NOTE = "first"
+        const val PARTIES_IN_JOIN_ORDER_SCENE = 4
     }
 }

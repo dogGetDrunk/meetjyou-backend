@@ -7,7 +7,7 @@ import com.dogGetDrunk.meetjyou.userparty.MemberStatus
  * ones the single membership row used to give, so the JSON strings stay the same: the membership's
  * state once there is one, otherwise the latest application's.
  */
-enum class ViewerApplicationStatus {
+enum class PostApplicationStatus {
     PENDING,
     JOINED,
     REJECTED,
@@ -17,7 +17,7 @@ enum class ViewerApplicationStatus {
 
     companion object {
         /** Null when the viewer neither is a member nor has an open or rejected application. */
-        fun of(memberStatus: MemberStatus?, latestApplication: ApplicationStatus?): ViewerApplicationStatus? =
+        fun of(memberStatus: MemberStatus?, latestApplication: ApplicationStatus?): PostApplicationStatus? =
             when (memberStatus) {
                 MemberStatus.JOINED -> JOINED
                 MemberStatus.LEFT -> LEFT
