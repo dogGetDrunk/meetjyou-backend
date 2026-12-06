@@ -27,21 +27,6 @@ interface UserRepository : JpaRepository<User, Long> {
     )
     fun findBySocialAccount(@Param("provider") provider: AuthProvider, @Param("externalId") externalId: String): User?
 
-    @Query(
-        """
-        SELECT a
-        FROM UserSocialAccount a
-        JOIN FETCH a.user
-        WHERE a.provider = :provider AND a.externalId IN :externalIds
-        """
-    )
-    fun findSocialAccountsWithUser(
-        @Param("provider") provider: AuthProvider,
-        @Param("externalIds") externalIds: Collection<String>,
-    ): List<UserSocialAccount>
-
-    fun findAllByNicknameIn(nicknames: Collection<String>): List<User>
-
     fun existsByUuid(uuid: UUID): Boolean
     fun existsByNickname(nickname: String): Boolean
     fun findAllByStatus(status: UserStatus): List<User>

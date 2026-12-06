@@ -18,19 +18,6 @@ import org.springframework.transaction.annotation.Transactional
 import java.security.MessageDigest
 import java.time.Instant
 
-private const val SYNTHETIC_NICKNAME = "loadtest"
-
-// Kakao ids are numeric and only ever come out of a verified Kakao token, so no real login can match this one.
-private const val SYNTHETIC_EXTERNAL_ID = "loadtest-synthetic"
-private val SYNTHETIC_PROVIDER = AuthProvider.KAKAO
-
-// Numbered accounts share the same non-numeric "loadtest-" namespace as the single account.
-private const val BATCH_EXTERNAL_ID_PREFIX = "loadtest-"
-
-// '-' is outside every nickname pattern (sign-up, dev sign-up, profile update), so no real user can
-// hold one of these; 3 + 7 characters fill the VARCHAR(10) nickname column exactly.
-private const val BATCH_NICKNAME_PREFIX = "lt-"
-private const val ACCOUNT_NUMBER_FORMAT = "%07d"
 private const val MIN_BATCH_ACCOUNTS = 1
 const val MAX_BATCH_ACCOUNTS = 2_000
 
@@ -47,7 +34,7 @@ private val SYNTHETIC_REQUIRED_PREFERENCES = mapOf(
  * endpoints in the release profile without a real OAuth login: one fixed account (issueToken), or
  * numbered accounts 1..count so every virtual user is a different person (issueBatch). Both are gated
  * by the same static secret compared in constant time; see LoadTestTokenKillSwitch for the startup
- * safety check.
+ * safety check. Which accounts exist is LoadTestAccountProvisioner's job.
  *
  * Every issue brings the accounts up to what a real sign-up guarantees (social identity, required
  * preferences), so an account left over from an older version is repaired the next time a load
@@ -56,7 +43,7 @@ private val SYNTHETIC_REQUIRED_PREFERENCES = mapOf(
 @Service
 class LoadTestTokenService(
     private val props: LoadTestTokenProperties,
-    private val userRepository: UserRepository,
+    private val accounts: LoadTestAccountProvisioner,
     private val userPreferenceRepository: UserPreferenceRepository,
     private val preferenceRepository: PreferenceRepository,
     private val jwtProvider: JwtProvider,
@@ -67,8 +54,7 @@ class LoadTestTokenService(
     fun issueToken(providedSecret: String?): LoadTestTokenResponse {
         validateAccess(providedSecret)
 
-        val user = userRepository.findBySocialAccount(SYNTHETIC_PROVIDER, SYNTHETIC_EXTERNAL_ID)
-            ?: createSyntheticUser()
+        val user = accounts.single()
         fillMissingRequiredPreferences(listOf(user))
 
         val accessToken = jwtProvider.generateAccessToken(user.uuid, user.role, props.ttlMillis)
@@ -82,7 +68,7 @@ class LoadTestTokenService(
         validateAccess(providedSecret)
         validateCount(count)
 
-        val users = resolveBatchUsers(count)
+        val users = accounts.numbered(count)
         fillMissingRequiredPreferences(users)
 
         val tokens = users.map { user ->
@@ -105,64 +91,6 @@ class LoadTestTokenService(
         if (count !in MIN_BATCH_ACCOUNTS..MAX_BATCH_ACCOUNTS) {
             throw LoadTestTokenCountOutOfRangeException(count, MAX_BATCH_ACCOUNTS)
         }
-    }
-
-    /**
-     * Account i is found by its social identity; failing that by its nickname, which only this
-     * service can write, so a synthetic user whose social row was removed (by a cleanup tool) gets
-     * it back instead of colliding on the unique nickname; failing both it is created. Lookups are
-     * batched, never one query per account.
-     */
-    private fun resolveBatchUsers(count: Int): List<User> {
-        val numbers = (MIN_BATCH_ACCOUNTS..count).toList()
-        val bySocial = userRepository
-            .findSocialAccountsWithUser(SYNTHETIC_PROVIDER, numbers.map(::batchExternalId))
-            .associate { it.externalId to it.user }
-        val withoutSocial = numbers.filter { batchExternalId(it) !in bySocial }
-        val repaired = repairBatchUsersWithoutSocialAccount(withoutSocial)
-        val created = createBatchUsers(withoutSocial.filter { it !in repaired })
-
-        return numbers.map { number ->
-            bySocial[batchExternalId(number)] ?: repaired[number] ?: created[number]
-                ?: error("Load-test account $number was neither found nor created")
-        }
-    }
-
-    private fun repairBatchUsersWithoutSocialAccount(numbers: List<Int>): Map<Int, User> {
-        if (numbers.isEmpty()) return emptyMap()
-        val numberByNickname = numbers.associateBy(::batchNickname)
-        val repaired = userRepository.findAllByNicknameIn(numberByNickname.keys).associateBy { user ->
-            numberByNickname.getValue(user.nickname)
-        }
-        repaired.forEach { (number, user) -> user.addSocialAccount(SYNTHETIC_PROVIDER, batchExternalId(number), null) }
-        if (repaired.isNotEmpty()) {
-            log.warn("Load-test accounts missing their social account were repaired. count={}", repaired.size)
-        }
-        return repaired
-    }
-
-    private fun createBatchUsers(numbers: List<Int>): Map<Int, User> {
-        if (numbers.isEmpty()) return emptyMap()
-        val users = numbers.associateWith { number ->
-            newSyntheticUser(batchNickname(number), batchExternalId(number))
-        }
-        userRepository.saveAll(users.values)
-        log.warn("Load-test accounts created. count={}", users.size)
-        return users
-    }
-
-    private fun createSyntheticUser(): User =
-        userRepository.save(newSyntheticUser(SYNTHETIC_NICKNAME, SYNTHETIC_EXTERNAL_ID))
-
-    private fun newSyntheticUser(nickname: String, externalId: String): User {
-        val user = User(
-            email = null,
-            nickname = nickname,
-            authProvider = SYNTHETIC_PROVIDER,
-            externalId = externalId,
-        )
-        user.addSocialAccount(SYNTHETIC_PROVIDER, externalId, null)
-        return user
     }
 
     // Adds only the required types each account lacks; values it already has are left alone.
@@ -194,10 +122,4 @@ class LoadTestTokenService(
         if (provided.isNullOrEmpty() || props.secret.isEmpty()) return false
         return MessageDigest.isEqual(provided.toByteArray(), props.secret.toByteArray())
     }
-
-    private fun batchExternalId(number: Int): String =
-        "$BATCH_EXTERNAL_ID_PREFIX${ACCOUNT_NUMBER_FORMAT.format(number)}"
-
-    private fun batchNickname(number: Int): String =
-        "$BATCH_NICKNAME_PREFIX${ACCOUNT_NUMBER_FORMAT.format(number)}"
 }

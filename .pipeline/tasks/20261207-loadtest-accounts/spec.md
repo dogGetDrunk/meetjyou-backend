@@ -82,12 +82,13 @@ data class LoadTestAccountToken(val userUuid: UUID, val accessToken: String)
 // LoadTestTokenService
 @Transactional fun issueBatch(providedSecret: String?, count: Int): LoadTestTokenBatchResponse
 
-// UserRepository
+// LoadTestAccountRepository (new Spring Data Repository<User, Long>; kept out of UserRepository, which is at detekt's TooManyFunctions limit)
 @Query("SELECT a FROM UserSocialAccount a JOIN FETCH a.user WHERE a.provider = :provider AND a.externalId IN :externalIds")
 fun findSocialAccountsWithUser(provider: AuthProvider, externalIds: Collection<String>): List<UserSocialAccount>
 fun findAllByNicknameIn(nicknames: Collection<String>): List<User>
 ```
 
+- `LoadTestAccountProvisioner` (new @Component, caller's transaction): `single(): User` (the fixed `loadtest-synthetic` account, moved from the service unchanged), `numbered(count): List<User>` (resolution order of REQ-001). Owns every load-test identity and name format; the service keeps the gate, count check, preferences and tokens. Split for detekt's TooManyFunctions limit (11) and so that only one class derives identities
 - `SecurityConfig`: `requestMatchers(HttpMethod.POST, "$V1/internal/load-test-tokens").permitAll()`
 - Missing or unreadable body → existing `HttpMessageNotReadableException` handling (400) before the gate; acceptable because it touches no data
 - Kill switch log line also names the batch path

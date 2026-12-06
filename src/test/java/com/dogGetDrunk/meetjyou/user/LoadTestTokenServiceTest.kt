@@ -26,6 +26,7 @@ import java.time.Instant
 class LoadTestTokenServiceTest : BehaviorSpec() {
 
     private val userRepository = mockk<UserRepository>(relaxed = true)
+    private val loadTestAccountRepository = mockk<LoadTestAccountRepository>(relaxed = true)
     private val userPreferenceRepository = mockk<UserPreferenceRepository>(relaxed = true)
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
     private val jwtProvider = mockk<JwtProvider>(relaxed = true)
@@ -33,11 +34,17 @@ class LoadTestTokenServiceTest : BehaviorSpec() {
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private fun service(props: LoadTestTokenProperties) =
-        LoadTestTokenService(props, userRepository, userPreferenceRepository, preferenceRepository, jwtProvider)
+        LoadTestTokenService(
+            props,
+            LoadTestAccountProvisioner(userRepository, loadTestAccountRepository),
+            userPreferenceRepository,
+            preferenceRepository,
+            jwtProvider,
+        )
 
     private fun verifyNoAccountAccess() {
-        verify(exactly = 0) { userRepository.findSocialAccountsWithUser(any(), any()) }
-        verify(exactly = 0) { userRepository.findAllByNicknameIn(any()) }
+        verify(exactly = 0) { loadTestAccountRepository.findSocialAccountsWithUser(any(), any()) }
+        verify(exactly = 0) { loadTestAccountRepository.findAllByNicknameIn(any()) }
         verify(exactly = 0) { userRepository.saveAll(any<Iterable<User>>()) }
         verify(exactly = 0) { jwtProvider.generateAccessToken(any(), any(), any()) }
     }
