@@ -15,9 +15,16 @@ gh api repos/dogGetDrunk/meetjyou-backend/commits/main --jq .sha   # 직전 배�
 export SERVER_COMMIT=<위 커밋>
 ```
 
-**1-3 → 토큰 발급 켜기.** GitHub secret `LOAD_TEST_TOKEN_ENABLED=true` 와 `LOAD_TEST_TOKEN_SECRET` 를 넣고 배포(`LoadTestTokenService` , 시작 로그 `[LOAD-TEST-TOKEN] enabled=true` 확인). 토큰 유효 시간은 기본 5분(`load-test-token.ttl-millis` )이라 단계 하나(예열 + 유지 + 세션 상한 + 여유 = 12분)보다 짧음: 계정 묶음 발급 태스크(`20261207-loadtest-accounts`)의 도구가 정한 유효 시간이 **12분 이상** 인지 확인하고, 아니면 단계마다 다시 발급함(3-2).
+**1-3 → 토큰 발급 켜기.** 앱 호스트의 `.env` 에 `LOAD_TEST_TOKEN_ENABLED=true` , 32자 이상 `LOAD_TEST_TOKEN_SECRET` , 토큰 수명 `LOAD_TEST_TOKEN_TTL_MILLIS` 를 넣고 앱을 재시작(계정 발급 태스크 `20261207-loadtest-accounts` 결정: 수명은 서버 변경 없이 회차마다 환경변수로 늘림). 시작 로그 `[LOAD-TEST-TOKEN] enabled=true` 확인. 수명은 반복 하나(단계 7개 × 최대 약 8분 + 픽스처 준비)보다 길게, 예: `7200000` (2시간). 기본값 5분이면 단계 시작 전 만료 검사에서 멈춤. 수명을 길게 둔 동안 토큰이 새면 그만큼 유효하므로 끝나면 바로 끔(6-2).
 
-**1-4 → 계정 파일 발급.** 계정 묶음 발급 태스크의 도구로 `ceil(가장 높은 단계 × 120 × 1.2)` 개 이상 발급(16단계면 2,304개). 형식은 UTF-8 CSV, 머리줄 `userUuid,accessToken,expiresAt` (`expiresAt` 은 ISO-8601 시각). 파일은 커밋하지 않음(토큰).
+**1-4 → 계정 파일 발급.** 묶음 발급 API로 `ceil(가장 높은 단계 × 120 × 1.2)` 개를 받고 계정 파일(UTF-8 CSV, 머리줄 `userUuid,accessToken,expiresAt` )로 바꿈. 상한은 **2,000개** (규약의 가장 높은 단계 13이면 1,872개). 처음 만들 때 프록시 시간 초과가 나면 `count` 를 500씩 늘려 여러 번 부름(이미 있는 계정은 다시 만들지 않음, IP당 분당 5회 제한). 응답과 계정 파일은 토큰이 들어 있어 커밋하지 않고 측정 뒤 지움.
+
+```bash
+curl -s -X POST https://<운영 도메인>/api/v1/internal/load-test-tokens \
+  -H "X-Load-Test-Secret: $LOAD_TEST_TOKEN_SECRET" -H 'Content-Type: application/json' \
+  -d '{"count":1872}' > build/loadtest/tokens.json
+scripts/loadtest/to-account-file.py build/loadtest/tokens.json build/loadtest/accounts.csv
+```
 
 **1-5 → 큰 데이터 단계 적재.** 버퍼 풀을 넘는 규모를 잴 때만, 적재와 정리 태스크(`20261207-loadtest-seed-cleanup`)의 적재 도구로. 그 도구가 만든 가짜 작성자 uuid 목록을 파일로 받아 `FAKE_AUTHORS_FILE` 로 넘김(이 목록의 글만 상세 조회, 신청 대상이 됨).
 
@@ -49,16 +56,16 @@ ssh <db-host> 'for i in 1 2 3 4 5 6; do
 ```bash
 SERVER_COMMIT=$SERVER_COMMIT \
 LOADTEST_OPTS="-DBASE_URL=https://<운영 도메인> -DTOKEN_MODE=file -DPAR_SESSIONS=30 -DPAR_BUDGET=600 -DFAKE_AUTHORS_FILE=$PWD/build/loadtest/fake-authors.txt" \
-  scripts/loadtest/run-stages.sh build/loadtest/accounts.csv build/loadtest/fixture.json R1 1 2 3 5 8 12 16
+  scripts/loadtest/run-stages.sh build/loadtest/accounts.csv build/loadtest/fixture.json R1 1 2 3 5 8 10 13
 ```
 
 - 결과: `build/loadtest-results/R1-<rate>.json` , `R1-<rate>.console.log` , `summary-R1.md`
-- 반복 사이: 4장 정리(그 반복 계정이 소유한 데이터) → 계정 파일 다시 발급 → 1-6 픽스처 다시 준비 → 2장 확인 → 다음 반복(`R2`, `R3`)
+- 반복 사이: 4장 정리(그 반복 계정이 소유한 데이터) → 계정 파일 다시 발급(1-4, 같은 번호 계정에 새 토큰) → 1-6 픽스처 다시 준비 → 2장 확인 → 다음 반복(`R2`, `R3`)
 
 **3-2 → 토큰 만료로 멈췄을 때.** 단계 시작 전 검사(`before()` 의 만료 검사)가 걸리면 결과 JSON 없이 INVALID("no result")로 멈춤. 계정 파일을 다시 발급하고, 멈춘 단계부터 같은 반복 이름으로 이어서 실행(이미 끝난 단계의 JSON은 남아 요약표에 함께 나옴).
 
 ```bash
-scripts/loadtest/run-stages.sh build/loadtest/accounts.csv build/loadtest/fixture.json R1 8 12 16
+scripts/loadtest/run-stages.sh build/loadtest/accounts.csv build/loadtest/fixture.json R1 8 10 13
 ```
 
 ## 4. 단계마다 서버 자원 기록
@@ -95,6 +102,6 @@ ssh <app-host> 'docker compose -p meetjyou logs --since <시작 시각> --until 
 
 **6-1 → 데이터 정리.** 적재와 정리 태스크의 정리 도구로 이번 측정 계정이 소유한 행을 지우고, 그 도구의 테이블별 0건 확인 쿼리와 실제 행 불변 확인 결과를 결과에 붙임. 지울 수 없는 잔여(ID 번호 건너뜀, DB 파일 크기, binlog, 백업, PAR, Discord 알림)는 그 도구 문서의 감수 목록대로.
 
-**6-2 → 토큰 발급 끄기.** GitHub secret `LOAD_TEST_TOKEN_ENABLED=false` 로 돌리고 배포, 시작 로그에 `[LOAD-TEST-TOKEN] enabled=true` 가 없는지 확인. 로컬의 계정 파일(`build/loadtest/accounts.csv`)을 지움.
+**6-2 → 토큰 발급 끄기.** 앱 호스트 `.env` 의 `LOAD_TEST_TOKEN_ENABLED=false` 로 돌리고(수명 값도 지움) 재시작, 시작 로그에 `[LOAD-TEST-TOKEN] enabled=true` 가 없는지 확인. 다음 배포가 `.env` 를 GitHub secret으로 다시 쓰므로 secret `LOAD_TEST_TOKEN_ENABLED` 도 꺼져 있는지 확인. 로컬의 `build/loadtest/tokens.json` 과 `accounts.csv` 를 지움.
 
 **6-3 → 머지 재개 공지.** 측정 끝과 결과 위치를 팀에 알림.
