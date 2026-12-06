@@ -26,6 +26,7 @@ class AppVersion(
     @Column(columnDefinition = "TINYINT(1) DEFAULT 0")
     var forceUpdate: Boolean,
 
+    @Column(length = 500)
     var message: String? = null,
 
     // Whether the store review for this version has actually completed and it is downloadable.

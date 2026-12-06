@@ -34,6 +34,7 @@ class Post(
     @Column(columnDefinition = "TINYINT(1) DEFAULT 1")
     var isInstant: Boolean,
     var title: String,
+    @Column(length = 500)
     var content: String,
 ) {
     @Id

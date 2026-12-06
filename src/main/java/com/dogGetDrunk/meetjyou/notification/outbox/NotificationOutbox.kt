@@ -27,11 +27,13 @@ class NotificationOutbox(
     @Enumerated(EnumType.STRING)
     val type: NotificationType,
 
+    @Column(columnDefinition = "TEXT")
     val title: String? = null,
 
+    @Column(columnDefinition = "TEXT")
     val body: String? = null,
 
-    @Column(length = DATA_JSON_SCHEMA_LENGTH)
+    @Column(length = JSON_SCHEMA_LENGTH)
     val dataJson: String,
 
     @Column(length = DEDUP_KEY_MAX_LENGTH)
@@ -55,6 +57,7 @@ class NotificationOutbox(
     val createdAt: Instant = Instant.now()
 
     // JSON array of push_token ids that already received this notification; null = none yet.
+    @Column(length = JSON_SCHEMA_LENGTH)
     var deliveredTokenIds: String? = null
 
     enum class DeliveryStatus { PENDING, SENDING, SENT, FAILED, DEAD }
@@ -64,8 +67,9 @@ class NotificationOutbox(
         // it was 255 there, so an over-long key (#293) passed every H2 test and failed only on MySQL.
         const val DEDUP_KEY_MAX_LENGTH = 100
 
-        // V1's column is JSON, which has no such limit. The length only sizes the H2 test schema, where
-        // the default 255 made the after-commit insert fail and silently drop pushes with longer data.
-        const val DATA_JSON_SCHEMA_LENGTH = 4000
+        // data_json and delivered_token_ids are JSON on MySQL, which has no such limit. The length only sizes
+        // the H2 test schema, where the default 255 made the after-commit insert fail and silently drop pushes
+        // with longer data.
+        const val JSON_SCHEMA_LENGTH = 4000
     }
 }

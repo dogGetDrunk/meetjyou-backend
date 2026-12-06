@@ -15,5 +15,6 @@ class PlatformStoreUrl(
     @Column(name = "platform")
     val platform: Platform,
 
+    @Column(length = 500)
     var downloadUrl: String,
 )
