@@ -60,8 +60,14 @@ private val EXCLUDED_FILES = setOf("docs/agent-process/gap-log.md", SELF_PATH)
 
 // Extensions are listed rather than matched as any word: "db.example:3306" (host and port) has the
 // same dot-word-colon-digits shape and must not count.
+private val FILE_EXTENSIONS = listOf(
+    "kt", "kts", "java", "md", "yml", "yaml", "sql", "py", "sh", "gradle",
+    "properties", "xml", "toml", "json", "conf", "html", "js", "ts", "txt",
+).joinToString("|")
+private val EXTENSIONLESS_FILES = listOf("Dockerfile", "Makefile").joinToString("|")
+
 private val LINE_REFERENCE_PATTERNS = listOf(
-    Regex("""(?:\.(?:kt|kts|java|md|ya?ml|sql|py|sh|gradle|properties|xml|toml|json|conf|html|js|ts|txt)|\b(?:Dockerfile|Makefile)):\d+"""),
+    Regex("""(?:\.(?:$FILE_EXTENSIONS)|\b(?:$EXTENSIONLESS_FILES)):\d+"""),
     Regex("""\d+\s*번째\s*줄"""),
     Regex("""#L\d+"""),
 )
@@ -105,7 +111,11 @@ private val NOT_LINE_REFERENCE_EXAMPLES = listOf(
     "포트 `:8080`",
 )
 
-private val EXCLUDED_EXAMPLES = listOf(".pipeline/tasks/x/spec.md", "docs/adr/0002-a.md", "docs/agent-process/gap-log.md")
+private val EXCLUDED_EXAMPLES = listOf(
+    ".pipeline/tasks/x/spec.md",
+    "docs/adr/0002-a.md",
+    "docs/agent-process/gap-log.md",
+)
 private val INCLUDED_EXAMPLES = listOf(
     ".pipeline/project.yaml",
     "docs/spec/feature-gap.md",
@@ -134,18 +144,22 @@ private fun repositoryFiles(): List<String> {
 }
 
 private fun findViolations(path: String): List<Violation> {
-    val file = File(path)
-    // Listed by git but deleted in the working tree.
-    if (!file.isFile) return emptyList()
-    val bytes = file.readBytes()
-    if (bytes.contains(NUL_BYTE)) return emptyList()
-    return String(bytes, Charsets.UTF_8).lines()
+    val text = readTextOrNull(File(path)) ?: return emptyList()
+    return text.lines()
         .withIndex()
         .filter { (_, line) -> isLineReference(line) }
         .map { (index, line) -> Violation(path, index + 1, line.trim()) }
 }
 
+/** Null for a file listed by git but deleted in the working tree, and for a binary file. */
+private fun readTextOrNull(file: File): String? {
+    if (!file.isFile) return null
+    val bytes = file.readBytes()
+    return if (bytes.contains(NUL_BYTE)) null else String(bytes, Charsets.UTF_8)
+}
+
 private fun buildFailureMessage(violations: List<Violation>): String {
+    val excluded = "Excluded records: $EXCLUDED_PREFIXES $EXCLUDED_FILES"
     val lines = violations.joinToString("\n") { "${it.path}:${it.lineNumber}: ${it.text}" }
-    return "$FAILURE_GUIDE\nExcluded records: $EXCLUDED_PREFIXES $EXCLUDED_FILES\n${violations.size} line references:\n$lines"
+    return "$FAILURE_GUIDE\n$excluded\n${violations.size} line references:\n$lines"
 }
