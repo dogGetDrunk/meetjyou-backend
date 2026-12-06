@@ -10,7 +10,7 @@ import java.util.UUID
 import org.flywaydb.core.Flyway
 
 /**
- * V55 adds refresh_token.session_id while refresh tokens issued before it are still in use. The
+ * V57 adds refresh_token.session_id while refresh tokens issued before it are still in use. The
  * H2 test schema is generated from the entities and never runs Flyway, so only MySQL shows that
  * the migration applies over existing rows and leaves them without a session (the legacy,
  * user-wide revocation path).
@@ -24,8 +24,8 @@ class RefreshTokenSessionIdMigrationDockerTest : BehaviorSpec({
         migrate(mysql, target = VERSION_SESSION_ID)
     }
 
-    Given("V55 이전에 발급된 refresh token 행은") {
-        When("V55가 적용되면") {
+    Given("V57 이전에 발급된 refresh token 행은") {
+        When("V57이 적용되면") {
             Then("세션 번호 없이 남는다") {
                 connect(mysql).use { connection ->
                     readSessionId(connection, LEGACY_JTI) shouldBe null
@@ -34,7 +34,7 @@ class RefreshTokenSessionIdMigrationDockerTest : BehaviorSpec({
         }
     }
 
-    Given("V55 이후 refresh_token 테이블은") {
+    Given("V57 이후 refresh_token 테이블은") {
         When("세션 번호 인덱스를 조회하면") {
             Then("session_id 칼럼에 인덱스가 있다") {
                 connect(mysql).use { connection ->
@@ -45,9 +45,9 @@ class RefreshTokenSessionIdMigrationDockerTest : BehaviorSpec({
     }
 })
 
-// Renumber both if another migration takes V55 first.
-private const val VERSION_BEFORE_SESSION_ID = "54"
-private const val VERSION_SESSION_ID = "55"
+// The Flyway version right before the session_id migration, and that migration itself.
+private const val VERSION_BEFORE_SESSION_ID = "56"
+private const val VERSION_SESSION_ID = "57"
 private const val USER_ID = 20L
 private val LEGACY_JTI = UUID.randomUUID().toString()
 

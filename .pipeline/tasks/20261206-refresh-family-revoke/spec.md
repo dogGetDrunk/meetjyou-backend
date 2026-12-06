@@ -50,8 +50,8 @@ Scope: refresh-token reuse detection and logout revoke only the login session (t
 
 ### REQ-005 Migration (intent criterion 8)
 
-- Requirement: `V55__add_refresh_token_session_id.sql`: `ALTER TABLE refresh_token ADD COLUMN session_id CHAR(36) NULL, ADD INDEX idx_refresh_token_session_id (session_id);`. No backfill. If #344's migration merges first, renumber to the next free version (file and the test constants).
-- Acceptance: on MySQL, migrating to V54, inserting a refresh-token row, then migrating to V55 succeeds; the existing row has `session_id` NULL; the index exists; the entity column width matches (`EntityColumnWidthDockerTest` passes unchanged).
+- Requirement: `V57__add_refresh_token_session_id.sql`: `ALTER TABLE refresh_token ADD COLUMN session_id CHAR(36) NULL, ADD INDEX idx_refresh_token_session_id (session_id);`. No backfill. Renumbered from V55: #344 (`20261206-application-membership-split`) took V55 and V56.
+- Acceptance: on MySQL, migrating to V56, inserting a refresh-token row, then migrating to V57 succeeds; the existing row has `session_id` NULL; the index exists; the entity column width matches (`EntityColumnWidthDockerTest` passes unchanged).
 - Acceptance test ID: AT-005
 - Tests: new `src/dockerTest/.../user/RefreshTokenSessionIdMigrationDockerTest.kt` following `UserEmailNullableDockerTest` (partial Flyway target). H2 builds its schema from the entities and never runs Flyway, so only a MySQL test sees the migration. `EntityColumnWidthDockerTest` as is.
 
