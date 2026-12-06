@@ -23,7 +23,6 @@
     <ID>FunctionNaming:PostRepository.kt$PostRepository$fun findAllByParty_UuidIn(partyUuids: Collection&lt;UUID&gt;): List&lt;Post&gt;</ID>
     <ID>FunctionNaming:PostRepository.kt$PostRepository$fun findAllByPlan_UuidIn(planUuids: Collection&lt;UUID&gt;): List&lt;Post&gt;</ID>
     <ID>FunctionNaming:PostRepository.kt$PostRepository$fun findByParty_Uuid(partyUuid: UUID): Post?</ID>
-    <ID>FunctionNaming:UserPartyRepository.kt$UserPartyRepository$fun deleteAllByParty_Uuid(partyUuid: UUID): Int</ID>
     <ID>FunctionNaming:UserPartyRepository.kt$UserPartyRepository$fun deleteByParty_UuidAndUser_Uuid(partyUuid: UUID, userUuid: UUID): Int</ID>
     <ID>FunctionNaming:UserPartyRepository.kt$UserPartyRepository$fun existsByParty_Plan_UuidAndUser_UuidAndMemberStatus( planUuid: UUID, userUuid: UUID, memberStatus: MemberStatus, ): Boolean</ID>
     <ID>FunctionNaming:UserPartyRepository.kt$UserPartyRepository$fun existsByParty_UuidAndUser_Uuid( partyUuid: UUID, userUuid: UUID ): Boolean</ID>
