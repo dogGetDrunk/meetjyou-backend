@@ -5,6 +5,15 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 신청 경로의 빈 결과 FOR UPDATE가 (applicant_id, party_id) 인덱스에 갭 잠금을 걸어 다른 파티 신청끼리 삽입에서 교착 가능. 파티 잠금을 첫 읽기로 두고 쌍의 최근 신청은 일반 읽기로 바꿈, 단일 행 잠금은 기본 키(lockById)로. 서로 다른 파티 첫 신청 동시 실행 MySQL 테스트 추가(REQ-004 b) | claude-opus-5-5 | |
+| 1 | C-r1-02 | 수용 | 수락의 멤버 행 삽입이 FK 검사로 신청자 user 행에 공유 잠금을 거는데, 탈퇴가 user 행을 먼저 flush하고 신청 잠금을 기다리면 순환. 탈퇴는 신청과 멤버십 잠금 뒤에 user 행을 쓰도록 고정(REQ-006), 두 순서 모두 테스트 | claude-opus-5-5 | |
+| 1 | C-r1-03 | 수용 | 현재 코드에서 LEFT, BANNED 행 수락은 else 분기로 PartyJoinRequestNotFoundException. ACCEPTED는 멤버십이 JOINED일 때만 재시도 성공, 아니면 같은 예외. 거절은 ACCEPTED 전부 같은 예외(현재 JOINED, LEFT, BANNED와 동일). 단위 테스트 사례 추가 | claude-opus-5-5 | |
+| 1 | C-r1-04 | 수용 | 보낸 신청 목록은 ACCEPTED 신청이 있어야 수락 항목이 보이므로 fallback이 적용되지 않음. migration에서 기존 MEMBER 행을 ACCEPTED 신청으로 복사(REQ-011 3단계) | claude-opus-5-5 | |
+| 1 | C-r1-05 | 수용 | 멤버 목록과 내 파티 목록의 배열 순서는 사람 결정으로 실제 합류 시각 기준이라 '동일' 기준에서 제외 명시, 신청 순서와 합류 순서가 다른 장면으로 고정 | claude-opus-5-5 | |
+| 1 | C-r1-06 | 수용 | 파티장 위임 시 대기 신청 hostRead=false, 단독 파티장 삭제 시 대기 신청자마다 PARTY_DELETED 1건을 REQ-010 요구사항과 수용 기준으로 추가, 기존 탈퇴 통합 테스트의 단언을 신청 테이블로 옮김 | claude-opus-5-5 | |
+| 1 | C-r1-07 | 수용 | 참조 누락 수정. 관리자 전용 GET /parties/user/{userUuid} 는 앱 화면이 아니라 intent 성공 기준 7(앱 응답) 밖, 기능정의서 마이페이지에 타인 파티 목록 없음(노션 확인). 분리 뒤 멤버십만 반환하고 통합 테스트로 고정 | claude-opus-5-5 | |
+| 1 | C-r1-08 | 수용 | MySQL DDL 자동 커밋으로 중간 실패 시 재실행 불가. 각 단계를 재실행 가능하게(CREATE IF NOT EXISTS, NOT EXISTS 복사, 복사 뒤 삭제, 마지막 단일 ALTER) 하고 복구 절차와 재실행 테스트 명시 | claude-opus-5-5 | |
+| 1 | C-r1-09 | 수용 | 실제 테스트 파일 확인: ApproveJoinRequestTest, CancelJoinRequestTest, HostSuccessionTest 존재. spec에 이름 명시 | claude-opus-5-5 | |
 
 ## 구현 후 검증 결정
 
@@ -16,3 +25,6 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+
+사람 결정: 방향 C(신청 테이블 전체 분리), 재신청은 신청마다 새 행 damiannlee, "C. 전체 분리 (Recommended)" / "신청마다 새 행 (Recommended)" (2026-12-06 선택지 응답)
+사람 결정: 멤버 목록과 내 파티 목록 정렬은 실제 합류 시각(UserParty.joinedAt) 기준, 응답 값(appliedAt)은 그대로 damiannlee, "실제 합류 시각 (Recommended)" (2026-12-06 선택지 응답)
