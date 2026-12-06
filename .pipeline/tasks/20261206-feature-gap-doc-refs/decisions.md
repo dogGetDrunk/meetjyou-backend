@@ -5,6 +5,13 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 2026-12-06 측정(검사 대상 843개 파일, 네 규칙)에서 위반은 `docs/spec/feature-gap.md` 17줄뿐, `docs/superpowers/plans/` 포함 다른 파일 0건. spec REQ-001에 측정 결과 명시. 구현 시 테스트로 다시 확인하고 0이 아니면 사람 게이트 | claude-opus-5-5 | |
+| 1 | C-r1-02 | 수용 | 경계를 정함: 파일명 없는 `` `:숫자` `` 규칙을 빼서 백틱 안 단독 포트(`` `:8080` ``)를 잡지 않음, AT-003에 오탐 예시로 추가하고 AT-002에서 `:76` 예시 제거. 승인된 intent의 "네 모양" 중 하나가 미충족이 되므로 아래 사람 결정으로 result.md에 미충족 기록 | claude-opus-5-5 | damiannlee, "잡지 않기" |
+| 1 | C-r1-03 | 수용 | 테스트 실행 환경 확인: `ci.yml` 의 `./gradlew build dockerTest`(actions/checkout, git 있음)와 로컬 작업 트리뿐. `deploy.yml` 의 Docker 빌드는 `./gradlew clean bootJar` 만 실행해 테스트 없음. git 없는 환경이 없으므로 실패 처리 유지, spec에 명시 | claude-opus-5-5 | |
+| 1 | C-r1-04 | 수용 | 마일스톤 4에 단계 추가: 작성 기준 커밋..PR 직전 base 사이에 문서가 가리키는 파일과 `WithdrawnUserPurgeService.kt` 를 바꾼 커밋을 나열해 서술과 KDoc을 재대조, 결과를 result.md에. 머리말 기준 커밋은 마지막으로 반영한 base로 갱신 | claude-opus-5-5 | |
+| 1 | C-r1-05 | 수용 | AT-005 경로 해석 규칙 정의: `docs/` 로 시작하는 경로는 레포 루트 기준, 나머지는 `src/main/java/com/dogGetDrunk/meetjyou/` 기준. 이번 문서는 이 두 종류만 씀 | claude-opus-5-5 | |
+
+사람 결정: 파일명 없는 `` `:숫자` `` 는 검사하지 않고, intent 성공 기준 "네 모양 모두 잡기" 중 이 모양은 미충족으로 result.md에 기록(후속 태스크 없음) damiannlee, "잡지 않기" / "미충족으로 기록 (Recommended)"
 
 ## 구현 후 검증 결정
 
