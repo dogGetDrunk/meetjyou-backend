@@ -257,6 +257,18 @@ tasks.register<JavaExec>("loadtestReport") {
     )
 }
 
+// Prepares the fake parties, posts and chat memberships a stage acts on (and, in dev mode, registers
+// the accounts). Settings are passed as -P properties and forwarded as system properties.
+tasks.register<JavaExec>("loadtestFixture") {
+    group = "loadtest"
+    description = "Prepares load-test fixture data (-PTOKEN_MODE -PACCOUNT_FILE -PFIXTURE_FILE [-PACCOUNT_COUNT -PBASE_URL])"
+    classpath = gatlingSourceSet.output + gatlingSourceSet.runtimeClasspath
+    mainClass.set("com.dogGetDrunk.meetjyou.loadtest.realistic.FixturePreparer")
+    listOf("BASE_URL", "TOKEN_MODE", "ACCOUNT_FILE", "FIXTURE_FILE", "ACCOUNT_COUNT").forEach { name ->
+        providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
+    }
+}
+
 tasks.withType<KotlinJvmCompile>().configureEach {
     compilerOptions {
         freeCompilerArgs.add("-Xjsr305=strict")
