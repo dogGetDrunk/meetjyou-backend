@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -54,10 +56,13 @@ class PartyPlanViewTest : BehaviorSpec() {
 
     // A real mapper (Kotlin + JavaTime modules), so stored snapshot JSON is actually parsed.
     private val objectMapper = ObjectMapper().findAndRegisterModules()
+    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
+    private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
         partyRepository, postRepository, markerRepository,
         mockk<ChatRoomRepository>(relaxed = true), mockk<ChatParticipantService>(relaxed = true),
-        mockk<ChatRoomEventBroadcaster>(relaxed = true), userPartyRepository,
+        mockk<ChatRoomEventBroadcaster>(relaxed = true), userPartyRepository, partyApplicationRepository,
+        applicationInboxRepository,
         mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true),
         objectMapper, currentUserProvider, PlaceTestDoubles.regionCatalog(),
     )
@@ -162,12 +167,6 @@ class PartyPlanViewTest : BehaviorSpec() {
             `when`("파티원이 아니고 모집글이 비공개면") {
                 then("PlanReadAccessDeniedException") {
                     arrange(viewer.uuid, publicPost = false)
-                    shouldThrow<PlanReadAccessDeniedException> { sut.getPartyPlan(party.uuid) }
-                }
-            }
-            `when`("가입 신청만 한 PENDING 사용자면") {
-                then("PlanReadAccessDeniedException") {
-                    arrange(viewer.uuid, membership(viewer) { pending() }, publicPost = false)
                     shouldThrow<PlanReadAccessDeniedException> { sut.getPartyPlan(party.uuid) }
                 }
             }

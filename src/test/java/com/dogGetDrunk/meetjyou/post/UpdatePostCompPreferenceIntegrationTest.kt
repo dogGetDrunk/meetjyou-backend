@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.post
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
@@ -58,6 +60,8 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var markers: MarkerRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var memberships: UserPartyRepository
+    @Autowired private lateinit var partyApplications: PartyApplicationRepository
+    @Autowired private lateinit var applicationInbox: ApplicationInboxRepository
     @Autowired private lateinit var compPreferences: CompPreferenceRepository
     @Autowired private lateinit var preferences: PreferenceRepository
     @Autowired private lateinit var manager: PlatformTransactionManager
@@ -66,7 +70,7 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
     private val tx by lazy { TransactionTemplate(manager) }
     private val partyService by lazy {
         PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
-            memberships, users, mockk(relaxed = true), ObjectMapper(),
+            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true), ObjectMapper(),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {

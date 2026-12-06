@@ -104,8 +104,6 @@ interface UserPartyRepository : JpaRepository<UserParty, Long>, UserPartyRowLock
         pageable: Pageable,
     ): Page<UserParty>
 
-    fun deleteByParty_UuidAndUser_Uuid(partyUuid: UUID, userUuid: UUID): Int
-
     // Scalar on purpose: the withdrawal reads party ids without loading parties or memberships, so
     // its party lock (PartyRowLock.lockAllByIdIn) is the first read of those rows.
     @Query("select up.party.id from UserParty up where up.user.id = :userId and up.memberStatus = :memberStatus")
@@ -124,103 +122,8 @@ interface UserPartyRepository : JpaRepository<UserParty, Long>, UserPartyRowLock
     @Query("delete from UserParty up where up.party.id in :partyIds")
     fun deleteAllByPartyIdIn(@Param("partyIds") partyIds: Collection<Long>): Int
 
-    // Purge job: every remaining row of the purged users, whatever its status or role.
+    // Purge job: every remaining membership of the purged users, whatever its status or role.
     @Modifying(flushAutomatically = true)
     @Query("delete from UserParty up where up.user.id in :userIds")
     fun deleteAllByUserIdIn(@Param("userIds") userIds: Collection<Long>): Int
-
-    @Query("""
-        select up from UserParty up
-        join fetch up.user
-        join fetch up.party
-        where up.party in (
-            select h.party from UserParty h
-            where h.user.uuid = :hostUuid and h.role = 'HOST' and h.memberStatus = 'JOINED'
-        )
-        and up.memberStatus = 'PENDING'
-        order by up.joinedAt desc
-    """)
-    fun findAllPendingRequestsForHost(@Param("hostUuid") hostUuid: UUID): List<UserParty>
-
-    @Query(
-        value = """
-            select up from UserParty up
-            join fetch up.user
-            join fetch up.party
-            where up.party in (
-                select h.party from UserParty h
-                where h.user.uuid = :hostUuid and h.role = 'HOST' and h.memberStatus = 'JOINED'
-            )
-            and up.memberStatus = 'PENDING'
-            order by up.joinedAt desc
-        """,
-        countQuery = """
-            select count(up) from UserParty up
-            where up.party in (
-                select h.party from UserParty h
-                where h.user.uuid = :hostUuid and h.role = 'HOST' and h.memberStatus = 'JOINED'
-            )
-            and up.memberStatus = 'PENDING'
-        """
-    )
-    fun findAllPendingRequestsForHost(@Param("hostUuid") hostUuid: UUID, pageable: Pageable): Page<UserParty>
-
-    @Query("""
-        select count(up) from UserParty up
-        where up.party in (
-            select h.party from UserParty h
-            where h.user.uuid = :hostUuid and h.role = 'HOST' and h.memberStatus = 'JOINED'
-        )
-        and up.memberStatus = 'PENDING'
-        and up.hostRead = false
-    """)
-    fun countUnreadPendingRequestsForHost(@Param("hostUuid") hostUuid: UUID): Long
-
-    @Query("""
-        select up from UserParty up
-        join fetch up.party
-        where up.user.uuid = :userUuid
-        and up.role = 'MEMBER'
-        and up.memberStatus in ('PENDING', 'JOINED', 'REJECTED')
-        order by up.statusChangedAt desc
-    """)
-    fun findAllSentApplicationsByUserUuid(@Param("userUuid") userUuid: UUID): List<UserParty>
-
-    @Query("""
-        select count(up) from UserParty up
-        where up.user.uuid = :userUuid
-        and up.role = 'MEMBER'
-        and up.memberStatus = 'PENDING'
-    """)
-    fun countPendingSentApplications(@Param("userUuid") userUuid: UUID): Long
-
-    @Query("""
-        select count(up) from UserParty up
-        where up.user.uuid = :userUuid
-        and up.role = 'MEMBER'
-        and up.memberStatus in ('JOINED', 'REJECTED')
-        and up.applicantRead = false
-    """)
-    fun countChangedUnreadSentApplications(@Param("userUuid") userUuid: UUID): Long
-
-    @Query(
-        value = """
-            select up from UserParty up
-            join fetch up.party
-            where up.user.uuid = :userUuid
-            and up.role = 'MEMBER'
-            and up.memberStatus in ('PENDING', 'JOINED', 'REJECTED')
-        """,
-        countQuery = """
-            select count(up) from UserParty up
-            where up.user.uuid = :userUuid
-            and up.role = 'MEMBER'
-            and up.memberStatus in ('PENDING', 'JOINED', 'REJECTED')
-        """
-    )
-    fun findAllSentApplicationsByUserUuid(
-        @Param("userUuid") userUuid: UUID,
-        pageable: Pageable,
-    ): Page<UserParty>
-
 }

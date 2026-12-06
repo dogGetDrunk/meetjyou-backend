@@ -41,9 +41,9 @@ import com.dogGetDrunk.meetjyou.preference.PreferenceType
 import com.dogGetDrunk.meetjyou.preference.toCompanionSpec
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PostApplicationStatus
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -295,7 +295,7 @@ class PostService(
     private data class PostContextMaps(
         val compPrefsMap: Map<Long, List<CompPreference>>,
         val markersMap: Map<UUID, List<Marker>>,
-        val myStatusMap: Map<UUID, UserParty>,
+        val myStatusMap: Map<UUID, PostApplicationStatus>,
         val viewCountMap: Map<Long, Long>,
         val hostMap: Map<UUID, User>,
         val viewerUuid: UUID,
@@ -308,8 +308,7 @@ class PostService(
             compPrefsMap = compPreferenceRepository.findAllByPostIn(posts).groupBy { it.post.id },
             markersMap = if (planUuids.isEmpty()) emptyMap()
                 else markerRepository.findAllByPlan_UuidIn(planUuids).groupBy { it.plan.uuid },
-            myStatusMap = userPartyRepository.findAllByParty_UuidInAndUser_Uuid(partyUuids, currentUserUuid)
-                .associateBy { it.party.uuid },
+            myStatusMap = partyService.viewerApplicationStatuses(partyUuids, currentUserUuid),
             viewCountMap = postViewService.getViewCounts(posts.map { it.id }),
             hostMap = findCurrentHosts(partyUuids),
             viewerUuid = currentUserUuid,
@@ -328,9 +327,8 @@ class PostService(
     private fun buildGetPostResponse(post: Post, views: Long): GetPostResponse {
         val companionSpec = compPreferenceRepository.findAllByPost(post).toCompanionSpec()
         val plan = resolvePlanView(post, currentUserProvider.uuid) { resolvePlanResponse(it.uuid) }
-        val myApplicationStatus = userPartyRepository
-            .findByParty_UuidAndUser_Uuid(post.party.uuid, currentUserProvider.uuid)
-            ?.memberStatus
+        val myApplicationStatus = partyService
+            .viewerApplicationStatuses(listOf(post.party.uuid), currentUserProvider.uuid)[post.party.uuid]
         val region = regionCatalog.response(post.party.regionCode)
         val host = findCurrentHost(post)
         return GetPostResponse.of(post, host, region, companionSpec, views, plan, myApplicationStatus)
@@ -339,7 +337,7 @@ class PostService(
     private fun buildGetPostResponse(post: Post, ctx: PostContextMaps): GetPostResponse {
         val companionSpec = (ctx.compPrefsMap[post.id] ?: emptyList()).toCompanionSpec()
         val plan = resolvePlanView(post, ctx.viewerUuid) { resolvePlanResponse(it, ctx.markersMap) }
-        val myApplicationStatus = ctx.myStatusMap[post.party.uuid]?.memberStatus
+        val myApplicationStatus = ctx.myStatusMap[post.party.uuid]
         val views = ctx.viewCountMap[post.id] ?: 0L
         val region = regionCatalog.response(post.party.regionCode)
         val host = ctx.hostMap[post.party.uuid]

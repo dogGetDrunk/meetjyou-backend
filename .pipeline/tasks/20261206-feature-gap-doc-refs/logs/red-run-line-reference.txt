@@ -1,0 +1,21 @@
+<testsuite name="com.dogGetDrunk.meetjyou.convention.LineReferenceConventionTest" tests="35" skipped="0" failures="1" errors="0" timestamp="2026-12-06T07:18:33" hostname="Serendipityui-MacBookAir.local" time="0.485">
+java.lang.AssertionError: Point at code by path and symbol name (function, class, constant), not by line number.
+Excluded records: [.pipeline/tasks/, docs/adr/] [docs/agent-process/gap-log.md, src/test/java/com/dogGetDrunk/meetjyou/convention/LineReferenceConventionTest.kt]
+17 line references:
+docs/spec/feature-gap.md:13: - 현재 코드: `party/PartyService.kt:243` — 취소 시 `UserParty` 행 삭제 → 즉시 재신청 가능
+docs/spec/feature-gap.md:16: - `requestToJoin`의 상태 분기(`PartyService.kt:180~`)에 `CANCELED` 추가: 7일 이내면 쿨다운 예외, 경과 시 `pending()` 재사용 (REJECTED 24h 분기와 동일 패턴)
+docs/spec/feature-gap.md:30: - 현재 코드: `party/PartyService.kt:490` `completeParty` — 파티원 수 검사 없음
+docs/spec/feature-gap.md:38: - 현재 코드: `user/UserService.kt:77` — `status = DELETED`, `withdrawnAt` 기록, refresh token 폐기만 수행
+docs/spec/feature-gap.md:51: - `notification/NotificationType.kt:3` — 회원가입 완료 타입 없음
+docs/spec/feature-gap.md:52: - `notificationcenter/NotificationCenterService.kt:31` `getNotices` — 공지만 반환, 읽음은 `lastNoticesViewedAt` 단일 시각
+docs/spec/feature-gap.md:63: - 현재 코드: `terms/TermsType.kt:3` — 위치정보 타입 없음, 마케팅이 `MARKETING_SNS_EVENTS`·`MARKETING_EMAIL_EVENTS` 2개
+docs/spec/feature-gap.md:70: - 현재 코드: `chat/dto/ChatRoomSummaryResponse.kt:6` — `partyName`·마지막 메시지·미읽음 수만 포함
+docs/spec/feature-gap.md:78: - 현재 코드: `notificationcenter/NotificationCenterService.kt:123` — 일괄 읽음만 존재 (받은 신청 `:76`도 동일)
+docs/spec/feature-gap.md:88: - 현재 코드: `post/PostController.kt:86` `getAllPosts` — `Pageable`만 수신
+docs/spec/feature-gap.md:95: - 조회순: 조회수가 `post_view_counts` 별도 엔티티(`post/view/PostViewCount.kt:8`)라 `Post` 기준 정렬 불가
+docs/spec/feature-gap.md:103: - 현재 코드: `user/UserController.kt:249` `/users/me/parties` — `joinedAt` 정렬, 멤버 프로필 없음 → 클라 조합 시 파티별 멤버 조회 N회
+docs/spec/feature-gap.md:110: - 현재 코드: 단건 삭제만 (`post/PostController.kt:211`)
+docs/spec/feature-gap.md:124: - 거절 후 24h 재신청 — `party/PartyService.kt:189`
+docs/spec/feature-gap.md:125: - 파티 종료 시 모집글 모집완료 + 계획서 스냅샷 — `party/PartyService.kt:505` 이후 `snapshotPlan`
+docs/spec/feature-gap.md:126: - 종료 파티 읽기 전용 / 채팅 전송 차단 — `Party.requireNotCompleted()`(409 `PARTY_COMPLETED`), `chat/ChatService.kt:167`
+docs/spec/feature-gap.md:130: - 조회수 10분 중복 방지 — `post/view/PostViewService.kt:20`

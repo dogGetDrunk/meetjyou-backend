@@ -1,0 +1,58 @@
+package com.dogGetDrunk.meetjyou.partyapplication
+
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+import java.util.UUID
+
+interface PartyApplicationRepository : JpaRepository<PartyApplication, Long>, PartyApplicationRowLock {
+
+    // Plain read on purpose: the request path decides under the party lock, and a locking read that
+    // matches nothing would gap-lock the applicant index and deadlock first applications elsewhere.
+    fun findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid: UUID, applicantUuid: UUID): PartyApplication?
+
+    @Query("""
+        select pa from PartyApplication pa
+        join fetch pa.applicant
+        where pa.party.uuid = :partyUuid and pa.status = :status
+    """)
+    fun findAllWithApplicantByPartyUuidAndStatus(
+        @Param("partyUuid") partyUuid: UUID,
+        @Param("status") status: ApplicationStatus,
+    ): List<PartyApplication>
+
+    fun findAllByPartyIdInAndApplicantIdInAndStatus(
+        partyIds: Collection<Long>,
+        applicantIds: Collection<Long>,
+        status: ApplicationStatus,
+    ): List<PartyApplication>
+
+    // The viewer's latest application per party; older ones of the same party are history only.
+    @Query("""
+        select pa from PartyApplication pa
+        where pa.applicant.uuid = :applicantUuid
+          and pa.party.uuid in :partyUuids
+          and pa.id = (
+            select max(pa2.id) from PartyApplication pa2
+            where pa2.party = pa.party and pa2.applicant = pa.applicant
+          )
+    """)
+    fun findLatestByApplicantUuidAndPartyUuidIn(
+        @Param("applicantUuid") applicantUuid: UUID,
+        @Param("partyUuids") partyUuids: Collection<UUID>,
+    ): List<PartyApplication>
+
+    // Bulk deletes run at once and flush pending changes first; no automatic clear.
+    @Modifying(flushAutomatically = true)
+    @Query("delete from PartyApplication pa where pa.id in :ids")
+    fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
+
+    @Modifying(flushAutomatically = true)
+    @Query("delete from PartyApplication pa where pa.party.id in :partyIds")
+    fun deleteAllByPartyIdIn(@Param("partyIds") partyIds: Collection<Long>): Int
+
+    @Modifying(flushAutomatically = true)
+    @Query("delete from PartyApplication pa where pa.applicant.id in :applicantIds")
+    fun deleteAllByApplicantIdIn(@Param("applicantIds") applicantIds: Collection<Long>): Int
+}

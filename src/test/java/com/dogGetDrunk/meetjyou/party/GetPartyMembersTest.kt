@@ -1,5 +1,13 @@
 package com.dogGetDrunk.meetjyou.party
 
+import io.mockk.verify
+import java.time.Instant
+import org.springframework.test.util.ReflectionTestUtils
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -39,9 +47,12 @@ class GetPartyMembersTest : BehaviorSpec() {
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val objectMapper = ObjectMapper()
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
+    private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
         partyRepository, postRepository, markerRepository, chatRoomRepository,
-        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository,
+        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository, partyApplicationRepository,
+        applicationInboxRepository,
         userRepository, publisher, objectMapper, currentUserProvider,
             PlaceTestDoubles.regionCatalog(),
     )
@@ -72,6 +83,42 @@ class GetPartyMembersTest : BehaviorSpec() {
                     result.size shouldBe 2
                     result.map { it.userUuid } shouldBe listOf(host.uuid, member.uuid)
                     result.first { it.userUuid == host.uuid }.role shouldBe PartyRole.HOST
+                }
+            }
+
+            // The list follows join (acceptance) order, not application order, while each item still
+            // shows the time of the application that was accepted.
+            `when`("먼저 신청했지만 늦게 수락된 멤버가 있는 경우") {
+                then("합류 시각 순으로 반환하고 각 항목의 appliedAt은 수락된 신청의 시각이다") {
+                    val early =
+                        withId(UserFixtures.user(email = "early@test.com", nickname = "early", externalId = "e1"), 11)
+                    val late =
+                        withId(UserFixtures.user(email = "late@test.com", nickname = "late", externalId = "e2"), 12)
+                    val hostMembership = UserParty(party, withId(host, 10), PartyRole.HOST, BASE)
+                    val earlyApplicantJoinedLate = UserParty.acceptedMember(party, early, BASE.plusSeconds(300))
+                    val lateApplicantJoinedEarly = UserParty.acceptedMember(party, late, BASE.plusSeconds(200))
+                    every { currentUserProvider.uuid } returns host.uuid
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns
+                        hostMembership
+                    every {
+                        userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(party.uuid, MemberStatus.JOINED)
+                    } returns listOf(earlyApplicantJoinedLate, hostMembership, lateApplicantJoinedEarly)
+                    every {
+                        partyApplicationRepository.findAllByPartyIdInAndApplicantIdInAndStatus(
+                            any(), any(), ApplicationStatus.ACCEPTED,
+                        )
+                    } returns listOf(
+                        accepted(party, early, BASE.plusSeconds(10)),
+                        accepted(party, late, BASE.plusSeconds(100)),
+                    )
+
+                    val result = sut.getPartyMembers(party.uuid)
+
+                    result.map { it.userUuid } shouldBe listOf(host.uuid, late.uuid, early.uuid)
+                    result.map { it.appliedAt } shouldBe listOf(BASE, BASE.plusSeconds(100), BASE.plusSeconds(10))
+                    verify(exactly = 1) {
+                        partyApplicationRepository.findAllByPartyIdInAndApplicantIdInAndStatus(any(), any(), any())
+                    }
                 }
             }
 
@@ -128,5 +175,20 @@ class GetPartyMembersTest : BehaviorSpec() {
                 }
             }
         }
+    }
+
+    private fun withId(user: User, id: Long): User {
+        ReflectionTestUtils.setField(user, "id", id)
+        return user
+    }
+
+    private fun accepted(party: Party, user: User, appliedAt: Instant): PartyApplication {
+        val application = PartyApplication.submit(party, user, null, appliedAt)
+        application.accept()
+        return application
+    }
+
+    private companion object {
+        val BASE: Instant = Instant.parse("2026-12-01T00:00:00Z")
     }
 }

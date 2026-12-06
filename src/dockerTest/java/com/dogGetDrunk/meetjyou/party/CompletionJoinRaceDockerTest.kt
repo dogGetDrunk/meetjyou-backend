@@ -1,5 +1,8 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyRecruitmentClosedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
@@ -11,7 +14,6 @@ import com.dogGetDrunk.meetjyou.support.assertWaitedOnLock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
@@ -64,6 +66,8 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
     @Autowired private lateinit var markerRepository: MarkerRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
+    @Autowired private lateinit var partyApplications: PartyApplicationRepository
+    @Autowired private lateinit var applicationInbox: ApplicationInboxRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
     private val currentUserUuid = ThreadLocal<UUID>()
@@ -73,7 +77,7 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
     private val partyService by lazy {
         PartyService(
             partyRepository, postRepository, markerRepository, chatRoomRepository,
-            mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, userRepository,
+            mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, partyApplications, applicationInbox, userRepository,
             mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
         )
@@ -149,11 +153,12 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
         return false
     }
 
-    private fun applicantStatus(seed: Seed): MemberStatus? =
-        userPartyRepository.findByParty_UuidAndUser_Uuid(seed.partyUuid, seed.applicant.uuid)?.memberStatus
+    private fun applicationStatus(seed: Seed): ApplicationStatus? =
+        partyApplications.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(seed.partyUuid, seed.applicant.uuid)
+            ?.status
 
     private fun pendingCount(seed: Seed): Int =
-        userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(seed.partyUuid, MemberStatus.PENDING).size
+        partyApplications.findAllWithApplicantByPartyUuidAndStatus(seed.partyUuid, ApplicationStatus.PENDING).size
 
     init {
         extensions(SpringExtension())
@@ -172,7 +177,7 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
                     assertWaitedOnLock(outcome.secondWaitedOnLock, outcome.second)
                     outcome.first.exceptionOrNull().shouldBeNull()
                     outcome.second.exceptionOrNull().shouldBeInstanceOf<PartyRecruitmentClosedException>()
-                    applicantStatus(seed).shouldBeNull()
+                    applicationStatus(seed).shouldBeNull()
                     pendingCount(seed) shouldBe 0
                 }
             }
@@ -188,7 +193,7 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
                     assertWaitedOnLock(outcome.secondWaitedOnLock, outcome.second)
                     outcome.first.exceptionOrNull().shouldBeNull()
                     outcome.second.exceptionOrNull().shouldBeNull()
-                    applicantStatus(seed) shouldBe MemberStatus.REJECTED
+                    applicationStatus(seed) shouldBe ApplicationStatus.REJECTED
                     pendingCount(seed) shouldBe 0
                     tx.execute { partyRepository.findByUuid(seed.partyUuid)?.progressStatus } shouldBe
                         PartyProgressStatus.COMPLETED

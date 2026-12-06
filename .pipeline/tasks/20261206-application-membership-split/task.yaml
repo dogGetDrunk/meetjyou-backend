@@ -1,0 +1,8 @@
+key: 20261206-application-membership-split
+title: 가입 신청과 파티 멤버십 분리
+size: L
+mode: single
+engine: 1.17.0
+created: '2026-12-06'
+links:
+  issue: dogGetDrunk/meetjyou-backend#344

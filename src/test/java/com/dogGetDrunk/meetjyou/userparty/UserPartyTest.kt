@@ -6,6 +6,7 @@ import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
+import java.time.Instant
 
 class UserPartyTest : BehaviorSpec() {
 
@@ -17,53 +18,26 @@ class UserPartyTest : BehaviorSpec() {
     init {
         given("새로 생성된 UserParty는") {
             `when`("기본 상태를 확인하면") {
-                then("JOINED 상태이고 두 읽음 플래그 모두 true다") {
+                then("JOINED 상태다") {
                     val userParty = newUserParty()
 
                     userParty.memberStatus shouldBe MemberStatus.JOINED
-                    userParty.hostRead shouldBe true
-                    userParty.applicantRead shouldBe true
                     userParty.isActiveMember() shouldBe true
                 }
             }
         }
 
-        given("가입 신청 처리 흐름에서") {
-            `when`("pending()을 호출하면") {
-                then("PENDING 상태가 되고 호스트의 안읽음 플래그가 켜진다") {
-                    val userParty = newUserParty()
+        given("수락된 신청으로 멤버를 만들 때") {
+            `when`("acceptedMember()를 호출하면") {
+                then("수락 시각이 합류 시각과 상태 변경 시각인 JOINED MEMBER가 된다") {
+                    val acceptedAt = Instant.parse("2026-12-06T03:00:00Z")
 
-                    userParty.pending()
+                    val member = UserParty.acceptedMember(mockk(relaxed = true), mockk(relaxed = true), acceptedAt)
 
-                    userParty.memberStatus shouldBe MemberStatus.PENDING
-                    userParty.hostRead shouldBe false
-                    userParty.isActiveMember() shouldBe false
-                }
-            }
-
-            `when`("approve()를 호출하면") {
-                then("JOINED 상태가 되고 신청자의 안읽음 플래그가 켜진다") {
-                    val userParty = newUserParty()
-                    userParty.pending()
-
-                    userParty.approve()
-
-                    userParty.memberStatus shouldBe MemberStatus.JOINED
-                    userParty.applicantRead shouldBe false
-                    userParty.isActiveMember() shouldBe true
-                }
-            }
-
-            `when`("reject()를 호출하면") {
-                then("REJECTED 상태가 되고 신청자의 안읽음 플래그가 켜진다") {
-                    val userParty = newUserParty()
-                    userParty.pending()
-
-                    userParty.reject()
-
-                    userParty.memberStatus shouldBe MemberStatus.REJECTED
-                    userParty.applicantRead shouldBe false
-                    userParty.isActiveMember() shouldBe false
+                    member.role shouldBe PartyRole.MEMBER
+                    member.memberStatus shouldBe MemberStatus.JOINED
+                    member.joinedAt shouldBe acceptedAt
+                    member.statusChangedAt shouldBe acceptedAt
                 }
             }
         }
@@ -88,30 +62,6 @@ class UserPartyTest : BehaviorSpec() {
 
                     userParty.memberStatus shouldBe MemberStatus.LEFT
                     userParty.isActiveMember() shouldBe false
-                }
-            }
-        }
-
-        given("읽음 처리 플래그를 초기화할 때") {
-            `when`("markHostRead()를 호출하면") {
-                then("호스트 안읽음 플래그가 꺼진다") {
-                    val userParty = newUserParty()
-                    userParty.pending()
-
-                    userParty.markHostRead()
-
-                    userParty.hostRead shouldBe true
-                }
-            }
-
-            `when`("markApplicantRead()를 호출하면") {
-                then("신청자 안읽음 플래그가 꺼진다") {
-                    val userParty = newUserParty()
-                    userParty.approve()
-
-                    userParty.markApplicantRead()
-
-                    userParty.applicantRead shouldBe true
                 }
             }
         }
