@@ -1,0 +1,3 @@
+| time | ticket | role | model | effort | dispatch | input | cache_read | cache_write | output |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-06T16:24:27.954766+00:00 | sub_designer:critique-r1 | sub_designer | claude-opus-5-5 | high | d-20261207-realistic-loadtest-scenario-critique-r1-1 | 14 | 1839956 | 66269 | 20187 |
