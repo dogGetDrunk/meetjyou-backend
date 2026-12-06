@@ -5,6 +5,8 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.InactiveMemberLe
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
@@ -15,12 +17,14 @@ import java.util.UUID
 
 /**
  * Leaving parties: the leave API for one party and the account withdrawal for all of them go through
- * [PartyExitProcessor]. Lock order party → membership → post, as approve and the post paths use.
+ * [PartyExitProcessor]. Lock order party → membership → application → post; the withdrawal takes the
+ * user's own applications before its memberships (see [exitAllParties]).
  */
 @Service
 class PartyExitService(
     private val partyRepository: PartyRepository,
     private val userPartyRepository: UserPartyRepository,
+    private val partyApplicationRepository: PartyApplicationRepository,
     private val processor: PartyExitProcessor,
     private val events: PartyExitEvents,
     private val currentUserProvider: CurrentUserProvider,
@@ -45,7 +49,10 @@ class PartyExitService(
 
     /**
      * Withdrawal (G6): leaves every party the user is JOINED in, completed ones included, and deletes
-     * the user's pending requests, in the caller's transaction. Nothing comes back on a restore.
+     * the user's pending applications, in the caller's transaction. Nothing comes back on a restore.
+     * Lock order party → application → membership, the order approve uses (party → application →
+     * membership insert): an approve of this user that got its locks first commits, and the membership
+     * check below then answers 409 instead of the two deadlocking.
      */
     @Transactional
     fun exitAllParties(user: User) {
@@ -55,14 +62,15 @@ class PartyExitService(
         val parties = partyRepository.lockAllByIdIn(
             userPartyRepository.findPartyIdsByUserIdAndMemberStatus(user.id, MemberStatus.JOINED)
         )
-        val mine = userPartyRepository.lockAllByUserIdAndMemberStatusIn(user.id, EXIT_STATUSES)
-        val lockedIds = parties.map { it.id }.toSet()
-        val joinedPartyIds = mine.filter { it.memberStatus == MemberStatus.JOINED }.map { it.party.id }.toSet()
-        if (!lockedIds.containsAll(joinedPartyIds)) {
+        val pendingIds = partyApplicationRepository.lockAllByApplicantIdAndStatus(user.id, ApplicationStatus.PENDING)
+            .map { it.id }
+        if (pendingIds.isNotEmpty()) partyApplicationRepository.deleteAllByIdIn(pendingIds)
+
+        val mine = userPartyRepository.lockAllByUserIdAndMemberStatusIn(user.id, listOf(MemberStatus.JOINED))
+        val joinedPartyIds = mine.map { it.party.id }.toSet()
+        if (!parties.map { it.id }.toSet().containsAll(joinedPartyIds)) {
             throw ConcurrentRequestConflictException(user.uuid.toString(), "Membership changed during withdrawal")
         }
-        val pendingIds = mine.filter { it.memberStatus == MemberStatus.PENDING }.map { it.id }
-        if (pendingIds.isNotEmpty()) userPartyRepository.deleteAllByIdIn(pendingIds)
 
         // A party whose membership left JOINED meanwhile (e.g. a ban) is no longer the user's to leave.
         val targets = parties.filter { it.id in joinedPartyIds }
@@ -79,13 +87,17 @@ class PartyExitService(
 
     private fun resolveNotJoined(partyUuid: UUID, userUuid: UUID) {
         val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
-            ?: throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
+            ?: rejectNonMemberLeave(partyUuid, userUuid)
         // A lost response can make the member resend a leave that already landed: same state, success.
         if (membership.memberStatus != MemberStatus.LEFT) throw InactiveMemberLeaveException(userUuid)
         log.info("Member already left; treating retry as success. partyUuid={}, userUuid={}", partyUuid, userUuid)
     }
 
-    private companion object {
-        val EXIT_STATUSES = listOf(MemberStatus.JOINED, MemberStatus.PENDING)
+    // An applicant (pending or rejected) is not a stranger to the party: 409, as when the application
+    // was a user_party row; a user with no relation to the party → 403.
+    private fun rejectNonMemberLeave(partyUuid: UUID, userUuid: UUID): Nothing {
+        partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
+            ?: throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
+        throw InactiveMemberLeaveException(userUuid)
     }
 }

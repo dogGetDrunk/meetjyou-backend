@@ -1,19 +1,17 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
 import java.time.Instant
 import java.time.temporal.ChronoUnit
-import java.util.UUID
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -29,16 +27,16 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
- * Guards #222: the membership row lock must hand back the committed row even when the membership
- * was already read earlier in the same transaction (approve reads the host's membership first, which
- * fixes the REPEATABLE READ snapshot). Only a locking re-read sees a concurrent approve/reject, and a
- * concurrently deleted (cancelled) request must come back as null. Needs real MySQL: H2 runs
+ * The application row lock must hand back the committed row even when the application was already
+ * read earlier in the same transaction (approve, reject and cancel find it with a plain read first,
+ * which fixes the REPEATABLE READ snapshot). Only a locking re-read sees a concurrent decision, and a
+ * concurrently deleted (cancelled) application must come back as null. Needs real MySQL: H2 runs
  * READ COMMITTED and can't tell a locking re-read from a plain one.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-class UserPartyLockFreshReadDockerTest : BehaviorSpec() {
+class PartyApplicationLockFreshReadDockerTest : BehaviorSpec() {
 
     @SpringBootConfiguration
     @EntityScan(basePackages = [BASE_PACKAGE])
@@ -47,7 +45,7 @@ class UserPartyLockFreshReadDockerTest : BehaviorSpec() {
 
     @Autowired private lateinit var partyRepository: PartyRepository
     @Autowired private lateinit var userRepository: UserRepository
-    @Autowired private lateinit var userPartyRepository: UserPartyRepository
+    @Autowired private lateinit var partyApplicationRepository: PartyApplicationRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
     private val tx by lazy { TransactionTemplate(transactionManager) }
@@ -55,7 +53,7 @@ class UserPartyLockFreshReadDockerTest : BehaviorSpec() {
         TransactionTemplate(transactionManager).also { it.propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW }
     }
 
-    private fun seedPendingRequest(): Pair<UUID, UUID> = tx.execute {
+    private fun seedPendingRequest(): Long = tx.execute {
         val now = Instant.now()
         val party = partyRepository.save(
             Party(
@@ -68,8 +66,7 @@ class UserPartyLockFreshReadDockerTest : BehaviorSpec() {
         val applicant = userRepository.save(
             User(email = email, nickname = nickname, authProvider = AuthProvider.KAKAO, externalId = email)
         )
-        userPartyRepository.save(UserParty(party, applicant, PartyRole.MEMBER).also { it.pending() })
-        party.uuid to applicant.uuid
+        partyApplicationRepository.save(PartyApplication.submit(party, applicant, null)).id
     } ?: error("seed failed")
 
     companion object {
@@ -96,33 +93,29 @@ class UserPartyLockFreshReadDockerTest : BehaviorSpec() {
 
         given("같은 트랜잭션에서 신청 행을 잠금 없이 먼저 읽어 둔 상태일 때") {
             `when`("그 사이 다른 트랜잭션이 승인을 커밋하고, 원 트랜잭션이 신청 행을 잠그면") {
-                then("잠금 결과는 커밋된 최신 상태(JOINED)를 담는다") {
-                    val (partyUuid, userUuid) = seedPendingRequest()
+                then("잠금 결과는 커밋된 최신 상태(ACCEPTED)를 담는다") {
+                    val id = seedPendingRequest()
 
                     val lockedStatus = tx.execute {
-                        userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid) ?: error("membership missing")
+                        partyApplicationRepository.findById(id).orElseThrow()
                         newTx.executeWithoutResult {
-                            val other = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
-                                ?: error("membership missing")
-                            other.approve()
+                            partyApplicationRepository.findById(id).orElseThrow().accept()
                         }
-                        userPartyRepository.lockByPartyUuidAndUserUuid(partyUuid, userUuid)?.memberStatus
+                        partyApplicationRepository.lockById(id)?.status
                     }
 
-                    lockedStatus shouldBe MemberStatus.JOINED
+                    lockedStatus shouldBe ApplicationStatus.ACCEPTED
                 }
             }
 
             `when`("그 사이 다른 트랜잭션이 신청 행을 삭제(신청 취소)하고, 원 트랜잭션이 신청 행을 잠그면") {
                 then("잠금 결과는 null이다") {
-                    val (partyUuid, userUuid) = seedPendingRequest()
+                    val id = seedPendingRequest()
 
                     val locked = tx.execute {
-                        userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid) ?: error("membership missing")
-                        newTx.executeWithoutResult {
-                            userPartyRepository.deleteByParty_UuidAndUser_Uuid(partyUuid, userUuid)
-                        }
-                        listOfNotNull(userPartyRepository.lockByPartyUuidAndUserUuid(partyUuid, userUuid))
+                        partyApplicationRepository.findById(id).orElseThrow()
+                        newTx.executeWithoutResult { partyApplicationRepository.deleteAllByIdIn(listOf(id)) }
+                        listOfNotNull(partyApplicationRepository.lockById(id))
                     }
 
                     locked shouldBe emptyList()

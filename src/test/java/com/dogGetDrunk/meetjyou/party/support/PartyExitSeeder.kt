@@ -8,6 +8,9 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.plan.Marker
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
@@ -68,19 +71,29 @@ class PartyExitSeeder(private val context: ApplicationContext) {
         return bean<PartyRepository>().save(party)
     }
 
+    /** [acceptedAt] is the join time, which picks the successor when the host leaves. */
     fun member(
         party: Party, user: User, role: PartyRole, status: MemberStatus, acceptedAt: Instant? = null,
     ): UserParty {
-        val membership = UserParty(party, user, role)
+        val membership = UserParty(party, user, role, acceptedAt ?: Instant.now())
         when (status) {
-            MemberStatus.PENDING -> membership.pending()
             MemberStatus.LEFT -> membership.leave()
-            MemberStatus.REJECTED -> membership.reject()
             MemberStatus.BANNED -> membership.ban()
             MemberStatus.JOINED -> Unit
         }
-        acceptedAt?.let { membership.statusChangedAt = it }
         return bean<UserPartyRepository>().save(membership)
+    }
+
+    fun application(
+        party: Party, user: User, status: ApplicationStatus = ApplicationStatus.PENDING,
+    ): PartyApplication {
+        val application = PartyApplication.submit(party, user, null)
+        when (status) {
+            ApplicationStatus.ACCEPTED -> application.accept()
+            ApplicationStatus.REJECTED -> application.reject()
+            ApplicationStatus.PENDING -> Unit
+        }
+        return bean<PartyApplicationRepository>().save(application)
     }
 
     // ChatRoom takes its id from the party (@MapsId), so it is saved with a managed party in one transaction.

@@ -1,5 +1,8 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -37,9 +40,12 @@ class CancelJoinRequestTest : BehaviorSpec() {
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val objectMapper = ObjectMapper()
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
+    private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
         partyRepository, postRepository, markerRepository, chatRoomRepository,
-        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository,
+        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository, partyApplicationRepository,
+        applicationInboxRepository,
         userRepository, publisher, objectMapper, currentUserProvider,
             PlaceTestDoubles.regionCatalog(),
     )
@@ -57,21 +63,26 @@ class CancelJoinRequestTest : BehaviorSpec() {
 
             beforeEach { every { currentUserProvider.uuid } returns userUuid }
 
+            fun givenLatest(application: PartyApplication?) {
+                every {
+                    partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
+                } returns application
+                every { partyApplicationRepository.lockById(APPLICATION_ID) } returns application
+            }
+
             `when`("PENDING 상태인 신청이 존재하는 경우") {
-                then("레코드가 삭제된다") {
-                    val membership = NotificationCenterFixtures.pendingUserParty(party, user)
-                    every { userPartyRepository.lockByPartyUuidAndUserUuid(partyUuid, userUuid) } returns membership
-                    every { userPartyRepository.deleteByParty_UuidAndUser_Uuid(partyUuid, userUuid) } returns 1
+                then("그 신청 행이 삭제된다") {
+                    givenLatest(NotificationCenterFixtures.pendingApplication(party, user, id = APPLICATION_ID))
 
                     sut.cancelJoinRequest(partyUuid)
 
-                    verify(exactly = 1) { userPartyRepository.deleteByParty_UuidAndUser_Uuid(partyUuid, userUuid) }
+                    verify(exactly = 1) { partyApplicationRepository.deleteAllByIdIn(listOf(APPLICATION_ID)) }
                 }
             }
 
-            `when`("신청 레코드가 존재하지 않는 경우") {
+            `when`("신청이 존재하지 않는 경우") {
                 then("PartyJoinRequestNotFoundException을 던진다") {
-                    every { userPartyRepository.lockByPartyUuidAndUserUuid(partyUuid, userUuid) } returns null
+                    givenLatest(null)
 
                     shouldThrow<PartyJoinRequestNotFoundException> {
                         sut.cancelJoinRequest(partyUuid)
@@ -79,17 +90,34 @@ class CancelJoinRequestTest : BehaviorSpec() {
                 }
             }
 
-            `when`("PENDING이 아닌 상태(JOINED)인 경우") {
-                then("PartyJoinCancelNotAllowedException을 던진다") {
-                    val membership = NotificationCenterFixtures.hostUserParty(party, user)
-                    // hostUserParty has memberStatus=JOINED (default)
-                    every { userPartyRepository.lockByPartyUuidAndUserUuid(partyUuid, userUuid) } returns membership
+            `when`("신청을 읽은 뒤 동시 취소로 잠글 때 이미 지워진 경우") {
+                then("PartyJoinRequestNotFoundException을 던진다") {
+                    givenLatest(NotificationCenterFixtures.pendingApplication(party, user, id = APPLICATION_ID))
+                    every { partyApplicationRepository.lockById(APPLICATION_ID) } returns null
 
-                    shouldThrow<PartyJoinCancelNotAllowedException> {
+                    shouldThrow<PartyJoinRequestNotFoundException> {
                         sut.cancelJoinRequest(partyUuid)
                     }
                 }
             }
+
+            `when`("신청이 이미 수락된 경우") {
+                then("PartyJoinCancelNotAllowedException을 던지고 지우지 않는다") {
+                    givenLatest(
+                        NotificationCenterFixtures.pendingApplication(party, user, id = APPLICATION_ID)
+                            .also { it.accept() },
+                    )
+
+                    shouldThrow<PartyJoinCancelNotAllowedException> {
+                        sut.cancelJoinRequest(partyUuid)
+                    }
+                    verify(exactly = 0) { partyApplicationRepository.deleteAllByIdIn(any()) }
+                }
+            }
         }
+    }
+
+    private companion object {
+        const val APPLICATION_ID = 21L
     }
 }

@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.party.support.PartyExitProbe
@@ -16,7 +18,6 @@ import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -68,7 +69,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var jwt: JwtProvider
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var context: ConfigurableApplicationContext
-    @Autowired private lateinit var userParties: UserPartyRepository
+    @Autowired private lateinit var inbox: ApplicationInboxRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
     private val seeder by lazy { PartyExitSeeder(context) }
@@ -93,7 +94,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
             seeder.member(party, host, PartyRole.HOST, MemberStatus.JOINED, ACCEPTED)
             seeder.member(party, acceptedLater, PartyRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusSeconds(1))
             seeder.member(party, successor, PartyRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusMillis(1))
-            seeder.member(party, applicant, PartyRole.MEMBER, MemberStatus.PENDING)
+            seeder.application(party, applicant)
             roomId = seeder.room(party, listOf(host, acceptedLater, successor)).id
             plan = planOwner?.let { owner ->
                 val (start, finish) = planDays ?: (PLAN_START to PLAN_FINISH)
@@ -141,7 +142,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                 then("가장 먼저 수락된 파티원이 HOST가 되고 대기 신청은 새 파티장 기준 안 읽음으로 넘어간다") {
                     val d = Delegation()
                     probe.ok(probe.markReceivedApplicationsRead(d.host))
-                    tx.execute { userParties.countUnreadPendingRequestsForHost(d.host.uuid) } shouldBe 0L
+                    tx.execute { inbox.countUnreadPendingForHost(d.host.uuid) } shouldBe 0L
 
                     probe.ok(probe.leave(d.party, d.host))
 
@@ -152,12 +153,13 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     probe.joined(d.party) shouldBe 2
                     probe.isParticipant(d.host, d.roomId) shouldBe false
                     probe.isParticipant(d.successor, d.roomId) shouldBe true
-                    probe.membership(d.party, d.applicant)?.status shouldBe "PENDING"
+                    probe.membership(d.party, d.applicant) shouldBe null
+                    probe.applications(d.party, d.applicant) shouldBe listOf("PENDING")
                     val received = tx.execute {
-                        userParties.findAllPendingRequestsForHost(d.successor.uuid).map { it.party.id to it.user.id }
+                        inbox.findAllPendingForHost(d.successor.uuid).map { it.party.id to it.applicant.id }
                     }
                     received shouldBe listOf(d.party.id to d.applicant.id)
-                    tx.execute { userParties.countUnreadPendingRequestsForHost(d.successor.uuid) } shouldBe 1L
+                    tx.execute { inbox.countUnreadPendingForHost(d.successor.uuid) } shouldBe 1L
                     probe.outbox(HOST_DELEGATED, d.party.uuid).map { it.userId } shouldContainExactly
                         listOf(d.successor.id)
                 }
@@ -279,7 +281,9 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     val applicants = listOf(seeder.user(), seeder.user())
                     val party = seeder.party(joinedCount = 1)
                     seeder.member(party, host, PartyRole.HOST, MemberStatus.JOINED)
-                    applicants.forEach { seeder.member(party, it, PartyRole.MEMBER, MemberStatus.PENDING) }
+                    applicants.forEach { seeder.application(party, it) }
+                    // A rejected application is also a row on the party: a missing delete fails on the FK.
+                    seeder.application(party, seeder.user(), ApplicationStatus.REJECTED)
                     val room = seeder.room(party, listOf(host), messageFrom = host)
                     val plan = seeder.plan(host, PLAN_START, PLAN_FINISH, MARKERS).also { seeder.linkPlan(party, it) }
                     val post = seeder.post(party, host)
@@ -288,6 +292,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
 
                     probe.count("SELECT COUNT(*) FROM party WHERE id = ?", party.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM user_party WHERE party_id = ?", party.id) shouldBe 0
+                    probe.count("SELECT COUNT(*) FROM party_application WHERE party_id = ?", party.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM chat_room WHERE room_id = ?", room.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM chat_message WHERE room_id = ?", room.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM chat_participant WHERE room_id = ?", room.id) shouldBe 0
@@ -352,7 +357,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
 
                     probe.leave(d.party, stranger).statusCode shouldBe HttpStatus.FORBIDDEN
                     probe.leave(d.party, d.applicant).statusCode shouldBe HttpStatus.CONFLICT
-                    probe.membership(d.party, d.applicant)?.status shouldBe "PENDING"
+                    probe.applications(d.party, d.applicant) shouldBe listOf("PENDING")
                 }
             }
         }

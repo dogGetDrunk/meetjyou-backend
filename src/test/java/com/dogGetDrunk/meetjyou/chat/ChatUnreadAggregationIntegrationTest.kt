@@ -97,7 +97,7 @@ class ChatUnreadAggregationIntegrationTest : BehaviorSpec() {
                         message(outside.first, b)
                         message(outside.first, a)
                         val inactive = room(a)
-                        inactive.second.pending()
+                        inactive.second.ban()
                         message(inactive.first, b)
                         prepare(a)
 

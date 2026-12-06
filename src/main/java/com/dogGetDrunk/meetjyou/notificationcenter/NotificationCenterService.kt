@@ -9,10 +9,10 @@ import com.dogGetDrunk.meetjyou.notificationcenter.dto.ReceivedApplicationsSecti
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.SentApplicationItem
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.SentApplicationsSectionResponse
 import com.dogGetDrunk.meetjyou.notice.NoticeRepository
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationSort
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
@@ -22,7 +22,7 @@ import java.time.Instant
 @Service
 class NotificationCenterService(
     private val noticeRepository: NoticeRepository,
-    private val userPartyRepository: UserPartyRepository,
+    private val applicationInboxRepository: ApplicationInboxRepository,
     private val postRepository: PostRepository,
     private val currentUserProvider: CurrentUserProvider,
 ) {
@@ -53,23 +53,23 @@ class NotificationCenterService(
     @Transactional(readOnly = true)
     fun getReceivedApplications(pageable: Pageable): ReceivedApplicationsSectionResponse {
         val userUuid = currentUserProvider.uuid
-        val unreadCount = userPartyRepository.countUnreadPendingRequestsForHost(userUuid)
-        val page = userPartyRepository.findAllPendingRequestsForHost(userUuid, pageable)
+        val unreadCount = applicationInboxRepository.countUnreadPendingForHost(userUuid)
+        val page = applicationInboxRepository.findAllPendingForHost(userUuid, ApplicationSort.translate(pageable))
         val partyUuids = page.content.map { it.party.uuid }
         val postByPartyUuid = postRepository.findAllByParty_UuidIn(partyUuids).associateBy { it.party.uuid }
-        val items = page.content.map { up ->
-            val applicant = UserDisplay.of(up.user)
+        val items = page.content.map { application ->
+            val applicant = UserDisplay.of(application.applicant)
             ReceivedApplicationItem(
-                userUuid = up.user.uuid,
+                userUuid = application.applicant.uuid,
                 nickname = applicant.nickname,
                 hasProfileImage = applicant.hasProfileImage,
                 isWithdrawn = applicant.isWithdrawn,
-                partyUuid = up.party.uuid,
-                partyName = up.party.name,
-                postUuid = postByPartyUuid[up.party.uuid]?.uuid,
-                applicationNote = up.applicationNote,
-                appliedAt = up.joinedAt,
-                read = up.hostRead,
+                partyUuid = application.party.uuid,
+                partyName = application.party.name,
+                postUuid = postByPartyUuid[application.party.uuid]?.uuid,
+                applicationNote = application.note,
+                appliedAt = application.appliedAt,
+                read = application.hostRead,
             )
         }
         return ReceivedApplicationsSectionResponse(unreadCount = unreadCount.toInt(), totalCount = page.totalElements, applications = items)
@@ -78,7 +78,7 @@ class NotificationCenterService(
     @Transactional
     fun markReceivedApplicationsRead() {
         val userUuid = currentUserProvider.uuid
-        val pending = userPartyRepository.findAllPendingRequestsForHost(userUuid)
+        val pending = applicationInboxRepository.findAllPendingForHost(userUuid)
         pending.filter { !it.hostRead }.forEach { it.markHostRead() }
         log.info("Received applications marked as read for host={}", userUuid)
     }
@@ -86,46 +86,36 @@ class NotificationCenterService(
     @Transactional(readOnly = true)
     fun getSentApplications(pageable: Pageable): SentApplicationsSectionResponse {
         val userUuid = currentUserProvider.uuid
-        val pendingCount = userPartyRepository.countPendingSentApplications(userUuid)
-        val changedCount = userPartyRepository.countChangedUnreadSentApplications(userUuid)
-        val page = userPartyRepository.findAllSentApplicationsByUserUuid(userUuid, pageable)
-
-        val items = page.content.map { up ->
-            val status = when (up.memberStatus) {
-                MemberStatus.JOINED    -> ApplicationStatus.ACCEPTED
-                MemberStatus.REJECTED  -> ApplicationStatus.REJECTED
-                else                   -> ApplicationStatus.PENDING
-            }
-            val read = when (up.memberStatus) {
-                MemberStatus.JOINED, MemberStatus.REJECTED -> up.applicantRead
-                else -> true
-            }
+        val pendingCount = applicationInboxRepository.countPendingSent(userUuid)
+        val changedCount = applicationInboxRepository.countChangedUnreadSent(userUuid)
+        val page = applicationInboxRepository.findAllSentByApplicantUuid(userUuid, ApplicationSort.translate(pageable))
+        val partyUuids = page.content.map { it.party.uuid }
+        val postByPartyUuid = postRepository.findAllByParty_UuidIn(partyUuids).associateBy { it.party.uuid }
+        val items = page.content.map { application ->
             SentApplicationItem(
-                partyUuid = up.party.uuid,
-                partyName = up.party.name,
-                postUuid = null,
-                status = status,
-                applicationNote = up.applicationNote,
-                appliedAt = up.joinedAt,
-                statusChangedAt = up.statusChangedAt,
-                read = read,
+                partyUuid = application.party.uuid,
+                partyName = application.party.name,
+                postUuid = postByPartyUuid[application.party.uuid]?.uuid,
+                status = ApplicationStatus.valueOf(application.status.name),
+                applicationNote = application.note,
+                appliedAt = application.appliedAt,
+                statusChangedAt = application.statusChangedAt,
+                // A decision the applicant has not seen yet; a pending application has nothing new.
+                read = application.isPending() || application.applicantRead,
             )
         }
-        val partyUuids = items.map { it.partyUuid }
-        val postByPartyUuid = postRepository.findAllByParty_UuidIn(partyUuids).associateBy { it.party.uuid }
-        val itemsWithPost = items.map { it.copy(postUuid = postByPartyUuid[it.partyUuid]?.uuid) }
         return SentApplicationsSectionResponse(
             pendingCount = pendingCount.toInt(),
             changedCount = changedCount.toInt(),
             totalCount = page.totalElements,
-            applications = itemsWithPost,
+            applications = items,
         )
     }
 
     @Transactional
     fun markSentApplicationsRead() {
         val userUuid = currentUserProvider.uuid
-        val applications = userPartyRepository.findAllSentApplicationsByUserUuid(userUuid)
+        val applications = applicationInboxRepository.findAllSentByApplicantUuid(userUuid)
         applications.filter { !it.applicantRead }.forEach { it.markApplicantRead() }
         log.info("Sent applications marked as read for user={}", userUuid)
     }

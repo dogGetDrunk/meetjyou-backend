@@ -1,5 +1,10 @@
 package com.dogGetDrunk.meetjyou.party
 
+import java.sql.Timestamp
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRowLockImpl
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
@@ -11,7 +16,6 @@ import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRowLockImpl
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -35,8 +39,6 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.transaction.PlatformTransactionManager
-import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -65,11 +67,10 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
     @Autowired private lateinit var userParties: UserPartyRepository
+    @Autowired private lateinit var partyApplications: PartyApplicationRepository
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var entityManagerFactory: EntityManagerFactory
-    @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
-    private val tx by lazy { TransactionTemplate(transactionManager) }
 
     private class OutboxRow(val userId: Long, val type: String, val title: String?, val body: String?)
 
@@ -86,14 +87,13 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
         return users.save(User(null, tag, AuthProvider.KAKAO, tag, Role.USER))
     }
 
-    private fun membership(party: Party, user: User, role: PartyRole, status: MemberStatus): UserParty {
-        val membership = UserParty(party, user, role)
-        when (status) {
-            MemberStatus.PENDING -> membership.pending()
-            MemberStatus.REJECTED -> membership.reject()
-            else -> Unit
-        }
-        return userParties.save(membership)
+    private fun membership(party: Party, user: User, role: PartyRole): UserParty =
+        userParties.save(UserParty(party, user, role))
+
+    private fun application(party: Party, user: User, status: ApplicationStatus): PartyApplication {
+        val application = PartyApplication.submit(party, user, null)
+        if (status == ApplicationStatus.REJECTED) application.reject()
+        return partyApplications.save(application)
     }
 
     private fun seed(pendingCount: Int): Seed {
@@ -107,11 +107,11 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
         val host = user()
         val member = user()
         val rejected = user()
-        membership(party, host, PartyRole.HOST, MemberStatus.JOINED)
-        membership(party, member, PartyRole.MEMBER, MemberStatus.JOINED)
-        membership(party, rejected, PartyRole.MEMBER, MemberStatus.REJECTED)
+        membership(party, host, PartyRole.HOST)
+        membership(party, member, PartyRole.MEMBER)
+        application(party, rejected, ApplicationStatus.REJECTED)
         val applicants = List(pendingCount) { user() }
-        applicants.forEach { membership(party, it, PartyRole.MEMBER, MemberStatus.PENDING) }
+        applicants.forEach { application(party, it, ApplicationStatus.PENDING) }
         return Seed(party, host, member, applicants, rejected)
     }
 
@@ -134,8 +134,11 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
     private fun reject(party: Party, host: User, applicant: User) =
         ok(call(HttpMethod.POST, "/parties/${party.uuid}/join-requests/${applicant.uuid}/reject", host))
 
-    private fun status(party: Party, user: User): MemberStatus? =
+    private fun memberStatus(party: Party, user: User): MemberStatus? =
         userParties.findByParty_UuidAndUser_Uuid(party.uuid, user.uuid)?.memberStatus
+
+    private fun applicationStatus(party: Party, user: User): ApplicationStatus? =
+        partyApplications.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(party.uuid, user.uuid)?.status
 
     private fun outbox(users: Collection<User>, type: String): List<OutboxRow> =
         jdbc.query(
@@ -146,37 +149,19 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
             type, "join_rejected:%",
         ).filter { row -> users.any { it.id == row.userId } }
 
-    private fun dedupKeys(user: User): List<String> =
-        jdbc.queryForList(
-            "SELECT dedup_key FROM notification_outbox WHERE user_id = ? AND dedup_key LIKE ?",
-            String::class.java, user.id, "join_rejected:%",
-        )
-
     /** Moves the stored rejection time past the 24h re-apply cooldown. */
     private fun backdateRejection(party: Party, applicant: User) {
-        tx.executeWithoutResult {
-            val membership = userParties.findByParty_UuidAndUser_Uuid(party.uuid, applicant.uuid)
-                ?: error("membership missing")
-            membership.statusChangedAt = Instant.now().minus(COOLDOWN_PASSED_HOURS, ChronoUnit.HOURS)
-        }
-    }
-
-    /**
-     * The test skips the real 24h between two rejections, and reject() stamps the wall clock, so
-     * both could land in one second and share a dedup key. Wait the first key's second out.
-     */
-    private fun waitPastSecondOf(dedupKey: String) {
-        val second = dedupKey.substringAfterLast(':').toLong()
-        while (Instant.now().epochSecond <= second) {
-            Thread.sleep(POLL_MILLIS)
-        }
+        jdbc.update(
+            "UPDATE party_application SET status_changed_at = ? WHERE party_id = ? AND applicant_id = ?",
+            Timestamp.from(Instant.now().minus(COOLDOWN_PASSED_HOURS, ChronoUnit.HOURS)), party.id, applicant.id,
+        )
     }
 
     private class Counts(val lockQueries: Long, val entityFetches: Long)
 
     private fun countDuring(block: () -> Unit): Counts {
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
-        val lockStats = statistics.getQueryStatistics(UserPartyRowLockImpl.LOCK_ALL_BY_STATUS_QUERY)
+        val lockStats = statistics.getQueryStatistics(PartyApplicationRowLockImpl.LOCK_ALL_BY_PARTY_QUERY)
         val lockBefore = lockStats.executionCount
         val fetchBefore = statistics.entityFetchCount
         block()
@@ -193,11 +178,11 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
 
                     complete(seed.party, seed.host)
 
-                    seed.applicants.map { status(seed.party, it) } shouldBe
-                        listOf(MemberStatus.REJECTED, MemberStatus.REJECTED)
-                    status(seed.party, seed.host) shouldBe MemberStatus.JOINED
-                    status(seed.party, seed.member) shouldBe MemberStatus.JOINED
-                    status(seed.party, seed.rejected) shouldBe MemberStatus.REJECTED
+                    seed.applicants.map { applicationStatus(seed.party, it) } shouldBe
+                        listOf(ApplicationStatus.REJECTED, ApplicationStatus.REJECTED)
+                    memberStatus(seed.party, seed.host) shouldBe MemberStatus.JOINED
+                    memberStatus(seed.party, seed.member) shouldBe MemberStatus.JOINED
+                    applicationStatus(seed.party, seed.rejected) shouldBe ApplicationStatus.REJECTED
 
                     val everyone = seed.applicants + listOf(seed.host, seed.member, seed.rejected)
                     val rows = outbox(everyone, AUTO_REJECTED)
@@ -232,9 +217,7 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
                     val applicant = user()
                     apply(seed.party, applicant)
                     reject(seed.party, seed.host, applicant)
-                    val firstKey = dedupKeys(applicant).single()
                     backdateRejection(seed.party, applicant)
-                    waitPastSecondOf(firstKey)
 
                     apply(seed.party, applicant)
                     reject(seed.party, seed.host, applicant)
@@ -249,15 +232,13 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
                     val applicant = user()
                     apply(seed.party, applicant)
                     reject(seed.party, seed.host, applicant)
-                    val firstKey = dedupKeys(applicant).single()
                     backdateRejection(seed.party, applicant)
-                    waitPastSecondOf(firstKey)
                     apply(seed.party, applicant)
 
                     complete(seed.party, seed.host)
 
                     outbox(listOf(applicant), AUTO_REJECTED).size shouldBe 1
-                    status(seed.party, applicant) shouldBe MemberStatus.REJECTED
+                    applicationStatus(seed.party, applicant) shouldBe ApplicationStatus.REJECTED
                 }
             }
         }
@@ -281,7 +262,6 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
         const val CAPACITY = 6
         const val PARTY_NAME = "제주 동행"
         const val COOLDOWN_PASSED_HOURS = 25L
-        const val POLL_MILLIS = 50L
         const val AUTO_REJECTED = "PARTY_JOIN_AUTO_REJECTED"
         const val REJECTED = "PARTY_JOIN_REJECTED"
     }

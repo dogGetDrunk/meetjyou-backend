@@ -26,7 +26,7 @@ data class GetMyPartyResponse(
     val progressStatus: PartyProgressStatus,
     val recruitmentStatus: PartyRecruitmentStatus,
     val role: PartyRole,
-    /** Latest application time; on the host's own row the party creation time, since the host never applied. */
+    /** Time of the application that made this user a member; the party creation time for a host who never applied. */
     val appliedAt: Instant,
     val createdAt: Instant,
     val lastEditedAt: Instant,
@@ -39,7 +39,13 @@ data class GetMyPartyResponse(
         get() = appliedAt
 
     companion object {
-        fun of(userParty: UserParty, region: RegionResponse, chatRoom: ChatRoom): GetMyPartyResponse {
+        /** [appliedAt]: the member's accepted application time, or the host's own joinedAt. */
+        fun of(
+            userParty: UserParty,
+            region: RegionResponse,
+            chatRoom: ChatRoom,
+            appliedAt: Instant,
+        ): GetMyPartyResponse {
             val party = userParty.party
             return GetMyPartyResponse(
                 partyUuid = party.uuid,
@@ -56,7 +62,7 @@ data class GetMyPartyResponse(
                 progressStatus = party.progressStatus,
                 recruitmentStatus = party.recruitmentStatus,
                 role = userParty.role,
-                appliedAt = userParty.joinedAt,
+                appliedAt = appliedAt,
                 createdAt = party.createdAt,
                 lastEditedAt = party.lastEditedAt,
                 planUuid = party.plan?.uuid,

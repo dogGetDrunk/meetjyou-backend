@@ -111,8 +111,6 @@ class ChatTestDataHelper(
     private fun applyStatus(membership: UserParty, status: MemberStatus) {
         when (status) {
             MemberStatus.JOINED -> Unit
-            MemberStatus.PENDING -> membership.pending()
-            MemberStatus.REJECTED -> membership.reject()
             MemberStatus.BANNED -> membership.ban()
             MemberStatus.LEFT -> membership.leave()
         }

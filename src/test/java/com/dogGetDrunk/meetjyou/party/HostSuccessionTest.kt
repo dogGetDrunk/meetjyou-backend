@@ -2,21 +2,22 @@ package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import java.time.Instant
 
-/** AT-001-U: the successor is the member accepted first; a tie goes to the smaller membership id. */
+/** AT-001-U: the successor is the member who joined (was accepted) first; a tie goes to the smaller membership id. */
 class HostSuccessionTest : BehaviorSpec({
     val party = NotificationCenterFixtures.party()
     val accepted = Instant.parse("2027-01-01T00:00:00Z")
+    val latestChange = Instant.parse("2027-02-01T00:00:00Z")
 
     fun member(id: Long, acceptedAt: Instant): UserParty {
-        val membership = UserParty(party, UserFixtures.user(), PartyRole.MEMBER)
-        membership.statusChangedAt = acceptedAt
+        val membership = UserParty.acceptedMember(party, UserFixtures.user(), acceptedAt)
+        // statusChangedAt runs the other way, so the old statusChangedAt rule would pick the wrong one.
+        membership.statusChangedAt = latestChange.minusSeconds(acceptedAt.epochSecond - accepted.epochSecond)
         UserParty::class.java.getDeclaredField("id").apply { isAccessible = true }.setLong(membership, id)
         return membership
     }
@@ -34,7 +35,7 @@ class HostSuccessionTest : BehaviorSpec({
 
     given("수락 시각이 같은 파티원이 둘이면") {
         `when`("후임을 고르면") {
-            then("멤버십 id가 작은 쪽(먼저 신청한 사람)이다") {
+            then("멤버십 id가 작은 쪽(먼저 합류 행이 생긴 사람)이다") {
                 val laterApplication = member(id = 8, acceptedAt = accepted)
                 val earlierApplication = member(id = 7, acceptedAt = accepted)
 

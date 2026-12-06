@@ -7,10 +7,11 @@ import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.springframework.stereotype.Component
 
 /**
@@ -21,13 +22,13 @@ import org.springframework.stereotype.Component
  *   the plan is handed over ([PartyPlanHandover]), pending requests stay but turn unread for the new host
  * - in progress, the host is alone → the party is deleted ([PartyBulkDeleter]) and its applicants told
  *
- * Callers lock the parties, then their JOINED memberships (party → membership); posts are locked here
- * after the pending memberships (party → membership → post). A fixed number of queries whatever the
- * party count; notifications and chat events go out after every write.
+ * Callers lock the parties, then their JOINED memberships (party → membership); the parties' pending
+ * applications and then posts are locked here (party → membership → application → post). A fixed number of queries
+ * whatever the party count; notifications and chat events go out after every write.
  */
 @Component
 class PartyExitProcessor(
-    private val userPartyRepository: UserPartyRepository,
+    private val partyApplicationRepository: PartyApplicationRepository,
     private val postRepository: PostRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val userRepository: UserRepository,
@@ -54,14 +55,14 @@ class PartyExitProcessor(
     fun exit(leaver: User, parties: List<Party>, joined: List<UserParty>): Outcome {
         val plan = classify(leaver, parties, joined)
         val (pending, delegatedPending) = lockPending(plan)
-        val users = loadUsers(plan.delegations.values.map { it.user.id } + pending.map { it.user.id })
+        val users = loadUsers(plan.delegations.values.map { it.user.id } + pending.map { it.applicant.id })
         val posts = postRepository.lockAllByPartyUuidIn((plan.delegations.keys + plan.deletions).map { it.uuid })
             .associateBy { it.party.id }
         val rooms = chatRoomRepository.findAllWithPartyByPartyUuidIn(parties.map { it.uuid }).associateBy { it.id }
 
         applyLeaves(plan)
         // A new host has not seen the party's pending requests, whatever the old host read.
-        delegatedPending.forEach { it.hostRead = false }
+        delegatedPending.forEach { it.markHostUnread() }
         val newHosts = plan.delegations.mapValues { (_, successor) -> users.getValue(successor.user.id) }
         handover.handOver(
             leaver,
@@ -75,7 +76,7 @@ class PartyExitProcessor(
             deletedRooms = deletedRooms,
             delegations = newHosts,
             deletionApplicants = plan.deletions.associateWith { party ->
-                pending.filter { it.party.id == party.id }.map { users.getValue(it.user.id) }
+                pending.filter { it.party.id == party.id }.map { users.getValue(it.applicant.id) }
             },
         )
     }
@@ -102,13 +103,13 @@ class PartyExitProcessor(
         return Plan(leaves, delegations, deletions)
     }
 
-    // Pending requests of deleted parties (first: their applicants are told) and of delegated parties
+    // Pending applications of deleted parties (first: their applicants are told) and of delegated parties
     // (second: unread again for the new host), in one locked batch after the JOINED memberships.
-    private fun lockPending(plan: Plan): Pair<List<UserParty>, List<UserParty>> {
+    private fun lockPending(plan: Plan): Pair<List<PartyApplication>, List<PartyApplication>> {
         val deletedIds = plan.deletions.map { it.id }.toSet()
-        return userPartyRepository.lockAllByPartyUuidInAndMemberStatus(
+        return partyApplicationRepository.lockAllByPartyUuidInAndStatus(
             (plan.deletions + plan.delegations.keys).map { it.uuid },
-            MemberStatus.PENDING,
+            ApplicationStatus.PENDING,
         ).partition { it.party.id in deletedIds }
     }
 

@@ -1,18 +1,25 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinAlreadyMemberException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinBannedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinNotAllowedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRejectedCooldownException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -22,6 +29,7 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.clearAllMocks
+import io.mockk.MockKMatcherScope
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -44,9 +52,12 @@ class RequestJoinPartyTest : BehaviorSpec() {
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val objectMapper = ObjectMapper()
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
+    private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
         partyRepository, postRepository, markerRepository, chatRoomRepository,
-        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository,
+        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository, partyApplicationRepository,
+        applicationInboxRepository,
         userRepository, publisher, objectMapper, currentUserProvider,
             PlaceTestDoubles.regionCatalog(),
     )
@@ -66,88 +77,145 @@ class RequestJoinPartyTest : BehaviorSpec() {
                 every { currentUserProvider.uuid } returns applicantUuid
                 every { partyRepository.lockByUuid(partyUuid) } returns party
                 every { userRepository.findByUuid(applicantUuid) } returns applicant
+                every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns null
+                every { latestApplication() } returns null
+            }
+
+            fun pendingApplication(appliedAt: Instant = Instant.now()) =
+                NotificationCenterFixtures.pendingApplication(party, applicant, id = PENDING_ID, appliedAt = appliedAt)
+
+            fun givenHost() {
+                val host = UserFixtures.user(email = "host@test.com", nickname = "host", externalId = "host-ext")
+                every {
+                    userPartyRepository.findByParty_UuidAndRole(partyUuid, PartyRole.HOST)
+                } returns NotificationCenterFixtures.hostUserParty(party, host)
+            }
+
+            fun publishedPayload(): NotificationPayload {
+                val event = slot<Any>()
+                verify(exactly = 1) { publisher.publishEvent(capture(event)) }
+                return (event.captured as NotificationEvent).payload
             }
 
             `when`("신청 이력이 없으면") {
-                then("PENDING 상태로 신규 신청이 저장된다") {
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns null
-                    every { userPartyRepository.save(any()) } answers { firstArg() }
+                then("PENDING 신청 행이 새로 저장된다") {
+                    every { partyApplicationRepository.save(any()) } answers { firstArg() }
 
                     val response = sut.requestJoinParty(partyUuid, "hi")
 
                     response.status shouldBe "PENDING"
-                    verify(exactly = 1) { userPartyRepository.save(any()) }
+                    val saved = slot<PartyApplication>()
+                    verify(exactly = 1) { partyApplicationRepository.save(capture(saved)) }
+                    saved.captured.status shouldBe ApplicationStatus.PENDING
+                    saved.captured.note shouldBe "hi"
                 }
 
-                then("파티를 행 잠금으로 읽고 잠금 없는 조회는 하지 않는다(완료와 직렬화)") {
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns null
-                    every { userPartyRepository.save(any()) } answers { firstArg() }
+                // A FOR UPDATE that matches no row gap-locks the applicant index and deadlocks first
+                // applications to other parties; the party lock alone decides (spec C-r1-01).
+                then("파티만 행 잠금으로 읽고 신청 테이블은 잠그지 않는다") {
+                    every { partyApplicationRepository.save(any()) } answers { firstArg() }
 
                     sut.requestJoinParty(partyUuid, "hi")
 
                     verify(exactly = 1) { partyRepository.lockByUuid(partyUuid) }
                     verify(exactly = 0) { partyRepository.findByUuid(any()) }
+                    verify(exactly = 0) { partyApplicationRepository.lockById(any()) }
                 }
             }
 
             `when`("이미 PENDING 상태인 신청을 다시 제출하면(응답 유실 재시도)") {
-                then("예외 없이 동일한 PENDING 응답을 반환하고 새 레코드를 만들지 않으며 신청 시각도 그대로다") {
-                    val pendingMembership = NotificationCenterFixtures.pendingUserParty(party, applicant)
-                    ReflectionTestUtils.setField(pendingMembership, "joinedAt", EARLIER_APPLICATION)
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns pendingMembership
+                then("예외 없이 동일한 PENDING 응답을 반환하고 새 행을 만들지 않으며 신청 시각도 그대로다") {
+                    val pending = pendingApplication(appliedAt = EARLIER_APPLICATION)
+                    every { latestApplication() } returns pending
 
                     val response = sut.requestJoinParty(partyUuid, "hi")
 
                     response.status shouldBe "PENDING"
-                    verify(exactly = 0) { userPartyRepository.save(any()) }
-                    pendingMembership.joinedAt shouldBe EARLIER_APPLICATION
+                    verify(exactly = 0) { partyApplicationRepository.save(any()) }
+                    pending.appliedAt shouldBe EARLIER_APPLICATION
                 }
 
-                // The push carries the row's application time, not a fresh clock read: the fixed past
-                // instant tells them apart regardless of clock or column precision.
-                then("호스트 알림 데이터의 appliedAt과 옛 키 requestedAt이 행의 신청 시각과 같다") {
-                    val host = UserFixtures.user(email = "host@test.com", nickname = "host", externalId = "host-ext")
-                    val pendingMembership = NotificationCenterFixtures.pendingUserParty(party, applicant)
-                    ReflectionTestUtils.setField(pendingMembership, "joinedAt", EARLIER_APPLICATION)
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns pendingMembership
-                    every {
-                        userPartyRepository.findByParty_UuidAndRole(partyUuid, PartyRole.HOST)
-                    } returns NotificationCenterFixtures.hostUserParty(party, host)
+                // The push carries the application's time, not a fresh clock read: the fixed past
+                // instant tells them apart regardless of clock or column precision. The dedupKey names
+                // the same application, so the outbox drops the repeat.
+                then("호스트 알림의 appliedAt, requestedAt은 신청 시각이고 dedupKey는 같은 신청 id다") {
+                    givenHost()
+                    every { latestApplication() } returns pendingApplication(appliedAt = EARLIER_APPLICATION)
 
                     sut.requestJoinParty(partyUuid, "hi")
 
-                    val event = slot<Any>()
-                    verify(exactly = 1) { publisher.publishEvent(capture(event)) }
-                    val data = (event.captured as NotificationEvent).payload.data
-                    data["appliedAt"] shouldBe EARLIER_APPLICATION.toString()
-                    data["requestedAt"] shouldBe EARLIER_APPLICATION.toString()
+                    val payload = publishedPayload()
+                    payload.data["appliedAt"] shouldBe EARLIER_APPLICATION.toString()
+                    payload.data["requestedAt"] shouldBe EARLIER_APPLICATION.toString()
+                    payload.dedupKey shouldBe "join_request:$partyUuid:$applicantUuid:$PENDING_ID"
                 }
             }
 
             `when`("거절된 지 24시간이 지난 신청자가 다시 신청하면") {
-                then("같은 행이 PENDING이 되고 신청 시각이 재신청 시각으로 바뀐다") {
-                    val rejected = NotificationCenterFixtures.pendingUserParty(party, applicant).also { it.reject() }
-                    ReflectionTestUtils.setField(rejected, "joinedAt", EARLIER_APPLICATION)
-                    rejected.statusChangedAt = Instant.now().minus(REJECTION_AGE_HOURS, ChronoUnit.HOURS)
-                    every {
-                        userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid)
-                    } returns rejected
+                then("이전 신청은 그대로 두고 새 PENDING 행을 저장하며 알림 dedupKey도 새 신청 기준이다") {
+                    givenHost()
+                    val rejected = pendingApplication(appliedAt = EARLIER_APPLICATION)
+                    rejected.reject(Instant.now().minus(REJECTION_AGE_HOURS, ChronoUnit.HOURS))
+                    every { latestApplication() } returns rejected
+                    every { partyApplicationRepository.save(any()) } answers {
+                        firstArg<PartyApplication>().also { ReflectionTestUtils.setField(it, "id", NEW_ID) }
+                    }
 
                     sut.requestJoinParty(partyUuid, "again")
 
-                    rejected.memberStatus shouldBe MemberStatus.PENDING
-                    rejected.joinedAt shouldNotBe EARLIER_APPLICATION
-                    rejected.joinedAt shouldBe rejected.statusChangedAt
-                    verify(exactly = 0) { userPartyRepository.save(any()) }
+                    val saved = slot<PartyApplication>()
+                    verify(exactly = 1) { partyApplicationRepository.save(capture(saved)) }
+                    saved.captured.status shouldBe ApplicationStatus.PENDING
+                    saved.captured.note shouldBe "again"
+                    saved.captured.appliedAt shouldNotBe EARLIER_APPLICATION
+                    rejected.status shouldBe ApplicationStatus.REJECTED
+                    rejected.appliedAt shouldBe EARLIER_APPLICATION
+                    publishedPayload().dedupKey shouldBe "join_request:$partyUuid:$applicantUuid:$NEW_ID"
+                }
+            }
+
+            `when`("거절된 지 24시간이 안 된 신청자가 다시 신청하면") {
+                then("PartyJoinRejectedCooldownException을 던지고 새 행을 만들지 않는다") {
+                    val rejected = pendingApplication()
+                    rejected.reject(Instant.now().minus(1, ChronoUnit.HOURS))
+                    every { latestApplication() } returns rejected
+
+                    shouldThrow<PartyJoinRejectedCooldownException> {
+                        sut.requestJoinParty(partyUuid, "again")
+                    }
+                    verify(exactly = 0) { partyApplicationRepository.save(any()) }
                 }
             }
 
             `when`("이미 JOINED 상태인 유저가 신청하면") {
                 then("PartyJoinAlreadyMemberException을 던진다") {
-                    val joinedMembership = NotificationCenterFixtures.pendingUserParty(party, applicant).also { it.approve() }
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns joinedMembership
+                    every {
+                        userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid)
+                    } returns NotificationCenterFixtures.memberUserParty(party, applicant)
 
                     shouldThrow<PartyJoinAlreadyMemberException> {
+                        sut.requestJoinParty(partyUuid, "hi")
+                    }
+                }
+            }
+
+            `when`("강퇴된 유저가 신청하면") {
+                then("PartyJoinBannedException을 던진다") {
+                    val banned = NotificationCenterFixtures.memberUserParty(party, applicant).also { it.ban() }
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns banned
+
+                    shouldThrow<PartyJoinBannedException> {
+                        sut.requestJoinParty(partyUuid, "hi")
+                    }
+                }
+            }
+
+            `when`("탈퇴한 멤버가 다시 신청하면") {
+                then("PartyJoinNotAllowedException을 던진다") {
+                    val left = NotificationCenterFixtures.memberUserParty(party, applicant).also { it.leave() }
+                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns left
+
+                    shouldThrow<PartyJoinNotAllowedException> {
                         sut.requestJoinParty(partyUuid, "hi")
                     }
                 }
@@ -155,8 +223,13 @@ class RequestJoinPartyTest : BehaviorSpec() {
         }
     }
 
+    private fun MockKMatcherScope.latestApplication() =
+        partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(any(), any())
+
     private companion object {
         val EARLIER_APPLICATION: Instant = Instant.parse("2026-11-01T00:00:00Z")
         const val REJECTION_AGE_HOURS = 25L
+        const val PENDING_ID = 7L
+        const val NEW_ID = 8L
     }
 }

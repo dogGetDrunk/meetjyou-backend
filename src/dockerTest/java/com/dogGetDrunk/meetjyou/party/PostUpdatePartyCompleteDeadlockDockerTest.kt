@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
@@ -75,6 +77,8 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     @Autowired private lateinit var markerRepository: MarkerRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
+    @Autowired private lateinit var partyApplications: PartyApplicationRepository
+    @Autowired private lateinit var applicationInbox: ApplicationInboxRepository
     @Autowired private lateinit var compPreferenceRepository: CompPreferenceRepository
     @Autowired private lateinit var preferenceRepository: PreferenceRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
@@ -86,7 +90,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     private val partyService by lazy {
         PartyService(
             partyRepository, postRepository, markerRepository, chatRoomRepository,
-            mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, userRepository,
+            mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, partyApplications, applicationInbox, userRepository,
             mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
         )

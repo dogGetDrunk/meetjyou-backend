@@ -1,5 +1,8 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCapacityBelowJoinedException
@@ -64,6 +67,8 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
     @Autowired private lateinit var markers: MarkerRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var memberships: UserPartyRepository
+    @Autowired private lateinit var partyApplications: PartyApplicationRepository
+    @Autowired private lateinit var applicationInbox: ApplicationInboxRepository
     @Autowired private lateinit var compPreferences: CompPreferenceRepository
     @Autowired private lateinit var preferences: PreferenceRepository
     @Autowired private lateinit var manager: PlatformTransactionManager
@@ -72,7 +77,7 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
     private val tx by lazy { TransactionTemplate(manager) }
     private val partyService by lazy {
         PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
-            memberships, users, mockk(relaxed = true), ObjectMapper().findAndRegisterModules(), provider,
+            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true), ObjectMapper().findAndRegisterModules(), provider,
                 PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
@@ -94,7 +99,7 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
         val party = parties.save(Party(itinStart = START, itinFinish = FINISH, destination = LOCATION,
             joined = joined, capacity = INITIAL_CAPACITY, name = "Party"))
         memberships.save(UserParty(party, host, PartyRole.HOST))
-        memberships.save(UserParty(party, applicant, PartyRole.MEMBER).also { it.pending() })
+        partyApplications.save(PartyApplication.submit(party, applicant, null))
         val post = Post(party, false, "Old title", "content")
         post.author = host
         posts.save(post)

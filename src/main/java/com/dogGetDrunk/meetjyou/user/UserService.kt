@@ -89,10 +89,13 @@ class UserService(
         val user = userRepository.findByUuid(uuid) ?: throw UserNotFoundException(uuid)
 
         log.info("Processing user withdrawal (user uuid: {})", uuid)
+        // Same transaction (G6): the withdrawal and leaving every party commit or roll back together.
+        // Parties first, before this transaction writes the user row: an approve holding the user's
+        // application lock FK-checks that row when it inserts the membership, so a user row written
+        // (flushed) before the application lock would close a lock cycle with it.
+        partyExitService.exitAllParties(user)
         user.withdraw(Instant.now())
         userSessionRevoker.revokeAll(user)
-        // Same transaction (G6): the withdrawal and leaving every party commit or roll back together.
-        partyExitService.exitAllParties(user)
         log.info("User withdrawal completed (user uuid: {})", uuid)
         return user.socialAccounts.firstOrNull { it.provider == AuthProvider.APPLE }?.externalId
     }

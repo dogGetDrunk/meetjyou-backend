@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.user
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEvent
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventType
@@ -11,7 +13,6 @@ import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -67,7 +68,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var context: ConfigurableApplicationContext
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var userParties: UserPartyRepository
+    @Autowired private lateinit var inbox: ApplicationInboxRepository
     @Autowired private lateinit var entityManagerFactory: EntityManagerFactory
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
@@ -94,19 +95,23 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
         init {
             seeder.member(delegated, leaver, PartyRole.HOST, MemberStatus.JOINED, ACCEPTED)
             seeder.member(delegated, successor, PartyRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusSeconds(1))
-            seeder.member(delegated, seeder.user(), PartyRole.MEMBER, MemberStatus.PENDING)
+            seeder.application(delegated, seeder.user())
             seeder.room(delegated, listOf(leaver, successor))
             seeder.linkPlan(delegated, plan)
             seeder.post(delegated, leaver, isPlanPublic = true)
 
             seeder.member(solo, leaver, PartyRole.HOST, MemberStatus.JOINED)
-            soloApplicants.forEach { seeder.member(solo, it, PartyRole.MEMBER, MemberStatus.PENDING) }
+            soloApplicants.forEach { seeder.application(solo, it) }
+            // A rejected application also sits on the deleted party (FK); its applicant gets no PARTY_DELETED.
+            seeder.application(solo, seeder.user(), ApplicationStatus.REJECTED)
             seeder.room(solo, listOf(leaver), messageFrom = leaver)
             seeder.post(solo, leaver)
 
             val otherHost = seeder.user()
             seeder.member(joinedAsMember, otherHost, PartyRole.HOST, MemberStatus.JOINED)
             seeder.member(joinedAsMember, leaver, PartyRole.MEMBER, MemberStatus.JOINED)
+            seeder.application(joinedAsMember, leaver, ApplicationStatus.REJECTED)
+            seeder.application(joinedAsMember, leaver, ApplicationStatus.ACCEPTED)
             memberRoomId = seeder.room(joinedAsMember, listOf(otherHost, leaver)).id
 
             seeder.member(completed, leaver, PartyRole.HOST, MemberStatus.JOINED)
@@ -114,7 +119,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
             seeder.room(completed, listOf(leaver))
 
             seeder.member(applied, seeder.user(), PartyRole.HOST, MemberStatus.JOINED)
-            seeder.member(applied, leaver, PartyRole.MEMBER, MemberStatus.PENDING)
+            seeder.application(applied, leaver)
         }
     }
 
@@ -186,13 +191,15 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     probe.plansOwnedBy(m.successor) shouldBe 1
                     probe.outbox("host_delegated", m.delegated.uuid).map { it.userId } shouldContainExactly
                         listOf(m.successor.id)
-                    tx.execute { userParties.countUnreadPendingRequestsForHost(m.successor.uuid) } shouldBe 1L
+                    tx.execute { inbox.countUnreadPendingForHost(m.successor.uuid) } shouldBe 1L
 
                     exists(m.solo) shouldBe false
                     probe.outbox("party_deleted", m.solo.uuid).map { it.userId } shouldContainExactly
                         listOf(m.soloApplicant.id)
 
                     roleAndStatus(m.joinedAsMember, m.leaver) shouldBe ("MEMBER" to "LEFT")
+                    // Only pending applications go at withdrawal; decided ones wait for the purge.
+                    probe.applications(m.joinedAsMember, m.leaver) shouldBe listOf("REJECTED", "ACCEPTED")
                     probe.joined(m.joinedAsMember) shouldBe 1
                     probe.isParticipant(m.leaver, m.memberRoomId) shouldBe false
 
@@ -200,7 +207,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     exists(m.completed) shouldBe true
                     probe.planSnapshot(m.completed) shouldBe PartyExitSeeder.PLAN_SNAPSHOT
 
-                    probe.membership(m.applied, m.leaver) shouldBe null
+                    probe.applications(m.applied, m.leaver).shouldBeEmpty()
                     probe.revokedFor(m.leaver).shouldBeEmpty()
                 }
             }
@@ -213,14 +220,14 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     val applicantOnly = seeder.user()
                     val party = seeder.party(joinedCount = 1)
                     seeder.member(party, seeder.user(), PartyRole.HOST, MemberStatus.JOINED)
-                    seeder.member(party, applicantOnly, PartyRole.MEMBER, MemberStatus.PENDING)
+                    seeder.application(party, applicantOnly)
 
                     probe.ok(withdraw(nobody))
                     probe.ok(withdraw(applicantOnly))
 
                     statusOf(nobody) shouldBe UserStatus.DELETED
                     statusOf(applicantOnly) shouldBe UserStatus.DELETED
-                    probe.membership(party, applicantOnly) shouldBe null
+                    probe.applications(party, applicantOnly).shouldBeEmpty()
                 }
             }
         }
@@ -259,7 +266,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     withdraw(m.leaver).statusCode.is2xxSuccessful shouldBe false
 
                     statusOf(m.leaver) shouldBe UserStatus.NORMAL
-                    probe.membership(m.applied, m.leaver)?.status shouldBe "PENDING"
+                    probe.applications(m.applied, m.leaver) shouldBe listOf("PENDING")
                     probe.plansOwnedBy(m.successor) shouldBe 0
                     probe.partyPlanId(m.delegated) shouldBe m.plan.id
                     exists(m.solo) shouldBe true
