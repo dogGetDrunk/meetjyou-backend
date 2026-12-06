@@ -79,7 +79,7 @@ Scope: refresh-token reuse detection and logout revoke only the login session (t
 
 - No HTTP API, DTO, error code or JWT claim change.
 - `RefreshTokenRepository.revokeAllBySessionId(sessionId: UUID, now: Instant): Int` (new).
-- `RefreshToken(jti, user, expiresAt, sessionId: UUID?, revoked, revokedAt, replacedByJti)`; `sessionId` has no default.
+- `RefreshToken(jti, user, expiresAt, sessionId: UUID?)`; `sessionId` has no default. `revoked`, `revokedAt`, `replacedByJti` move to body properties (start empty, changed by `revoke()` or bulk revocation); test fixtures set them after construction.
 - `DevUserAuthService(userRepository, tokenPairIssuer)` replaces `(userRepository, jwtProvider, refreshTokenRepository)`.
 
 ### DB schema

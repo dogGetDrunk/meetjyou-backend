@@ -37,16 +37,18 @@ class RefreshToken(
     @Column(name = "session_id", length = 36, updatable = false)
     @JdbcTypeCode(Types.VARCHAR)
     val sessionId: UUID?,
-
+) {
+    // Revocation state starts empty on every new row and changes only through revoke() or the
+    // repository's bulk revocations, so it stays out of the constructor.
     @Column(nullable = false)
-    var revoked: Boolean = false,
+    var revoked: Boolean = false
 
     @Column(name = "revoked_at")
-    var revokedAt: Instant? = null,
+    var revokedAt: Instant? = null
 
     @Column(name = "replaced_by_jti", length = 36)
-    var replacedByJti: String? = null,
-) {
+    var replacedByJti: String? = null
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0

@@ -173,7 +173,9 @@ class UserAuthServiceTest : BehaviorSpec() {
                         sut.refreshToken(rawToken)
                     }
 
-                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(revokedRecord.sessionId as UUID, any()) }
+                    verify(exactly = 1) {
+                        refreshTokenRepository.revokeAllBySessionId(revokedRecord.sessionId as UUID, any())
+                    }
                     verify(exactly = 0) { refreshTokenRepository.revokeAllByUser(any()) }
                 }
             }
@@ -203,7 +205,9 @@ class UserAuthServiceTest : BehaviorSpec() {
                         sut.refreshToken(rawToken)
                     }
 
-                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(revokedRecord.sessionId as UUID, any()) }
+                    verify(exactly = 1) {
+                        refreshTokenRepository.revokeAllBySessionId(revokedRecord.sessionId as UUID, any())
+                    }
                     verify(exactly = 0) { refreshTokenRepository.revokeAllByUser(any()) }
                 }
             }
@@ -285,7 +289,9 @@ class UserAuthServiceTest : BehaviorSpec() {
 
                     sut.logout(rawToken)
 
-                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(record.sessionId as UUID, any()) }
+                    verify(exactly = 1) {
+                        refreshTokenRepository.revokeAllBySessionId(record.sessionId as UUID, any())
+                    }
                     verify(exactly = 0) { refreshTokenRepository.revokeAllByUser(any()) }
                 }
             }
@@ -308,7 +314,9 @@ class UserAuthServiceTest : BehaviorSpec() {
 
                     sut.logout(rawToken)
 
-                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(rotated.sessionId as UUID, any()) }
+                    verify(exactly = 1) {
+                        refreshTokenRepository.revokeAllBySessionId(rotated.sessionId as UUID, any())
+                    }
                     verify(exactly = 0) { refreshTokenRepository.findForUpdateByJti(headJti) }
                     rotated.replacedByJti shouldBe headJti
                     rotated.revokedAt shouldBe revokedAt
@@ -362,7 +370,9 @@ class UserAuthServiceTest : BehaviorSpec() {
                     loggedOut.revokedAt shouldBe revokedAt
                     verify(exactly = 0) { refreshTokenRepository.revokeAllByUser(any()) }
                     // The session update skips rows already revoked, so this row's timestamps stay.
-                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(loggedOut.sessionId as UUID, any()) }
+                    verify(exactly = 1) {
+                        refreshTokenRepository.revokeAllBySessionId(loggedOut.sessionId as UUID, any())
+                    }
                 }
             }
 
