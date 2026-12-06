@@ -5,6 +5,10 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 전제는 성립함: `refresh_token.id` 는 `BIGINT AUTO_INCREMENT`(V2)라 회전이 만드는 C의 `(session_id, id)` 보조 인덱스 항목은 항상 B 뒤에 놓이고, B에서 대기 중인 T1은 B 뒤 gap을 잠그지 않음. 비평 지적대로 이 전제와 근거를 REQ-004에 적고, 두 순서 모두 "어느 쪽이 실패하든 S의 유효 토큰 0개"와 기대 결과(회전 성공 + 재사용 실패 / 재사용 커밋 + 회전이 재사용으로 실패)를 AT-004에 명시 | main | |
+| 1 | C-r1-02 | 수용 | 옛 토큰 로그아웃(체인 추적과 행 잠금)은 배포 후 최대 30일 살아 있는 경로라 MySQL 보장을 잃으면 안 됨. 변환하는 로그아웃 docker 케이스 2개("A가 이미 B로 회전된 상태에서 A로 logout", "refresh와 logout이 겹치면")의 옛 토큰 변형을 남김(JDBC로 `session_id = NULL` 행 삽입) | main | |
+| 1 | C-r1-03 | 수용 | `src/main` 검색 결과 `RefreshToken(` 생성은 `TokenPairIssuer` 와 `DevUserAuthService` 두 곳뿐이고, `LoadTestTokenService` 는 access token만 발급해 refresh 행을 만들지 않음(`LoadTestTokenService.issueToken`). 강제 수단은 Konsist 규칙(프로덕션에서 `RefreshToken` 생성은 `TokenPairIssuer` 만)으로 정함. 근거: 생성자를 non-null로 바꾸면 옛 토큰 단위 테스트 픽스처를 만들 수 없고, 저장 시점 검사(`@PrePersist`)는 누락을 로그인 실패로 바꿔 사용자 피해가 조용한 후퇴보다 큼 | main | |
+| 1 | C-r1-04 | 수용 | 세션 스캔(재사용 폐기, 세션 번호 로그아웃)끼리는 각자 다른 행을 먼저 잠그고 같은 세션 인덱스를 훑으므로 재사용-재사용, 재사용-로그아웃, 로그아웃-로그아웃 모든 쌍이 교착 가능. 회전은 스캔하지 않아 교착 쌍이 아님. 모든 쌍에서 살아남은 쪽이 세션 전체를 폐기하므로 결과는 유효 토큰 0개. 프로젝트 규칙(드문 겹침 교착은 사후 409)에 따라 구조 변경 없이 REQ-004와 auth.md에 전부 기록하고, auth.md의 "체인 순서라 교착 없음" 문장은 옛 토큰 체인 추적에만 해당하도록 고침 | main | |
 
 ## 구현 후 검증 결정
 
