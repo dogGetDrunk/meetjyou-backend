@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.user
 
 import com.dogGetDrunk.meetjyou.auth.jwt.GeneratedRefreshToken
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.auth.refreshtoken.RefreshToken
 import com.dogGetDrunk.meetjyou.auth.refreshtoken.RefreshTokenRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
 import com.dogGetDrunk.meetjyou.user.dto.DevRegisterRequest
@@ -9,6 +10,7 @@ import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
@@ -25,7 +27,7 @@ class DevUserAuthServiceTest : BehaviorSpec() {
     private val userRepository: UserRepository = mockk(relaxed = true)
     private val jwtProvider: JwtProvider = mockk(relaxed = true)
     private val refreshTokenRepository: RefreshTokenRepository = mockk(relaxed = true)
-    private val sut = DevUserAuthService(userRepository, jwtProvider, refreshTokenRepository)
+    private val sut = DevUserAuthService(userRepository, TokenPairIssuer(jwtProvider, refreshTokenRepository))
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
@@ -95,8 +97,10 @@ class DevUserAuthServiceTest : BehaviorSpec() {
 
         given("getTokenForUser 호출 시") {
             `when`("해당 UUID의 유저가 DB에 있으면") {
-                then("해당 유저의 TokenResponse를 반환한다") {
+                then("세션 번호가 있는 refresh token을 저장하고 해당 유저의 TokenResponse를 반환한다") {
                     val user = UserFixtures.user()
+                    val saved = slot<RefreshToken>()
+                    every { refreshTokenRepository.save(capture(saved)) } answers { firstArg() }
 
                     every { userRepository.findByUuid(user.uuid) } returns user
                     every { jwtProvider.generateAccessToken(user.uuid, any()) } returns "access-token"
@@ -108,6 +112,7 @@ class DevUserAuthServiceTest : BehaviorSpec() {
 
                     val result = sut.getTokenForUser(user.uuid)
 
+                    saved.captured.sessionId.shouldNotBeNull()
                     result.uuid shouldBe user.uuid
                     result.accessToken shouldBe "access-token"
                     result.refreshToken shouldBe "refresh-token"

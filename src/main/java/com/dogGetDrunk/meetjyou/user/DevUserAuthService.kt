@@ -1,8 +1,5 @@
 package com.dogGetDrunk.meetjyou.user
 
-import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
-import com.dogGetDrunk.meetjyou.auth.refreshtoken.RefreshToken
-import com.dogGetDrunk.meetjyou.auth.refreshtoken.RefreshTokenRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
 import com.dogGetDrunk.meetjyou.user.dto.DevRegisterRequest
 import com.dogGetDrunk.meetjyou.user.dto.TokenResponse
@@ -16,8 +13,7 @@ import java.util.UUID
 @Profile("dev")
 class DevUserAuthService(
     private val userRepository: UserRepository,
-    private val jwtProvider: JwtProvider,
-    private val refreshTokenRepository: RefreshTokenRepository,
+    private val tokenPairIssuer: TokenPairIssuer,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -40,7 +36,7 @@ class DevUserAuthService(
 
         log.warn("Dev auth used. uuid: {}, email: {}", user.uuid, user.email)
 
-        return issueTokenPair(user)
+        return tokenPairIssuer.issue(user)
     }
 
     /**
@@ -54,19 +50,6 @@ class DevUserAuthService(
 
         log.warn("Dev token issued for existing user. uuid: {}, email: {}", user.uuid, user.email)
 
-        return issueTokenPair(user)
-    }
-
-    private fun issueTokenPair(user: User): TokenResponse {
-        val accessToken = jwtProvider.generateAccessToken(user.uuid, user.role)
-        val generated = jwtProvider.generateRefreshToken(user.uuid)
-        refreshTokenRepository.save(
-            RefreshToken(
-                jti = generated.jti.toString(),
-                user = user,
-                expiresAt = generated.expiresAt,
-            )
-        )
-        return TokenResponse(user.uuid, accessToken, generated.token)
+        return tokenPairIssuer.issue(user)
     }
 }

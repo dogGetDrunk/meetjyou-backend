@@ -72,6 +72,17 @@ class ConventionTest : BehaviorSpec({
         }
     }
 
+    // TokenPairIssuer gives every new refresh-token row a session id (new at login, inherited on
+    // rotation). A row created anywhere else could miss it, and a null session id silently falls
+    // back to revoking every device of the user on reuse detection.
+    Given("프로덕션 코드의 refresh token 행 생성") {
+        Then("TokenPairIssuer만 RefreshToken을 생성한다 (세션 번호 누락 방지)") {
+            productionFiles
+                .filterNot { it.name in REFRESH_TOKEN_CONSTRUCTION_ALLOWED }
+                .assertFalse { file -> codeLines(file).any { REFRESH_TOKEN_CONSTRUCTION.containsMatchIn(it) } }
+        }
+    }
+
     Given("서비스") {
         Then("SecurityUtil을 직접 쓰지 않는다 (CurrentUserProvider 사용)") {
             productionFiles.withNameEndingWith(SERVICE_SUFFIX)
@@ -88,6 +99,13 @@ private const val LINE_COMMENT = "//"
 private val NOT_NULL_ASSERTION = Regex("""!!""")
 private val NULL_CHECK_CALL = Regex("""\b(requireNotNull|checkNotNull)\s*\(""")
 private val DTO_FACTORY_CALL = Regex("""\b[A-Z]\w*(Response|Dto)\.of\(""")
+
+// The entity's own file declares the class; TokenPairIssuer is the one place rows are created.
+private val REFRESH_TOKEN_CONSTRUCTION_ALLOWED = setOf("RefreshToken", "TokenPairIssuer")
+
+// A word character before the name means another identifier (GeneratedRefreshToken(,
+// isRefreshToken(); a package-qualified constructor call still matches.
+private val REFRESH_TOKEN_CONSTRUCTION = Regex("""(?<!\w)RefreshToken\s*\(""")
 
 private val USER_BULK_WRITE = Regex(
     """\b(?:update|delete(?:\s+from)?)\s+`?(?:User|system_user)`?\b""",

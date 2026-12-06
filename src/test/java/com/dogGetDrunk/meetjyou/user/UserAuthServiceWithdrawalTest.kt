@@ -20,6 +20,7 @@ import io.mockk.mockk
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
+import java.util.UUID
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 
@@ -88,7 +89,12 @@ class UserAuthServiceWithdrawalTest : BehaviorSpec() {
 
             `when`("리프레시 토큰으로 재발급을 시도하면") {
                 then("UserWithdrawnException을 던지고 토큰을 재발급하지 않는다") {
-                    val record = RefreshToken(jti = "jti-1", user = withdrawnUser, expiresAt = LocalDateTime.now().plusDays(1))
+                    val record = RefreshToken(
+                        jti = "jti-1",
+                        user = withdrawnUser,
+                        expiresAt = LocalDateTime.now().plusDays(1),
+                        sessionId = UUID.randomUUID(),
+                    )
                     every { jwtProvider.isRefreshToken("raw-refresh-token") } returns true
                     every { jwtProvider.getJti("raw-refresh-token") } returns "jti-1"
                     every { refreshTokenRepository.findForUpdateByJti("jti-1") } returns record

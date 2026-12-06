@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.user
 
 import com.dogGetDrunk.meetjyou.auth.jwt.GeneratedRefreshToken
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.auth.refreshtoken.RefreshToken
 import com.dogGetDrunk.meetjyou.auth.refreshtoken.RefreshTokenRepository
 import com.dogGetDrunk.meetjyou.auth.social.SocialVerifierRegistry
 import com.dogGetDrunk.meetjyou.auth.support.RefreshTokenFixtures
@@ -16,6 +17,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import java.time.Instant
@@ -62,8 +64,10 @@ class UserAuthServiceTest : BehaviorSpec() {
             )
 
             `when`("유효한 토큰이고 DB 레코드가 정상이면") {
-                then("기존 레코드를 revoke하고 새 TokenResponse를 반환한다") {
+                then("기존 레코드를 revoke하고 같은 세션의 새 토큰으로 TokenResponse를 반환한다") {
                     val record = RefreshTokenFixtures.refreshToken(user = user, jti = jti)
+                    val saved = slot<RefreshToken>()
+                    every { refreshTokenRepository.save(capture(saved)) } answers { firstArg() }
 
                     every { jwtProvider.isRefreshToken(rawToken) } returns true
                     every { jwtProvider.getJti(rawToken) } returns jti
@@ -76,6 +80,7 @@ class UserAuthServiceTest : BehaviorSpec() {
 
                     record.revoked shouldBe true
                     verify(exactly = 1) { refreshTokenRepository.save(any()) }
+                    saved.captured.sessionId shouldBe record.sessionId
                     result.accessToken shouldBe "new.access.token"
                     result.refreshToken shouldBe "new.refresh.token"
                     result.uuid shouldBe user.uuid
@@ -119,9 +124,11 @@ class UserAuthServiceTest : BehaviorSpec() {
             }
 
             `when`("revoked이지만 grace window 안의 최신 교체 토큰(N-1)이면") {
-                then("교체 토큰을 기준으로 회전하고 새 TokenResponse를 반환한다") {
+                then("교체 토큰을 기준으로 그 세션 안에서 회전하고 새 TokenResponse를 반환한다") {
                     val replacementJti = UUID.randomUUID().toString()
                     val replacement = RefreshTokenFixtures.refreshToken(user = user, jti = replacementJti)
+                    val saved = slot<RefreshToken>()
+                    every { refreshTokenRepository.save(capture(saved)) } answers { firstArg() }
                     val revokedRecord = RefreshTokenFixtures.refreshToken(
                         user = user,
                         jti = jti,
@@ -142,13 +149,14 @@ class UserAuthServiceTest : BehaviorSpec() {
 
                     replacement.revoked shouldBe true
                     replacement.replacedByJti shouldBe generatedRefreshToken.jti.toString()
+                    saved.captured.sessionId shouldBe replacement.sessionId
                     verify(exactly = 0) { refreshTokenRepository.revokeAllByUser(any()) }
                     result.refreshToken shouldBe "new.refresh.token"
                 }
             }
 
             `when`("revoked이고 grace window를 벗어났으면") {
-                then("RefreshTokenReuseDetectedException을 던지고 전체 세션을 무효화한다") {
+                then("RefreshTokenReuseDetectedException을 던지고 그 토큰의 세션만 무효화한다") {
                     val revokedRecord = RefreshTokenFixtures.refreshToken(
                         user = user,
                         jti = jti,
@@ -165,12 +173,13 @@ class UserAuthServiceTest : BehaviorSpec() {
                         sut.refreshToken(rawToken)
                     }
 
-                    verify(exactly = 1) { refreshTokenRepository.revokeAllByUser(user) }
+                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(revokedRecord.sessionId as UUID, any()) }
+                    verify(exactly = 0) { refreshTokenRepository.revokeAllByUser(any()) }
                 }
             }
 
             `when`("revoked이고 교체 토큰도 이미 소진됐으면(재사용 공격)") {
-                then("RefreshTokenReuseDetectedException을 던지고 전체 세션을 무효화한다") {
+                then("RefreshTokenReuseDetectedException을 던지고 그 토큰의 세션만 무효화한다") {
                     val replacementJti = UUID.randomUUID().toString()
                     val consumedReplacement = RefreshTokenFixtures.refreshToken(
                         user = user,
@@ -194,7 +203,32 @@ class UserAuthServiceTest : BehaviorSpec() {
                         sut.refreshToken(rawToken)
                     }
 
+                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(revokedRecord.sessionId as UUID, any()) }
+                    verify(exactly = 0) { refreshTokenRepository.revokeAllByUser(any()) }
+                }
+            }
+
+            `when`("세션 번호 없는 옛 토큰이 grace window 밖에서 재사용되면") {
+                then("RefreshTokenReuseDetectedException을 던지고 그 유저의 세션을 모두 무효화한다") {
+                    val legacyRecord = RefreshTokenFixtures.refreshToken(
+                        user = user,
+                        jti = jti,
+                        sessionId = null,
+                        revoked = true,
+                        revokedAt = Instant.now().minusSeconds(60),
+                        replacedByJti = UUID.randomUUID().toString(),
+                    )
+
+                    every { jwtProvider.isRefreshToken(rawToken) } returns true
+                    every { jwtProvider.getJti(rawToken) } returns jti
+                    every { refreshTokenRepository.findForUpdateByJti(jti) } returns legacyRecord
+
+                    shouldThrow<RefreshTokenReuseDetectedException> {
+                        sut.refreshToken(rawToken)
+                    }
+
                     verify(exactly = 1) { refreshTokenRepository.revokeAllByUser(user) }
+                    verify(exactly = 0) { refreshTokenRepository.revokeAllBySessionId(any(), any()) }
                 }
             }
 
@@ -242,7 +276,7 @@ class UserAuthServiceTest : BehaviorSpec() {
             val user = UserFixtures.user()
 
             `when`("유효한 토큰이고 DB 레코드가 존재하면") {
-                then("레코드를 revoke하고 정상 종료한다") {
+                then("그 토큰의 세션을 폐기하고 정상 종료한다") {
                     val record = RefreshTokenFixtures.refreshToken(user = user, jti = jti)
 
                     every { jwtProvider.isRefreshToken(rawToken) } returns true
@@ -251,11 +285,37 @@ class UserAuthServiceTest : BehaviorSpec() {
 
                     sut.logout(rawToken)
 
-                    record.revoked shouldBe true
+                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(record.sessionId as UUID, any()) }
+                    verify(exactly = 0) { refreshTokenRepository.revokeAllByUser(any()) }
                 }
             }
 
             `when`("이미 다음 토큰으로 회전된 토큰이면") {
+                then("체인을 따라가지 않고 그 세션을 폐기하며 기존 연결은 건드리지 않는다") {
+                    val headJti = UUID.randomUUID().toString()
+                    val revokedAt = Instant.now().minusSeconds(5)
+                    val rotated = RefreshTokenFixtures.refreshToken(
+                        user = user,
+                        jti = jti,
+                        revoked = true,
+                        revokedAt = revokedAt,
+                        replacedByJti = headJti,
+                    )
+
+                    every { jwtProvider.isRefreshToken(rawToken) } returns true
+                    every { jwtProvider.getJti(rawToken) } returns jti
+                    every { refreshTokenRepository.findForUpdateByJti(jti) } returns rotated
+
+                    sut.logout(rawToken)
+
+                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(rotated.sessionId as UUID, any()) }
+                    verify(exactly = 0) { refreshTokenRepository.findForUpdateByJti(headJti) }
+                    rotated.replacedByJti shouldBe headJti
+                    rotated.revokedAt shouldBe revokedAt
+                }
+            }
+
+            `when`("세션 번호 없는 옛 토큰이 이미 회전된 상태면") {
                 then("체인 끝의 토큰까지 따라가 폐기하고 기존 연결은 건드리지 않는다") {
                     val headJti = UUID.randomUUID().toString()
                     val head = RefreshTokenFixtures.refreshToken(user = user, jti = headJti)
@@ -263,6 +323,7 @@ class UserAuthServiceTest : BehaviorSpec() {
                     val rotated = RefreshTokenFixtures.refreshToken(
                         user = user,
                         jti = jti,
+                        sessionId = null,
                         revoked = true,
                         revokedAt = revokedAt,
                         replacedByJti = headJti,
@@ -278,6 +339,7 @@ class UserAuthServiceTest : BehaviorSpec() {
                     head.revoked shouldBe true
                     rotated.replacedByJti shouldBe headJti
                     rotated.revokedAt shouldBe revokedAt
+                    verify(exactly = 0) { refreshTokenRepository.revokeAllBySessionId(any(), any()) }
                 }
             }
 
@@ -299,10 +361,12 @@ class UserAuthServiceTest : BehaviorSpec() {
 
                     loggedOut.revokedAt shouldBe revokedAt
                     verify(exactly = 0) { refreshTokenRepository.revokeAllByUser(any()) }
+                    // The session update skips rows already revoked, so this row's timestamps stay.
+                    verify(exactly = 1) { refreshTokenRepository.revokeAllBySessionId(loggedOut.sessionId as UUID, any()) }
                 }
             }
 
-            `when`("체인이 상한보다 길게 이어지면") {
+            `when`("세션 번호 없는 옛 토큰의 체인이 상한보다 길게 이어지면") {
                 then("체인 끝을 못 찾은 것으로 보고 그 유저의 세션을 모두 폐기한다") {
                     every { jwtProvider.isRefreshToken(rawToken) } returns true
                     every { jwtProvider.getJti(rawToken) } returns jti
@@ -311,6 +375,7 @@ class UserAuthServiceTest : BehaviorSpec() {
                         RefreshTokenFixtures.refreshToken(
                             user = user,
                             jti = firstArg(),
+                            sessionId = null,
                             revoked = true,
                             replacedByJti = UUID.randomUUID().toString(),
                         )

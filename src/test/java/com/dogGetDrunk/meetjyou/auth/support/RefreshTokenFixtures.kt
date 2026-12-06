@@ -12,6 +12,8 @@ object RefreshTokenFixtures {
         user: User = UserFixtures.user(),
         jti: String = UUID.randomUUID().toString(),
         expiresAt: LocalDateTime = LocalDateTime.now().plusDays(30),
+        // null = a token issued before session ids existed (legacy revocation paths)
+        sessionId: UUID? = UUID.randomUUID(),
         revoked: Boolean = false,
         revokedAt: Instant? = null,
         replacedByJti: String? = null,
@@ -19,6 +21,7 @@ object RefreshTokenFixtures {
         jti = jti,
         user = user,
         expiresAt = expiresAt,
+        sessionId = sessionId,
         revoked = revoked,
         revokedAt = revokedAt,
         replacedByJti = replacedByJti,
