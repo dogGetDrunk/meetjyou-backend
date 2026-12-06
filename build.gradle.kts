@@ -210,6 +210,53 @@ tasks.register<Test>("dockerTest") {
     classpath = dockerTestSourceSet.runtimeClasspath
 }
 
+// Pure-logic tests for the load-test tooling under src/gatling (stage judgment, account and fixture
+// files, fake-data guard). `check` runs them so `./gradlew build` also compiles the Gatling sources;
+// before this, a Gatling compile error surfaced only when someone ran a simulation.
+val gatlingSourceSet = sourceSets["gatling"]
+val gatlingTestSourceSet = sourceSets.create("gatlingTest") {
+    compileClasspath += gatlingSourceSet.output + gatlingSourceSet.compileClasspath
+    runtimeClasspath += gatlingSourceSet.output + gatlingSourceSet.runtimeClasspath
+}
+
+dependencies {
+    "gatlingTestImplementation"("org.junit.jupiter:junit-jupiter")
+    "gatlingTestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+}
+
+// The kapt plugin adds stub generation to every source set; this one is plain Java with no
+// annotation processors, and the stub step only spins up a Kotlin compiler for nothing.
+tasks.matching { it.name.startsWith("kapt") && it.name.endsWith("GatlingTestKotlin") }.configureEach {
+    enabled = false
+}
+
+val gatlingTest = tasks.register<Test>("gatlingTest") {
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    description = "Runs the unit tests of the load-test tooling under src/gatling"
+    testClassesDirs = gatlingTestSourceSet.output.classesDirs
+    classpath = gatlingTestSourceSet.runtimeClasspath
+    // @TempDir folders go under build/ instead of the system temp folder, which some sandboxed
+    // shells do not let the test JVM write to.
+    systemProperty("java.io.tmpdir", temporaryDir.absolutePath)
+}
+
+tasks.named("check") {
+    dependsOn(gatlingTest)
+}
+
+// Judges one finished stage: reads the stage's result JSON and the Gatling console log, writes the
+// verdict back and re-renders the repetition summary. Called by scripts/loadtest/run-stages.sh.
+tasks.register<JavaExec>("loadtestReport") {
+    group = "loadtest"
+    description = "Judges a load-test stage result (-Presult=<json> -PconsoleLog=<file>)"
+    classpath = gatlingSourceSet.output + gatlingSourceSet.runtimeClasspath
+    mainClass.set("com.dogGetDrunk.meetjyou.loadtest.realistic.judge.StageReport")
+    args(
+        providers.gradleProperty("result").getOrElse(""),
+        providers.gradleProperty("consoleLog").getOrElse(""),
+    )
+}
+
 tasks.withType<KotlinJvmCompile>().configureEach {
     compilerOptions {
         freeCompilerArgs.add("-Xjsr305=strict")
