@@ -1,8 +1,11 @@
 package com.dogGetDrunk.meetjyou.user
 
 import com.dogGetDrunk.meetjyou.config.RestControllerV1
+import com.dogGetDrunk.meetjyou.user.dto.LoadTestTokenBatchRequest
+import com.dogGetDrunk.meetjyou.user.dto.LoadTestTokenBatchResponse
 import com.dogGetDrunk.meetjyou.user.dto.LoadTestTokenResponse
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 
@@ -16,5 +19,13 @@ class LoadTestTokenController(
         @RequestHeader("X-Load-Test-Secret", required = false) secret: String?,
     ): LoadTestTokenResponse {
         return loadTestTokenService.issueToken(secret)
+    }
+
+    @PostMapping("/load-test-tokens")
+    fun issueBatch(
+        @RequestHeader("X-Load-Test-Secret", required = false) secret: String?,
+        @RequestBody request: LoadTestTokenBatchRequest,
+    ): LoadTestTokenBatchResponse {
+        return loadTestTokenService.issueBatch(secret, request.count)
     }
 }
