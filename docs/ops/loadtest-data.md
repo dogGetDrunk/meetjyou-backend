@@ -1,7 +1,7 @@
 # 부하 테스트 가짜 데이터 적재와 정리
 
 - 상태: 수동 실행. 운영 DB에서는 부하 측정 회차마다 사람 승인을 받거나 사람이 직접 실행
-- 도구: Gradle 태스크 `loadtestData`, 코드 `src/loadtestData/` (JDBC만 사용, 앱 밖에서 실행). 실제로 보내는 SQL은 `src/loadtestData/resources/loadtestdata/*.sql` 에 그대로 있음
+- 도구: Gradle 태스크 `loadtestData`, 코드 `src/loadtestData/` (JDBC만 사용, 앱 밖에서 실행). 보내는 SQL은 모두 `src/loadtestData/resources/loadtestdata/*.sql` 에 있음. `report.sql` 과 `analyze-tables` 는 틀이라 표 이름, 키 칸, `closure.sql` 의 조건만 채워 넣음. `(:list)` 는 값 개수만큼의 `?` 로 바뀜. 코드 안에서 SQL 문장을 만들지 않는 것은 `LoadtestDataSqlLocationTest` 가 지킴
 - 작성: 2026-12-07. 출처 태스크 `20261207-loadtest-seed-cleanup`, 에픽 `20261207-loadtest-improvement-loop`
 - 비밀값(DB 비밀번호, 서버 주소, 접속 키)은 이 문서에 쓰지 않음(공개 레포)
 
@@ -92,7 +92,7 @@ SHOW GLOBAL STATUS LIKE 'Innodb_buffer_pool_read%';
 ## 5. 정리 보고서 읽는 법
 
 - 정리 전 표: 표별 가짜 행(`synthetic`), 실제 사용자가 만든 가짜 행(`real-owned`), 실제 행(`real`)
-- 정리 후 표: 표별 남은 가짜 행(`synthetic`, 0이어야 함), 정리 시작 때 있던 실제 행 중 사라진 수(`real missing`, 0이어야 함), 정리 중 새로 생긴 실제 행 수(`real new`, 참고)
+- 정리 후 표: 표별 남은 가짜 행(`synthetic`, 0이어야 함), 정리 시작 때의 실제 행(`real before`), 그중 지금도 있는 행(`real present`, `real before` 와 같아야 함), 사라진 행(`real missing`, 0이어야 함), 정리 중 새로 생긴 실제 행(`real new`, 참고)
 - 실제 행은 개수가 아니라 키로 비교함. 운영에서는 정리 중에도 실제 요청이 들어오므로, 개수로 비교하면 실제 사용자의 새 행이 잘못 지운 행을 가리거나 정상 실행을 실패로 만듦
 - `real missing` 이 0이 아니면 종료 코드 1과 함께 그 행의 키(최대 20개)를 출력함. 정리 중 실제 사용자가 직접 지운 행일 수도 있으니, 키로 앱 로그와 대조해 사람이 판단
 

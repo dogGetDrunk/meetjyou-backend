@@ -91,3 +91,7 @@ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (:list)
 
 -- name: buffer-pool-size
 SELECT @@innodb_buffer_pool_size
+
+-- Refreshes the size statistics read by data-size. {tables} = every cleanup table (CleanupTables).
+-- name: analyze-tables
+ANALYZE TABLE {tables}

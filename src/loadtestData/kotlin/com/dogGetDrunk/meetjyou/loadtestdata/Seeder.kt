@@ -98,7 +98,7 @@ class Seeder(
 
     private fun dataSize(): Long {
         val tables = CleanupTables.ALL.map { it.name }
-        val analyze = "ANALYZE TABLE ${CleanupTables.ALL.joinToString { it.quotedName }}"
+        val analyze = sql.fill("analyze-tables", mapOf("tables" to CleanupTables.ALL.joinToString { it.quotedName }))
         connection.createStatement().use { it.execute(analyze) }
         return connection.queryLong(expandList(sql["data-size"], tables.size), tables)
     }

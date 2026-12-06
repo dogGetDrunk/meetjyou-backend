@@ -38,6 +38,12 @@ class LoadtestCleanupDockerTest : BehaviorSpec({
                 withClue(run.output) { run.exit shouldBe ExitCode.OK }
                 run.output shouldContain "cleanup verified"
                 data.fixture.fake.byTable.keys shouldBe CLEANUP_TABLES.toSet()
+                // The comparison printed after deleting: synthetic left, real before, still present, missing, new.
+                val printed = run.output.lines().map { it.trim().split(Regex("\\s+")) }.associateBy { it[0] }
+                for (table in CLEANUP_TABLES) {
+                    val real = "${data.baseline.getValue(table).size + data.fixture.real.of(table).size}"
+                    withClue("report line of $table") { printed[table] shouldBe listOf(table, "0", real, real, "0", "0") }
+                }
                 for (table in CLEANUP_TABLES) {
                     val now = db.keys(table)
                     withClue("synthetic rows left in $table") { now.intersect(data.fixture.fake.of(table)).shouldBeEmpty() }
@@ -138,7 +144,7 @@ class LoadtestCleanupDockerTest : BehaviorSpec({
             run.exit shouldBe ExitCode.REFUSED
             // The run prints the counts before deleting first and the comparison after deleting last.
             val notification = run.output.lines().last { it.startsWith("notification ") }.trim().split(Regex("\\s+"))
-            notification shouldBe listOf("notification", "0", "1", "1")
+            notification shouldBe listOf("notification", "0", "1", "0", "1", "1")
             run.output shouldContain "missing real rows in notification: $removed"
             run.output shouldContain "cleanup check FAILED"
         }

@@ -7,7 +7,7 @@ private const val NAME_MARKER = "-- name:"
 private const val COMMENT_MARKER = "--"
 private const val LIST_PLACEHOLDER = "(:list)"
 private const val RESOURCE_DIR = "loadtestdata"
-private val SQL_FILES = listOf("closure.sql", "cleanup.sql", "seed.sql", "guard.sql")
+private val SQL_FILES = listOf("closure.sql", "cleanup.sql", "seed.sql", "guard.sql", "report.sql")
 
 /**
  * Named SQL statements read from the resource files, so the SQL an operator approves before a
@@ -17,6 +17,10 @@ private val SQL_FILES = listOf("closure.sql", "cleanup.sql", "seed.sql", "guard.
 class SqlCatalog private constructor(private val statements: Map<String, String>) {
     operator fun get(name: String): String =
         statements[name] ?: throw IllegalArgumentException("Unknown SQL statement: $name")
+
+    /** A template statement with each "{key}" replaced by its value: table names, columns, predicates. */
+    fun fill(name: String, values: Map<String, String>): String =
+        values.entries.fold(get(name)) { sql, (key, value) -> sql.replace("{$key}", value) }
 
     companion object {
         fun load(): SqlCatalog = SqlCatalog(SQL_FILES.flatMap { parse(read(it)) }.toMap())
