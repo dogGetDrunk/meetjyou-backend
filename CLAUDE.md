@@ -42,7 +42,7 @@ SPRING_PROFILES_ACTIVE=dev,db,secrets \
 - No wildcard imports
 - Logs & comments in English (docs/commits in Korean)
 - Magic numbers / repeated strings → constants
-- Enforced in `./gradlew build`: detekt (`config/detekt/detekt.yml`, existing findings frozen in `baseline.xml` — don't add to it), Konsist `ConventionTest` (`!!`, `requireNotNull`, controller DTO `.of()`, service `SecurityUtil`, SQL that sets autocommit/isolation/read-only and stored routines — the driver caches session state via `useLocalSessionState`; bulk UPDATE/DELETE of the user table — it skips the auth-cache eviction listener), and a skipped-test guard (a skipped test fails the build)
+- Enforced in `./gradlew build`: detekt (`config/detekt/detekt.yml`, existing findings frozen in `baseline.xml` — don't add to it), Konsist `ConventionTest` (`!!`, `requireNotNull`, controller DTO `.of()`, service `SecurityUtil`, SQL that sets autocommit/isolation/read-only and stored routines — the driver caches session state via `useLocalSessionState`; bulk UPDATE/DELETE of the user table — it skips the auth-cache eviction listener), `LineReferenceConventionTest` (a line-number reference — file name, colon and number; a GitHub `#L` line anchor; Korean "N번째 줄" — in any file kept with the code — point by path and symbol instead; task folders, `docs/adr/` and `docs/agent-process/gap-log.md` are exempt as point-in-time records), and a skipped-test guard (a skipped test fails the build)
 
 ## Testing
 
