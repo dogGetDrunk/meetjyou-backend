@@ -85,32 +85,32 @@ public class RealisticUsageSimulation extends Simulation {
                 Flows.maybe(BehaviorModel.BROWSER_SCROLL_PROBABILITY,
                         repeat(s -> between(BehaviorModel.SCROLL_PAGES_MIN, BehaviorModel.SCROLL_PAGES_MAX)).on(Flows.scroll())),
                 repeat(s -> between(BehaviorModel.DETAILS_MIN, BehaviorModel.DETAILS_MAX)).on(
-                        Flows.screenThink(),
+                        Flows.between(),
                         Flows.postDetail(),
-                        Flows.maybe(BehaviorModel.PROFILE_PROBABILITY, exec(Flows.screenThink(), Flows.profile()))),
-                Flows.maybe(BehaviorModel.BROWSER_ALERTS_PROBABILITY, exec(Flows.screenThink(), Flows.alerts(false))),
-                Flows.maybe(BehaviorModel.MY_PAGE_PROBABILITY, exec(Flows.screenThink(), Flows.myPage())));
+                        Flows.maybe(BehaviorModel.PROFILE_PROBABILITY, exec(Flows.between(), Flows.profile()))),
+                Flows.maybe(BehaviorModel.BROWSER_ALERTS_PROBABILITY, exec(Flows.between(), Flows.alerts(false))),
+                Flows.maybe(BehaviorModel.MY_PAGE_PROBABILITY, exec(Flows.between(), Flows.myPage())));
     }
 
     private static ChainBuilder applicant() {
         return exec(
-                Flows.screenThink(),
+                Flows.between(),
                 Flows.apply(),
-                Flows.maybe(BehaviorModel.APPLICANT_ALERTS_PROBABILITY, exec(Flows.screenThink(), Flows.alerts(false))));
+                Flows.maybe(BehaviorModel.APPLICANT_ALERTS_PROBABILITY, exec(Flows.between(), Flows.alerts(false))));
     }
 
     private static ChainBuilder host() {
         return exec(
-                Flows.screenThink(),
+                Flows.between(),
                 Flows.alerts(true),
-                Flows.maybe(BehaviorModel.HOST_CREATE_PROBABILITY, exec(Flows.screenThink(), Flows.createPartyPost())));
+                Flows.maybe(BehaviorModel.HOST_CREATE_PROBABILITY, exec(Flows.between(), Flows.createPartyPost())));
     }
 
     private static ChainBuilder chatter() {
         return exec(
-                Flows.screenThink(),
+                Flows.between(),
                 Flows.chat(),
-                Flows.maybe(BehaviorModel.CHATTER_ALERTS_PROBABILITY, exec(Flows.screenThink(), Flows.alerts(false))));
+                Flows.maybe(BehaviorModel.CHATTER_ALERTS_PROBABILITY, exec(Flows.between(), Flows.alerts(false))));
     }
 
     private static int between(int min, int max) {

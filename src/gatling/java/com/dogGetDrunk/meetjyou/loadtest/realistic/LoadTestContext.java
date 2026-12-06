@@ -18,6 +18,8 @@ import io.gatling.javaapi.core.Session;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
 
 /**
  * State shared by every virtual user of one stage run: the account pool, the fake-data guard, the
@@ -27,12 +29,17 @@ final class LoadTestContext {
 
     private static volatile LoadTestContext current;
 
+    private static final double MILLIS_PER_SECOND = 1000.0;
+
     private final LoadTestConfig config;
     private final AccountPool pool;
     private final FakeDataGuard guard;
     private final FixtureManifest fixture;
     private final ParBudget parBudget;
     private final Recorder recorder = new Recorder();
+    private final LongAdder releasedSessions = new LongAdder();
+    private final LongAdder sessionsPastCap = new LongAdder();
+    private final AtomicLong longestHoldMillis = new AtomicLong();
     private volatile MeasurementClock clock;
     private volatile Instant startedAt;
 
@@ -90,8 +97,21 @@ final class LoadTestContext {
     Session endSession(Session session) {
         if (session.contains(Keys.ACCOUNT)) {
             pool.release(session.get(Keys.ACCOUNT));
+            trackHold(System.currentTimeMillis() - session.getLong(Keys.SESSION_START));
         }
         return session.remove(Keys.ACCOUNT);
+    }
+
+    /**
+     * How long sessions held their account. The pool formula assumes an account comes back at
+     * about the session cap, so the stage log shows how far sessions actually ran past it.
+     */
+    private void trackHold(long heldMillis) {
+        releasedSessions.increment();
+        longestHoldMillis.accumulateAndGet(heldMillis, Math::max);
+        if (heldMillis > config.sessionCap().toMillis()) {
+            sessionsPastCap.increment();
+        }
     }
 
     boolean withinCap(Session session) {
@@ -142,5 +162,8 @@ final class LoadTestContext {
                 parBudget.used(), parBudget.skipped(), config.serverCommit(), config.toolCommit(), aborted,
                 null, null, null, null, null);
         StageFiles.write(StageFiles.resultPath(config.resultDir(), config.stageLabel()), result);
+        System.out.printf("Account hold: %d sessions, %d past the %ds cap, longest %.1fs%n",
+                releasedSessions.sum(), sessionsPastCap.sum(), config.sessionCap().toSeconds(),
+                longestHoldMillis.get() / MILLIS_PER_SECOND);
     }
 }

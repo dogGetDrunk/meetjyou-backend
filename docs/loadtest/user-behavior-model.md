@@ -43,20 +43,20 @@
 
 ## 흐름별 호출 묶음
 
-> 순서대로 부름. 앱이 병렬로 보내는 호출은 순차로 보냄(가정: 총 호출 수는 같고 한 사용자의 순간 동시성만 낮아짐). PAR 요청은 PAR 세션에만(측정 규약의 PAR 정책).
+> 이름은 결과 요약표의 요청 이름(코드 `Catalog`)과 같음. 순서대로 부름. 앱이 병렬로 보내는 호출은 순차로 보냄(가정: 총 호출 수는 같고 한 사용자의 순간 동시성만 낮아짐). PAR 요청은 PAR 세션에만(측정 규약의 PAR 정책).
 
 | 흐름 (`Flows`) | 호출 순서 (요청 이름) | 근거 | 표시 |
 |---|---|---|---|
 | `app-open` 앱 열기 | `GET /posts` (size=1, 연결 예열) → `GET /users/me/parties` (채팅 배지) → `GET /users/me/parties` (라운지 가까운 파티) → `GET /posts` (0페이지, 재시도와 이중 요청) → `POST /posts/img/thumbnail/par/download` → `POST /users/img/profile/thumbnail/par/download` | `UI/Screen/Splah/SplashScreen.swift` `prewarmConnectionIfNeeded`, `UI/Screen/Main/MainScreen.swift` 와 `VM/ChatBadgeStore.swift` `refresh`, `UI/Screen/Main/Lounge/LoungeView.swift` `loadNearestParty`, `VM/PostsViewModel.swift` `hedgedGetPosts` `loadWithRetry` `loadCardBacks` | 확인 |
-| `lounge-scroll` 라운지 스크롤 | `GET /posts` (다음 페이지) → 썸네일 PAR 묶음 → 프로필 PAR 묶음 | `VM/PostsViewModel.swift` `loadMore`, `loadCardBacks` | 확인 |
-| `post-detail` 글 상세 | `GET /posts/{uuid}` → `POST /posts/{uuid}/img/original/par/download` → `GET /users/{uuid}/basic-info` (작성자, 탈퇴 아니면) → 프로필 PAR(이미지 있고 캐시 없을 때) | `UI/Screen/Post/Detail/PostDetailView.swift` `loadAssets` `loadAuthor` | 확인 |
-| `profile` 작성자 프로필 | `GET /users/{uuid}/basic-info` → 프로필 PAR → `GET /posts/author/{uuid}` → 썸네일 PAR 묶음 | `UI/Screen/Profile/UserProfileView.swift` `loadAll` | 확인 |
+| `lounge-scroll` 라운지 스크롤 | `GET /posts` (다음 페이지) → `POST /posts/img/thumbnail/par/download` → `POST /users/img/profile/thumbnail/par/download` | `VM/PostsViewModel.swift` `loadMore`, `loadCardBacks` | 확인 |
+| `post-detail` 글 상세 | `GET /posts/{uuid}` → `POST /posts/{uuid}/img/original/par/download` → `GET /users/{uuid}/basic-info` (작성자, 탈퇴 아니면) → `POST /users/img/profile/thumbnail/par/download` (이미지 있고 캐시 없을 때) | `UI/Screen/Post/Detail/PostDetailView.swift` `loadAssets` `loadAuthor` | 확인 |
+| `profile` 작성자 프로필 | `GET /users/{uuid}/basic-info` → `POST /users/img/profile/thumbnail/par/download` → `GET /posts/author/{uuid}` → `POST /posts/img/thumbnail/par/download` | `UI/Screen/Profile/UserProfileView.swift` `loadAll` | 확인 |
 | `apply` 신청 | 글 상세 묶음 → (신청서 작성) → `POST /parties/{uuid}/join-requests` | `UI/Screen/Post/Detail/PostDetailView.swift` 와 `Backend/API/Party/PartyAPI.swift` `applyToParty`, 경로는 서버 `PartyController.requestJoinParty` | 서버에 맞춤 |
-| `alerts` 알림 | `GET /notification-center/notices` → `received-applications` → `sent-applications` → `POST .../notices/read` → 보낸 신청의 글마다 `GET /posts/{uuid}` (최대 10개) 와 행 썸네일 PAR(1개짜리 묶음) → `POST .../sent-applications/read` | `UI/Screen/Alert/AlertScreen.swift`, `VM/AlertVM.swift` `loadAll` `loadSentPosts` `markNoticesRead` `markSentRead`, `UI/Screen/Alert/AlertPostThumbnail.swift` | 확인(최대 10개는 가정: 화면에 보이는 행만 이미지 로드) |
-| `host-alerts-approve` 파티장 알림과 수락 | 알림 묶음 → `POST .../received-applications/read` → `POST /parties/{uuid}/join-requests/{applicant}/approve` (대기 신청 1건) | `VM/AlertVM.swift` `markReceivedRead`, `VM/PartyViewModel.swift` `processJoinAction`, `UI/Screen/Alert/RecruitmentManageView.swift` | 확인 |
+| `alerts` 알림 | `GET /notification-center/notices` → `GET /notification-center/received-applications` → `GET /notification-center/sent-applications` → `POST /notification-center/notices/read` → 보낸 신청의 글마다 `GET /posts/{uuid}` (최대 10개) 와 `POST /posts/img/thumbnail/par/download` (행마다 1개짜리 묶음) → `POST /notification-center/sent-applications/read` | `UI/Screen/Alert/AlertScreen.swift`, `VM/AlertVM.swift` `loadAll` `loadSentPosts` `markNoticesRead` `markSentRead`, `UI/Screen/Alert/AlertPostThumbnail.swift` | 확인(최대 10개는 가정: 화면에 보이는 행만 이미지 로드) |
+| `host-alerts-approve` 파티장 알림과 수락 | 알림 묶음(마지막 읽음 표시 제외) → `POST /notification-center/received-applications/read` → `POST /parties/{uuid}/join-requests/{applicant}/approve` (대기 신청 1건) | `VM/AlertVM.swift` `markReceivedRead`, `VM/PartyViewModel.swift` `processJoinAction`, `UI/Screen/Alert/RecruitmentManageView.swift` | 확인 |
 | `create-party-post` 모집글 작성 | (작성) → `POST /parties` → `POST /posts` (`partyUuid`) → `GET /users/me/parties` → 라운지 0페이지 새로고침 | 노션 작업 258(파티 먼저 만들고 글은 선택, 파티당 글 1개), 서버 `PartyController` `PostController` . 새로고침은 `VM/PostsViewModel.swift` `createPost` 뒤 `refresh` | 서버에 맞춤 |
 | `chat` 채팅 | `GET /users/me/parties` (채팅 목록) → `GET /chat/rooms/{uuid}/messages` (size=30) → `WS open /ws-chat` → `STOMP CONNECT` → SUBSCRIBE `/user/queue/errors` 와 `/sub/chat/room/{uuid}` → `POST /chat/rooms/{uuid}/read` → 메시지마다 `STOMP SEND echo` → 연결 닫기 → `GET /users/me/parties` | `UI/Screen/Main/Chat/ChatView.swift`, `UI/Screen/Main/Chat/ChatRoomView.swift` (onAppear, onDisappear), `VM/ChatViewModel.swift`, `Backend/API/Chat/ChatAPI.swift` | 확인 |
-| `my-page` 마이페이지 | `GET /users/{me}/basic-info` → 50% 확률로 `GET /posts/author/{me}` | `UI/Screen/Main/MyPage/MyPageView.swift`, `UI/Screen/Main/MyPage/Subview/MyPostsView.swift` | 확인(50%는 가정) |
+| `my-page` 마이페이지 | `GET /users/{uuid}/basic-info` (자기 자신) → 50% 확률로 `GET /posts/author/{uuid}` (자기 자신) | `UI/Screen/Main/MyPage/MyPageView.swift`, `UI/Screen/Main/MyPage/Subview/MyPostsView.swift` | 확인(50%는 가정) |
 
 - 수락 호출 빈도: 파티장 세션은 자기 파티에 대기 신청이 있을 때만 수락함. 신청은 세션이 본 가짜 글의 파티로 흩어지므로 수락 표본은 다른 API보다 훨씬 적음(계정 n개, 단계당 신청 k건이면 파티장 세션 하나가 수락할 확률 약 k/n). 낮은 단계에서는 "실행 안 됨"이나 "표본 부족"이 정상(로컬 0.1, 0.2 단계에서 0건)
 
@@ -90,9 +90,9 @@
 |---|---|
 | `GET /posts/{uuid}`, 원본 PAR의 글 | 목록 행의 작성자가 가짜 사용자, 픽스처 글, 세션이 만든 글, 보낸 신청의 글 중 위에 해당하는 것 |
 | `POST /parties/{uuid}/join-requests` | 위 글의 파티(작성자가 가짜), 픽스처 파티, 세션이 만든 파티 |
-| `.../approve` 의 파티와 신청자 | 파티는 위와 같고 신청자는 가짜 사용자 |
+| `POST /parties/{uuid}/join-requests/{applicant}/approve` 의 파티와 신청자 | 파티는 위와 같고 신청자는 가짜 사용자 |
 | `GET /users/{uuid}/basic-info`, `GET /posts/author/{uuid}` | 가짜 사용자(자기 자신 포함) |
-| `/chat/rooms/{uuid}/...`, STOMP `roomUuid` | 픽스처 방, 세션이 만든 파티의 방 |
+| `GET /chat/rooms/{uuid}/messages`, `POST /chat/rooms/{uuid}/read`, `STOMP CONNECT` 의 `roomUuid` | 픽스처 방, 세션이 만든 파티의 방 |
 
 - **예외(대상을 고를 수 없는 조회)**: `GET /posts` (목록), `GET /users/me/parties`, `GET /notification-center/*` 와 읽음 표시. 응답에 실제 글이 섞일 수 있으나 조회수와 데이터를 바꾸지 않음
 - **PAR 묶음 본문**: 목록에 보인 실제 글과 실제 작성자의 uuid가 들어갈 수 있음(앱과 같음). PAR 생성은 데이터를 바꾸지 않지만 OCI 호출 수에 들어감(측정 규약의 PAR 집계)

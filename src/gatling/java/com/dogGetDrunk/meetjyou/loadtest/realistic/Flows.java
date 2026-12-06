@@ -34,12 +34,31 @@ final class Flows {
     private Flows() {
     }
 
-    /** Runs the flow only while the session is under its cap; counts it as started and finished. */
+    /**
+     * Runs the flow unless the session reached its cap, which ends the session first. A flow that
+     * already started runs to its end, so a session overruns the cap by at most one flow.
+     */
     static ChainBuilder flow(String name, ChainBuilder body) {
-        return doIf(session -> LoadTestContext.get().withinCap(session)).then(
-                exec(session -> LoadTestContext.get().startFlow(session, name))
-                        .exec(body)
-                        .exec(session -> LoadTestContext.get().endFlow(session)));
+        return exec(endIfCapped())
+                .exec(session -> LoadTestContext.get().startFlow(session, name))
+                .exec(body)
+                .exec(session -> LoadTestContext.get().endFlow(session));
+    }
+
+    /**
+     * Past the cap the session returns its account and stops at once; skipping only the flows would
+     * leave it idling through the pauses between them while it still holds the account, and the
+     * pool size formula counts on the account coming back at the cap.
+     */
+    static ChainBuilder endIfCapped() {
+        return doIf(session -> !LoadTestContext.get().withinCap(session)).then(
+                        exec(session -> LoadTestContext.get().endSession(session).set(Keys.CAPPED, true)))
+                .exitHereIf(session -> session.contains(Keys.CAPPED));
+    }
+
+    /** The pause between two screens; checks the cap before it so an ended session does not idle. */
+    static ChainBuilder between() {
+        return exec(endIfCapped(), screenThink());
     }
 
     static ChainBuilder maybe(double probability, ChainBuilder chain) {

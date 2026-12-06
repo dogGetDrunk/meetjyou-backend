@@ -5,6 +5,7 @@ final class Keys {
 
     static final String ACCOUNT = "account";
     static final String NO_ACCOUNT = "noAccount";
+    static final String CAPPED = "capped";
     static final String SESSION_START = "sessionStart";
     static final String PAR = "parSession";
 
