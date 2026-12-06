@@ -105,6 +105,8 @@ class LoadTestTokenBatchIntegrationTest : BehaviorSpec() {
         userPreferences.findAllByUser_IdIn(listOf(user.id)).map { it.preference.type to it.preference.name }
     }.shouldNotBeNull()
 
+    private fun nicknameOf(uuid: UUID): String = users.findByUuid(uuid).shouldNotBeNull().nickname
+
     private fun socialAccountsOf(uuid: UUID): List<Pair<AuthProvider, String>> = tx.execute {
         users.findByUuid(uuid).shouldNotBeNull().socialAccounts.map { it.provider to it.externalId }
     }.shouldNotBeNull()
@@ -186,6 +188,7 @@ class LoadTestTokenBatchIntegrationTest : BehaviorSpec() {
                 val single = users.findBySocialAccount(AuthProvider.KAKAO, "loadtest-synthetic")
                     ?: saveUser("loadtest", "loadtest-synthetic", null)
                 val singlePreferences = preferencesOf(single.uuid)
+                val singleSocialAccounts = socialAccountsOf(single.uuid)
 
                 val issued = issuedAccounts(3).map { it.userUuid }
 
@@ -194,6 +197,9 @@ class LoadTestTokenBatchIntegrationTest : BehaviorSpec() {
                 preferencesOf(real.uuid) shouldContainExactly listOf(PreferenceType.PERSONALITY to "BOLD")
                 preferencesOf(single.uuid) shouldContainExactlyInAnyOrder singlePreferences
                 socialAccountsOf(real.uuid) shouldContainExactly listOf(AuthProvider.KAKAO to "9876543210")
+                socialAccountsOf(single.uuid) shouldContainExactly singleSocialAccounts
+                nicknameOf(real.uuid) shouldBe real.nickname
+                nicknameOf(single.uuid) shouldBe single.nickname
             }
 
             then("소셜 행을 잃은 번호 계정은 닉네임으로 찾아 소셜 행을 되붙이고 재사용한다") {
