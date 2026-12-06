@@ -80,6 +80,7 @@ class SecurityConfig(
                     .requestMatchers("$V1/dev/auth/**").permitAll()
                     // Load-test synthetic token issuance — gated by a static secret header, not JWT
                     .requestMatchers(HttpMethod.POST, "$V1/internal/load-test-token").permitAll()
+                    .requestMatchers(HttpMethod.POST, "$V1/internal/load-test-tokens").permitAll()
                     // Public read-only
                     .requestMatchers(PublicReadEndpoints.requestMatcher).permitAll()
                     // All remaining endpoints require a valid JWT
