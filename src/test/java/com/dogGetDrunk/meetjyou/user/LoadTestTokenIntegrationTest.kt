@@ -37,6 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate
 )
 class LoadTestTokenIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var users: UserRepository
+    @Autowired private lateinit var loadTestAccounts: LoadTestAccountRepository
     @Autowired private lateinit var userPreferences: UserPreferenceRepository
     @Autowired private lateinit var preferences: PreferenceRepository
     @Autowired private lateinit var manager: PlatformTransactionManager
@@ -45,7 +46,7 @@ class LoadTestTokenIntegrationTest : BehaviorSpec() {
     private val sut by lazy {
         LoadTestTokenService(
             LoadTestTokenProperties(enabled = true, secret = SECRET),
-            users,
+            LoadTestAccountProvisioner(users, loadTestAccounts),
             userPreferences,
             preferences,
             mockk<JwtProvider>(relaxed = true),
