@@ -28,6 +28,7 @@ Travel destination = region (required, '00' 미지정 when none) + place (option
 - `GetPlanResponse.region/place` are nullable with defaults: `party.planSnapshot` JSON written before them must still deserialize
 
 ## SBIZ import (`place/importer`)
+- Run by hand once a quarter (no `@Scheduled`): new-file check, call, timing, post-run checks and the run log are in `docs/ops/sbiz-quarterly-import.md`
 - One run per process (`AtomicBoolean`); the executor is private to `PlaceImportService` — registering any `Executor` bean switches off Boot's `applicationTaskExecutor`
 - Apply order in `PlaceImportWriter.apply`: same-key update → 1:1 rematch → insert → deactivate. Deactivation runs only after the rest succeeded, so a failed run never hides open stores. Each step commits per `chunkSize` rows (short X locks; party and plan writes FK-check `place`)
 - Rematch candidates are the leftovers on both sides after key matching (inactive places included), compared on full `(region_code, search_name, road_address)`; anything but exactly one-to-one is insert + deactivate
