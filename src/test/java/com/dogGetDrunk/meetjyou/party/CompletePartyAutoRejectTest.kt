@@ -1,5 +1,9 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -44,9 +48,12 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
     private val userRepository = mockk<UserRepository>(relaxed = true)
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
+    private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
         partyRepository, postRepository, markerRepository, chatRoomRepository,
-        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository,
+        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository, partyApplicationRepository,
+        applicationInboxRepository,
         userRepository, publisher, ObjectMapper().findAndRegisterModules(), currentUserProvider,
         PlaceTestDoubles.regionCatalog(),
     )
@@ -79,37 +86,43 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
             val party = NotificationCenterFixtures.party()
             val hostMembership = UserParty(party, host, PartyRole.HOST)
             val memberMembership = UserParty(party, member, PartyRole.MEMBER)
-            val pendingA = NotificationCenterFixtures.pendingUserParty(party, applicantA)
-            val pendingB = NotificationCenterFixtures.pendingUserParty(party, applicantB)
-            val rejected = NotificationCenterFixtures.pendingUserParty(party, rejectedUser).also { it.reject() }
+            lateinit var pendingA: PartyApplication
+            lateinit var pendingB: PartyApplication
+            lateinit var rejected: PartyApplication
             val pendingSince = Instant.now().minusSeconds(PENDING_AGE_SECONDS)
 
+            // Fresh rows per leaf: the spec instance is reused, and these rows are mutated by the run.
             beforeEach {
-                pendingA.statusChangedAt = pendingSince
-                pendingB.statusChangedAt = pendingSince
-                pendingA.markApplicantRead()
-                pendingB.markApplicantRead()
+                pendingA =
+                    NotificationCenterFixtures.pendingApplication(party, applicantA, id = 31, appliedAt = pendingSince)
+                pendingB =
+                    NotificationCenterFixtures.pendingApplication(party, applicantB, id = 32, appliedAt = pendingSince)
+                rejected =
+                    NotificationCenterFixtures.pendingApplication(party, rejectedUser, id = 33).also { it.reject() }
                 every { currentUserProvider.uuid } returns host.uuid
                 every { partyRepository.lockByUuid(party.uuid) } returns party
                 every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
                 every {
-                    userPartyRepository.lockAllByPartyUuidAndMemberStatus(party.uuid, MemberStatus.PENDING)
+                    partyApplicationRepository.lockAllByPartyUuidAndStatus(party.uuid, ApplicationStatus.PENDING)
                 } returns listOf(pendingA, pendingB)
                 every { userRepository.findAllById(any()) } returns listOf(applicantA, applicantB)
             }
 
             `when`("completeParty를 호출하면") {
                 then("대기 신청만 REJECTED가 되고 거절 시각과 신청자 읽음 표시가 바뀐다") {
+                    pendingA.markApplicantRead()
+                    pendingB.markApplicantRead()
+
                     sut.completeParty(party.uuid)
 
-                    pendingA.memberStatus shouldBe MemberStatus.REJECTED
-                    pendingB.memberStatus shouldBe MemberStatus.REJECTED
+                    pendingA.status shouldBe ApplicationStatus.REJECTED
+                    pendingB.status shouldBe ApplicationStatus.REJECTED
                     (pendingA.statusChangedAt > pendingSince) shouldBe true
                     pendingA.applicantRead shouldBe false
                     pendingB.applicantRead shouldBe false
                     hostMembership.memberStatus shouldBe MemberStatus.JOINED
                     memberMembership.memberStatus shouldBe MemberStatus.JOINED
-                    rejected.memberStatus shouldBe MemberStatus.REJECTED
+                    rejected.status shouldBe ApplicationStatus.REJECTED
                 }
 
                 then("두 신청자에게만 자동 거절 알림이 한 건씩 발행된다") {
@@ -119,7 +132,7 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
                     events.map { it.userUuid } shouldContainExactlyInAnyOrder listOf(applicantA.uuid, applicantB.uuid)
                     events.map { it.payload.type }.toSet() shouldBe setOf(NotificationType.PARTY_JOIN_AUTO_REJECTED)
                     events.first { it.userUuid == applicantA.uuid }.payload.dedupKey shouldBe
-                        "join_rejected:${party.uuid}:${applicantA.uuid}:${pendingA.statusChangedAt.epochSecond}"
+                        "join_rejected:${party.uuid}:${applicantA.uuid}:${pendingA.id}"
                 }
 
                 then("파티 행을 먼저 잠그고 대기 행은 한 번의 잠금 조회로 읽는다") {
@@ -127,10 +140,10 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
 
                     verifyOrder {
                         partyRepository.lockByUuid(party.uuid)
-                        userPartyRepository.lockAllByPartyUuidAndMemberStatus(party.uuid, MemberStatus.PENDING)
+                        partyApplicationRepository.lockAllByPartyUuidAndStatus(party.uuid, ApplicationStatus.PENDING)
                     }
                     verify(exactly = 1) {
-                        userPartyRepository.lockAllByPartyUuidAndMemberStatus(party.uuid, MemberStatus.PENDING)
+                        partyApplicationRepository.lockAllByPartyUuidAndStatus(party.uuid, ApplicationStatus.PENDING)
                     }
                     verify(exactly = 1) { userRepository.findAllById(any()) }
                 }
@@ -148,7 +161,7 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
                     userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid)
                 } returns UserParty(party, host, PartyRole.HOST)
                 every {
-                    userPartyRepository.lockAllByPartyUuidAndMemberStatus(party.uuid, MemberStatus.PENDING)
+                    partyApplicationRepository.lockAllByPartyUuidAndStatus(party.uuid, ApplicationStatus.PENDING)
                 } returns emptyList()
             }
 
@@ -178,7 +191,7 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
                 then("성공하고 대기 행 조회와 알림이 다시 일어나지 않는다") {
                     sut.completeParty(party.uuid)
 
-                    verify(exactly = 0) { userPartyRepository.lockAllByPartyUuidAndMemberStatus(any(), any()) }
+                    verify(exactly = 0) { partyApplicationRepository.lockAllByPartyUuidAndStatus(any(), any()) }
                     verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                 }
             }

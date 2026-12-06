@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
@@ -11,6 +13,8 @@ import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -30,17 +34,19 @@ import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.util.ReflectionTestUtils
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.sql.Timestamp
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 /**
- * A rejected applicant re-applies on the same membership row, so the application time must move to
- * the re-application: every list that shows or sorts by it reads the stored row.
+ * A rejected applicant re-applies as a new application, so every list that shows or sorts by the
+ * application time must read the latest application, and a member's `appliedAt` stays the time of the
+ * application that was accepted, not the acceptance.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -71,10 +77,19 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
     private lateinit var userPartyRepository: UserPartyRepository
 
     @Autowired
+    private lateinit var partyApplicationRepository: PartyApplicationRepository
+
+    @Autowired
+    private lateinit var jdbc: JdbcTemplate
+
+    @Autowired
     private lateinit var notificationOutboxRepository: NotificationOutboxRepository
 
     @Autowired
     private lateinit var chatRoomRepository: ChatRoomRepository
+
+    @Autowired
+    private lateinit var chatParticipantRepository: ChatParticipantRepository
 
     @Autowired
     private lateinit var objectMapper: ObjectMapper
@@ -99,6 +114,11 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
 
                     val reapplied = storedApplicationTime(scene, scene.reapplicant)
                     (reapplied > storedApplicationTime(scene, scene.other)) shouldBe true
+                    // History is kept: the rejected application stays as it was next to the new one.
+                    applicationsOf(scene, scene.reapplicant) shouldBe listOf(
+                        Triple(ApplicationStatus.REJECTED, FIRST_NOTE, firstAppliedAt(scene)),
+                        Triple(ApplicationStatus.PENDING, "again", reapplied),
+                    )
 
                     actAs(scene.host)
                     val received = notificationCenterService.getReceivedApplications(receivedPage()).applications
@@ -136,8 +156,8 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
                     val scene = seedRejectedThenOtherPending()
                     actAs(scene.reapplicant)
                     partyService.requestJoinParty(scene.partyUuid, "again")
-                    val reapplied = storedApplicationTime(scene, scene.reapplicant)
-                    val approvedAt = approveHoursLater(scene, reapplied)
+                    val (reapplied, approvedAt) = approveHoursLater(scene)
+                    actAs(scene.reapplicant)
 
                     val member = partyService.getPartyMembers(scene.partyUuid)
                         .single { it.userUuid == scene.reapplicant.uuid }
@@ -147,6 +167,47 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
                         node.shouldCarryApplicationTime(reapplied, OLD_JOINED_AT)
                         node.path(APPLIED_AT).asText() shouldNotBe approvedAt.toString()
                     }
+                }
+
+                // Human decision for this task: the members list follows join order, while each item
+                // keeps its own application time.
+                then("먼저 신청했지만 나중에 수락된 대기자는 멤버 목록에서 재신청자 뒤에 온다") {
+                    val scene = seedRejectedThenOtherPending()
+                    actAs(scene.reapplicant)
+                    partyService.requestJoinParty(scene.partyUuid, "again")
+                    val (reapplied, _) = approveHoursLater(scene)
+                    approve(scene, scene.other)
+                    val otherApplied = storedApplicationTime(scene, scene.other)
+
+                    actAs(scene.host)
+                    val members = partyService.getPartyMembers(scene.partyUuid)
+
+                    members.map { it.userUuid } shouldBe
+                        listOf(scene.host.uuid, scene.reapplicant.uuid, scene.other.uuid)
+                    members.drop(1).map { it.appliedAt } shouldBe listOf(reapplied, otherApplied)
+                    (otherApplied < reapplied) shouldBe true
+                }
+            }
+
+            `when`("수락된 재신청자가 그 뒤 파티를 나가면") {
+                then("보낸 신청과 내 신청 목록에서 사라진다(나가기 전과 같은 결과)") {
+                    val scene = seedRejectedThenOtherPending()
+                    actAs(scene.reapplicant)
+                    partyService.requestJoinParty(scene.partyUuid, "again")
+                    approve(scene, scene.reapplicant)
+                    actAs(scene.reapplicant)
+                    notificationCenterService.getSentApplications(sentPage()).applications
+                        .map { it.status.name } shouldBe
+                        listOf("ACCEPTED")
+
+                    inTransaction {
+                        userPartyRepository.findByParty_UuidAndUser_Uuid(scene.partyUuid, scene.reapplicant.uuid)
+                            ?.leave()
+                            ?: error("membership missing")
+                    }
+
+                    notificationCenterService.getSentApplications(sentPage()).applications shouldBe emptyList()
+                    partyService.getMyApplications(sentPage()).content shouldBe emptyList()
                 }
             }
         }
@@ -160,14 +221,14 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         val partyUuid = inTransaction {
             val now = Instant.now()
             val party = saveHostedParty(host, now)
-            val rejected = UserParty(party, reapplicant, PartyRole.MEMBER).also { it.pending() }
-            rejected.reject()
-            rejected.statusChangedAt = now.minus(REJECTED_HOURS_AGO, ChronoUnit.HOURS)
-            ReflectionTestUtils.setField(rejected, "joinedAt", now.minus(FIRST_APPLIED_HOURS_AGO, ChronoUnit.HOURS))
-            userPartyRepository.save(rejected)
-            val pending = UserParty(party, other, PartyRole.MEMBER).also { it.pending() }
-            ReflectionTestUtils.setField(pending, "joinedAt", now.minus(OTHER_APPLIED_HOURS_AGO, ChronoUnit.HOURS))
-            userPartyRepository.save(pending)
+            val rejected = PartyApplication.submit(
+                party, reapplicant, FIRST_NOTE, now.minus(FIRST_APPLIED_HOURS_AGO, ChronoUnit.HOURS),
+            )
+            rejected.reject(now.minus(REJECTED_HOURS_AGO, ChronoUnit.HOURS))
+            partyApplicationRepository.save(rejected)
+            partyApplicationRepository.save(
+                PartyApplication.submit(party, other, null, now.minus(OTHER_APPLIED_HOURS_AGO, ChronoUnit.HOURS)),
+            )
             party.uuid
         }
         return Scene(partyUuid, host, reapplicant, other)
@@ -202,18 +263,41 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         )
     }
 
-    private fun storedApplicationTime(scene: Scene, user: User): Instant =
-        userPartyRepository.findByParty_UuidAndUser_Uuid(scene.partyUuid, user.uuid)?.joinedAt
-            ?: error("membership missing")
+    private fun applicationsOf(scene: Scene, user: User): List<Triple<ApplicationStatus, String?, Instant>> =
+        inTransaction {
+            partyApplicationRepository.findAll()
+                .filter { it.party.uuid == scene.partyUuid && it.applicant.id == user.id }
+                .sortedBy { it.id }
+                .map { Triple(it.status, it.note, it.appliedAt) }
+        }
 
-    // Approval lands hours after the application, so a surface sourcing the approval time shows up.
-    private fun approveHoursLater(scene: Scene, appliedAt: Instant): Instant = inTransaction {
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(scene.partyUuid, scene.reapplicant.uuid)
+    private fun firstAppliedAt(scene: Scene): Instant =
+        applicationsOf(scene, scene.reapplicant).first().third
+
+    private fun approve(scene: Scene, applicant: User) {
+        actAs(scene.host)
+        partyService.approveJoinRequest(scene.partyUuid, applicant.uuid)
+    }
+
+    private fun storedApplicationTime(scene: Scene, user: User): Instant =
+        partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(scene.partyUuid, user.uuid)
+            ?.appliedAt
+            ?: error("application missing")
+
+    // Moves the application hours into the past, then the host approves it now, so a surface that
+    // sourced the acceptance (join) time instead of the application time shows up.
+    private fun approveHoursLater(scene: Scene): Pair<Instant, Instant> {
+        jdbc.update(
+            "UPDATE party_application SET applied_at = ? WHERE applicant_id = ? AND status = 'PENDING'",
+            Timestamp.from(Instant.now().minus(APPROVED_HOURS_LATER, ChronoUnit.HOURS)), scene.reapplicant.id,
+        )
+        val appliedAt = storedApplicationTime(scene, scene.reapplicant)
+        actAs(scene.host)
+        partyService.approveJoinRequest(scene.partyUuid, scene.reapplicant.uuid)
+        val joinedAt = userPartyRepository.findByParty_UuidAndUser_Uuid(scene.partyUuid, scene.reapplicant.uuid)
+            ?.joinedAt
             ?: error("membership missing")
-        membership.approve()
-        val approvedAt = appliedAt.plus(APPROVED_HOURS_LATER, ChronoUnit.HOURS)
-        membership.statusChangedAt = approvedAt
-        approvedAt
+        return appliedAt to joinedAt
     }
 
     // Scoped to this scene's party, so rows another test left behind cannot match.
@@ -249,7 +333,9 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
 
     private fun cleanup() = inTransaction {
         notificationOutboxRepository.deleteAll()
+        chatParticipantRepository.deleteAll()
         chatRoomRepository.deleteAll()
+        partyApplicationRepository.deleteAll()
         userPartyRepository.deleteAll()
         partyRepository.deleteAll()
         userRepository.deleteAll()
@@ -266,5 +352,6 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         const val APPLIED_AT = "appliedAt"
         const val OLD_REQUESTED_AT = "requestedAt"
         const val OLD_JOINED_AT = "joinedAt"
+        const val FIRST_NOTE = "first"
     }
 }

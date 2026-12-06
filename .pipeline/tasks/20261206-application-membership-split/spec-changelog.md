@@ -14,3 +14,9 @@
 | 2026-12-06 | REQ-008 | 관리자 목록 근거 정정과 테스트 | 비평 C-r1-07 수용 | claude-opus-5-5 |
 | 2026-12-06 | REQ-011 | 재실행 가능한 migration과 복구 절차 | 비평 C-r1-08 수용 | claude-opus-5-5 |
 | 2026-12-06 | REQ-003, REQ-005, REQ-007 | 테스트 파일명 확정 | 비평 C-r1-09 수용 | claude-opus-5-5 |
+| 2026-12-06 | REQ-011 | V1의 미사용 party_application 테이블과 이름 충돌: V55 = 옛 테이블 DROP, 분리는 V56으로 이동, 마이그레이션 테스트에 DROP 확인 추가 | 구현 중 dockerTest에서 발견, 사람 결정 | claude-opus-5-5 |
+| 2026-12-06 | REQ-008 | "수락 뒤 나간 신청 숨김"과 "재신청 한 번만 표시"는 쿼리 성질이라 NotificationCenterServiceTest(목) 대신 ReapplicationTimeIntegrationTest(H2 실쿼리)에 둠 | 목 단위 테스트로는 쿼리를 검증할 수 없음 | claude-opus-5-5 |
+| 2026-12-06 | REQ-005 | 대기나 거절 신청만 있는 사용자의 파티 나가기는 이전처럼 409(InactiveMemberLeave), 관계없는 사용자는 403 | 분리 후 멤버 행이 없어 403으로 바뀌던 회귀를 PartyExitIntegrationTest가 잡음 | claude-opus-5-5 |
+| 2026-12-06 | REQ-006 | 승인과 탈퇴 경합 테스트를 WithdrawalPartyExitFreshReadDockerTest 대신 새 파일 WithdrawalApproveRaceDockerTest로, 두 순서와 "탈퇴가 신청 잠금 직전에 멈춘 사이 승인" 순서 3개. 멤버십 먼저 잠그는 순서로 바꾸면 세 번째가 실패함을 확인 | 기존 파일은 스냅샷 신선도 주제라 분리, 앞의 두 순서만으로는 잠금 순서 회귀를 못 잡음 | claude-opus-5-5 |
+| 2026-12-06 | REQ-003 | JoinRequestRaceDockerTest는 sleep 대신 latch로 첫 트랜잭션을 연 채 유지, 다른 사람 두 명의 다른 파티 첫 신청 케이스 추가. 신청 경로에 평문 선읽기와 FOR UPDATE를 넣으면 세 케이스 모두 실패함을 확인 | 타이밍 의존 제거, 갭 잠금 회귀 검출 | claude-opus-5-5 |
+| 2026-12-06 | REQ-005 | 쓰지 않게 된 멤버십 단건 잠금(lockByPartyUuidAndUserUuid, lockAllByPartyUuidAndMemberStatus) 삭제 | 신청 결정이 신청 행 잠금으로 옮겨 호출처 없음 | claude-opus-5-5 |

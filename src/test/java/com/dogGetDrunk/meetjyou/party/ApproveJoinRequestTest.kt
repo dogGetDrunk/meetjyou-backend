@@ -1,5 +1,12 @@
 package com.dogGetDrunk.meetjyou.party
 
+import io.mockk.slot
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -39,9 +46,12 @@ class ApproveJoinRequestTest : BehaviorSpec() {
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val objectMapper = ObjectMapper()
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
+    private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
         partyRepository, postRepository, markerRepository, chatRoomRepository,
-        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository,
+        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository, partyApplicationRepository,
+        applicationInboxRepository,
         userRepository, publisher, objectMapper, currentUserProvider,
             PlaceTestDoubles.regionCatalog(),
     )
@@ -62,14 +72,48 @@ class ApproveJoinRequestTest : BehaviorSpec() {
                 every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
                 every { partyRepository.lockByUuid(party.uuid) } returns party
                 every { userRepository.findByUuid(applicant.uuid) } returns applicant
+                every { userPartyRepository.save(any()) } answers { firstArg() }
+                every {
+                    partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(
+                        party.uuid, applicant.uuid,
+                    )
+                } returns null
             }
 
+            fun givenLatest(application: PartyApplication): PartyApplication {
+                every {
+                    partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(
+                        party.uuid, applicant.uuid,
+                    )
+                } returns application
+                every { partyApplicationRepository.lockById(APPLICATION_ID) } returns application
+                return application
+            }
+
+            fun givenAccepted(membership: UserParty) {
+                givenLatest(
+                    NotificationCenterFixtures.pendingApplication(party, applicant, id = APPLICATION_ID)
+                        .also { it.accept() },
+                )
+                every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, applicant.uuid) } returns
+                    membership
+            }
+
+            fun fullParty() = Party(
+                itinStart = party.itinStart,
+                itinFinish = party.itinFinish,
+                destination = party.destination,
+                joined = 5,
+                capacity = 5,
+                name = party.name,
+            )
+
             `when`("정상적으로 승인하면") {
-                then("joined 카운터가 1 증가하고 알림 이벤트가 발행된다") {
-                    val pendingMembership = NotificationCenterFixtures.pendingUserParty(party, applicant)
-                    every {
-                        userPartyRepository.lockByPartyUuidAndUserUuid(party.uuid, applicant.uuid)
-                    } returns pendingMembership
+                then("신청이 ACCEPTED가 되고 수락 시각에 합류한 멤버 행이 생기며 joined가 1 증가하고 알림이 발행된다") {
+                    val pending =
+                        givenLatest(
+                            NotificationCenterFixtures.pendingApplication(party, applicant, id = APPLICATION_ID),
+                        )
                     every {
                         userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(party.uuid, MemberStatus.JOINED)
                     } returns listOf(hostMembership)
@@ -78,39 +122,43 @@ class ApproveJoinRequestTest : BehaviorSpec() {
                     sut.approveJoinRequest(party.uuid, applicant.uuid)
 
                     party.joined shouldBe joinedBefore + 1
-                    pendingMembership.memberStatus shouldBe MemberStatus.JOINED
+                    pending.status shouldBe ApplicationStatus.ACCEPTED
+                    val member = slot<UserParty>()
+                    verify(exactly = 1) { userPartyRepository.save(capture(member)) }
+                    member.captured.user shouldBe applicant
+                    member.captured.role shouldBe PartyRole.MEMBER
+                    member.captured.memberStatus shouldBe MemberStatus.JOINED
+                    member.captured.joinedAt shouldBe pending.statusChangedAt
                     verify(exactly = 2) { publisher.publishEvent(any<Any>()) } // applicant: JOIN_ACCEPTED, host: MEMBER_JOINED
                 }
             }
 
             `when`("정원이 꽉 찬 파티에서 승인 시도하면") {
-                then("PartyFullException을 던진다") {
-                    val pendingMembership = NotificationCenterFixtures.pendingUserParty(party, applicant)
-                    every {
-                        userPartyRepository.lockByPartyUuidAndUserUuid(party.uuid, applicant.uuid)
-                    } returns pendingMembership
-                    val fullParty = Party(
-                        itinStart = party.itinStart,
-                        itinFinish = party.itinFinish,
-                        destination = party.destination,
-                        joined = 5,
-                        capacity = 5,
-                        name = party.name,
-                    )
-                    every { partyRepository.lockByUuid(party.uuid) } returns fullParty
+                then("PartyFullException을 던지고 멤버 행을 만들지 않는다") {
+                    givenLatest(NotificationCenterFixtures.pendingApplication(party, applicant, id = APPLICATION_ID))
+                    every { partyRepository.lockByUuid(party.uuid) } returns fullParty()
 
                     shouldThrow<PartyFullException> {
+                        sut.approveJoinRequest(party.uuid, applicant.uuid)
+                    }
+                    verify(exactly = 0) { userPartyRepository.save(any()) }
+                }
+            }
+
+            `when`("신청이 없으면") {
+                then("PartyJoinRequestNotFoundException을 던진다") {
+                    shouldThrow<PartyJoinRequestNotFoundException> {
                         sut.approveJoinRequest(party.uuid, applicant.uuid)
                     }
                 }
             }
 
-            `when`("BANNED 상태의 신청을 승인 시도하면") {
+            `when`("거절된 신청을 승인 시도하면") {
                 then("PartyJoinRequestNotFoundException을 던진다") {
-                    val bannedMembership = NotificationCenterFixtures.pendingUserParty(party, applicant).also { it.ban() }
-                    every {
-                        userPartyRepository.lockByPartyUuidAndUserUuid(party.uuid, applicant.uuid)
-                    } returns bannedMembership
+                    givenLatest(
+                        NotificationCenterFixtures.pendingApplication(party, applicant, id = APPLICATION_ID)
+                            .also { it.reject() },
+                    )
 
                     shouldThrow<PartyJoinRequestNotFoundException> {
                         sut.approveJoinRequest(party.uuid, applicant.uuid)
@@ -118,38 +166,47 @@ class ApproveJoinRequestTest : BehaviorSpec() {
                 }
             }
 
-            `when`("이미 JOINED 상태인 신청을 재승인 시도하면(응답 유실 재시도)") {
-                then("예외 없이 조용히 종료하고 joined 카운터를 다시 증가시키지 않는다") {
-                    val alreadyJoinedMembership = NotificationCenterFixtures.pendingUserParty(party, applicant).also { it.approve() }
-                    every {
-                        userPartyRepository.lockByPartyUuidAndUserUuid(party.uuid, applicant.uuid)
-                    } returns alreadyJoinedMembership
+            `when`("이미 수락된 신청을 재승인 시도하면(응답 유실 재시도)") {
+                then("예외 없이 조용히 종료하고 joined 카운터와 멤버 행을 다시 만들지 않는다") {
+                    givenAccepted(NotificationCenterFixtures.memberUserParty(party, applicant))
 
                     val joinedBefore = party.joined
                     sut.approveJoinRequest(party.uuid, applicant.uuid)
 
                     party.joined shouldBe joinedBefore
+                    verify(exactly = 0) { userPartyRepository.save(any()) }
                     verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                 }
             }
 
-            `when`("파티 정원이 꽉 찬 상태에서 이미 JOINED인 신청을 재승인 시도하면") {
+            `when`("파티 정원이 꽉 찬 상태에서 이미 수락된 신청을 재승인 시도하면") {
                 then("PartyFullException 대신 예외 없이 종료된다") {
-                    val alreadyJoinedMembership = NotificationCenterFixtures.pendingUserParty(party, applicant).also { it.approve() }
-                    every {
-                        userPartyRepository.lockByPartyUuidAndUserUuid(party.uuid, applicant.uuid)
-                    } returns alreadyJoinedMembership
-                    val fullParty = Party(
-                        itinStart = party.itinStart,
-                        itinFinish = party.itinFinish,
-                        destination = party.destination,
-                        joined = 5,
-                        capacity = 5,
-                        name = party.name,
-                    )
-                    every { partyRepository.lockByUuid(party.uuid) } returns fullParty
+                    givenAccepted(NotificationCenterFixtures.memberUserParty(party, applicant))
+                    every { partyRepository.lockByUuid(party.uuid) } returns fullParty()
 
                     sut.approveJoinRequest(party.uuid, applicant.uuid)
+                }
+            }
+
+            // Before the split the member's own row was LEFT/BANNED there, which approve answered as
+            // "no such request"; an accepted application must not turn that into a success.
+            `when`("수락된 뒤 강퇴된 멤버의 신청을 승인 시도하면") {
+                then("PartyJoinRequestNotFoundException을 던진다") {
+                    givenAccepted(NotificationCenterFixtures.memberUserParty(party, applicant).also { it.ban() })
+
+                    shouldThrow<PartyJoinRequestNotFoundException> {
+                        sut.approveJoinRequest(party.uuid, applicant.uuid)
+                    }
+                }
+            }
+
+            `when`("수락된 뒤 탈퇴한 멤버의 신청을 승인 시도하면") {
+                then("PartyJoinRequestNotFoundException을 던진다") {
+                    givenAccepted(NotificationCenterFixtures.memberUserParty(party, applicant).also { it.leave() })
+
+                    shouldThrow<PartyJoinRequestNotFoundException> {
+                        sut.approveJoinRequest(party.uuid, applicant.uuid)
+                    }
                 }
             }
 
@@ -159,7 +216,7 @@ class ApproveJoinRequestTest : BehaviorSpec() {
                     every { currentUserProvider.uuid } returns nonHost.uuid
                     every {
                         userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, nonHost.uuid)
-                    } returns NotificationCenterFixtures.pendingUserParty(party, nonHost)
+                    } returns NotificationCenterFixtures.memberUserParty(party, nonHost)
 
                     shouldThrow<PartyUpdateAccessDeniedException> {
                         sut.approveJoinRequest(party.uuid, applicant.uuid)
@@ -167,5 +224,9 @@ class ApproveJoinRequestTest : BehaviorSpec() {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val APPLICATION_ID = 11L
     }
 }

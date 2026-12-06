@@ -9,6 +9,7 @@ import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
@@ -32,6 +33,7 @@ class PartyBulkDeleter(
     private val postViewCountRepository: PostViewCountRepository,
     private val postViewLogRepository: PostViewLogRepository,
     private val postRepository: PostRepository,
+    private val partyApplicationRepository: PartyApplicationRepository,
     private val userPartyRepository: UserPartyRepository,
     private val partyRepository: PartyRepository,
     private val publisher: ApplicationEventPublisher,
@@ -46,6 +48,7 @@ class PartyBulkDeleter(
         }
         deletePosts(posts.map { it.id })
         val partyIds = parties.map { it.id }
+        partyApplicationRepository.deleteAllByPartyIdIn(partyIds)
         userPartyRepository.deleteAllByPartyIdIn(partyIds)
         partyRepository.deleteAllByIdIn(partyIds)
         publisher.publishEvent(

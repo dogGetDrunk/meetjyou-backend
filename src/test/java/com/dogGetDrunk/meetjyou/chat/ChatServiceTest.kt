@@ -130,9 +130,9 @@ class ChatServiceTest : BehaviorSpec() {
                 }
             }
 
-            `when`("PENDING 상태 멤버가 메시지를 전송하면") {
+            `when`("강퇴된 멤버가 메시지를 전송하면") {
                 then("ChatRoomAccessDeniedException을 던진다") {
-                    val membership = NotificationCenterFixtures.pendingUserParty(party, sender)
+                    val membership = NotificationCenterFixtures.memberUserParty(party, sender).also { it.ban() }
                     every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, senderUuid) } returns membership
 
                     shouldThrow<ChatRoomAccessDeniedException> {

@@ -6,7 +6,7 @@ import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostStatus
 import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.partyapplication.ViewerApplicationStatus
 import java.time.Instant
 import java.util.UUID
 
@@ -39,7 +39,7 @@ data class GetPostResponse(
     val planUuid: UUID?,
     val isPlanPublic: Boolean?,
     val plan: GetPlanResponse?,
-    val myApplicationStatus: MemberStatus?,
+    val myApplicationStatus: ViewerApplicationStatus?,
 ) {
     companion object {
         // One argument per independently loaded part (list paths batch-load each separately).
@@ -49,7 +49,7 @@ data class GetPostResponse(
             companionSpec: CompanionSpec?,
             views: Long = 0L,
             plan: GetPlanResponse? = null,
-            myApplicationStatus: MemberStatus? = null,
+            myApplicationStatus: ViewerApplicationStatus? = null,
         ): GetPostResponse {
             return GetPostResponse(
                 uuid = post.uuid,

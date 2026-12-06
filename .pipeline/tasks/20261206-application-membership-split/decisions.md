@@ -28,3 +28,4 @@
 
 사람 결정: 방향 C(신청 테이블 전체 분리), 재신청은 신청마다 새 행 damiannlee, "C. 전체 분리 (Recommended)" / "신청마다 새 행 (Recommended)" (2026-12-06 선택지 응답)
 사람 결정: 멤버 목록과 내 파티 목록 정렬은 실제 합류 시각(UserParty.joinedAt) 기준, 응답 값(appliedAt)은 그대로 damiannlee, "실제 합류 시각 (Recommended)" (2026-12-06 선택지 응답)
+사람 결정: 초기 스키마(V1)의 쓰지 않는 옛 party_application 테이블은 별도 V55에서 DROP, 신청 분리는 V56(승인된 테이블 이름 유지, 새 이름 기각) damiannlee, "옛 테이블 삭제 (Recommended)" (2026-12-06 선택지 응답)

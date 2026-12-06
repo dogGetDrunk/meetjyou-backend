@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.post
 
+import com.dogGetDrunk.meetjyou.partyapplication.ViewerApplicationStatus
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.auth.CustomUserPrincipal
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -15,7 +16,6 @@ import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -66,39 +66,26 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
 
         afterEach { SecurityContextHolder.clearContext() }
 
+        // The standing itself is decided in PartyService (ViewerApplicationStatusTest,
+        // ViewerApplicationStatusesTest); the post response only carries it.
         given("getPostByUuid 호출 시") {
-            `when`("신청 이력이 없는 경우") {
+            `when`("파티에서의 내 상태가 없으면") {
                 then("myApplicationStatus가 null이다") {
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, user.uuid) } returns null
+                    every { partyService.viewerApplicationStatuses(listOf(party.uuid), user.uuid) } returns emptyMap()
 
                     sut.getPostByUuid(post.uuid).myApplicationStatus shouldBe null
                 }
             }
 
-            `when`("신청 중(PENDING)인 경우") {
-                then("myApplicationStatus가 PENDING이다") {
-                    val userParty = NotificationCenterFixtures.pendingUserParty(party, user)
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, user.uuid) } returns userParty
+            ViewerApplicationStatus.entries.forEach { status ->
+                `when`("파티에서의 내 상태가 ${status}이면") {
+                    then("myApplicationStatus가 ${status}이다") {
+                        every {
+                            partyService.viewerApplicationStatuses(listOf(party.uuid), user.uuid)
+                        } returns mapOf(party.uuid to status)
 
-                    sut.getPostByUuid(post.uuid).myApplicationStatus shouldBe MemberStatus.PENDING
-                }
-            }
-
-            `when`("가입된(JOINED) 경우") {
-                then("myApplicationStatus가 JOINED이다") {
-                    val userParty = NotificationCenterFixtures.hostUserParty(party, user)
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, user.uuid) } returns userParty
-
-                    sut.getPostByUuid(post.uuid).myApplicationStatus shouldBe MemberStatus.JOINED
-                }
-            }
-
-            `when`("신청이 거절(REJECTED)된 경우") {
-                then("myApplicationStatus가 REJECTED이다") {
-                    val userParty = NotificationCenterFixtures.pendingUserParty(party, user).also { it.reject() }
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, user.uuid) } returns userParty
-
-                    sut.getPostByUuid(post.uuid).myApplicationStatus shouldBe MemberStatus.REJECTED
+                        sut.getPostByUuid(post.uuid).myApplicationStatus shouldBe status
+                    }
                 }
             }
         }

@@ -7,6 +7,9 @@ import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
@@ -34,7 +37,7 @@ import java.util.UUID
 /**
  * Guards issue #222: membership state must survive concurrent writers.
  * - An unlocked writer (read cursor) must not revert member_status it never changed (@DynamicUpdate).
- * - approve must decide on the committed membership, not a copy read before the lock: a
+ * - approve must decide on the committed application, not a copy read before the lock: a
  *   double-clicked approve, a racing reject, or a racing cancel must not double-count party.joined
  *   or resurrect the request.
  *
@@ -67,6 +70,9 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
     private lateinit var userPartyRepository: UserPartyRepository
 
     @Autowired
+    private lateinit var partyApplicationRepository: PartyApplicationRepository
+
+    @Autowired
     private lateinit var notificationOutboxRepository: NotificationOutboxRepository
 
     @Autowired
@@ -89,7 +95,7 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
         )
     }
 
-    private fun createPartyWithApplicant(applicantStatus: MemberStatus): Fixture {
+    private fun createPartyWithApplicant(asMember: Boolean): Fixture {
         val host = createUser("host")
         val applicant = createUser("applicant")
         val partyUuid = inTransaction {
@@ -105,9 +111,11 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
                 )
             )
             userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
-            val membership = UserParty(party, applicant, PartyRole.MEMBER)
-            if (applicantStatus == MemberStatus.PENDING) membership.pending()
-            userPartyRepository.save(membership)
+            if (asMember) {
+                userPartyRepository.save(UserParty(party, applicant, PartyRole.MEMBER))
+            } else {
+                partyApplicationRepository.save(PartyApplication.submit(party, applicant, null))
+            }
             party.uuid
         }
         return Fixture(partyUuid, host, applicant)
@@ -120,6 +128,14 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
     private fun preload(fixture: Fixture): UserParty =
         userPartyRepository.findByParty_UuidAndUser_Uuid(fixture.partyUuid, fixture.applicant.uuid)
             ?: error("membership missing")
+
+    private fun preloadApplication(fixture: Fixture): PartyApplication =
+        storedApplication(fixture) ?: error("application missing")
+
+    private fun storedApplication(fixture: Fixture): PartyApplication? =
+        partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(
+            fixture.partyUuid, fixture.applicant.uuid,
+        )
 
     private fun storedMembership(fixture: Fixture): UserParty? =
         userPartyRepository.findByParty_UuidAndUser_Uuid(fixture.partyUuid, fixture.applicant.uuid)
@@ -139,6 +155,7 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
 
     private fun cleanup() = inTransaction {
         notificationOutboxRepository.deleteAll()
+        partyApplicationRepository.deleteAll()
         userPartyRepository.deleteAll()
         partyRepository.deleteAll()
         userRepository.deleteAll()
@@ -152,7 +169,7 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
         given("잠금 없이 멤버십을 읽어 둔 트랜잭션이 있을 때") {
             `when`("그 사이 다른 트랜잭션이 강퇴를 커밋하고, 원 트랜잭션은 읽음 커서와 다른 칸 하나를 바꿔 커밋하면") {
                 then("강퇴 상태와 읽음 커서 모두 이전 값으로 덮어써지지 않는다") {
-                    val fixture = createPartyWithApplicant(MemberStatus.JOINED)
+                    val fixture = createPartyWithApplicant(asMember = true)
 
                     // The bulk cursor UPDATE leaves the managed row holding the old cursor; only a
                     // partial UPDATE keeps the unrelated write from flushing it (and the old status) back.
@@ -160,13 +177,15 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
                         val stale = preload(fixture)
                         inNewTransaction { preload(fixture).ban() }
                         chatReadCursorStore.advance(listOf(stale.id), LAST_READ_MESSAGE_ID)
-                        stale.applicationNote = UNRELATED_NOTE
+                        // Any dirty column makes the stale instance flush; this one is the only other
+                        // writable one, and as the same column it is the stale write that lands.
+                        stale.statusChangedAt = UNRELATED_TIME
                     }
 
                     val stored = storedMembership(fixture) ?: error("membership missing")
                     stored.memberStatus shouldBe MemberStatus.BANNED
                     stored.lastReadMessageId shouldBe LAST_READ_MESSAGE_ID
-                    stored.applicationNote shouldBe UNRELATED_NOTE
+                    stored.statusChangedAt shouldBe UNRELATED_TIME
                 }
             }
         }
@@ -179,7 +198,7 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
 
             `when`("아직 값이 없으면") {
                 then("전달된 값으로 설정된다") {
-                    val fixture = createPartyWithApplicant(MemberStatus.JOINED)
+                    val fixture = createPartyWithApplicant(asMember = true)
 
                     advance(fixture, LOWER_CURSOR) shouldBe 1
                     storedCursor(fixture) shouldBe LOWER_CURSOR
@@ -188,7 +207,7 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
 
             `when`("더 큰 값이 들어오면") {
                 then("갱신된다") {
-                    val fixture = createPartyWithApplicant(MemberStatus.JOINED)
+                    val fixture = createPartyWithApplicant(asMember = true)
                     advance(fixture, LOWER_CURSOR)
 
                     advance(fixture, HIGHER_CURSOR) shouldBe 1
@@ -198,7 +217,7 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
 
             `when`("더 작거나 같은 값이 들어오면") {
                 then("무시하고 기존 값을 유지한다") {
-                    val fixture = createPartyWithApplicant(MemberStatus.JOINED)
+                    val fixture = createPartyWithApplicant(asMember = true)
                     advance(fixture, HIGHER_CURSOR)
 
                     advance(fixture, LOWER_CURSOR) shouldBe 0
@@ -211,28 +230,32 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
         given("승인 요청이 신청 행을 먼저 읽어 둔 상태일 때") {
             `when`("그 사이 같은 신청의 승인이 먼저 커밋되면(승인 연타)") {
                 then("두 번째 승인은 재시도로 보고 인원 수를 한 번만 올린다") {
-                    val fixture = createPartyWithApplicant(MemberStatus.PENDING)
+                    val fixture = createPartyWithApplicant(asMember = false)
                     actAs(fixture.host)
+                    storedMembership(fixture) shouldBe null
 
                     inTransaction {
-                        preload(fixture)
+                        preloadApplication(fixture)
                         inNewTransaction { partyService.approveJoinRequest(fixture.partyUuid, fixture.applicant.uuid) }
                         partyService.approveJoinRequest(fixture.partyUuid, fixture.applicant.uuid)
                     }
 
                     storedMembership(fixture)?.memberStatus shouldBe MemberStatus.JOINED
+                    storedApplication(fixture)?.status shouldBe ApplicationStatus.ACCEPTED
+                    // The membership is born at the approval: its join time is the decision time.
+                    storedMembership(fixture)?.joinedAt shouldBe storedApplication(fixture)?.statusChangedAt
                     storedJoined(fixture) shouldBe INITIAL_JOINED + 1
                 }
             }
 
             `when`("그 사이 거절이 먼저 커밋되면") {
                 then("승인은 신청 없음으로 거절되고 거절 상태와 인원 수가 그대로 남는다") {
-                    val fixture = createPartyWithApplicant(MemberStatus.PENDING)
+                    val fixture = createPartyWithApplicant(asMember = false)
                     actAs(fixture.host)
 
                     shouldThrow<PartyJoinRequestNotFoundException> {
                         inTransaction {
-                            preload(fixture)
+                            preloadApplication(fixture)
                             inNewTransaction {
                                 partyService.rejectJoinRequest(fixture.partyUuid, fixture.applicant.uuid)
                             }
@@ -240,7 +263,8 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
                         }
                     }
 
-                    storedMembership(fixture)?.memberStatus shouldBe MemberStatus.REJECTED
+                    storedApplication(fixture)?.status shouldBe ApplicationStatus.REJECTED
+                    storedMembership(fixture) shouldBe null
                     storedJoined(fixture) shouldBe INITIAL_JOINED
                 }
             }
@@ -249,11 +273,11 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
                 then("승인은 신청 없음으로 거절되고 멤버십이 되살아나지 않는다") {
                     // Pins behavior only: H2's READ COMMITTED already hides the deleted row from a
                     // plain re-query. The REPEATABLE READ case is UserPartyLockFreshReadDockerTest.
-                    val fixture = createPartyWithApplicant(MemberStatus.PENDING)
+                    val fixture = createPartyWithApplicant(asMember = false)
 
                     shouldThrow<PartyJoinRequestNotFoundException> {
                         inTransaction {
-                            preload(fixture)
+                            preloadApplication(fixture)
                             actAs(fixture.applicant)
                             inNewTransaction { partyService.cancelJoinRequest(fixture.partyUuid) }
                             actAs(fixture.host)
@@ -261,6 +285,7 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
                         }
                     }
 
+                    storedApplication(fixture) shouldBe null
                     storedMembership(fixture) shouldBe null
                     storedJoined(fixture) shouldBe INITIAL_JOINED
                 }
@@ -275,6 +300,6 @@ class UserPartyLostUpdateIntegrationTest : BehaviorSpec() {
         private const val LAST_READ_MESSAGE_ID = 42L
         private const val LOWER_CURSOR = 5L
         private const val HIGHER_CURSOR = 10L
-        private const val UNRELATED_NOTE = "note"
+        private val UNRELATED_TIME: Instant = Instant.parse("2026-01-01T00:00:00Z")
     }
 }

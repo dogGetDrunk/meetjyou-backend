@@ -66,6 +66,12 @@ class PartyExitProbe(
         party.id, user.id,
     ).singleOrNull()
 
+    /** Statuses of every application [user] made to [party], oldest first. */
+    fun applications(party: Party, user: User): List<String> = jdbc.queryForList(
+        "SELECT status FROM party_application WHERE party_id = ? AND applicant_id = ? ORDER BY id",
+        String::class.java, party.id, user.id,
+    )
+
     fun hostRows(party: Party): Int =
         count("SELECT COUNT(*) FROM user_party WHERE party_id = ? AND role = 'HOST'", party.id)
 

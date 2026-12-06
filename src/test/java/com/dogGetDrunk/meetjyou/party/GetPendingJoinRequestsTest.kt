@@ -1,5 +1,10 @@
 package com.dogGetDrunk.meetjyou.party
 
+import io.mockk.MockKMatcherScope
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -12,9 +17,7 @@ import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.core.spec.IsolationMode
@@ -26,7 +29,6 @@ import io.mockk.mockk
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
-import org.springframework.test.util.ReflectionTestUtils
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -43,9 +45,12 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val objectMapper = ObjectMapper()
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
+    private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
         partyRepository, postRepository, markerRepository, chatRoomRepository,
-        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository,
+        chatParticipantService, chatRoomEventBroadcaster, userPartyRepository, partyApplicationRepository,
+        applicationInboxRepository,
         userRepository, publisher, objectMapper, currentUserProvider,
             PlaceTestDoubles.regionCatalog(),
     )
@@ -64,10 +69,10 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
             `when`("PENDING 신청이 존재하는 경우") {
                 then("hasProfileImage, applicationNote, postUuid가 포함된 응답을 반환한다") {
                     val hostMembership = NotificationCenterFixtures.hostUserParty(party, host)
-                    val pending = NotificationCenterFixtures.pendingUserParty(party, applicant, "Hi!")
+                    val pending = NotificationCenterFixtures.pendingApplication(party, applicant, "Hi!")
                     every { currentUserProvider.uuid } returns host.uuid
                     every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
-                    every { userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(party.uuid, MemberStatus.PENDING) } returns listOf(pending)
+                    every { pendingQuery() } returns listOf(pending)
                     every { postRepository.findByParty_Uuid(party.uuid) } returns post
 
                     val result = sut.getPendingJoinRequests(party.uuid)
@@ -89,15 +94,13 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                     val oldest = pendingAt(party, "oldest", base.minus(1, ChronoUnit.HOURS), id = 9L)
                     every { currentUserProvider.uuid } returns host.uuid
                     every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
-                    every {
-                        userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(party.uuid, MemberStatus.PENDING)
-                    } returns listOf(latest, tiedLater, oldest, tiedEarlier)
+                    every { pendingQuery() } returns listOf(latest, tiedLater, oldest, tiedEarlier)
 
                     val requests = sut.getPendingJoinRequests(party.uuid).requests
 
                     val expected = listOf(oldest, tiedEarlier, tiedLater, latest)
-                    requests.map { it.userUuid } shouldBe expected.map { it.user.uuid }
-                    requests.map { it.appliedAt } shouldBe expected.map { it.joinedAt }
+                    requests.map { it.userUuid } shouldBe expected.map { it.applicant.uuid }
+                    requests.map { it.appliedAt } shouldBe expected.map { it.appliedAt }
                 }
             }
 
@@ -109,12 +112,10 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                     val hostMembership = NotificationCenterFixtures.hostUserParty(party, host)
                     every { currentUserProvider.uuid } returns host.uuid
                     every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
-                    every {
-                        userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(party.uuid, MemberStatus.PENDING)
-                    } returns listOf(
-                        NotificationCenterFixtures.pendingUserParty(party, applicant, "Hi!"),
-                        NotificationCenterFixtures.pendingUserParty(party, graced, "Hi!"),
-                        NotificationCenterFixtures.pendingUserParty(party, purged, "Hi!"),
+                    every { pendingQuery() } returns listOf(
+                        NotificationCenterFixtures.pendingApplication(party, applicant, "Hi!"),
+                        NotificationCenterFixtures.pendingApplication(party, graced, "Hi!"),
+                        NotificationCenterFixtures.pendingApplication(party, purged, "Hi!"),
                     )
                     every { postRepository.findByParty_Uuid(party.uuid) } returns post
 
@@ -139,15 +140,16 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
 
             `when`("PENDING, 수락, 거절 신청이 섞여 있는 경우") {
                 then("각각 올바른 JoinRequestStatus로 매핑된다") {
-                    val pending = NotificationCenterFixtures.pendingUserParty(party, user, "note")
+                    val pending = NotificationCenterFixtures.pendingApplication(party, user, "note")
                     val party2 = NotificationCenterFixtures.party("Party 2")
                     val post2 = NotificationCenterFixtures.post(party2, user)
-                    val accepted = NotificationCenterFixtures.pendingUserParty(party2, user)
-                    accepted.approve()
+                    val accepted = NotificationCenterFixtures.pendingApplication(party2, user)
+                    accepted.accept()
 
                     val pageable = Pageable.ofSize(20)
                     every { currentUserProvider.uuid } returns user.uuid
-                    every { userPartyRepository.findAllSentApplicationsByUserUuid(user.uuid, pageable) } returns PageImpl(listOf(pending, accepted))
+                    every { applicationInboxRepository.findAllSentByApplicantUuid(user.uuid, pageable) } returns
+                        PageImpl(listOf(pending, accepted))
                     every { postRepository.findAllByParty_UuidIn(listOf(party.uuid, party2.uuid)) } returns listOf(post, post2)
 
                     val result = sut.getMyApplications(pageable)
@@ -161,11 +163,11 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
         }
     }
 
-    private fun pendingAt(party: Party, name: String, appliedAt: Instant, id: Long): UserParty {
+    private fun pendingAt(party: Party, name: String, appliedAt: Instant, id: Long): PartyApplication {
         val user = UserFixtures.user(email = "$name@test.com", nickname = name, externalId = "ext-$name")
-        val membership = NotificationCenterFixtures.pendingUserParty(party, user)
-        ReflectionTestUtils.setField(membership, "joinedAt", appliedAt)
-        ReflectionTestUtils.setField(membership, "id", id)
-        return membership
+        return NotificationCenterFixtures.pendingApplication(party, user, id = id, appliedAt = appliedAt)
     }
+
+    private fun MockKMatcherScope.pendingQuery() =
+        partyApplicationRepository.findAllWithApplicantByPartyUuidAndStatus(any(), ApplicationStatus.PENDING)
 }

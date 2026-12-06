@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -68,6 +70,7 @@ class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
     @Autowired private lateinit var chatMessageRepository: ChatMessageRepository
     @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
+    @Autowired private lateinit var partyApplicationRepository: PartyApplicationRepository
     @Autowired private lateinit var compPreferenceRepository: CompPreferenceRepository
     @Autowired private lateinit var postViewCountRepository: PostViewCountRepository
     @Autowired private lateinit var postViewLogRepository: PostViewLogRepository
@@ -85,14 +88,15 @@ class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
         )
         val deleter = PartyBulkDeleter(
             chat, chatRoomRepository, compPreferenceRepository, postViewCountRepository,
-            postViewLogRepository, postRepository, userPartyRepository, partyRepository, mockk(relaxed = true),
+            postViewLogRepository, postRepository, partyApplicationRepository, userPartyRepository, partyRepository,
+            mockk(relaxed = true),
         )
         val processor = PartyExitProcessor(
-            userPartyRepository, postRepository, chatRoomRepository, userRepository,
+            partyApplicationRepository, postRepository, chatRoomRepository, userRepository,
             PartyPlanHandover(planRepository, markerRepository), deleter,
         )
         PartyExitService(
-            partyRepository, userPartyRepository, processor,
+            partyRepository, userPartyRepository, partyApplicationRepository, processor,
             PartyExitEvents(chat, mockk(relaxed = true), mockk(relaxed = true)), mockk(relaxed = true),
         )
     }
@@ -106,16 +110,18 @@ class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
         val party = partyRepository.save(buildParty())
         val (host, applicant) = if (hostIsLeaver) leaver to other else other to leaver
         userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
-        userPartyRepository.save(UserParty(party, applicant, PartyRole.MEMBER).also { it.pending() })
+        partyApplicationRepository.save(PartyApplication.submit(party, applicant, null))
         Seed(leaver, other, party)
     } ?: error("seed failed")
 
-    /** What a concurrent approve commits: the request becomes JOINED and joined goes up. */
+    /** What a concurrent approve commits: the application is accepted, a JOINED row appears, joined goes up. */
     private fun approveInAnotherTransaction(party: Party, applicant: User) = newTx.executeWithoutResult {
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, applicant.uuid)
-            ?: error("membership missing")
-        membership.approve()
+        val application = partyApplicationRepository
+            .findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(party.uuid, applicant.uuid)
+            ?: error("application missing")
+        application.accept()
         val locked = partyRepository.findByUuid(party.uuid) ?: error("party missing")
+        userPartyRepository.save(UserParty.acceptedMember(locked, applicant, Instant.now()))
         locked.joined += 1
     }
 
@@ -183,8 +189,8 @@ class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
                         tx.executeWithoutResult {
                             val user = userRepository.findById(seed.leaver.id).orElseThrow()
                             approveInAnotherTransaction(seed.party, seed.leaver)
-                            user.withdraw(Instant.now())
                             partyExitService.exitAllParties(user)
+                            user.withdraw(Instant.now())
                         }
                     }
 

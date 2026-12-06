@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.user
 
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
@@ -75,6 +77,9 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
     private lateinit var userPartyRepository: UserPartyRepository
 
     @Autowired
+    private lateinit var partyApplicationRepository: PartyApplicationRepository
+
+    @Autowired
     private lateinit var transactionManager: PlatformTransactionManager
 
     @Value("\${local.server.port}")
@@ -130,7 +135,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
         val room = chatRoomRepository.save(ChatRoom(party = party))
         userPartyRepository.save(NotificationCenterFixtures.hostUserParty(party, members[0]))
         members.drop(1).forEach { userPartyRepository.save(UserParty(party, it, PartyRole.MEMBER)) }
-        applicants.forEach { userPartyRepository.save(NotificationCenterFixtures.pendingUserParty(party, it, "hi")) }
+        applicants.forEach { partyApplicationRepository.save(PartyApplication.submit(party, it, "hi")) }
         members.forEach { saveMessage(room, it) }
         return Scene(
             party = party,
@@ -171,6 +176,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
 
         afterEach {
             chatMessageRepository.deleteAll()
+            partyApplicationRepository.deleteAll()
             userPartyRepository.deleteAll()
             chatRoomRepository.deleteAll()
             partyRepository.deleteAll()

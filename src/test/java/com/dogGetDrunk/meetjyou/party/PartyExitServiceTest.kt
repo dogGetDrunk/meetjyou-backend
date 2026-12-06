@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.ConcurrentRequestConflictException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
@@ -23,19 +25,16 @@ import io.mockk.verify
 class PartyExitServiceTest : BehaviorSpec() {
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
+    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
     private val processor = mockk<PartyExitProcessor>(relaxed = true)
     private val events = mockk<PartyExitEvents>(relaxed = true)
     private val sut = PartyExitService(
-        partyRepository, userPartyRepository, processor, events, mockk<CurrentUserProvider>(relaxed = true),
+        partyRepository, userPartyRepository, partyApplicationRepository, processor, events,
+        mockk<CurrentUserProvider>(relaxed = true),
     )
 
     // A fresh instance (and fresh mocks) per leaf; each leaf makes its own call.
     override fun isolationMode() = IsolationMode.InstancePerLeaf
-
-    private fun withId(membership: UserParty, id: Long): UserParty {
-        UserParty::class.java.getDeclaredField("id").apply { isAccessible = true }.setLong(membership, id)
-        return membership
-    }
 
     private fun partyWithId(id: Long): Party {
         val party = NotificationCenterFixtures.party()
@@ -61,24 +60,30 @@ class PartyExitServiceTest : BehaviorSpec() {
             `when`("회원 탈퇴가 파티를 나가면") {
                 then("409로 실패하고 아무것도 쓰지 않는다") {
                     shouldThrow<ConcurrentRequestConflictException> { sut.exitAllParties(user) }
-                    verify(exactly = 0) { userPartyRepository.deleteAllByIdIn(any()) }
+                    verify(exactly = 0) { partyApplicationRepository.deleteAllByIdIn(any()) }
                     verify(exactly = 0) { processor.exit(any(), any(), any()) }
                 }
             }
         }
 
         given("잠근 파티의 내 멤버십이 그 사이 JOINED가 아니게 되고(강퇴) 다른 파티에 대기 신청만 남았으면") {
-            val pending = withId(UserParty(approvedLater, user, PartyRole.MEMBER).also { it.pending() }, 9)
+            val pending = NotificationCenterFixtures.pendingApplication(approvedLater, user, id = 9)
             every {
                 userPartyRepository.findPartyIdsByUserIdAndMemberStatus(user.id, MemberStatus.JOINED)
             } returns listOf(1L)
             every { partyRepository.lockAllByIdIn(listOf(1L)) } returns listOf(locked)
-            every { userPartyRepository.lockAllByUserIdAndMemberStatusIn(user.id, any()) } returns listOf(pending)
+            // The locked read asks for JOINED rows only, so the banned membership is not among them.
+            every {
+                userPartyRepository.lockAllByUserIdAndMemberStatusIn(user.id, listOf(MemberStatus.JOINED))
+            } returns emptyList()
+            every {
+                partyApplicationRepository.lockAllByApplicantIdAndStatus(user.id, ApplicationStatus.PENDING)
+            } returns listOf(pending)
 
             `when`("회원 탈퇴가 파티를 나가면") {
                 then("대기 신청은 한 번에 지우고, 나갈 파티는 없다") {
                     sut.exitAllParties(user)
-                    verify(exactly = 1) { userPartyRepository.deleteAllByIdIn(listOf(9L)) }
+                    verify(exactly = 1) { partyApplicationRepository.deleteAllByIdIn(listOf(9L)) }
                     verify(exactly = 1) { processor.exit(user, emptyList(), any()) }
                 }
             }

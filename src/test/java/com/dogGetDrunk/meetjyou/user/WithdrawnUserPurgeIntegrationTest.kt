@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.user
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder
 import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder.Companion.kst
@@ -57,7 +58,7 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
     /** What withdrawal leaves behind: [copies] parties and plans of each kind, all owned by [user]. */
     private inner class Leftovers(val user: User, copies: Int) {
         val otherHost = seeder.user()
-        val otherParties = List(copies * REMAINING_STATUSES.size) { seeder.party(joinedCount = 1) }
+        val otherParties = List(copies * REMAINING_KINDS) { seeder.party(joinedCount = 1) }
         val completed = List(copies) { seeder.party(joinedCount = 1, PartyExitSeeder.PartyArgs(completed = true)) }
         val linkedPlans = List(copies) { plan(user) }
         val unlinkedPlans = List(copies) { plan(user) }
@@ -65,7 +66,13 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
         init {
             otherParties.forEachIndexed { idx, party ->
                 seeder.member(party, otherHost, PartyRole.HOST, MemberStatus.JOINED)
-                seeder.member(party, user, PartyRole.MEMBER, REMAINING_STATUSES[idx % REMAINING_STATUSES.size])
+                when (idx % REMAINING_KINDS) {
+                    0 -> seeder.application(party, user, ApplicationStatus.REJECTED)
+                    1 -> seeder.member(party, user, PartyRole.MEMBER, MemberStatus.LEFT)
+                    else -> seeder.member(party, user, PartyRole.MEMBER, MemberStatus.BANNED)
+                }
+                // An accepted application stays behind a LEFT or BANNED membership.
+                if (idx % REMAINING_KINDS != 0) seeder.application(party, user, ApplicationStatus.ACCEPTED)
             }
             completed.zip(linkedPlans).forEach { (party, plan) ->
                 seeder.member(party, user, PartyRole.HOST, MemberStatus.LEFT)
@@ -93,6 +100,9 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
 
     private fun membershipCount(user: User): Int = count("select count(*) from user_party where user_id = ?", user.id)
 
+    private fun applicationCount(user: User): Int =
+        count("select count(*) from party_application where applicant_id = ?", user.id)
+
     private fun markerCount(plan: Plan): Int = count("select count(*) from marker where plan_id = ?", plan.id)
 
     private fun partyPlanId(party: Party): Long? = planId("select plan_id from party where id = ?", party.id)
@@ -113,6 +123,7 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
                     purge(target.user) shouldBe 1
 
                     membershipCount(target.user) shouldBe 0
+                    applicationCount(target.user) shouldBe 0
                     target.unlinkedPlans.forEach {
                         plans.existsById(it.id) shouldBe false
                         markerCount(it) shouldBe 0
@@ -124,7 +135,9 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
                         postPlanId(party) shouldBe plan.id
                     }
                     membershipCount(target.otherHost) shouldBe target.otherParties.size + target.completed.size
-                    membershipCount(inGrace.user) shouldBe inGrace.otherParties.size + inGrace.completed.size
+                    membershipCount(inGrace.user) shouldBe inGrace.otherParties.size * 2 / REMAINING_KINDS +
+                        inGrace.completed.size
+                    applicationCount(inGrace.user) shouldBe inGrace.otherParties.size
                     (inGrace.unlinkedPlans + inGrace.linkedPlans).forEach {
                         plans.existsById(it.id) shouldBe true
                         markerCount(it) shouldBe MARKERS_PER_PLAN
@@ -170,7 +183,8 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
     }
 
     private companion object {
-        val REMAINING_STATUSES = listOf(MemberStatus.REJECTED, MemberStatus.LEFT, MemberStatus.BANNED)
+        // A rejected application, a LEFT membership and a BANNED membership.
+        const val REMAINING_KINDS = 3
         val EXPIRED = User.WITHDRAWAL_GRACE_PERIOD.plusDays(1)
         const val MARKERS_PER_PLAN = 2
         const val MEASURE_ATTEMPTS = 3

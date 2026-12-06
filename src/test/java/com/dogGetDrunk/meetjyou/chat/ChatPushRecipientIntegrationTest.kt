@@ -110,8 +110,6 @@ class ChatPushRecipientIntegrationTest : BehaviorSpec() {
         private const val DEDUP_KEY_MAX_LENGTH = 100
 
         private val INACTIVE_STATUSES = listOf(
-            MemberStatus.PENDING,
-            MemberStatus.REJECTED,
             MemberStatus.BANNED,
             MemberStatus.LEFT,
         )

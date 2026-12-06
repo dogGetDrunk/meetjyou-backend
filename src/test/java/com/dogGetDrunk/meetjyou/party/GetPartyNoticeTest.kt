@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -34,11 +36,14 @@ class GetPartyNoticeTest : BehaviorSpec() {
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
+    private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
         partyRepository, mockk<PostRepository>(relaxed = true), mockk<MarkerRepository>(relaxed = true),
         mockk<ChatRoomRepository>(relaxed = true),
         mockk<ChatParticipantService>(relaxed = true), mockk<ChatRoomEventBroadcaster>(relaxed = true),
-        userPartyRepository, mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true),
+        userPartyRepository, partyApplicationRepository, applicationInboxRepository,
+        mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true),
         ObjectMapper(), currentUserProvider, PlaceTestDoubles.regionCatalog(),
     )
 
@@ -100,8 +105,6 @@ class GetPartyNoticeTest : BehaviorSpec() {
                 }
             }
             listOf<Pair<String, UserParty.() -> Unit>>(
-                "PENDING" to { pending() },
-                "REJECTED" to { reject() },
                 "LEFT" to { leave() },
                 "BANNED" to { ban() },
             ).forEach { (status, change) ->

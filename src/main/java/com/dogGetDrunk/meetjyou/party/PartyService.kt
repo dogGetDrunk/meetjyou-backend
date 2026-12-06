@@ -47,6 +47,12 @@ import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationSort
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
+import com.dogGetDrunk.meetjyou.partyapplication.ViewerApplicationStatus
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
@@ -59,9 +65,12 @@ import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
-import java.time.temporal.ChronoUnit
+import java.time.Duration
 import java.util.UUID
 
+// One more collaborator than the frozen baseline signature: join applications moved out of
+// user_party into their own table, and this service still owns the join flow.
+@Suppress("LongParameterList")
 @Service
 class PartyService(
     private val partyRepository: PartyRepository,
@@ -71,6 +80,8 @@ class PartyService(
     private val chatParticipantService: ChatParticipantService,
     private val chatRoomEventBroadcaster: ChatRoomEventBroadcaster,
     private val userPartyRepository: UserPartyRepository,
+    private val partyApplicationRepository: PartyApplicationRepository,
+    private val applicationInboxRepository: ApplicationInboxRepository,
     private val userRepository: UserRepository,
     private val publisher: ApplicationEventPublisher,
     private val objectMapper: ObjectMapper,
@@ -164,14 +175,18 @@ class PartyService(
     @Transactional(readOnly = true)
     fun getMyParties(pageable: Pageable): Page<GetMyPartyResponse> {
         val userUuid = currentUserProvider.uuid
-        val membershipPage = userPartyRepository.findAllWithPartyByUserUuidAndMemberStatus(userUuid, MemberStatus.JOINED, pageable)
+        val membershipPage =
+            userPartyRepository.findAllWithPartyByUserUuidAndMemberStatus(userUuid, MemberStatus.JOINED, pageable)
         val partyUuids = membershipPage.content.map { it.party.uuid }
         val roomByPartyUuid = chatRoomRepository.findAllWithPartyByPartyUuidIn(partyUuids)
             .associateBy { it.party.uuid }
+        val appliedAt = acceptedApplicationTimes(membershipPage.content)
         return membershipPage.map { userParty ->
             val chatRoom = roomByPartyUuid[userParty.party.uuid]
                 ?: throw ChatRoomNotFoundException(userParty.party.uuid.toString())
-            GetMyPartyResponse.of(userParty, regionCatalog.response(userParty.party.regionCode), chatRoom)
+            val region = regionCatalog.response(userParty.party.regionCode)
+            val applied = appliedAt[userParty.party.id to userParty.user.id] ?: userParty.joinedAt
+            GetMyPartyResponse.of(userParty, region, chatRoom, applied)
         }
     }
 
@@ -180,14 +195,15 @@ class PartyService(
         val userUuid = currentUserProvider.uuid
         log.info("Party join requested. partyUuid={}, userUuid={}", partyUuid, userUuid)
 
-        // Locked so the OPEN/capacity checks see a completion that committed while we waited:
-        // an unlocked read could pass on a stale OPEN and leave a PENDING row on a completed party.
+        // Locked, and the transaction's first read: the OPEN/capacity checks see a completion that
+        // committed while we waited, and the REPEATABLE READ snapshot of the plain application read
+        // below starts after the lock, so a same-pair request that won the lock is seen (one PENDING).
         val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         validateJoinable(party)
+        validateNotMember(partyUuid, userUuid)
 
-        val existing = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
-        val membership = applyJoinRequestState(party, userUuid, applicationNote, existing)
-        notifyHostOfJoinRequest(party, partyUuid, userUuid, membership)
+        val application = resolveApplication(party, userUuid, applicationNote)
+        notifyHostOfJoinRequest(party, partyUuid, userUuid, application)
 
         log.info("Party join request submitted. partyUuid={}, userUuid={}", partyUuid, userUuid)
         return JoinPartyResponse(partyUuid = partyUuid, status = "PENDING")
@@ -202,41 +218,37 @@ class PartyService(
         }
     }
 
-    private fun applyJoinRequestState(party: Party, userUuid: UUID, applicationNote: String?, existing: UserParty?): UserParty {
-        val partyUuid = party.uuid
-        return when (existing?.memberStatus) {
-            // A lost response can make the client resubmit a request that already landed as
-            // PENDING; treat it as the same application rather than an error. statusChangedAt is
-            // untouched here, so notifyHostOfJoinRequest's dedupKey still suppresses the repeat.
-            MemberStatus.PENDING  -> existing
-            MemberStatus.JOINED   -> throw PartyJoinAlreadyMemberException(partyUuid, userUuid)
-            MemberStatus.BANNED   -> throw PartyJoinBannedException(partyUuid, userUuid)
-            MemberStatus.LEFT     -> throw PartyJoinNotAllowedException(partyUuid, userUuid)
-            MemberStatus.REJECTED -> {
-                if (existing.statusChangedAt.isAfter(Instant.now().minus(24, ChronoUnit.HOURS))) {
-                    throw PartyJoinRejectedCooldownException(partyUuid, userUuid)
-                }
-                existing.applicationNote = applicationNote
-                existing.pending()
-                existing
-            }
-            null -> {
-                val user = userRepository.findByUuid(userUuid) ?: throw UserNotFoundException(userUuid)
-                userPartyRepository.save(
-                    UserParty(party, user, PartyRole.MEMBER).also {
-                        it.applicationNote = applicationNote
-                        it.pending()
-                    }
-                )
-            }
+    private fun validateNotMember(partyUuid: UUID, userUuid: UUID) {
+        val status = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)?.memberStatus ?: return
+        throw when (status) {
+            MemberStatus.JOINED -> PartyJoinAlreadyMemberException(partyUuid, userUuid)
+            MemberStatus.BANNED -> PartyJoinBannedException(partyUuid, userUuid)
+            MemberStatus.LEFT -> PartyJoinNotAllowedException(partyUuid, userUuid)
         }
     }
 
-    private fun notifyHostOfJoinRequest(party: Party, partyUuid: UUID, userUuid: UUID, membership: UserParty) {
+    // A plain read, never FOR UPDATE: a locking read that matches no row gap-locks the applicant index
+    // and would deadlock two first applications to different parties on their inserts.
+    private fun resolveApplication(party: Party, userUuid: UUID, applicationNote: String?): PartyApplication {
+        val latest = partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(party.uuid, userUuid)
+        // A lost response can make the client resubmit a request that already landed as PENDING; treat
+        // it as the same application, so the notification dedupKey (its id) suppresses the repeat.
+        if (latest?.isPending() == true) return latest
+        if (latest?.status == ApplicationStatus.REJECTED &&
+            latest.statusChangedAt.isAfter(Instant.now().minus(REAPPLY_COOLDOWN))
+        ) {
+            throw PartyJoinRejectedCooldownException(party.uuid, userUuid)
+        }
+        // A new row, never a rewrite: an earlier application keeps its note, result and times.
+        val user = userRepository.findByUuid(userUuid) ?: throw UserNotFoundException(userUuid)
+        return partyApplicationRepository.save(PartyApplication.submit(party, user, applicationNote))
+    }
+
+    private fun notifyHostOfJoinRequest(party: Party, partyUuid: UUID, userUuid: UUID, application: PartyApplication) {
         userPartyRepository.findByParty_UuidAndRole(partyUuid, PartyRole.HOST)?.let { host ->
             val applicant = userRepository.findByUuid(userUuid) ?: throw UserNotFoundException(userUuid)
-            // The row's time, not a fresh clock read: a resubmitted PENDING request keeps its original time.
-            val appliedAt = membership.joinedAt.toString()
+            // The application's time, not a fresh clock read: a resubmitted request keeps its original time.
+            val appliedAt = application.appliedAt.toString()
             publisher.publishEvent(
                 NotificationEvent(
                     userUuid = host.user.uuid,
@@ -252,10 +264,9 @@ class PartyService(
                             // Old key kept for the app's transition; same value as appliedAt.
                             "requestedAt" to appliedAt,
                         ),
-                        // statusChangedAt distinguishes re-applications (cancel + re-apply, or
-                        // re-apply after the rejection cooldown) from the original request, so
-                        // dedup only suppresses duplicates of the same application.
-                        dedupKey = "join_request:${partyUuid}:${userUuid}:${membership.statusChangedAt.toEpochMilli()}",
+                        // Per application: a resubmission is the same row (same key, no repeat push),
+                        // a re-application after a cancel or a rejection is a new row (new push).
+                        dedupKey = "join_request:${partyUuid}:${userUuid}:${application.id}",
                     ),
                 )
             )
@@ -266,14 +277,14 @@ class PartyService(
     fun cancelJoinRequest(partyUuid: UUID) {
         val userUuid = currentUserProvider.uuid
         log.info("Party join cancellation requested. partyUuid={}, userUuid={}", partyUuid, userUuid)
-        // Locked read: a concurrent approve must either finish first (we then see JOINED) or wait
+        // Locked read: a concurrent approve must either finish first (we then see ACCEPTED) or wait
         // for this delete (it then finds no row), never approve a request we are deleting.
-        val membership = userPartyRepository.lockByPartyUuidAndUserUuid(partyUuid, userUuid)
+        val application = lockLatestApplication(partyUuid, userUuid)
             ?: throw PartyJoinRequestNotFoundException(partyUuid, userUuid)
-        if (membership.memberStatus != MemberStatus.PENDING) {
+        if (!application.isPending()) {
             throw PartyJoinCancelNotAllowedException(partyUuid, userUuid)
         }
-        userPartyRepository.deleteByParty_UuidAndUser_Uuid(partyUuid, userUuid)
+        partyApplicationRepository.deleteAllByIdIn(listOf(application.id))
         log.info("Party join cancelled. partyUuid={}, userUuid={}", partyUuid, userUuid)
     }
 
@@ -283,45 +294,61 @@ class PartyService(
         log.info("Join request approval requested. partyUuid={}, hostUuid={}, applicantUuid={}", partyUuid, hostUuid, applicantUuid)
 
         requireActiveHostMembership(partyUuid, hostUuid)
-
         val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
 
         // Read under the lock: a double-clicked approve, or a racing reject/cancel, has committed by
         // now and must be seen, not this transaction's stale snapshot (#222). Status is checked
         // before capacity so a retry of an already-approved request succeeds instead of failing a
         // capacity check that only holds because this applicant is already counted in party.joined.
-        val request = userPartyRepository.lockByPartyUuidAndUserUuid(partyUuid, applicantUuid)
+        val request = lockLatestApplication(partyUuid, applicantUuid)
             ?: throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
-
-        when (request.memberStatus) {
-            MemberStatus.JOINED -> {
-                log.info("Join request already approved; treating retry as success. partyUuid={}, applicantUuid={}", partyUuid, applicantUuid)
-                return
-            }
-            MemberStatus.PENDING -> Unit
-            else -> throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
+        if (isApprovalRetry(request, partyUuid, applicantUuid)) {
+            log.info("Join request already approved; treating retry as success. partyUuid={}, applicantUuid={}", partyUuid, applicantUuid)
+            return
         }
-
         if (party.joined >= party.capacity) {
             throw PartyFullException(partyUuid)
         }
 
-        request.approve()
+        val now = Instant.now()
+        request.accept(now)
+        userPartyRepository.save(UserParty.acceptedMember(party, request.applicant, now))
         party.joined++
-
-        chatRoomRepository.findByParty_Uuid(partyUuid)?.let { chatRoom ->
-            chatParticipantService.enterRoom(chatRoom.uuid, applicantUuid)
-            chatRoomEventBroadcaster.broadcastMemberJoined(
-                roomUuid = chatRoom.uuid,
-                partyUuid = partyUuid,
-                targetUserUuid = applicantUuid,
-            )
-        }
-
+        enterChatRoom(partyUuid, applicantUuid)
         notifyApplicantApproved(party, partyUuid, applicantUuid)
         notifyExistingMembersOfNewMember(partyUuid, applicantUuid)
 
         log.info("Join request approved. partyUuid={}, applicantUuid={}", partyUuid, applicantUuid)
+    }
+
+    // An accepted application is a retry only while its member is still in: a member who left or was
+    // banned answers as before the split (their row was no longer a request → not found).
+    private fun isApprovalRetry(request: PartyApplication, partyUuid: UUID, applicantUuid: UUID): Boolean =
+        when (request.status) {
+            ApplicationStatus.PENDING -> false
+            ApplicationStatus.ACCEPTED ->
+                userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid)?.isActiveMember() == true ||
+                    throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
+            ApplicationStatus.REJECTED -> throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
+        }
+
+    // The latest application of the pair, locked by primary key: a record lock only, so it never blocks
+    // another applicant's insert. Null when there is none, or a concurrent cancel deleted it.
+    private fun lockLatestApplication(partyUuid: UUID, applicantUuid: UUID): PartyApplication? {
+        val latest =
+            partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, applicantUuid)
+            ?: return null
+        return partyApplicationRepository.lockById(latest.id)
+    }
+
+    private fun enterChatRoom(partyUuid: UUID, applicantUuid: UUID) {
+        val chatRoom = chatRoomRepository.findByParty_Uuid(partyUuid) ?: return
+        chatParticipantService.enterRoom(chatRoom.uuid, applicantUuid)
+        chatRoomEventBroadcaster.broadcastMemberJoined(
+            roomUuid = chatRoom.uuid,
+            partyUuid = partyUuid,
+            targetUserUuid = applicantUuid,
+        )
     }
 
     private fun notifyApplicantApproved(party: Party, partyUuid: UUID, applicantUuid: UUID) {
@@ -367,18 +394,18 @@ class PartyService(
 
         requireActiveHostMembership(partyUuid, hostUuid)
 
-        // Locked read so a racing approve is either seen as JOINED or waits and then sees REJECTED.
-        // Only the membership row is locked (approve locks party → membership), so no lock cycle.
-        val request = userPartyRepository.lockByPartyUuidAndUserUuid(partyUuid, applicantUuid)
+        // Locked read so a racing approve is either seen as ACCEPTED or waits and then sees REJECTED.
+        // Only the application row is locked (approve locks party → application), so no lock cycle.
+        val request = lockLatestApplication(partyUuid, applicantUuid)
             ?: throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
 
-        when (request.memberStatus) {
-            MemberStatus.REJECTED -> {
+        when (request.status) {
+            ApplicationStatus.REJECTED -> {
                 log.info("Join request already rejected; treating retry as success. partyUuid={}, applicantUuid={}", partyUuid, applicantUuid)
                 return
             }
-            MemberStatus.PENDING -> Unit
-            else -> throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
+            ApplicationStatus.PENDING -> Unit
+            ApplicationStatus.ACCEPTED -> throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
         }
 
         request.reject()
@@ -387,7 +414,7 @@ class PartyService(
         log.info("Join request rejected. partyUuid={}, applicantUuid={}", partyUuid, applicantUuid)
     }
 
-    private fun notifyApplicantRejected(party: Party, applicantUuid: UUID, membership: UserParty, type: NotificationType) {
+    private fun notifyApplicantRejected(party: Party, applicantUuid: UUID, application: PartyApplication, type: NotificationType) {
         publisher.publishEvent(
             NotificationEvent(
                 userUuid = applicantUuid,
@@ -399,29 +426,29 @@ class PartyService(
                         "partyUuid" to party.uuid.toString(),
                         "partyName" to party.name,
                     ),
-                    dedupKey = rejectionDedupKey(party.uuid, applicantUuid, membership),
+                    dedupKey = rejectionDedupKey(party.uuid, applicantUuid, application),
                 ),
             )
         )
     }
 
     /**
-     * Rejects every PENDING request of [party] and tells each applicant with a [type] notification.
-     * The caller must already hold the party row lock (party → membership, the order approve uses)
-     * and must not have loaded this party's pending memberships earlier in the transaction.
+     * Rejects every PENDING application of [party] and tells each applicant with a [type] notification.
+     * The caller must already hold the party row lock (party → application, the order approve uses)
+     * and must not have loaded this party's pending applications earlier in the transaction.
      */
-    private fun rejectPendingRequests(party: Party, type: NotificationType): List<UserParty> {
-        val pending = userPartyRepository.lockAllByPartyUuidAndMemberStatus(party.uuid, MemberStatus.PENDING)
+    private fun rejectPendingRequests(party: Party, type: NotificationType): List<PartyApplication> {
+        val pending = partyApplicationRepository.lockAllByPartyUuidAndStatus(party.uuid, ApplicationStatus.PENDING)
         if (pending.isEmpty()) {
             return pending
         }
         // One batch load instead of initializing each lazy user proxy for its uuid.
-        val applicantUuids = userRepository.findAllById(pending.map { it.user.id }).associate { it.id to it.uuid }
-        pending.forEach { membership ->
-            membership.reject()
-            val applicantUuid = applicantUuids[membership.user.id]
-                ?: throw UserNotFoundException(membership.user.id.toString())
-            notifyApplicantRejected(party, applicantUuid, membership, type)
+        val applicantUuids = userRepository.findAllById(pending.map { it.applicant.id }).associate { it.id to it.uuid }
+        pending.forEach { application ->
+            application.reject()
+            val applicantUuid = applicantUuids[application.applicant.id]
+                ?: throw UserNotFoundException(application.applicant.id.toString())
+            notifyApplicantRejected(party, applicantUuid, application, type)
         }
         log.info("Pending join requests rejected. partyUuid={}, count={}", party.uuid, pending.size)
         return pending
@@ -431,23 +458,23 @@ class PartyService(
     fun getPendingJoinRequests(partyUuid: UUID): GetPendingJoinRequestsResponse {
         requireActiveHostMembership(partyUuid, currentUserProvider.uuid)
 
-        // Ordered here, not in the shared query: chat and the members list read the same query.
-        val pending = userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(partyUuid, MemberStatus.PENDING)
+        val pending = partyApplicationRepository
+            .findAllWithApplicantByPartyUuidAndStatus(partyUuid, ApplicationStatus.PENDING)
             .sortedWith(PENDING_ORDER)
         val postUuid = postRepository.findByParty_Uuid(partyUuid)?.uuid
 
         return GetPendingJoinRequestsResponse(
             partyUuid = partyUuid,
             postUuid = postUuid,
-            requests = pending.map { up ->
-                val applicant = UserDisplay.of(up.user)
+            requests = pending.map { application ->
+                val applicant = UserDisplay.of(application.applicant)
                 PendingJoinRequest(
-                    userUuid = up.user.uuid,
+                    userUuid = application.applicant.uuid,
                     nickname = applicant.nickname,
                     hasProfileImage = applicant.hasProfileImage,
                     isWithdrawn = applicant.isWithdrawn,
-                    applicationNote = up.applicationNote,
-                    appliedAt = up.joinedAt,
+                    applicationNote = application.note,
+                    appliedAt = application.appliedAt,
                 )
             },
         )
@@ -461,9 +488,24 @@ class PartyService(
             throw PartyMemberAccessDeniedException(partyUuid, userUuid)
         }
 
-        return userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(partyUuid, MemberStatus.JOINED)
-            .sortedBy { it.joinedAt }
-            .map { PartyMemberResponse.of(it) }
+        // Ordered by when each member joined; each item still shows its application time.
+        val members = userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(partyUuid, MemberStatus.JOINED)
+            .sortedWith(compareBy<UserParty>({ it.joinedAt }, { it.id }))
+        val appliedAt = acceptedApplicationTimes(members)
+        return members.map { PartyMemberResponse.of(it, appliedAt[it.party.id to it.user.id] ?: it.joinedAt) }
+    }
+
+    /**
+     * Application time of each membership's accepted application, keyed by (party id, user id), in one
+     * query. A membership without one (the host, who never applied) shows its own joinedAt instead.
+     */
+    private fun acceptedApplicationTimes(memberships: List<UserParty>): Map<Pair<Long, Long>, Instant> {
+        if (memberships.isEmpty()) return emptyMap()
+        return partyApplicationRepository.findAllByPartyIdInAndApplicantIdInAndStatus(
+            memberships.map { it.party.id }.toSet(),
+            memberships.map { it.user.id }.toSet(),
+            ApplicationStatus.ACCEPTED,
+        ).associate { (it.party.id to it.applicant.id) to it.appliedAt }
     }
 
     /** JOINED members (the host included) read the notice, also of a COMPLETED party. */
@@ -501,25 +543,40 @@ class PartyService(
 
     @Transactional(readOnly = true)
     fun getMyApplications(pageable: Pageable): Page<MyApplicationResponse> {
-        val applicationPage = userPartyRepository.findAllSentApplicationsByUserUuid(currentUserProvider.uuid, pageable)
+        val applicationPage = applicationInboxRepository.findAllSentByApplicantUuid(
+            currentUserProvider.uuid,
+            ApplicationSort.translate(pageable),
+        )
         val partyUuids = applicationPage.content.map { it.party.uuid }
         val postByPartyUuid = postRepository.findAllByParty_UuidIn(partyUuids).associateBy { it.party.uuid }
-        return applicationPage.map { up ->
-            val status = when (up.memberStatus) {
-                MemberStatus.JOINED   -> JoinRequestStatus.ACCEPTED
-                MemberStatus.REJECTED -> JoinRequestStatus.REJECTED
-                else                  -> JoinRequestStatus.PENDING
-            }
+        return applicationPage.map { application ->
             MyApplicationResponse(
-                partyUuid = up.party.uuid,
-                partyName = up.party.name,
-                postUuid = postByPartyUuid[up.party.uuid]?.uuid,
-                status = status,
-                applicationNote = up.applicationNote,
-                appliedAt = up.joinedAt,
-                statusChangedAt = up.statusChangedAt,
+                partyUuid = application.party.uuid,
+                partyName = application.party.name,
+                postUuid = postByPartyUuid[application.party.uuid]?.uuid,
+                status = JoinRequestStatus.valueOf(application.status.name),
+                applicationNote = application.note,
+                appliedAt = application.appliedAt,
+                statusChangedAt = application.statusChangedAt,
             )
         }
+    }
+
+    /**
+     * The viewer's standing in each party, for post responses: two batch queries whatever the count
+     * (memberships, then latest applications), so post lists stay free of per-post lookups.
+     */
+    @Transactional(readOnly = true)
+    fun viewerApplicationStatuses(partyUuids: List<UUID>, viewerUuid: UUID): Map<UUID, ViewerApplicationStatus> {
+        if (partyUuids.isEmpty()) return emptyMap()
+        val memberStatus = userPartyRepository.findAllByParty_UuidInAndUser_Uuid(partyUuids, viewerUuid)
+            .associate { it.party.uuid to it.memberStatus }
+        val applicationStatus =
+            partyApplicationRepository.findLatestByApplicantUuidAndPartyUuidIn(viewerUuid, partyUuids)
+            .associate { it.party.uuid to it.status }
+        return partyUuids.mapNotNull { partyUuid ->
+            ViewerApplicationStatus.of(memberStatus[partyUuid], applicationStatus[partyUuid])?.let { partyUuid to it }
+        }.toMap()
     }
 
     // Host check only: a missing party has no membership (false → 403). Callers that write also
@@ -690,11 +747,10 @@ class PartyService(
         party.planSnapshot = objectMapper.writeValueAsString(buildPlanResponse(plan))
     }
 
-    private fun rejectionDedupKey(partyUuid: UUID, applicantUuid: UUID, membership: UserParty): String =
-        // Per rejection, not per (party, applicant): a re-application rejected again must notify again.
-        // Seconds keep the key within dedup_key VARCHAR(100) (98 chars); two rejections of one
-        // applicant are at least the 24h re-apply cooldown apart.
-        "join_rejected:${partyUuid}:${applicantUuid}:${membership.statusChangedAt.epochSecond}"
+    private fun rejectionDedupKey(partyUuid: UUID, applicantUuid: UUID, application: PartyApplication): String =
+        // Per rejection, not per (party, applicant): a re-application is a new row, and its rejection must
+        // notify again. Manual and bulk rejection share it, so one application is never rejected twice.
+        "join_rejected:${partyUuid}:${applicantUuid}:${application.id}"
 
     private fun requireParty(partyUuid: UUID): Party {
         return partyRepository.findByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
@@ -725,6 +781,7 @@ class PartyService(
 
     private companion object {
         // Oldest application first; equal times (whole-second column) fall back to insertion order.
-        val PENDING_ORDER: Comparator<UserParty> = compareBy<UserParty>({ it.joinedAt }, { it.id })
+        val PENDING_ORDER: Comparator<PartyApplication> = compareBy<PartyApplication>({ it.appliedAt }, { it.id })
+        val REAPPLY_COOLDOWN: Duration = Duration.ofHours(24)
     }
 }

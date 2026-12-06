@@ -1,5 +1,8 @@
 package com.dogGetDrunk.meetjyou.post
 
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
+import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -70,6 +73,8 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var markers: MarkerRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var memberships: UserPartyRepository
+    @Autowired private lateinit var partyApplications: PartyApplicationRepository
+    @Autowired private lateinit var applicationInbox: ApplicationInboxRepository
     @Autowired private lateinit var compPreferences: CompPreferenceRepository
     @Autowired private lateinit var preferences: PreferenceRepository
     @Autowired private lateinit var manager: PlatformTransactionManager
@@ -78,7 +83,7 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
     private val tx by lazy { TransactionTemplate(manager) }
     private val partyService by lazy {
         PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
-            memberships, users, mockk(relaxed = true), ObjectMapper(),
+            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true), ObjectMapper(),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
@@ -287,7 +292,8 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
                     tx.executeWithoutResult {
                         posts.findByUuid(seed.post)?.status shouldBe PostStatus.RECRUITING
                         parties.findByUuid(seed.party)?.recruitmentStatus shouldBe PartyRecruitmentStatus.OPEN
-                        memberStatus(seed) shouldBe MemberStatus.PENDING
+                        partyApplications.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(seed.party, seed.applicant)
+                            ?.status shouldBe ApplicationStatus.PENDING
                     }
                 }
             }

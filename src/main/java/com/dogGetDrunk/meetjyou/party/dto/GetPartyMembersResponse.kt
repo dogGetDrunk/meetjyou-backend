@@ -13,7 +13,7 @@ data class PartyMemberResponse(
     val hasProfileImage: Boolean,
     val isWithdrawn: Boolean,
     val role: PartyRole,
-    /** Latest application time; on the host's own row the party creation time, since the host never applied. */
+    /** Time of the application that made this user a member; the party creation time for a host who never applied. */
     val appliedAt: Instant,
 ) {
     // Old name kept for the app's transition; same value as appliedAt.
@@ -23,7 +23,8 @@ data class PartyMemberResponse(
         get() = appliedAt
 
     companion object {
-        fun of(userParty: UserParty): PartyMemberResponse {
+        /** [appliedAt]: the member's accepted application time, or the host's own joinedAt. */
+        fun of(userParty: UserParty, appliedAt: Instant): PartyMemberResponse {
             val display = UserDisplay.of(userParty.user)
             return PartyMemberResponse(
                 userUuid = userParty.user.uuid,
@@ -31,7 +32,7 @@ data class PartyMemberResponse(
                 hasProfileImage = display.hasProfileImage,
                 isWithdrawn = display.isWithdrawn,
                 role = userParty.role,
-                appliedAt = userParty.joinedAt,
+                appliedAt = appliedAt,
             )
         }
     }

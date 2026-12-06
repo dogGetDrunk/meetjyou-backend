@@ -18,7 +18,8 @@ import org.springframework.dao.DataIntegrityViolationException
 object UniqueConstraintConflicts {
 
     private val ERROR_CODE_BY_CONSTRAINT = mapOf(
-        // Retrying re-reads the winner's row and succeeds (join stays PENDING, the update re-applies).
+        // The membership an approve inserts. Approves of one party serialize on its row lock, so this only
+        // guards; a retry sees the accepted application and succeeds.
         "uk_user_party" to ErrorCode.CONCURRENT_REQUEST_CONFLICT,
         "uq_user_preference" to ErrorCode.CONCURRENT_REQUEST_CONFLICT,
         "uk_unp_user_type" to ErrorCode.CONCURRENT_REQUEST_CONFLICT,
