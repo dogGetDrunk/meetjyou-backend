@@ -146,8 +146,8 @@
 ## gate 근거
 
 - PR 첫 CI 실패: `dockerTest` 소스의 `ReadCursorMonotonicDockerTest` 가 지운 읽음 메서드를 불러 컴파일 실패. 로컬 게이트(`./gradlew test build`)는 `dockerTest`, `gatling`, `loadtestData` 소스 세트를 컴파일하지 않아 못 잡음. 새 메서드로 고치고 다른 소스 세트를 모두 컴파일해 확인함. 로컬 Docker 데몬이 꺼져 있어 `dockerTest` 실행은 CI가 확인함
-- 최종 게이트 `agent-pipeline gate` exit 0: 실행 `20261207T134452Z-03a6fb7e`(2026-12-07 13:44:52Z, 커밋은 검증 2라운드 기록 뒤 HEAD), 테스트는 아래 실행의 통과를 재사용함
-- 테스트를 실제로 돌린 실행: `20261207T134110Z-4dd8310f`(2026-12-07 13:41:11Z, 168.0초, 커밋 `8cf1d07`), `./gradlew test build` 통과. 테스트 1,280개, 실패 0, 건너뜀 0(base 대비 추가 24)
+- 최종 게이트 `agent-pipeline gate` exit 0: 실행 `20261207T135011Z-b280eece`(2026-12-07 13:50:11Z, 11.4초, 커밋 `c26a81f`). `dockerTest` 소스만 바뀌어 Gradle의 `test`, `build` 작업은 입력이 같아 최신 상태로 통과함
+- 테스트를 실제로 돌린 마지막 실행: `20261207T134110Z-4dd8310f`(2026-12-07 13:41:11Z, 168.0초, 커밋 `8cf1d07`), `./gradlew test build` 통과. 테스트 1,280개, 실패 0, 건너뜀 0(base 대비 추가 24)
 - detekt와 Konsist 규칙 검사는 `build` 안에서 통과함
 
 ## 핵심 결정과 기각한 대안
