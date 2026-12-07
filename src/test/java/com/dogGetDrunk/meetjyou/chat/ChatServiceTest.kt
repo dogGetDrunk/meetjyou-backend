@@ -8,12 +8,13 @@ import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRequest
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnException
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -145,6 +146,17 @@ class ChatServiceTest : BehaviorSpec() {
                     every { joinedMembers(room) } returns listOf(membership)
 
                     shouldThrow<UserWithdrawnException> {
+                        sut.handleChatMessage(request, senderUuid)
+                    }
+                    verify(exactly = 0) { chatMessageRepository.save(any()) }
+                }
+            }
+
+            `when`("없는 채팅방으로 메시지를 전송하면") {
+                then("ChatRoomNotFoundException을 던지고 저장하지 않는다") {
+                    every { chatRoomRepository.lockByUuid(roomUuid) } returns null
+
+                    shouldThrow<ChatRoomNotFoundException> {
                         sut.handleChatMessage(request, senderUuid)
                     }
                     verify(exactly = 0) { chatMessageRepository.save(any()) }

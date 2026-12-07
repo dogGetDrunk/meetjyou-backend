@@ -159,6 +159,17 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
                 }
             }
 
+            `when`("연결 확인 뒤 파티를 나갔으면") {
+                then("AT-001-1 ChatRoomAccessDeniedException을 던지고 커서를 옮기지 않는다") {
+                    every { chatMessageRepository.findLatestIdByRoomId(ROOM_ID) } returns MESSAGE_ID
+                    every { chatReadCursorStore.lockMembership(MEMBERSHIP_A) } returns
+                        ChatReadCursorStore.LockedMembership(cursor = null, memberStatus = MemberStatus.LEFT)
+
+                    shouldThrow<ChatRoomAccessDeniedException> { sut.markLatestMessageAsReadOnEntry(access) }
+                    verify(exactly = 0) { chatReadCursorStore.advance(any(), any()) }
+                }
+            }
+
             `when`("멤버십 행이 사라졌으면") {
                 then("AT-001-1 ChatRoomAccessDeniedException을 던진다") {
                     every { chatMessageRepository.findLatestIdByRoomId(ROOM_ID) } returns null

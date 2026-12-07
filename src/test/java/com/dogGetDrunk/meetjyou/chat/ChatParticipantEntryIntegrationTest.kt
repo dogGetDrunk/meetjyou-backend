@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.chat
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.support.ChatTestDataHelper
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -18,6 +19,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.messaging.simp.SimpMessagingTemplate
 import org.springframework.test.context.ActiveProfiles
+import java.util.UUID
 
 /**
  * The participant row entry point that party approval calls (and CONNECT reaches through the room
@@ -54,14 +56,30 @@ class ChatParticipantEntryIntegrationTest : BehaviorSpec() {
             }
         }
 
-        given("a user who left the party and has no participant row") {
-            `when`("AT-001-5 enterRoom runs") {
-                then("it is refused and no row is written") {
-                    val data = chatTestDataHelper.createTestData()
-                    val left = chatTestDataHelper.addMember(data.roomUuid, "left-member", MemberStatus.LEFT)
+        listOf(MemberStatus.LEFT, MemberStatus.BANNED).forEach { status ->
+            given("a $status member without a participant row") {
+                `when`("AT-001-5 enterRoom runs") {
+                    then("it is refused and no row is written") {
+                        val data = chatTestDataHelper.createTestData()
+                        val removed = chatTestDataHelper.addMember(data.roomUuid, "removed-member", status)
 
-                    shouldThrow<ChatRoomAccessDeniedException> { chatParticipantService.enterRoom(data.roomUuid, left) }
-                    chatTestDataHelper.hasParticipant(data.roomUuid, left) shouldBe false
+                        shouldThrow<ChatRoomAccessDeniedException> {
+                            chatParticipantService.enterRoom(data.roomUuid, removed)
+                        }
+                        chatTestDataHelper.hasParticipant(data.roomUuid, removed) shouldBe false
+                    }
+                }
+            }
+        }
+
+        given("a room that does not exist") {
+            `when`("AT-001-5 enterRoom runs") {
+                then("it is refused with ChatRoomNotFoundException") {
+                    val data = chatTestDataHelper.createTestData()
+
+                    shouldThrow<ChatRoomNotFoundException> {
+                        chatParticipantService.enterRoom(UUID.randomUUID(), data.userUuid)
+                    }
                 }
             }
         }

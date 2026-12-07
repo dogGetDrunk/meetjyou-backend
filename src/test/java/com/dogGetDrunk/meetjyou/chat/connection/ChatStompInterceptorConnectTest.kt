@@ -189,6 +189,19 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
                 }
             }
+
+            `when`("파티를 나간 멤버이면") {
+                then("ChatRoomAccessDeniedException을 던진다") {
+                    every { jwtProvider.validateAccessTokenOrThrow("access") } returns Unit
+                    every { jwtProvider.getUserUuid("access") } returns user.uuid
+                    every { userRepository.findByUuid(user.uuid) } returns user
+                    every { chatRoomRepository.findAccess(roomUuid, user.uuid) } returns
+                        accessRow(MEMBERSHIP_ID, MemberStatus.LEFT)
+
+                    shouldThrow<ChatRoomAccessDeniedException> { sut.preSend(connectMessage("access"), channel) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
+                }
+            }
         }
     }
 

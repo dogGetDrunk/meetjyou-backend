@@ -9,6 +9,8 @@ import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRequest
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageResponse
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.chat.support.ChatTestDataHelper
+import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
@@ -17,6 +19,7 @@ import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
@@ -65,7 +68,7 @@ private const val SESSION_ID = "query-count-session"
  * Pins how many SQL statements one STOMP CONNECT and one chat SEND run. In the production load
  * baseline (task 20261207-loadtest-round-1) these two broke the 1s p95 first: each request goes to
  * the DB many times in a row, and under CPU steal every round trip adds latency. A reintroduced
- * lookup shows up here as a changed count.
+ * lookup shows up here as a changed count. It also pins the rejections those queries now decide.
  */
 @SpringBootTest(properties = ["$INSPECTOR_KEY=com.dogGetDrunk.meetjyou.chat.ChatPathSqlInspector"])
 @ActiveProfiles("test")
@@ -130,6 +133,49 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
 
                     connect(data.roomUuid, data.userUuid)
                     chatTestDataHelper.hasParticipant(data.roomUuid, data.userUuid) shouldBe true
+                }
+            }
+        }
+
+        // Membership is now decided by the access query (CONNECT) and the joined-members query (SEND),
+        // so the rejections run against the real queries rather than mocks.
+        given("a user who is not a joined member") {
+            listOf(MemberStatus.LEFT, MemberStatus.BANNED).forEach { status ->
+                `when`("AT-001 a $status member connects") {
+                    then("is refused and no participant row is written") {
+                        val data = chatTestDataHelper.createTestData()
+                        val removed = chatTestDataHelper.addMember(data.roomUuid, "removed-member", status)
+
+                        shouldThrow<ChatRoomAccessDeniedException> { connect(data.roomUuid, removed) }
+                        chatTestDataHelper.hasParticipant(data.roomUuid, removed) shouldBe false
+                    }
+                }
+                `when`("AT-002 a $status member sends") {
+                    then("is refused and nothing is broadcast") {
+                        val data = chatTestDataHelper.createTestData()
+                        val removed = chatTestDataHelper.addMember(data.roomUuid, "removed-member", status)
+
+                        shouldThrow<ChatRoomAccessDeniedException> {
+                            send(SendFixture(data.roomUuid, removed, removed))
+                        }
+                        sentPayloads() shouldBe emptyList()
+                    }
+                }
+            }
+            `when`("AT-001 a user connects to a room that does not exist") {
+                then("is refused with ChatRoomNotFoundException") {
+                    val data = chatTestDataHelper.createTestData()
+
+                    shouldThrow<ChatRoomNotFoundException> { connect(UUID.randomUUID(), data.userUuid) }
+                }
+            }
+            `when`("AT-002 a member sends to a room that does not exist") {
+                then("is refused with ChatRoomNotFoundException") {
+                    val data = chatTestDataHelper.createTestData()
+
+                    shouldThrow<ChatRoomNotFoundException> {
+                        send(SendFixture(UUID.randomUUID(), data.userUuid, data.userUuid))
+                    }
                 }
             }
         }

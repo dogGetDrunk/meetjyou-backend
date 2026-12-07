@@ -22,3 +22,6 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | V-r1-01 | 수용 | Correct: result.md was still the template at the verified commit. Written with the full G2 baseline (per repetition limit, flows/s, rps, first-FAIL APIs, p95 margin, DB steal and CPU per stage, PAR, commits, cleanup and residue, v1 reference, stop-rule judgment and human decisions) | 메인 설계자 | |
+| 1 | V-r1-02 | 수용 | Correct. Fixed as a class: every membership rejection whose check moved into the new queries now has a test on each path — CONNECT LEFT (unit) and LEFT/BANNED against the real access query (`ChatStompQueryCountIntegrationTest`), approval entry LEFT/BANNED and unknown room (`ChatParticipantEntryIntegrationTest`), entry read step LEFT (`ChatReadServiceQueryOptimizationTest`). Red check: letting LEFT through `ChatRoomAccess.from` fails the CONNECT unit test | 메인 설계자 | |
+| 1 | V-r1-03 | 수용 | Correct. Same class on SEND: unknown room (unit `ChatServiceTest` and integration), LEFT/BANNED sender against the real joined-members query (integration). Red check: widening that query to LEFT fails the SEND rejection, unread-count and push-recipient tests | 메인 설계자 | |
