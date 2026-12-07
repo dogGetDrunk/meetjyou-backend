@@ -1,7 +1,9 @@
 package com.dogGetDrunk.meetjyou.chat
 
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Repository
 
 /**
@@ -31,6 +33,23 @@ class ChatReadCursorStore(
     }
 
     /**
+     * Locks one membership row (`FOR UPDATE`) and returns its committed cursor and status, or null
+     * when the row is gone. Reading the status under the lock lets the room entry recheck the
+     * membership and read the cursor in one round trip; scalar columns for the same reason as
+     * [lockCursors].
+     */
+    fun lockMembership(membershipId: Long): LockedMembership? {
+        val rows = entityManager.createQuery(LOCK_MEMBERSHIP_JPQL, Array<Any?>::class.java)
+            .setParameter(ID_PARAM, membershipId)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .resultList
+        val columns = rows.firstOrNull() ?: return null
+        return LockedMembership(cursor = columns[0] as Long?, memberStatus = columns[1] as MemberStatus)
+    }
+
+    data class LockedMembership(val cursor: Long?, val memberStatus: MemberStatus)
+
+    /**
      * Sets the cursor to [messageId] where it is behind; the guard keeps it monotonic even without
      * the lock. Bypasses the persistence context: a managed [UserParty] keeps its old cursor, and
      * `@DynamicUpdate` keeps that stale value from being flushed back.
@@ -46,6 +65,9 @@ class ChatReadCursorStore(
     private companion object {
         const val IDS_PARAM = "ids"
         const val MESSAGE_ID_PARAM = "messageId"
+        const val ID_PARAM = "id"
+        const val LOCK_MEMBERSHIP_JPQL =
+            "SELECT up.lastReadMessageId, up.memberStatus FROM UserParty up WHERE up.id = :$ID_PARAM"
         const val LOCK_CURSORS_SQL =
             "SELECT id, last_read_message_id FROM user_party WHERE id IN (:$IDS_PARAM) ORDER BY id FOR UPDATE"
         const val ADVANCE_JPQL = """

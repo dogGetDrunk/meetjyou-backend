@@ -5,6 +5,12 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | Correct: `getReferenceById` needs ids and the access value carried only uuids. Access projection now returns the room id (= party id, `@MapsId`) and `ChatRoomAccess` carries the user id the interceptor already loads | 메인 설계자 | |
+| 1 | C-r1-02 | 수용 | No existing integration test asserts the SEND broadcast `unreadCount` (grep: only room-list aggregation tests use it). Added AT-002 behavior test over null cursor, cursor below, sender excluded, LEFT/BANNED excluded, connected reader; run on unchanged code first | 메인 설계자 | |
+| 1 | C-r1-03 | 수용 | Today no CONNECT step checks party completion (interceptor, `enterRoom`, read step check membership only), so a JOINED member of a COMPLETED party connects. REQ-001 states it and a CONNECT test pins it | 메인 설계자 | |
+| 1 | C-r1-04 | 수용 | `ChatReadCursorStore` uses `EntityManager` native/JPQL (Hibernate-prepared); the outbox handler is a synchronous AFTER_COMMIT + REQUIRES_NEW listener on the same thread. M1 confirms by listing the captured SQL per path in the changelog (each expected statement present, incl. per-receiver outbox insert); if one is missing, switch to a JDBC-level counter | 메인 설계자 | |
+| 1 | C-r1-05 | 수용 | SEND fixtures fixed: sender + one connected member, with zero and one offline receiver, identical in M1 and after; the connected reader exercises the multi-reader cursor write | 메인 설계자 | |
+| 1 | C-r1-06 | 수용 | No integration test asserts the participant row on approve (`ApproveJoinRequestTest` mocks `ChatParticipantService`). Added an integration test of `ChatParticipantService.enterRoom(roomUuid, userUuid)`: first call inserts, repeat is a no-op, non-member rejected — the entry point the approval uses | 메인 설계자 | |
 
 ## 구현 후 검증 결정
 

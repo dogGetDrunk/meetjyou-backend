@@ -3,11 +3,11 @@ package com.dogGetDrunk.meetjyou.chat.connection
 import com.dogGetDrunk.meetjyou.chat.ChatReadService
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipant
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.common.exception.violatedConstraintName
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Component
-import java.util.UUID
 
 /**
  * The side effects of an accepted CONNECT, run by [ChatStompInterceptor] before the broker answers.
@@ -31,12 +31,14 @@ class ChatRoomEntry(
 
     // Presence goes first so a message sent during the entry already counts this user as connected:
     // it is marked read for them and sends them no push.
-    fun enter(roomUuid: UUID, userUuid: UUID, sessionId: String) {
+    fun enter(access: ChatRoomAccess, sessionId: String) {
+        val roomUuid = access.roomUuid
+        val userUuid = access.userUuid
         chatSessionTracker.connectUser(roomUuid, userUuid, sessionId)
         var entered = false
         try {
-            enterRoom(roomUuid, userUuid)
-            chatReadService.markLatestMessageAsRead(roomUuid, userUuid)
+            enterRoom(access)
+            chatReadService.markLatestMessageAsReadOnEntry(access)
             entered = true
         } finally {
             if (!entered) chatSessionTracker.disconnectUser(roomUuid, userUuid, sessionId)
@@ -46,12 +48,16 @@ class ChatRoomEntry(
 
     // Two sessions of the same user connecting at once both pass enterRoom's existence check; the
     // loser's own transaction rolled back, and the winner's row already records the entry.
-    private fun enterRoom(roomUuid: UUID, userUuid: UUID) {
+    private fun enterRoom(access: ChatRoomAccess) {
         try {
-            chatParticipantService.enterRoom(roomUuid, userUuid)
+            chatParticipantService.enterRoom(access)
         } catch (e: DataIntegrityViolationException) {
             if (e.violatedConstraintName() != ChatParticipant.UNIQUE_USER_ROOM) throw e
-            log.info("Concurrent connect already tracked the room entry. roomUuid={}, userUuid={}", roomUuid, userUuid)
+            log.info(
+                "Concurrent connect already tracked the room entry. roomUuid={}, userUuid={}",
+                access.roomUuid,
+                access.userUuid,
+            )
         }
     }
 }

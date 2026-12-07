@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.chat.connection
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.ChatController
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.auth.UnauthenticatedException
@@ -9,7 +10,9 @@ import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDen
 import com.dogGetDrunk.meetjyou.common.exception.business.jwt.CustomJwtException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnException
+import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.messaging.Message
@@ -58,11 +61,8 @@ class ChatStompInterceptor(
             ?: throw InvalidInputException(value = ROOM_UUID_HEADER, message = "roomUuid header is missing or invalid")
 
         val userUuid = resolveUserUuidForConnect(accessor, roomUuid)
-        validateActiveUser(userUuid, roomUuid)
-        val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid)
-            ?: throw ChatRoomNotFoundException(roomUuid.toString())
-
-        validateMembership(roomUuid, partyUuid, userUuid)
+        val user = resolveActiveUser(userUuid, roomUuid)
+        val access = resolveRoomAccess(roomUuid, user)
         val sessionId = accessor.requireSessionId()
 
         accessor.sessionAttributes?.put(ChatSessionAttributes.ROOM_UUID, roomUuid)
@@ -72,7 +72,7 @@ class ChatStompInterceptor(
         log.info("STOMP CONNECT authorized. roomUuid={}, userUuid={}", roomUuid, userUuid)
         // Runs before the broker sends CONNECTED, so a failed entry becomes an ERROR frame and the
         // connection closes instead of staying open untracked.
-        chatRoomEntry.enter(roomUuid, userUuid, sessionId)
+        chatRoomEntry.enter(access, sessionId)
 
         return MessageBuilder.createMessage(message.payload, accessor.messageHeaders)
     }
@@ -170,7 +170,7 @@ class ChatStompInterceptor(
         }
     }
 
-    private fun validateActiveUser(userUuid: UUID, roomUuid: UUID) {
+    private fun resolveActiveUser(userUuid: UUID, roomUuid: UUID): User =
         userRepository.findByUuid(userUuid)
             ?.takeIf { it.isActive() }
             ?: run {
@@ -181,6 +181,18 @@ class ChatStompInterceptor(
                 )
                 throw UserWithdrawnException(userUuid.toString(), message = "Withdrawn or unknown user on CONNECT")
             }
+
+    // Room, party and membership in one round trip; the room entry reuses the result instead of
+    // looking them up again.
+    private fun resolveRoomAccess(roomUuid: UUID, user: User): ChatRoomAccess {
+        val row = chatRoomRepository.findAccess(roomUuid, user.uuid)
+            ?: throw ChatRoomNotFoundException(roomUuid.toString())
+        val membershipId = row.membershipId?.takeIf { row.memberStatus == MemberStatus.JOINED }
+            ?: run {
+                logMembershipDenied(roomUuid, row.partyUuid, user.uuid)
+                throw ChatRoomAccessDeniedException(roomUuid.toString())
+            }
+        return ChatRoomAccess(roomUuid, row.roomId, row.partyUuid, membershipId, user.uuid, user.id)
     }
 
     private fun validateMembership(
@@ -191,14 +203,18 @@ class ChatStompInterceptor(
         val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
 
         if (membership?.isActiveMember() != true) {
-            log.warn(
-                "Chat access denied because user does not belong to the party. roomUuid={}, partyUuid={}, userUuid={}",
-                roomUuid,
-                partyUuid,
-                userUuid,
-            )
+            logMembershipDenied(roomUuid, partyUuid, userUuid)
             throw ChatRoomAccessDeniedException(roomUuid.toString())
         }
+    }
+
+    private fun logMembershipDenied(roomUuid: UUID, partyUuid: UUID, userUuid: UUID) {
+        log.warn(
+            "Chat access denied because user does not belong to the party. roomUuid={}, partyUuid={}, userUuid={}",
+            roomUuid,
+            partyUuid,
+            userUuid,
+        )
     }
 
     // A connection is bound to the room it was authorized for on CONNECT; closing sessions on removal

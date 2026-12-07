@@ -16,10 +16,12 @@ import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnExce
 import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
+import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
@@ -32,7 +34,6 @@ class ChatService(
     private val chatMessageRepository: ChatMessageRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val userRepository: UserRepository,
-    private val partyRepository: PartyRepository,
     private val userPartyRepository: UserPartyRepository,
     private val chatSessionTracker: ChatSessionTracker,
     private val chatReadService: ChatReadService,
@@ -47,42 +48,23 @@ class ChatService(
 
         val room = chatRoomRepository.lockByUuid(request.roomUuid)
             ?: throw ChatRoomNotFoundException(request.roomUuid.toString())
-
-        val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(request.roomUuid)
-            ?: throw ChatRoomNotFoundException(request.roomUuid.toString())
-
         val sender = userRepository.findByUuid(senderUuid)
             ?: throw UserNotFoundException(senderUuid)
         // CONNECT checks this only once; a session opened before withdrawal must not keep sending.
         if (!sender.isActive()) throw UserWithdrawnException(senderUuid.toString(), message = "Withdrawn user on SEND")
 
-        validateMessageSendPermission(partyUuid, senderUuid)
+        // Read once under the room lock: the permission check, the unread count, the read cursors and
+        // the push receivers all come from these rows, so the lock is held for fewer round trips.
+        val members = userPartyRepository.findAllWithUserAndPartyByPartyIdAndMemberStatus(room.id, MemberStatus.JOINED)
+        val party = validateMessageSendPermission(members, room.uuid, senderUuid)
 
         val normalizedMessage = request.message.trim()
         validateMessageBody(normalizedMessage)
-
-        // A WS reconnect can make the client resend a message whose ack was lost even though it
-        // already persisted and broadcast. clientMessageId lets us recognize that resend and no-op
-        // instead of persisting a visible duplicate and re-notifying every offline recipient.
-        request.clientMessageId?.let { clientMessageId ->
-            if (chatMessageRepository.findByRoom_UuidAndSender_UuidAndClientMessageId(room.uuid, senderUuid, clientMessageId) != null) {
-                log.info(
-                    "Duplicate chat message submission ignored. roomUuid={}, senderUuid={}, clientMessageId={}",
-                    room.uuid, senderUuid, clientMessageId,
-                )
-                return
-            }
-        }
+        if (isResend(request, room.uuid, senderUuid)) return
 
         val savedMessage = chatMessageRepository.save(
-            ChatMessage(
-                room = room,
-                sender = sender,
-                body = normalizedMessage,
-                clientMessageId = request.clientMessageId,
-            )
+            ChatMessage(room = room, sender = sender, body = normalizedMessage, clientMessageId = request.clientMessageId)
         )
-
         log.info(
             "Chat message persisted successfully. roomUuid={}, messageUuid={}, senderUuid={}",
             room.uuid,
@@ -90,42 +72,70 @@ class ChatService(
             senderUuid,
         )
 
-        val unreadCount = chatMessageRepository.countUnreadByPartyUuidAndMessageId(
-            partyUuid = partyUuid,
-            messageId = savedMessage.id,
-            senderUuid = senderUuid,
-        )
-        val response = ChatMessageResponse.of(savedMessage, unreadCount)
-
+        val response = ChatMessageResponse.of(savedMessage, countUnread(members, senderUuid, savedMessage.id))
         // Published first so the after-commit listener sends the message before the read updates below.
         publisher.publishEvent(ChatMessageBroadcastEvent(roomUuid = room.uuid, message = response))
+        log.info("Chat message broadcast scheduled after commit. roomUuid={}, messageUuid={}", room.uuid, savedMessage.uuid)
 
+        markReadForConnectedMembers(room.uuid, party.uuid, members, senderUuid, savedMessage.id)
+        publishPushes(room.uuid, sender, members, savedMessage, normalizedMessage)
+    }
+
+    // A WS reconnect can make the client resend a message whose ack was lost even though it
+    // already persisted and broadcast. clientMessageId lets us recognize that resend and no-op
+    // instead of persisting a visible duplicate and re-notifying every offline recipient.
+    private fun isResend(request: ChatMessageRequest, roomUuid: UUID, senderUuid: UUID): Boolean {
+        val clientMessageId = request.clientMessageId ?: return false
+        chatMessageRepository.findByRoom_UuidAndSender_UuidAndClientMessageId(roomUuid, senderUuid, clientMessageId)
+            ?: return false
         log.info(
-            "Chat message broadcast scheduled after commit. roomUuid={}, messageUuid={}",
-            room.uuid,
-            savedMessage.uuid,
+            "Duplicate chat message submission ignored. roomUuid={}, senderUuid={}, clientMessageId={}",
+            roomUuid, senderUuid, clientMessageId,
         )
+        return true
+    }
 
-        val readUsers = chatSessionTracker.getConnectedUsers(room.uuid).toMutableSet().apply {
-            add(senderUuid)
-        }
+    // Joined members other than the sender whose cursor is behind the new message, read before any
+    // cursor moves: the connected readers marked read below still count here, as they always did.
+    private fun countUnread(members: List<UserParty>, senderUuid: UUID, messageId: Long): Long =
+        members.count { member ->
+            val cursor = member.lastReadMessageId
+            member.user.uuid != senderUuid && (cursor == null || cursor < messageId)
+        }.toLong()
 
-        chatReadService.markLatestMessageAsReadForUsers(
-            roomUuid = room.uuid,
-            userUuids = readUsers,
-            messageId = savedMessage.id,
-        )
+    private fun markReadForConnectedMembers(
+        roomUuid: UUID,
+        partyUuid: UUID,
+        members: List<UserParty>,
+        senderUuid: UUID,
+        messageId: Long,
+    ) {
+        val readUsers = chatSessionTracker.getConnectedUsers(roomUuid) + senderUuid
+        val userUuidByMembershipId = members
+            .filter { it.user.uuid in readUsers }
+            .associate { it.id to it.user.uuid }
+        chatReadService.markMessageAsReadForMembers(roomUuid, partyUuid, userUuidByMembershipId, messageId)
+    }
 
-        // JOINED only: the push carries the message body, so applicants and members who were
-        // banned or left must not receive it.
-        val receivers = userPartyRepository.findAllWithUserByPartyUuidAndMemberStatus(partyUuid, MemberStatus.JOINED)
+    // Joined members only: the push carries the message body, so applicants and members who were
+    // banned or left must not receive it.
+    private fun publishPushes(
+        roomUuid: UUID,
+        sender: User,
+        members: List<UserParty>,
+        savedMessage: ChatMessage,
+        normalizedMessage: String,
+    ) {
+        val room = savedMessage.room
+        val senderUuid = sender.uuid
+        val receivers = members
             .map { it.user }
             .filter { it.uuid != senderUuid }
-            .filter { receiver -> !chatSessionTracker.isUserConnected(room.uuid, receiver.uuid) }
+            .filter { receiver -> !chatSessionTracker.isUserConnected(roomUuid, receiver.uuid) }
 
         log.info(
             "Notification receivers resolved for chat message. roomUuid={}, senderUuid={}, receiverCount={}",
-            room.uuid,
+            roomUuid,
             senderUuid,
             receivers.size,
         )
@@ -159,20 +169,17 @@ class ChatService(
         }
     }
 
-    private fun validateMessageSendPermission(partyUuid: UUID, senderUuid: UUID) {
-        val party = partyRepository.findByUuid(partyUuid)
-            ?: throw ChatRoomNotFoundException(partyUuid.toString())
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, senderUuid)
-
-        if (party.progressStatus == PartyProgressStatus.COMPLETED || membership?.isActiveMember() != true) {
-            log.warn(
-                "User does not have permission to send message to this chat room. partyUuid={}, senderUuid={}",
-                partyUuid,
-                senderUuid,
-            )
-            throw ChatRoomAccessDeniedException(senderUuid.toString())
-        }
-    }
+    private fun validateMessageSendPermission(members: List<UserParty>, roomUuid: UUID, senderUuid: UUID): Party =
+        members.firstOrNull { it.user.uuid == senderUuid }?.party
+            ?.takeIf { it.progressStatus != PartyProgressStatus.COMPLETED }
+            ?: run {
+                log.warn(
+                    "User does not have permission to send message to this chat room. roomUuid={}, senderUuid={}",
+                    roomUuid,
+                    senderUuid,
+                )
+                throw ChatRoomAccessDeniedException(senderUuid.toString())
+            }
 
     private fun validateMessageBody(message: String) {
         if (message.isBlank()) {

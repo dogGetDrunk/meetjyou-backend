@@ -45,9 +45,15 @@ interface UserPartyRepository : JpaRepository<UserParty, Long>, UserPartyRowLock
         userUuid: UUID,
     ): List<UserParty>
 
-    fun findAllByParty_UuidAndUser_UuidIn(
-        partyUuid: UUID,
-        userUuids: Collection<UUID>,
+    @Query("""
+        select up from UserParty up
+        join fetch up.user
+        join fetch up.party
+        where up.party.id = :partyId and up.memberStatus = :memberStatus
+    """)
+    fun findAllWithUserAndPartyByPartyIdAndMemberStatus(
+        @Param("partyId") partyId: Long,
+        @Param("memberStatus") memberStatus: MemberStatus,
     ): List<UserParty>
 
     @Query(

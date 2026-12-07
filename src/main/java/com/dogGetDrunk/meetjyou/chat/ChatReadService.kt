@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageResponse
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatMessageNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
@@ -240,22 +241,32 @@ class ChatReadService(
         }
     }
 
+    /**
+     * The room entry's read step: moves the user's cursor to the room's latest message. The
+     * membership is rechecked on the row locked for the cursor, so one locked read does both.
+     */
     @Transactional
-    fun markLatestMessageAsRead(
-        roomUuid: UUID,
-        requesterUuid: UUID,
-    ) {
-        val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid)
-            ?: throw ChatRoomNotFoundException(roomUuid.toString())
+    fun markLatestMessageAsReadOnEntry(access: ChatRoomAccess) {
+        val latestMessageId = chatMessageRepository.findLatestIdByRoomId(access.roomId)
+        val locked = chatReadCursorStore.lockMembership(access.membershipId)
+            ?.takeIf { it.memberStatus == MemberStatus.JOINED }
+            ?: run {
+                log.warn(
+                    "User does not have permission to read chat data. partyUuid={}, requesterUuid={}",
+                    access.partyUuid,
+                    access.userUuid,
+                )
+                throw ChatRoomAccessDeniedException(access.userUuid.toString())
+            }
+        latestMessageId ?: return
 
-        validateReadPermission(partyUuid, requesterUuid)
-
-        val latestMessage = chatMessageRepository.findLatestMessagesWithSenderAndRoom(
-            roomUuid = roomUuid,
-            pageable = PageRequest.of(0, 1),
-        ).firstOrNull() ?: return
-
-        updateLastReadPosition(roomUuid, requesterUuid, latestMessage.id)
+        advanceLockedCursors(
+            roomUuid = access.roomUuid,
+            partyUuid = access.partyUuid,
+            userUuidByMembershipId = mapOf(access.membershipId to access.userUuid),
+            cursorByMembershipId = mapOf(access.membershipId to locked.cursor),
+            messageId = latestMessageId,
+        )
     }
 
     @Transactional
@@ -288,25 +299,17 @@ class ChatReadService(
         updateLastReadPosition(roomUuid, requesterUuid, targetMessageId)
     }
 
+    /**
+     * A sent message's read step: moves the given joined members' cursors to [messageId]. The
+     * caller already holds the memberships (membership id to user uuid), so nothing is looked up.
+     */
     @Transactional
-    fun markLatestMessageAsReadForUsers(
+    fun markMessageAsReadForMembers(
         roomUuid: UUID,
-        userUuids: Set<UUID>,
+        partyUuid: UUID,
+        userUuidByMembershipId: Map<Long, UUID>,
         messageId: Long,
     ) {
-        if (userUuids.isEmpty()) {
-            return
-        }
-
-        val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) ?: run {
-            log.debug("Read position batch update skipped - room not found. roomUuid={}", roomUuid)
-            return
-        }
-
-        val userUuidByMembershipId = userPartyRepository.findAllByParty_UuidAndUser_UuidIn(partyUuid, userUuids)
-            .filter { it.isActiveMember() }
-            .associate { it.id to it.user.uuid }
-
         advanceReadCursors(roomUuid, partyUuid, userUuidByMembershipId, messageId)
     }
 
@@ -342,6 +345,17 @@ class ChatReadService(
         if (userUuidByMembershipId.isEmpty()) return
 
         val cursorByMembershipId = chatReadCursorStore.lockCursors(userUuidByMembershipId.keys)
+        advanceLockedCursors(roomUuid, partyUuid, userUuidByMembershipId, cursorByMembershipId, messageId)
+    }
+
+    /** [advanceReadCursors] after the lock: [cursorByMembershipId] holds the values read under it. */
+    private fun advanceLockedCursors(
+        roomUuid: UUID,
+        partyUuid: UUID,
+        userUuidByMembershipId: Map<Long, UUID>,
+        cursorByMembershipId: Map<Long, Long?>,
+        messageId: Long,
+    ) {
         val movingMembershipIds = cursorByMembershipId
             .filter { (_, cursor) -> cursor == null || cursor < messageId }
             .keys

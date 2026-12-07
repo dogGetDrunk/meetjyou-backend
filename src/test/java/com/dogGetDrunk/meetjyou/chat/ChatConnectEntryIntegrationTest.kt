@@ -18,6 +18,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldStartWith
+import org.mockito.Mockito
 import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.reset
 import org.springframework.beans.factory.annotation.Autowired
@@ -94,7 +95,7 @@ class ChatConnectEntryIntegrationTest : BehaviorSpec() {
                 then("CONNECTED 없이 ERROR(errorCode)를 받고 연결이 닫히며 접속 목록에 남지 않는다") {
                     val data = chatTestDataHelper.createTestData()
                     doThrow(ChatRoomAccessDeniedException(data.roomUuid.toString()))
-                        .`when`(chatReadService).markLatestMessageAsRead(data.roomUuid, data.userUuid)
+                        .`when`(chatReadService).markLatestMessageAsReadOnEntry(anyValue())
                     val client = open()
 
                     client.connect(data.roomUuid, tokenOf(data.userUuid))
@@ -137,6 +138,14 @@ class ChatConnectEntryIntegrationTest : BehaviorSpec() {
     }
 
     private fun tokenOf(userUuid: UUID) = jwtProvider.generateAccessToken(userUuid, Role.USER)
+
+    // Mockito's any() returns null, which Kotlin rejects for a non-null parameter at the call site;
+    // a generic return carries no such check, and the spy never runs the real method while stubbing.
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> anyValue(): T {
+        Mockito.any<T>()
+        return null as T
+    }
 
     companion object {
         private const val TIMEOUT_MILLIS = 5000L

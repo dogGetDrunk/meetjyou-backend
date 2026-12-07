@@ -8,6 +8,8 @@ import java.util.UUID
 
 interface ChatParticipantRepository : JpaRepository<ChatParticipant, Long> {
 
+    fun existsByUser_IdAndRoom_Id(userId: Long, roomId: Long): Boolean
+
     fun findByUser_UuidAndRoom_Uuid(
         userUuid: UUID,
         roomUuid: UUID,

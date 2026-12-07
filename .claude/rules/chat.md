@@ -29,6 +29,10 @@ STOMP over WebSocket (`/ws-chat`, pub `/pub/**`, sub `/sub/**`). Key classes:
 
 **Connect entry:** presence, participant row and read cursor run on CONNECT (`ChatRoomEntry`, called last in the interceptor's CONNECT check), never in a `SessionConnectEvent` listener. Spring publishes that event after the CONNECT went through and only logs a listener's exception, so a failure there left an open, untracked connection (push while in the room, cursor stuck). A failure here becomes an ERROR frame and the connection closes; presence is undone, a committed participant row stays (each step has its own transaction so a lost unique race can be absorbed)
 
+**Round trips per request:** CONNECT and SEND were the first APIs past the 1s p95 in the production load baseline (each request went to the DB a dozen times in a row). `ChatStompQueryCountIntegrationTest` pins their statement counts
+- CONNECT resolves room, party and membership once (`ChatRoomRepository.findAccess` → `ChatRoomAccess`) and the entry steps reuse it; the read step rechecks the membership on the row it locks for the cursor (`ChatReadCursorStore.lockMembership`)
+- SEND reads the party's JOINED memberships once under the room lock; the permission check, the response's unread count (taken before any cursor moves), the read cursors and the push receivers all come from those rows. Don't add a lookup per member or per step
+
 **Message order and read cursor:** the cursor (`user_party.last_read_message_id`) counts every id at or below it as seen
 - `ChatService.handleChatMessage` takes the room row lock first (`ChatRoomRepository.lockByUuid`), so a room's sends commit in id order. Without it a smaller id committing after a larger one was read never counts as unread. A new path that inserts `chat_message` must take the same lock
 - Only `ChatReadCursorStore` writes the cursor: locked read of the rows (`FOR UPDATE`, scalar values), then one guarded bulk UPDATE for the rows that move; read events go only for those rows, with the value read under the lock. Two queries whatever the number of readers. A plain load-compare-flush let the smaller of two overlapping writes land last
