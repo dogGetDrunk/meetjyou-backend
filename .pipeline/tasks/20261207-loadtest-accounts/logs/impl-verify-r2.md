@@ -1,0 +1,4 @@
+## Closure
+- V-r1-01: closed — `src/test/java/com/dogGetDrunk/meetjyou/user/LoadTestTokenBatchIntegrationTest.kt:201` re-reads the real user's nickname from the database after the batch call and compares it with the value from before the call. `src/test/java/com/dogGetDrunk/meetjyou/user/LoadTestTokenBatchIntegrationTest.kt:202` does the same for the `loadtest-synthetic` user. Both use `nicknameOf`, which looks the user up again by uuid (`src/test/java/com/dogGetDrunk/meetjyou/user/LoadTestTokenBatchIntegrationTest.kt:108`). The before-values come from the in-memory `real` entity and the `single` lookup, both read before `issuedAccounts(3)` runs (`src/test/java/com/dogGetDrunk/meetjyou/user/LoadTestTokenBatchIntegrationTest.kt:187-193`). AT-004's "leaves both rows (nickname, preferences) unchanged" now has a test that checks it as written.
+
+No defects found.

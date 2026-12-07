@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.user
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.common.exception.business.auth.LoadTestTokenCountOutOfRangeException
 import com.dogGetDrunk.meetjyou.common.exception.business.auth.LoadTestTokenForbiddenException
 import com.dogGetDrunk.meetjyou.config.property.LoadTestTokenProperties
 import com.dogGetDrunk.meetjyou.preference.Preference
@@ -12,16 +13,20 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
+import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import java.time.Instant
 
 class LoadTestTokenServiceTest : BehaviorSpec() {
 
     private val userRepository = mockk<UserRepository>(relaxed = true)
+    private val loadTestAccountRepository = mockk<LoadTestAccountRepository>(relaxed = true)
     private val userPreferenceRepository = mockk<UserPreferenceRepository>(relaxed = true)
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
     private val jwtProvider = mockk<JwtProvider>(relaxed = true)
@@ -29,7 +34,20 @@ class LoadTestTokenServiceTest : BehaviorSpec() {
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private fun service(props: LoadTestTokenProperties) =
-        LoadTestTokenService(props, userRepository, userPreferenceRepository, preferenceRepository, jwtProvider)
+        LoadTestTokenService(
+            props,
+            LoadTestAccountProvisioner(userRepository, loadTestAccountRepository),
+            userPreferenceRepository,
+            preferenceRepository,
+            jwtProvider,
+        )
+
+    private fun verifyNoAccountAccess() {
+        verify(exactly = 0) { loadTestAccountRepository.findSocialAccountsWithUser(any(), any()) }
+        verify(exactly = 0) { loadTestAccountRepository.findAllByNicknameIn(any()) }
+        verify(exactly = 0) { userRepository.saveAll(any<Iterable<User>>()) }
+        verify(exactly = 0) { jwtProvider.generateAccessToken(any(), any(), any()) }
+    }
 
     init {
         val secret = "a".repeat(32)
@@ -52,6 +70,66 @@ class LoadTestTokenServiceTest : BehaviorSpec() {
                     val sut = service(LoadTestTokenProperties(enabled = false, secret = secret))
 
                     shouldThrow<LoadTestTokenForbiddenException> { sut.issueToken(secret) }
+                }
+            }
+
+            `when`("올바른 secret으로 묶음 발급을 요청해도") {
+                then("거부되고 계정을 조회하거나 만들지 않는다") {
+                    val sut = service(LoadTestTokenProperties(enabled = false, secret = secret))
+
+                    shouldThrow<LoadTestTokenForbiddenException> { sut.issueBatch(secret, 10) }
+                    verifyNoAccountAccess()
+                }
+            }
+        }
+
+        given("load-test-token 기능이 켜져있을 때 묶음 발급은") {
+            val props = LoadTestTokenProperties(enabled = true, secret = secret, ttlMillis = 300_000)
+            val sut = service(props)
+
+            `when`("secret이 틀리거나 없으면") {
+                then("개수 검사 전에 거부되고 계정을 조회하거나 만들지 않는다") {
+                    shouldThrow<LoadTestTokenForbiddenException> { sut.issueBatch("wrong-secret", 0) }
+                    shouldThrow<LoadTestTokenForbiddenException> { sut.issueBatch(null, 10) }
+                    verifyNoAccountAccess()
+                }
+            }
+
+            `when`("개수가 1 미만이거나 상한(2000)을 넘으면") {
+                then("400 예외로 거부되고 계정을 조회하거나 만들지 않는다") {
+                    listOf(Int.MIN_VALUE, -1, 0, MAX_BATCH_ACCOUNTS + 1, Int.MAX_VALUE).forEach { count ->
+                        shouldThrow<LoadTestTokenCountOutOfRangeException> { sut.issueBatch(secret, count) }
+                    }
+                    verifyNoAccountAccess()
+                }
+            }
+
+            `when`("개수가 경계값 1이나 상한 2000이면") {
+                then("그 수만큼 계정을 만들고 토큰을 준다") {
+                    every { preferenceRepository.findAllByTypeIn(any()) } returns listOf(gender, age, personality)
+
+                    listOf(1, MAX_BATCH_ACCOUNTS).forEach { count ->
+                        sut.issueBatch(secret, count).accounts.size shouldBe count
+                    }
+                }
+            }
+        }
+
+        given("토큰 수명 설정이 다르면") {
+            `when`("묶음 발급하면") {
+                then("서명 수명과 만료 시각이 그 설정을 따른다") {
+                    every { preferenceRepository.findAllByTypeIn(any()) } returns listOf(gender, age, personality)
+
+                    listOf(60_000L, 3_600_000L).forEach { ttl ->
+                        val sut = service(LoadTestTokenProperties(enabled = true, secret = secret, ttlMillis = ttl))
+                        val before = Instant.now()
+
+                        val response = sut.issueBatch(secret, 1)
+
+                        verify { jwtProvider.generateAccessToken(any(), any(), ttl) }
+                        response.expiresAt shouldBeGreaterThanOrEqualTo before.plusMillis(ttl)
+                        response.expiresAt shouldBeLessThanOrEqualTo Instant.now().plusMillis(ttl)
+                    }
                 }
             }
         }
