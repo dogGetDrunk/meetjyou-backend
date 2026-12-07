@@ -24,11 +24,21 @@ final class SetupClient {
     private static final int SUCCESS_MIN = 200;
     private static final int SUCCESS_MAX = 299;
 
-    private final HttpClient client = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
+    // HTTP/1.1 on purpose: nginx ends an HTTP/2 connection with GOAWAY after its per-connection
+    // request limit, and this client fails the in-flight request instead of resending it. Over
+    // HTTP/1.1 the close is announced in a response and the next call opens a new connection.
+    private final HttpClient client = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(TIMEOUT)
+            .build();
     private final String baseUrl;
 
     SetupClient(String baseUrl) {
         this.baseUrl = baseUrl;
+    }
+
+    HttpClient.Version httpVersion() {
+        return client.version();
     }
 
     /** Local dev profile only: creates a user and returns its token. */
