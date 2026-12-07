@@ -144,6 +144,7 @@
 
 ## gate 근거
 
+- PR 첫 CI 실패: `dockerTest` 소스의 `ReadCursorMonotonicDockerTest` 가 지운 읽음 메서드를 불러 컴파일 실패. 로컬 게이트(`./gradlew test build`)는 `dockerTest`, `gatling`, `loadtestData` 소스 세트를 컴파일하지 않아 못 잡음. 새 메서드로 고치고 다른 소스 세트를 모두 컴파일해 확인함. 로컬 Docker 데몬이 꺼져 있어 `dockerTest` 실행은 CI가 확인함
 - 최종 게이트 `agent-pipeline gate` exit 0: 실행 `20261207T134452Z-03a6fb7e`(2026-12-07 13:44:52Z, 커밋은 검증 2라운드 기록 뒤 HEAD), 테스트는 아래 실행의 통과를 재사용함
 - 테스트를 실제로 돌린 실행: `20261207T134110Z-4dd8310f`(2026-12-07 13:41:11Z, 168.0초, 커밋 `8cf1d07`), `./gradlew test build` 통과. 테스트 1,280개, 실패 0, 건너뜀 0(base 대비 추가 24)
 - detekt와 Konsist 규칙 검사는 `build` 안에서 통과함
@@ -172,4 +173,5 @@
 - DB VM 스왑: 3단계 이상에서 스왑 유입이 뜀(R3 3.5단계 84/초). DB VM은 고정 조건이라 관찰만 함
 - 에픽 종료 때 측정용 DB 계정 `lt_data`, `lt_monitor` 삭제
 - 검증 후속(2라운드): 나간 멤버의 연결 통합 테스트는 접근 판정이 나간 멤버를 통과시켜도 통과함. 뒤의 입장 단계가 다시 거부하기 때문. 접근 판정 자체의 변경은 연결 거부 단위 테스트(`ChatStompInterceptorConnectTest`)만 잡음
+- 파이프라인 게이트 명령에 `compileDockerTestKotlin` 등 다른 소스 세트 컴파일 추가 검토. 이번처럼 지운 메서드를 부르는 `dockerTest` 를 로컬 게이트가 못 잡음(`.pipeline/project.yaml`)
 - 사람 확인: GitHub 시크릿 `LOAD_TEST_TOKEN_ENABLED` 가 false인지(운영 `.env` 는 false로 바꾼 것을 확인함)

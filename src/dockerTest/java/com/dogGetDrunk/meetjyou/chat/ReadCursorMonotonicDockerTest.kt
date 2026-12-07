@@ -92,7 +92,14 @@ class ReadCursorMonotonicDockerTest : BehaviorSpec() {
         fun readEventRecorder() = ReadEventRecorder()
     }
 
-    private data class Fixture(val roomUuid: UUID, val readerUuid: UUID, val olderId: Long, val newerId: Long)
+    private data class Fixture(
+        val roomUuid: UUID,
+        val partyUuid: UUID,
+        val readerUuid: UUID,
+        val readerMembershipId: Long,
+        val olderId: Long,
+        val newerId: Long,
+    )
 
     private fun seed(): Fixture = tx.execute {
         val party = parties.save(
@@ -106,15 +113,19 @@ class ReadCursorMonotonicDockerTest : BehaviorSpec() {
             val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
             val user = users.save(User("$tag@example.com", "m$tag", AuthProvider.KAKAO, "ext-$tag"))
             memberships.save(UserParty(party = party, user = user, role = PartyRole.MEMBER))
-            user
         }
-        val older = messages.save(ChatMessage(room = room, sender = sender, body = "older"))
-        val newer = messages.save(ChatMessage(room = room, sender = sender, body = "newer"))
-        Fixture(room.uuid, reader.uuid, older.id, newer.id)
+        val older = messages.save(ChatMessage(room = room, sender = sender.user, body = "older"))
+        val newer = messages.save(ChatMessage(room = room, sender = sender.user, body = "newer"))
+        Fixture(room.uuid, party.uuid, reader.user.uuid, reader.id, older.id, newer.id)
     } ?: error("seed failed")
 
     private fun markRead(fixture: Fixture, messageId: Long) =
-        chatReadService.markLatestMessageAsReadForUsers(fixture.roomUuid, setOf(fixture.readerUuid), messageId)
+        chatReadService.markMessageAsReadForMembers(
+            fixture.roomUuid,
+            fixture.partyUuid,
+            mapOf(fixture.readerMembershipId to fixture.readerUuid),
+            messageId,
+        )
 
     private fun storedCursor(fixture: Fixture): Long? =
         jdbc.queryForObject(CURSOR_SQL, Long::class.javaObjectType, fixture.readerUuid.toString())
