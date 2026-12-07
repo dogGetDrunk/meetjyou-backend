@@ -3,14 +3,14 @@ package com.dogGetDrunk.meetjyou.chat.participant
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevokedEvent
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
-import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
-import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -27,32 +27,35 @@ class ChatParticipantService(
 
     private val log = LoggerFactory.getLogger(ChatParticipantService::class.java)
 
+    /** Party approval's entry point: resolves the access, then records the entry like a CONNECT. */
     @Transactional
     fun enterRoom(
         roomUuid: UUID,
         userUuid: UUID,
     ) {
-        validateMembership(roomUuid, userUuid)
+        val row = chatRoomRepository.findAccess(roomUuid, userUuid)
+        enterRoom(ChatRoomAccess.from(row, roomUuid, userUuid, deniedValue = userUuid.toString()))
+    }
 
-        val alreadyParticipant = chatParticipantRepository.findByUser_UuidAndRoom_Uuid(userUuid, roomUuid) != null
-        if (alreadyParticipant) {
+    /**
+     * Records the user's first entry into the room. An existing row means nothing to write, so it
+     * returns before any other lookup; the membership is checked again right before the insert,
+     * since it may have ended after [access] was resolved.
+     */
+    @Transactional
+    fun enterRoom(access: ChatRoomAccess) {
+        if (chatParticipantRepository.existsByUserIdAndRoomId(access.userId, access.roomId)) {
             return
         }
-
-        val room = chatRoomRepository.findByUuid(roomUuid)
-            ?: throw ChatRoomNotFoundException(roomUuid.toString())
-
-        val user = userRepository.findByUuid(userUuid)
-            ?: throw UserNotFoundException(userUuid)
+        validateStillMember(access)
 
         chatParticipantRepository.save(
             ChatParticipant(
-                user = user,
-                room = room,
+                user = userRepository.getReferenceById(access.userId),
+                room = chatRoomRepository.getReferenceById(access.roomId),
             )
         )
-
-        log.info("Chat room entry tracked. roomUuid={}, userUuid={}", roomUuid, userUuid)
+        log.info("Chat room entry tracked. roomUuid={}, userUuid={}", access.roomUuid, access.userUuid)
     }
 
     @Transactional
@@ -97,22 +100,20 @@ class ChatParticipantService(
         log.info("Chat room data purged. roomCount={}", roomUuids.size)
     }
 
-    private fun validateMembership(
-        roomUuid: UUID,
-        userUuid: UUID,
-    ) {
-        val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid)
-            ?: throw ChatRoomNotFoundException(roomUuid.toString())
+    private fun validateStillMember(access: ChatRoomAccess) {
+        userPartyRepository.findByIdOrNull(access.membershipId)
+            ?.takeIf { it.isActiveMember() }
+            ?: run {
+                logAccessDenied(access.roomUuid, access.userUuid)
+                throw ChatRoomAccessDeniedException(access.userUuid.toString())
+            }
+    }
 
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
-
-        if (membership?.isActiveMember() != true) {
-            log.warn(
-                "Chat participant access denied because user does not belong to the party. roomUuid={}, userUuid={}",
-                roomUuid,
-                userUuid,
-            )
-            throw ChatRoomAccessDeniedException(userUuid.toString())
-        }
+    private fun logAccessDenied(roomUuid: UUID, userUuid: UUID) {
+        log.warn(
+            "Chat participant access denied because user does not belong to the party. roomUuid={}, userUuid={}",
+            roomUuid,
+            userUuid,
+        )
     }
 }

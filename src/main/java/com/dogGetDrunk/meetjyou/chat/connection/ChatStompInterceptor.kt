@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.chat.connection
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.ChatController
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.auth.UnauthenticatedException
@@ -59,10 +60,11 @@ class ChatStompInterceptor(
 
         val userUuid = resolveUserUuidForConnect(accessor, roomUuid)
         validateActiveUser(userUuid, roomUuid)
-        val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid)
-            ?: throw ChatRoomNotFoundException(roomUuid.toString())
-
-        validateMembership(roomUuid, partyUuid, userUuid)
+        // Room, party and membership in one round trip; the room entry reuses the result instead of
+        // looking them up again.
+        val access = ChatRoomAccess.from(
+            chatRoomRepository.findAccess(roomUuid, userUuid), roomUuid, userUuid, deniedValue = roomUuid.toString(),
+        )
         val sessionId = accessor.requireSessionId()
 
         accessor.sessionAttributes?.put(ChatSessionAttributes.ROOM_UUID, roomUuid)
@@ -72,7 +74,7 @@ class ChatStompInterceptor(
         log.info("STOMP CONNECT authorized. roomUuid={}, userUuid={}", roomUuid, userUuid)
         // Runs before the broker sends CONNECTED, so a failed entry becomes an ERROR frame and the
         // connection closes instead of staying open untracked.
-        chatRoomEntry.enter(roomUuid, userUuid, sessionId)
+        chatRoomEntry.enter(access, sessionId)
 
         return MessageBuilder.createMessage(message.payload, accessor.messageHeaders)
     }

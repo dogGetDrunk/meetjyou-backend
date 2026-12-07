@@ -38,6 +38,23 @@ interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
     )
     fun findPartyUuidByRoomUuid(roomUuid: UUID): UUID?
 
+    /**
+     * The room, its party and the user's membership in one round trip: no row means no room, null
+     * membership columns mean the user never joined the party.
+     */
+    @Query(
+        """
+        select cr.id as roomId, p.uuid as partyUuid, u.id as userId,
+               up.id as membershipId, up.memberStatus as memberStatus
+        from ChatRoom cr
+        join cr.party p
+        left join User u on u.uuid = :userUuid
+        left join UserParty up on up.party = p and up.user = u
+        where cr.uuid = :roomUuid
+        """
+    )
+    fun findAccess(@Param("roomUuid") roomUuid: UUID, @Param("userUuid") userUuid: UUID): ChatRoomAccessRow?
+
     @Query(
         """
         select cr

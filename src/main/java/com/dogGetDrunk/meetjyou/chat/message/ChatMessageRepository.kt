@@ -139,21 +139,8 @@ interface ChatMessageRepository : JpaRepository<ChatMessage, Long> {
         @Param("messageIds") messageIds: Collection<Long>,
     ): List<MessageUnreadCountProjection>
 
-    @Query(
-        """
-        select count(up)
-        from UserParty up
-        where up.party.uuid = :partyUuid
-          and up.memberStatus = com.dogGetDrunk.meetjyou.userparty.MemberStatus.JOINED
-          and up.user.uuid <> :senderUuid
-          and (up.lastReadMessageId is null or up.lastReadMessageId < :messageId)
-        """
-    )
-    fun countUnreadByPartyUuidAndMessageId(
-        @Param("partyUuid") partyUuid: UUID,
-        @Param("messageId") messageId: Long,
-        @Param("senderUuid") senderUuid: UUID,
-    ): Long
+    @Query("select max(cm.id) from ChatMessage cm where cm.room.id = :roomId")
+    fun findLatestIdByRoomId(@Param("roomId") roomId: Long): Long?
 
     @Query(
         """

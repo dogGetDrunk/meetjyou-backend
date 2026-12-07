@@ -1,6 +1,6 @@
 # 운영 부하 측정 실행 절차 (실사용 패턴)
 
-> 회차 태스크가 운영에서 한 번의 측정(데이터 규모 하나 × 반복 3회)을 하는 순서. 측정 방식과 숫자의 근거는 `docs/loadtest/measurement-protocol.md` . 운영 서버 접속(SSH), 배포 설정 변경, 운영 DB 쓰기는 매번 사람 승인 뒤에만.
+> 회차 태스크가 운영에서 한 번의 측정(데이터 규모 하나 × 반복 5회)을 하는 순서. 측정 방식과 숫자의 근거는 `docs/loadtest/measurement-protocol.md` . 운영 서버 접속(SSH), 배포 설정 변경, 운영 DB 쓰기는 매번 사람 승인 뒤에만.
 >
 > 아래 `<app-host>` 는 앱 EC2, `<db-host>` 는 DB가 도는 OCI VM. `<rate>...` 는 규약의 단계 높이.
 
@@ -15,7 +15,7 @@ gh api repos/dogGetDrunk/meetjyou-backend/commits/main --jq .sha   # 직전 배�
 export SERVER_COMMIT=<위 커밋>
 ```
 
-**1-3 → 토큰 발급 켜기.** 앱 호스트의 `.env` 에 `LOAD_TEST_TOKEN_ENABLED=true` , 32자 이상 `LOAD_TEST_TOKEN_SECRET` , 토큰 수명 `LOAD_TEST_TOKEN_TTL_MILLIS` 를 넣고 앱을 재시작(계정 발급 태스크 `20261207-loadtest-accounts` 결정: 수명은 서버 변경 없이 회차마다 환경변수로 늘림). 시작 로그 `[LOAD-TEST-TOKEN] enabled=true` 확인. 수명은 반복 하나(단계 7개 × 최대 약 8분 + 픽스처 준비)보다 길게, 예: `7200000` (2시간). 기본값 5분이면 단계 시작 전 만료 검사에서 멈춤. 수명을 길게 둔 동안 토큰이 새면 그만큼 유효하므로 끝나면 바로 끔(6-2).
+**1-3 → 토큰 발급 켜기.** 앱 호스트의 `.env` 에 `LOAD_TEST_TOKEN_ENABLED=true` , 32자 이상 `LOAD_TEST_TOKEN_SECRET` , 토큰 수명 `LOAD_TEST_TOKEN_TTL_MILLIS` 를 넣고 앱을 재시작(계정 발급 태스크 `20261207-loadtest-accounts` 결정: 수명은 서버 변경 없이 회차마다 환경변수로 늘림). 시작 로그 `[LOAD-TEST-TOKEN] enabled=true` 확인. 수명은 반복 하나(단계 11개 × 최대 약 8분 + 픽스처 준비, 실제로는 첫 FAIL에서 멈춰 약 40분)보다 길게, 예: `7200000` (2시간). 기본값 5분이면 단계 시작 전 만료 검사에서 멈춤. 수명을 길게 둔 동안 토큰이 새면 그만큼 유효하므로 끝나면 바로 끔(6-2).
 
 **1-4 → 계정 파일 발급.** 묶음 발급 API로 `ceil(가장 높은 단계 × 120 × 1.2)` 개를 받고 계정 파일(UTF-8 CSV, 머리줄 `userUuid,accessToken,expiresAt` )로 바꿈. 상한은 **2,000개** (규약의 가장 높은 단계 13이면 1,872개). 처음 만들 때 프록시 시간 초과가 나면 `count` 를 500씩 늘려 여러 번 부름(이미 있는 계정은 다시 만들지 않음, IP당 분당 5회 제한). 응답과 계정 파일은 토큰이 들어 있어 커밋하지 않고 측정 뒤 지움.
 
@@ -39,12 +39,12 @@ scripts/loadtest/to-account-file.py build/loadtest/tokens.json build/loadtest/ac
 
 ## 2. 반복 전 DB 안정 확인
 
-60초 동안 아래 두 값을 10초 간격으로 봄. 1초 넘게 도는 쿼리가 없고 `Threads_running` 이 2 이하일 때 시작.
+60초 동안 아래 두 값을 10초 간격으로 봄. 1초 넘게 도는 쿼리가 없고 `Threads_running` 이 2 이하일 때 시작. `event_scheduler` 는 늘 `Daemon` 으로 떠 있어 빼야 함(빼지 않으면 확인이 끝나지 않음, 1회차 기준선 측정에서 확인). 조회는 `PROCESS` 권한만 있는 계정으로 충분함.
 
 ```bash
 ssh <db-host> 'for i in 1 2 3 4 5 6; do
   docker exec <mysql-container> mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e \
-    "SELECT COUNT(*) FROM information_schema.processlist WHERE command <> \"Sleep\" AND time >= 1;
+    "SELECT COUNT(*) FROM information_schema.processlist WHERE command NOT IN (\"Sleep\", \"Daemon\") AND time >= 1;
      SHOW GLOBAL STATUS LIKE \"Threads_running\";"
   sleep 10; done'
 ```
@@ -56,11 +56,11 @@ ssh <db-host> 'for i in 1 2 3 4 5 6; do
 ```bash
 SERVER_COMMIT=$SERVER_COMMIT \
 LOADTEST_OPTS="-DBASE_URL=https://<운영 도메인> -DTOKEN_MODE=file -DPAR_SESSIONS=30 -DPAR_BUDGET=600 -DFAKE_AUTHORS_FILE=$PWD/build/loadtest/fake-authors.txt" \
-  scripts/loadtest/run-stages.sh build/loadtest/accounts.csv build/loadtest/fixture.json R1 1 2 3 5 8 10 13
+  scripts/loadtest/run-stages.sh build/loadtest/accounts.csv build/loadtest/fixture.json R1 1 2 2.5 3 3.5 4 5 6 8 10 13
 ```
 
 - 결과: `build/loadtest-results/R1-<rate>.json` , `R1-<rate>.console.log` , `summary-R1.md`
-- 반복 사이: 4장 정리(그 반복 계정이 소유한 데이터) → 계정 파일 다시 발급(1-4, 같은 번호 계정에 새 토큰) → 1-6 픽스처 다시 준비 → 2장 확인 → 다음 반복(`R2`, `R3`)
+- 반복 사이: 4장 정리(그 반복 계정이 소유한 데이터) → 계정 파일 다시 발급(1-4, 같은 번호 계정에 새 토큰) → 1-6 픽스처 다시 준비 → 2장 확인 → 다음 반복(`R2`~`R5`)
 
 **3-2 → 토큰 만료로 멈췄을 때.** 단계 시작 전 검사(`before()` 의 만료 검사)가 걸리면 결과 JSON 없이 INVALID("no result")로 멈춤. 계정 파일을 다시 발급하고, 멈춘 단계부터 같은 반복 이름으로 이어서 실행(이미 끝난 단계의 JSON은 남아 요약표에 함께 나옴).
 

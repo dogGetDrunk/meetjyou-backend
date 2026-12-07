@@ -1,6 +1,8 @@
 package com.dogGetDrunk.meetjyou.chat.connection
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccessRow
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.auth.UnauthenticatedException
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
@@ -11,7 +13,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnExce
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.UserStatus
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
@@ -53,11 +55,17 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
             MessageBuilder.createMessage(ByteArray(0), messageHeaders)
         }
 
+    private fun accessRow(membershipId: Long?, memberStatus: MemberStatus?) = object : ChatRoomAccessRow {
+        override val roomId = ROOM_ID
+        override val partyUuid = this@ChatStompInterceptorConnectTest.partyUuid
+        override val userId: Long? = USER_ID
+        override val membershipId = membershipId
+        override val memberStatus = memberStatus
+    }
+
     private fun stubActiveMembership(userUuid: UUID) {
-        val membership = mockk<UserParty>()
-        every { membership.isActiveMember() } returns true
-        every { chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) } returns partyUuid
-        every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid) } returns membership
+        every { chatRoomRepository.findAccess(roomUuid, userUuid) } returns
+            accessRow(MEMBERSHIP_ID, MemberStatus.JOINED)
     }
 
     init {
@@ -73,7 +81,12 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
 
                     shouldNotThrowAny { sut.preSend(connectMessage("access"), channel) }
 
-                    verify(exactly = 1) { chatRoomEntry.enter(roomUuid, user.uuid, SESSION_ID) }
+                    verify(exactly = 1) {
+                        chatRoomEntry.enter(
+                            ChatRoomAccess(roomUuid, ROOM_ID, partyUuid, MEMBERSHIP_ID, user.uuid, USER_ID),
+                            SESSION_ID,
+                        )
+                    }
                 }
             }
 
@@ -83,7 +96,7 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     every { jwtProvider.getUserUuid("access") } returns user.uuid
                     every { userRepository.findByUuid(user.uuid) } returns user
                     stubActiveMembership(user.uuid)
-                    every { chatRoomEntry.enter(roomUuid, user.uuid, SESSION_ID) } throws
+                    every { chatRoomEntry.enter(any(), SESSION_ID) } throws
                         ChatRoomAccessDeniedException(roomUuid.toString())
 
                     shouldThrow<ChatRoomAccessDeniedException> { sut.preSend(connectMessage("access"), channel) }
@@ -100,7 +113,7 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     stubActiveMembership(user.uuid)
 
                     shouldThrow<InvalidJwtException> { sut.preSend(connectMessage("refresh"), channel) }
-                    verify(exactly = 0) { chatRoomEntry.enter(any(), any(), any()) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
                 }
             }
 
@@ -113,7 +126,7 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     stubActiveMembership(user.uuid)
 
                     shouldThrow<UserWithdrawnException> { sut.preSend(connectMessage("access"), channel) }
-                    verify(exactly = 0) { chatRoomEntry.enter(any(), any(), any()) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
                 }
             }
 
@@ -122,7 +135,7 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     every { jwtProvider.validateAccessTokenOrThrow("expired") } throws CustomExpiredJwtException(null)
 
                     shouldThrow<CustomExpiredJwtException> { sut.preSend(connectMessage("expired"), channel) }
-                    verify(exactly = 0) { chatRoomEntry.enter(any(), any(), any()) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
                 }
             }
 
@@ -136,7 +149,7 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     }
 
                     shouldThrow<UnauthenticatedException> { sut.preSend(message, channel) }
-                    verify(exactly = 0) { chatRoomEntry.enter(any(), any(), any()) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
                 }
             }
 
@@ -145,10 +158,10 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     every { jwtProvider.validateAccessTokenOrThrow("access") } returns Unit
                     every { jwtProvider.getUserUuid("access") } returns user.uuid
                     every { userRepository.findByUuid(user.uuid) } returns user
-                    every { chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) } returns null
+                    every { chatRoomRepository.findAccess(roomUuid, user.uuid) } returns null
 
                     shouldThrow<ChatRoomNotFoundException> { sut.preSend(connectMessage("access"), channel) }
-                    verify(exactly = 0) { chatRoomEntry.enter(any(), any(), any()) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
                 }
             }
 
@@ -157,11 +170,36 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     every { jwtProvider.validateAccessTokenOrThrow("access") } returns Unit
                     every { jwtProvider.getUserUuid("access") } returns user.uuid
                     every { userRepository.findByUuid(user.uuid) } returns user
-                    every { chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) } returns partyUuid
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, user.uuid) } returns null
+                    every { chatRoomRepository.findAccess(roomUuid, user.uuid) } returns accessRow(null, null)
 
                     shouldThrow<ChatRoomAccessDeniedException> { sut.preSend(connectMessage("access"), channel) }
-                    verify(exactly = 0) { chatRoomEntry.enter(any(), any(), any()) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
+                }
+            }
+
+            `when`("강퇴된 멤버이면") {
+                then("ChatRoomAccessDeniedException을 던진다") {
+                    every { jwtProvider.validateAccessTokenOrThrow("access") } returns Unit
+                    every { jwtProvider.getUserUuid("access") } returns user.uuid
+                    every { userRepository.findByUuid(user.uuid) } returns user
+                    every { chatRoomRepository.findAccess(roomUuid, user.uuid) } returns
+                        accessRow(MEMBERSHIP_ID, MemberStatus.BANNED)
+
+                    shouldThrow<ChatRoomAccessDeniedException> { sut.preSend(connectMessage("access"), channel) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
+                }
+            }
+
+            `when`("파티를 나간 멤버이면") {
+                then("ChatRoomAccessDeniedException을 던진다") {
+                    every { jwtProvider.validateAccessTokenOrThrow("access") } returns Unit
+                    every { jwtProvider.getUserUuid("access") } returns user.uuid
+                    every { userRepository.findByUuid(user.uuid) } returns user
+                    every { chatRoomRepository.findAccess(roomUuid, user.uuid) } returns
+                        accessRow(MEMBERSHIP_ID, MemberStatus.LEFT)
+
+                    shouldThrow<ChatRoomAccessDeniedException> { sut.preSend(connectMessage("access"), channel) }
+                    verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }
                 }
             }
         }
@@ -169,5 +207,8 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
 
     companion object {
         private const val SESSION_ID = "session-1"
+        private const val ROOM_ID = 10L
+        private const val MEMBERSHIP_ID = 20L
+        private const val USER_ID = 30L
     }
 }
