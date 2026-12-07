@@ -65,7 +65,10 @@ class ConventionTest : BehaviorSpec({
     // JwtAuthFilter caches active users, and UserAuthCacheEvictionListener evicts on entity
     // updates. A bulk JPQL/SQL update or delete of the user table skips entity listeners, so a
     // withdrawn user or revoked ADMIN would keep access until the cache TTL. Migrations are exempt:
-    // they run before the app serves requests, when the cache is empty.
+    // they run before the app serves requests, when the cache is empty. The load-test data tool
+    // (src/loadtestData) deletes synthetic users in bulk and is outside this scope on purpose: Konsist
+    // counts a source set named "...test..." as test code, and the tool runs from an operator's machine,
+    // not in the app, after the synthetic tokens and this cache have expired (docs/ops/loadtest-data.md).
     Given("프로덕션 코드") {
         Then("user 테이블을 벌크 UPDATE·DELETE하지 않는다 (인증 유저 캐시 무효화)") {
             productionFiles.assertFalse { file -> codeLines(file).any { USER_BULK_WRITE.containsMatchIn(it) } }

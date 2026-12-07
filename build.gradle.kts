@@ -200,6 +200,32 @@ val dockerTestSourceSet = sourceSets.create("dockerTest") {
     runtimeClasspath += sourceSets.main.get().output
 }
 
+// Standalone load-test data tool: seeds synthetic rows into MySQL and removes every row owned by
+// synthetic accounts (docs/ops/loadtest-data.md). Plain JDBC on purpose, without Spring or the app's
+// classes: it runs against the production database from an operator's machine, never inside the app.
+val loadtestDataSourceSet = sourceSets.create("loadtestData")
+
+dependencies {
+    "loadtestDataImplementation"("com.mysql:mysql-connector-j")
+}
+
+tasks.register<JavaExec>("loadtestData") {
+    group = "load test"
+    description = "Seeds or cleans up synthetic load-test data; connection from LOADTEST_DB_* environment variables"
+    classpath = loadtestDataSourceSet.runtimeClasspath
+    mainClass.set("com.dogGetDrunk.meetjyou.loadtestdata.LoadtestDataCliKt")
+}
+
+// build compiles the tool even though nothing in main depends on it.
+tasks.named("assemble") { dependsOn(loadtestDataSourceSet.classesTaskName) }
+
+detekt {
+    source.from("src/loadtestData/kotlin")
+}
+
+dockerTestSourceSet.compileClasspath += loadtestDataSourceSet.output
+dockerTestSourceSet.runtimeClasspath += loadtestDataSourceSet.output
+
 configurations["dockerTestImplementation"].extendsFrom(configurations.testImplementation.get())
 configurations["dockerTestRuntimeOnly"].extendsFrom(configurations.testRuntimeOnly.get())
 
