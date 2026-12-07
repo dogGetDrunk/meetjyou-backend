@@ -19,6 +19,7 @@ public final class GatlingConsoleParser {
     // Cells after splitting the rest of the line on "|": [label padding, total, OK, KO].
     private static final int KO_COLUMN = 3;
     private static final String NO_VALUE = "-";
+    private static final String THOUSANDS_SEPARATOR = ",";
 
     private GatlingConsoleParser() {
     }
@@ -48,7 +49,8 @@ public final class GatlingConsoleParser {
         if (cells.length <= KO_COLUMN) {
             return null;
         }
-        String ko = cells[KO_COLUMN].strip();
+        // Gatling groups digits ("2,506"), so the separator goes before the number check.
+        String ko = cells[KO_COLUMN].strip().replace(THOUSANDS_SEPARATOR, "");
         if (NO_VALUE.equals(ko)) {
             return 0L;
         }
