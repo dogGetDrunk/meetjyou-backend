@@ -210,7 +210,8 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
 
     private fun send(fixture: SendFixture): List<String> {
         ChatPathSqlInspector.reset()
-        chatService.handleChatMessage(ChatMessageRequest(roomUuid = fixture.roomUuid, message = "hello"), fixture.senderUuid)
+        val request = ChatMessageRequest(roomUuid = fixture.roomUuid, message = "hello")
+        chatService.handleChatMessage(request, fixture.senderUuid)
         return ChatPathSqlInspector.ofThisThread()
     }
 

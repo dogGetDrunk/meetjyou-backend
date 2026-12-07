@@ -6,9 +6,7 @@ import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
-import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
@@ -35,7 +33,8 @@ class ChatParticipantService(
         roomUuid: UUID,
         userUuid: UUID,
     ) {
-        enterRoom(resolveAccess(roomUuid, userUuid))
+        val row = chatRoomRepository.findAccess(roomUuid, userUuid)
+        enterRoom(ChatRoomAccess.from(row, roomUuid, userUuid, deniedValue = userUuid.toString()))
     }
 
     /**
@@ -45,7 +44,7 @@ class ChatParticipantService(
      */
     @Transactional
     fun enterRoom(access: ChatRoomAccess) {
-        if (chatParticipantRepository.existsByUser_IdAndRoom_Id(access.userId, access.roomId)) {
+        if (chatParticipantRepository.existsByUserIdAndRoomId(access.userId, access.roomId)) {
             return
         }
         validateStillMember(access)
@@ -99,18 +98,6 @@ class ChatParticipantService(
         chatMessageRepository.deleteAllByRoomUuidIn(roomUuids)
         chatParticipantRepository.deleteAllByRoomUuidIn(roomUuids)
         log.info("Chat room data purged. roomCount={}", roomUuids.size)
-    }
-
-    private fun resolveAccess(roomUuid: UUID, userUuid: UUID): ChatRoomAccess {
-        val row = chatRoomRepository.findAccess(roomUuid, userUuid)
-            ?: throw ChatRoomNotFoundException(roomUuid.toString())
-        val membershipId = row.membershipId?.takeIf { row.memberStatus == MemberStatus.JOINED }
-        val userId = row.userId
-        if (membershipId == null || userId == null) {
-            logAccessDenied(roomUuid, userUuid)
-            throw ChatRoomAccessDeniedException(userUuid.toString())
-        }
-        return ChatRoomAccess(roomUuid, row.roomId, row.partyUuid, membershipId, userUuid, userId)
     }
 
     private fun validateStillMember(access: ChatRoomAccess) {

@@ -64,7 +64,8 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
     }
 
     private fun stubActiveMembership(userUuid: UUID) {
-        every { chatRoomRepository.findAccess(roomUuid, userUuid) } returns accessRow(MEMBERSHIP_ID, MemberStatus.JOINED)
+        every { chatRoomRepository.findAccess(roomUuid, userUuid) } returns
+            accessRow(MEMBERSHIP_ID, MemberStatus.JOINED)
     }
 
     init {
@@ -82,7 +83,7 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
 
                     verify(exactly = 1) {
                         chatRoomEntry.enter(
-                            ChatRoomAccess(roomUuid, ROOM_ID, partyUuid, MEMBERSHIP_ID, user.uuid, user.id),
+                            ChatRoomAccess(roomUuid, ROOM_ID, partyUuid, MEMBERSHIP_ID, user.uuid, USER_ID),
                             SESSION_ID,
                         )
                     }
@@ -181,7 +182,8 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     every { jwtProvider.validateAccessTokenOrThrow("access") } returns Unit
                     every { jwtProvider.getUserUuid("access") } returns user.uuid
                     every { userRepository.findByUuid(user.uuid) } returns user
-                    every { chatRoomRepository.findAccess(roomUuid, user.uuid) } returns accessRow(MEMBERSHIP_ID, MemberStatus.BANNED)
+                    every { chatRoomRepository.findAccess(roomUuid, user.uuid) } returns
+                        accessRow(MEMBERSHIP_ID, MemberStatus.BANNED)
 
                     shouldThrow<ChatRoomAccessDeniedException> { sut.preSend(connectMessage("access"), channel) }
                     verify(exactly = 0) { chatRoomEntry.enter(any(), any()) }

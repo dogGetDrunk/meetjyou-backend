@@ -55,7 +55,10 @@ class ChatService(
 
         // Read once under the room lock: the permission check, the unread count, the read cursors and
         // the push receivers all come from these rows, so the lock is held for fewer round trips.
-        val members = userPartyRepository.findAllWithUserAndPartyByPartyIdAndMemberStatus(room.id, MemberStatus.JOINED)
+        val members = userPartyRepository.findAllWithUserAndPartyByPartyIdAndMemberStatus(
+            room.id,
+            MemberStatus.JOINED,
+        )
         val party = validateMessageSendPermission(members, room.uuid, senderUuid)
 
         val normalizedMessage = request.message.trim()
@@ -63,7 +66,12 @@ class ChatService(
         if (isResend(request, room.uuid, senderUuid)) return
 
         val savedMessage = chatMessageRepository.save(
-            ChatMessage(room = room, sender = sender, body = normalizedMessage, clientMessageId = request.clientMessageId)
+            ChatMessage(
+                room = room,
+                sender = sender,
+                body = normalizedMessage,
+                clientMessageId = request.clientMessageId,
+            )
         )
         log.info(
             "Chat message persisted successfully. roomUuid={}, messageUuid={}, senderUuid={}",
@@ -75,7 +83,11 @@ class ChatService(
         val response = ChatMessageResponse.of(savedMessage, countUnread(members, senderUuid, savedMessage.id))
         // Published first so the after-commit listener sends the message before the read updates below.
         publisher.publishEvent(ChatMessageBroadcastEvent(roomUuid = room.uuid, message = response))
-        log.info("Chat message broadcast scheduled after commit. roomUuid={}, messageUuid={}", room.uuid, savedMessage.uuid)
+        log.info(
+            "Chat message broadcast scheduled after commit. roomUuid={}, messageUuid={}",
+            room.uuid,
+            savedMessage.uuid,
+        )
 
         markReadForConnectedMembers(room.uuid, party.uuid, members, senderUuid, savedMessage.id)
         publishPushes(room.uuid, sender, members, savedMessage, normalizedMessage)
@@ -86,13 +98,18 @@ class ChatService(
     // instead of persisting a visible duplicate and re-notifying every offline recipient.
     private fun isResend(request: ChatMessageRequest, roomUuid: UUID, senderUuid: UUID): Boolean {
         val clientMessageId = request.clientMessageId ?: return false
-        chatMessageRepository.findByRoom_UuidAndSender_UuidAndClientMessageId(roomUuid, senderUuid, clientMessageId)
-            ?: return false
-        log.info(
-            "Duplicate chat message submission ignored. roomUuid={}, senderUuid={}, clientMessageId={}",
-            roomUuid, senderUuid, clientMessageId,
+        val earlier = chatMessageRepository.findByRoom_UuidAndSender_UuidAndClientMessageId(
+            roomUuid,
+            senderUuid,
+            clientMessageId,
         )
-        return true
+        if (earlier != null) {
+            log.info(
+                "Duplicate chat message submission ignored. roomUuid={}, senderUuid={}, clientMessageId={}",
+                roomUuid, senderUuid, clientMessageId,
+            )
+        }
+        return earlier != null
     }
 
     // Joined members other than the sender whose cursor is behind the new message, read before any
@@ -126,7 +143,6 @@ class ChatService(
         savedMessage: ChatMessage,
         normalizedMessage: String,
     ) {
-        val room = savedMessage.room
         val senderUuid = sender.uuid
         val receivers = members
             .map { it.user }
@@ -141,33 +157,33 @@ class ChatService(
         )
 
         receivers.forEach { receiver ->
-            publisher.publishEvent(
-                NotificationEvent(
-                    userUuid = receiver.uuid,
-                    payload = NotificationPayload(
-                        type = NotificationType.CHAT_MESSAGE,
-                        bodyArgs = mapOf("senderNickname" to sender.nickname, "message" to normalizedMessage),
-                        data = mapOf(
-                            "type" to "CHAT_MESSAGE",
-                            "roomUuid" to room.uuid.toString(),
-                        ),
-                        // Message + receiver is unique per push; the room uuid is left out because
-                        // the message already implies it and it pushed the key past dedup_key's
-                        // 100 chars (#293). Without the message uuid the first outbox row would
-                        // permanently suppress every later push for this room.
-                        dedupKey = "chat:${savedMessage.uuid}:${receiver.uuid}",
-                    ),
-                )
-            )
-
+            publisher.publishEvent(chatPush(receiver, sender, savedMessage, normalizedMessage))
             log.debug(
                 "Chat notification event published. roomUuid={}, receiverUuid={}, senderUuid={}",
-                room.uuid,
+                roomUuid,
                 receiver.uuid,
                 senderUuid,
             )
         }
     }
+
+    private fun chatPush(receiver: User, sender: User, savedMessage: ChatMessage, normalizedMessage: String) =
+        NotificationEvent(
+            userUuid = receiver.uuid,
+            payload = NotificationPayload(
+                type = NotificationType.CHAT_MESSAGE,
+                bodyArgs = mapOf("senderNickname" to sender.nickname, "message" to normalizedMessage),
+                data = mapOf(
+                    "type" to "CHAT_MESSAGE",
+                    "roomUuid" to savedMessage.room.uuid.toString(),
+                ),
+                // Message + receiver is unique per push; the room uuid is left out because
+                // the message already implies it and it pushed the key past dedup_key's
+                // 100 chars (#293). Without the message uuid the first outbox row would
+                // permanently suppress every later push for this room.
+                dedupKey = "chat:${savedMessage.uuid}:${receiver.uuid}",
+            ),
+        )
 
     private fun validateMessageSendPermission(members: List<UserParty>, roomUuid: UUID, senderUuid: UUID): Party =
         members.firstOrNull { it.user.uuid == senderUuid }?.party
