@@ -1,0 +1,102 @@
+table                              synthetic    real-owned          real
+user                                    1872             -             8
+user_social_account                     1872             -             6
+user_preference                         5616             -            30
+user_terms                                 0             -            23
+user_notification_preference               0             -             0
+refresh_token                              0             -            44
+push_token                                 0             -             0
+notification                               0             -             0
+notification_outbox                    11046             -             4
+idempotency_key                            0             -             1
+plan                                       0             -             0
+marker                                     0             -             0
+party                                   2185             -             1
+chat_room                               2185             -             1
+post                                    2185             0             1
+comp_preference                            0             -             9
+post_view_counts                        1942             -             1
+post_view_logs                          7212             0             0
+chat_message                            4043             0             0
+chat_participant                        2684             0             1
+user_party                              4075             0             1
+party_application                       3425             0             1
+real-owned = synthetic rows a real user created (deleted with their synthetic parent)
+party phase: 50/2185
+party phase: 100/2185
+party phase: 150/2185
+party phase: 200/2185
+party phase: 250/2185
+party phase: 300/2185
+party phase: 350/2185
+party phase: 400/2185
+party phase: 450/2185
+party phase: 500/2185
+party phase: 550/2185
+party phase: 600/2185
+party phase: 650/2185
+party phase: 700/2185
+party phase: 750/2185
+party phase: 800/2185
+party phase: 850/2185
+party phase: 900/2185
+party phase: 950/2185
+party phase: 1000/2185
+party phase: 1050/2185
+party phase: 1100/2185
+party phase: 1150/2185
+party phase: 1200/2185
+party phase: 1250/2185
+party phase: 1300/2185
+party phase: 1350/2185
+party phase: 1400/2185
+party phase: 1450/2185
+party phase: 1500/2185
+party phase: 1550/2185
+party phase: 1600/2185
+party phase: 1650/2185
+party phase: 1700/2185
+party phase: 1750/2185
+party phase: 1800/2185
+party phase: 1850/2185
+party phase: 1900/2185
+party phase: 1950/2185
+party phase: 2000/2185
+party phase: 2050/2185
+party phase: 2100/2185
+party phase: 2150/2185
+party phase: 2185/2185
+user phase: 200/1872
+user phase: 400/1872
+user phase: 600/1872
+user phase: 800/1872
+user phase: 1000/1872
+user phase: 1200/1872
+user phase: 1400/1872
+user phase: 1600/1872
+user phase: 1800/1872
+user phase: 1872/1872
+table                              synthetic   real before  real present  real missing      real new
+user                                       0             8             8             0             0
+user_social_account                        0             6             6             0             0
+user_preference                            0            30            30             0             0
+user_terms                                 0            23            23             0             0
+user_notification_preference               0             0             0             0             0
+refresh_token                              0            44            44             0             0
+push_token                                 0             0             0             0             0
+notification                               0             0             0             0             0
+notification_outbox                        0             4             4             0             0
+idempotency_key                            0             1             1             0             0
+plan                                       0             0             0             0             0
+marker                                     0             0             0             0             0
+party                                      0             1             1             0             0
+chat_room                                  0             1             1             0             0
+post                                       0             1             1             0             0
+comp_preference                            0             9             9             0             0
+post_view_counts                           0             1             1             0             0
+post_view_logs                             0             0             0             0             0
+chat_message                               0             0             0             0             0
+chat_participant                           0             1             1             0             0
+user_party                                 0             1             1             0             0
+party_application                          0             1             1             0             0
+cleanup verified

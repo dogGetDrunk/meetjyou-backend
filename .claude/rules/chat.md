@@ -2,6 +2,8 @@
 description: Chat module rules — loaded only when working in chat/ package
 paths:
   - "**/chat/**"
+  - "**/config/WebSocketConfig.kt"
+  - "**/config/ScheduleConfig.kt"
 ---
 
 # Chat Module
@@ -11,6 +13,8 @@ STOMP over WebSocket (`/ws-chat`, pub `/pub/**`, sub `/sub/**`). Key classes:
 - `ChatService` — message handling; `ChatReadService` — read/unread state
 - `connection/` — `ChatStompInterceptor`, `ChatSessionTracker` (presence), `WebSocketEventListener`, `ChatWebSocketSessionRegistry` (open sessions, for server-side close)
 - `event/ChatRoomEventBroadcaster` — room events to subscribers
+
+**Channel threads:** the inbound and outbound STOMP channels run on their own executor beans (`WebSocketConfig.chatInboundChannelExecutor` 8 threads, `chatOutboundChannelExecutor` 4). Boot puts the app's only `AsyncTaskExecutor` bean (otherwise the one named `applicationTaskExecutor`) on both channels, and that overrides `registration.taskExecutor()`, so adding, removing or renaming an executor bean anywhere can silently move chat onto other threads. That once put chat on the two `@Scheduled` threads, which made STOMP the first API to fail under load (task 20261207-loadtest-round-3). `ChatChannelExecutorIntegrationTest` pins the wiring. The `preSend` interceptor still runs on the Tomcat thread; only `@MessageMapping` handlers and frame delivery use these pools
 
 **Notifications:** publish `NotificationEvent` (see `.claude/rules/notification.md`). Do NOT call push senders directly.
 

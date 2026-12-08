@@ -39,7 +39,15 @@ scripts/loadtest/to-account-file.py build/loadtest/tokens.json build/loadtest/ac
 
 ## 2. 반복 전 DB 안정 확인
 
-60초 동안 아래 두 값을 10초 간격으로 봄. 1초 넘게 도는 쿼리가 없고 `Threads_running` 이 2 이하일 때 시작. `event_scheduler` 는 늘 `Daemon` 으로 떠 있어 빼야 함(빼지 않으면 확인이 끝나지 않음, 1회차 기준선 측정에서 확인). 조회는 `PROCESS` 권한만 있는 계정으로 충분함.
+60초 동안 10초 간격으로 `Threads_running` 을 봄. 6번 모두 2 이하일 때 시작(이 조회 자신과 늘 떠 있는 `event_scheduler` 가 1씩이라 2 이하 = 다른 문장이 돌지 않음). 측정 계정 `lt_data` 는 `PROCESS` 권한이 없어 processlist에 자기 연결만 보이므로, "1초 넘게 도는 쿼리 수"는 볼 수 없고 `Threads_running` 만으로 판단함(2·3회차).
+
+```bash
+for i in 1 2 3 4 5 6; do
+  MYSQL_PWD="$(cat <비밀번호 파일>)" mysql -h127.0.0.1 -P<터널 포트> -ult_data -N -e "SHOW GLOBAL STATUS LIKE 'Threads_running'"
+  sleep 10; done
+```
+
+선택: root로 접속할 수 있으면 아래처럼 1초 넘게 도는 쿼리 수도 함께 봄. `event_scheduler` 는 `Daemon` 이라 빼야 함(빼지 않으면 확인이 끝나지 않음, 1회차 기준선 측정에서 확인).
 
 ```bash
 ssh <db-host> 'for i in 1 2 3 4 5 6; do
@@ -87,7 +95,16 @@ ssh <db-host> 'docker exec <mysql-container> mysql -uroot -p"$MYSQL_ROOT_PASSWOR
 
 ## 5. PAR 호출 집계
 
-서버는 PAR 생성마다 `Creating OCI PAR.` 를 info 로그로 남김. 반복 시작과 끝 시각 사이를 셈. 실패는 같은 구간의 `OCI` 오류 로그.
+서버는 PAR 생성마다 `Creating OCI PAR.` 를 info 로그로 남김. **반복이 끝날 때마다 바로** 그 반복의 시작과 끝 시각 사이 앱 로그를 로컬 파일로 저장하고 셈. 컨테이너를 다시 만들면(토큰 발급 끄기, 배포) 그 전 로그가 사라짐(2회차에 PAR 생성 수, 풀 대기 초과, 500 원자료를 이렇게 잃음). 원본 로그는 공개 레포라 커밋하지 않고 건수만 결과에 적음. 3회차 회차 스크립트의 `save_app_log` 가 이 방식(`.pipeline/tasks/20261207-loadtest-round-3/measurement/run-all.sh`).
+
+```bash
+ssh <app-host> "docker logs --since <시작 시각> --until <끝 시각> spring_boot" > build/loadtest-results/R1.app.log 2>&1
+grep -c "Creating OCI PAR." build/loadtest-results/R1.app.log                                   # PAR 생성
+grep -c "Connection is not available, request timed out" build/loadtest-results/R1.app.log      # 커넥션 풀 대기 초과
+grep -c "Handling unexpected Exception." build/loadtest-results/R1.app.log                      # 예상 못 한 예외(500)
+```
+
+아래는 같은 셈을 서버에서 바로 하는 방법(컨테이너가 그대로일 때만).
 
 ```bash
 ssh <app-host> 'docker compose -p meetjyou logs --since <시작 시각> --until <끝 시각> spring_boot' \
@@ -102,6 +119,6 @@ ssh <app-host> 'docker compose -p meetjyou logs --since <시작 시각> --until 
 
 **6-1 → 데이터 정리.** 적재와 정리 태스크의 정리 도구로 이번 측정 계정이 소유한 행을 지우고, 그 도구의 테이블별 0건 확인 쿼리와 실제 행 불변 확인 결과를 결과에 붙임. 지울 수 없는 잔여(ID 번호 건너뜀, DB 파일 크기, binlog, 백업, PAR, Discord 알림)는 그 도구 문서의 감수 목록대로.
 
-**6-2 → 토큰 발급 끄기.** 앱 호스트 `.env` 의 `LOAD_TEST_TOKEN_ENABLED=false` 로 돌리고(수명 값도 지움) 재시작, 시작 로그에 `[LOAD-TEST-TOKEN] enabled=true` 가 없는지 확인. 다음 배포가 `.env` 를 GitHub secret으로 다시 쓰므로 secret `LOAD_TEST_TOKEN_ENABLED` 도 꺼져 있는지 확인. 로컬의 `build/loadtest/tokens.json` 과 `accounts.csv` 를 지움.
+**6-2 → 토큰 발급 끄기.** 끄려면 앱 컨테이너를 다시 만들어야 하고 그때 컨테이너 로그가 지워지므로, 먼저 5장대로 모든 반복의 앱 로그가 로컬에 저장됐는지 확인. 그다음 앱 호스트 `.env` 의 `LOAD_TEST_TOKEN_ENABLED=false` 로 돌리고(수명 값도 지움) 재시작, 시작 로그에 `[LOAD-TEST-TOKEN] enabled=true` 가 없는지 확인. 다음 배포가 `.env` 를 GitHub secret으로 다시 쓰므로 secret `LOAD_TEST_TOKEN_ENABLED` 도 꺼져 있는지 확인. 로컬의 `build/loadtest/tokens.json` 과 `accounts.csv` 를 지움.
 
 **6-3 → 머지 재개 공지.** 측정 끝과 결과 위치를 팀에 알림.

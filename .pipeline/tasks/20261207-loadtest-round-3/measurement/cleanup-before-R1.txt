@@ -1,0 +1,48 @@
+table                              synthetic    real-owned          real
+user                                       0             -             8
+user_social_account                        0             -             6
+user_preference                            0             -            30
+user_terms                                 0             -            23
+user_notification_preference               0             -             0
+refresh_token                              0             -            44
+push_token                                 0             -             0
+notification                               0             -             0
+notification_outbox                        0             -             4
+idempotency_key                            0             -             1
+plan                                       0             -             0
+marker                                     0             -             0
+party                                      0             -             1
+chat_room                                  0             -             1
+post                                       0             0             1
+comp_preference                            0             -             9
+post_view_counts                           0             -             1
+post_view_logs                             0             0             0
+chat_message                               0             0             0
+chat_participant                           0             0             1
+user_party                                 0             0             1
+party_application                          0             0             1
+real-owned = synthetic rows a real user created (deleted with their synthetic parent)
+table                              synthetic   real before  real present  real missing      real new
+user                                       0             8             8             0             0
+user_social_account                        0             6             6             0             0
+user_preference                            0            30            30             0             0
+user_terms                                 0            23            23             0             0
+user_notification_preference               0             0             0             0             0
+refresh_token                              0            44            44             0             0
+push_token                                 0             0             0             0             0
+notification                               0             0             0             0             0
+notification_outbox                        0             4             4             0             0
+idempotency_key                            0             1             1             0             0
+plan                                       0             0             0             0             0
+marker                                     0             0             0             0             0
+party                                      0             1             1             0             0
+chat_room                                  0             1             1             0             0
+post                                       0             1             1             0             0
+comp_preference                            0             9             9             0             0
+post_view_counts                           0             1             1             0             0
+post_view_logs                             0             0             0             0             0
+chat_message                               0             0             0             0             0
+chat_participant                           0             1             1             0             0
+user_party                                 0             1             1             0             0
+party_application                          0             1             1             0             0
+cleanup verified
