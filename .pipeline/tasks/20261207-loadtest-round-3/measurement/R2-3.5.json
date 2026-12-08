@@ -1,0 +1,390 @@
+{
+  "label" : "R2-3.5",
+  "repetition" : "R2",
+  "rate" : 3.5,
+  "warmupSec" : 120,
+  "holdSec" : 180,
+  "sessionCapSec" : 120,
+  "startedAt" : "2026-12-08T05:29:05.449531Z",
+  "flowsPerSec" : 12.766666666666667,
+  "requestsPerSec" : 41.62777777777778,
+  "flowsStarted" : {
+    "alerts" : 182,
+    "app-open" : 623,
+    "apply" : 111,
+    "chat" : 106,
+    "create-party-post" : 18,
+    "host-alerts-approve" : 62,
+    "lounge-scroll" : 289,
+    "my-page" : 38,
+    "post-detail" : 652,
+    "profile" : 217
+  },
+  "flowsFinished" : {
+    "alerts" : 182,
+    "app-open" : 623,
+    "apply" : 111,
+    "chat" : 106,
+    "create-party-post" : 18,
+    "host-alerts-approve" : 62,
+    "lounge-scroll" : 289,
+    "my-page" : 38,
+    "post-detail" : 652,
+    "profile" : 217
+  },
+  "apis" : [ {
+    "name" : "GET /chat/rooms/{uuid}/messages",
+    "samples" : 106,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 97
+  }, {
+    "name" : "GET /notification-center/notices",
+    "samples" : 244,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 125
+  }, {
+    "name" : "GET /notification-center/received-applications",
+    "samples" : 244,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 109
+  }, {
+    "name" : "GET /notification-center/sent-applications",
+    "samples" : 244,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 119
+  }, {
+    "name" : "GET /posts",
+    "samples" : 1553,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 179
+  }, {
+    "name" : "GET /posts/author/{uuid}",
+    "samples" : 234,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 130
+  }, {
+    "name" : "GET /posts/{uuid}",
+    "samples" : 1114,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 185
+  }, {
+    "name" : "GET /users/me/parties",
+    "samples" : 1476,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 118
+  }, {
+    "name" : "GET /users/{uuid}/basic-info",
+    "samples" : 1018,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 124
+  }, {
+    "name" : "POST /chat/rooms/{uuid}/read",
+    "samples" : 106,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 131
+  }, {
+    "name" : "POST /notification-center/notices/read",
+    "samples" : 244,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 117
+  }, {
+    "name" : "POST /notification-center/received-applications/read",
+    "samples" : 62,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 124
+  }, {
+    "name" : "POST /notification-center/sent-applications/read",
+    "samples" : 182,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 122
+  }, {
+    "name" : "POST /parties",
+    "samples" : 18,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 145
+  }, {
+    "name" : "POST /parties/{uuid}/join-requests",
+    "samples" : 111,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 212
+  }, {
+    "name" : "POST /parties/{uuid}/join-requests/{applicant}/approve",
+    "samples" : 1,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 215
+  }, {
+    "name" : "POST /posts",
+    "samples" : 18,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 112
+  }, {
+    "name" : "POST /posts/img/thumbnail/par/download",
+    "samples" : 74,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 132
+  }, {
+    "name" : "POST /posts/{uuid}/img/original/par/download",
+    "samples" : 38,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 101
+  }, {
+    "name" : "STOMP CONNECT",
+    "samples" : 106,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 134
+  }, {
+    "name" : "STOMP SEND echo",
+    "samples" : 194,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 154
+  }, {
+    "name" : "WS open /ws-chat",
+    "samples" : 106,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 131
+  } ],
+  "expectedNames" : [ "GET /posts", "GET /posts/{uuid}", "GET /posts/author/{uuid}", "GET /users/me/parties", "GET /users/{uuid}/basic-info", "POST /posts/img/thumbnail/par/download", "POST /posts/{uuid}/img/original/par/download", "POST /users/img/profile/thumbnail/par/download", "GET /notification-center/notices", "GET /notification-center/received-applications", "GET /notification-center/sent-applications", "POST /notification-center/notices/read", "POST /notification-center/received-applications/read", "POST /notification-center/sent-applications/read", "POST /parties/{uuid}/join-requests", "POST /parties/{uuid}/join-requests/{applicant}/approve", "POST /parties", "POST /posts", "GET /chat/rooms/{uuid}/messages", "POST /chat/rooms/{uuid}/read", "WS open /ws-chat", "STOMP CONNECT", "STOMP SEND echo" ],
+  "accountStarved" : 0,
+  "recorderKo" : 0,
+  "concurrentConflicts" : 0,
+  "parSessions" : 30,
+  "parCallsUsed" : 518,
+  "parCallsSkipped" : 0,
+  "serverCommit" : "889574ba51258d29aec8e50140d44646d301e74d",
+  "toolCommit" : "889574ba51258d29aec8e50140d44646d301e74d",
+  "aborted" : false,
+  "verdict" : "PASS",
+  "verdictReason" : "all judged APIs within limits",
+  "gatlingKo" : 0,
+  "judgements" : [ {
+    "name" : "GET /posts",
+    "state" : "PASS",
+    "samples" : 1553,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 179,
+    "failurePercent" : 0.0,
+    "severity" : 0.179
+  }, {
+    "name" : "GET /posts/{uuid}",
+    "state" : "PASS",
+    "samples" : 1114,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 185,
+    "failurePercent" : 0.0,
+    "severity" : 0.185
+  }, {
+    "name" : "GET /posts/author/{uuid}",
+    "state" : "PASS",
+    "samples" : 234,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 130,
+    "failurePercent" : 0.0,
+    "severity" : 0.13
+  }, {
+    "name" : "GET /users/me/parties",
+    "state" : "PASS",
+    "samples" : 1476,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 118,
+    "failurePercent" : 0.0,
+    "severity" : 0.118
+  }, {
+    "name" : "GET /users/{uuid}/basic-info",
+    "state" : "PASS",
+    "samples" : 1018,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 124,
+    "failurePercent" : 0.0,
+    "severity" : 0.124
+  }, {
+    "name" : "POST /posts/img/thumbnail/par/download",
+    "state" : "PASS",
+    "samples" : 74,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 132,
+    "failurePercent" : 0.0,
+    "severity" : 0.132
+  }, {
+    "name" : "POST /posts/{uuid}/img/original/par/download",
+    "state" : "INSUFFICIENT",
+    "samples" : 38,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 101,
+    "failurePercent" : 0.0,
+    "severity" : 0.101
+  }, {
+    "name" : "POST /users/img/profile/thumbnail/par/download",
+    "state" : "NOT_RUN",
+    "samples" : 0,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : null,
+    "failurePercent" : 0.0,
+    "severity" : 0.0
+  }, {
+    "name" : "GET /notification-center/notices",
+    "state" : "PASS",
+    "samples" : 244,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 125,
+    "failurePercent" : 0.0,
+    "severity" : 0.125
+  }, {
+    "name" : "GET /notification-center/received-applications",
+    "state" : "PASS",
+    "samples" : 244,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 109,
+    "failurePercent" : 0.0,
+    "severity" : 0.109
+  }, {
+    "name" : "GET /notification-center/sent-applications",
+    "state" : "PASS",
+    "samples" : 244,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 119,
+    "failurePercent" : 0.0,
+    "severity" : 0.119
+  }, {
+    "name" : "POST /notification-center/notices/read",
+    "state" : "PASS",
+    "samples" : 244,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 117,
+    "failurePercent" : 0.0,
+    "severity" : 0.117
+  }, {
+    "name" : "POST /notification-center/received-applications/read",
+    "state" : "PASS",
+    "samples" : 62,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 124,
+    "failurePercent" : 0.0,
+    "severity" : 0.124
+  }, {
+    "name" : "POST /notification-center/sent-applications/read",
+    "state" : "PASS",
+    "samples" : 182,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 122,
+    "failurePercent" : 0.0,
+    "severity" : 0.122
+  }, {
+    "name" : "POST /parties/{uuid}/join-requests",
+    "state" : "PASS",
+    "samples" : 111,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 212,
+    "failurePercent" : 0.0,
+    "severity" : 0.212
+  }, {
+    "name" : "POST /parties/{uuid}/join-requests/{applicant}/approve",
+    "state" : "INSUFFICIENT",
+    "samples" : 1,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 215,
+    "failurePercent" : 0.0,
+    "severity" : 0.215
+  }, {
+    "name" : "POST /parties",
+    "state" : "INSUFFICIENT",
+    "samples" : 18,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 145,
+    "failurePercent" : 0.0,
+    "severity" : 0.145
+  }, {
+    "name" : "POST /posts",
+    "state" : "INSUFFICIENT",
+    "samples" : 18,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 112,
+    "failurePercent" : 0.0,
+    "severity" : 0.112
+  }, {
+    "name" : "GET /chat/rooms/{uuid}/messages",
+    "state" : "PASS",
+    "samples" : 106,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 97,
+    "failurePercent" : 0.0,
+    "severity" : 0.097
+  }, {
+    "name" : "POST /chat/rooms/{uuid}/read",
+    "state" : "PASS",
+    "samples" : 106,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 131,
+    "failurePercent" : 0.0,
+    "severity" : 0.131
+  }, {
+    "name" : "WS open /ws-chat",
+    "state" : "PASS",
+    "samples" : 106,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 131,
+    "failurePercent" : 0.0,
+    "severity" : 0.131
+  }, {
+    "name" : "STOMP CONNECT",
+    "state" : "PASS",
+    "samples" : 106,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 134,
+    "failurePercent" : 0.0,
+    "severity" : 0.134
+  }, {
+    "name" : "STOMP SEND echo",
+    "state" : "PASS",
+    "samples" : 194,
+    "failures" : 0,
+    "expected" : 0,
+    "p95Millis" : 154,
+    "failurePercent" : 0.0,
+    "severity" : 0.154
+  } ],
+  "breaching" : [ ]
+}

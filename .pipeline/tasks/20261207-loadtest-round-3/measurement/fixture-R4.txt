@@ -1,0 +1,2 @@
+Verified on the server: every account hosts 1 and joined 1 fixture party
+Prepared 1872 parties for 1872 accounts (run edbok7) -> /Users/serendipity/projects/meetjyou-backend-tasks/20261207-loadtest-round-3/build/loadtest/fixture.json

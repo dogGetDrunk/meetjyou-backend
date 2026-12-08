@@ -1,0 +1,6 @@
+R1 window 2026-12-08T03:48:28Z..2026-12-08T04:45:02Z lines=173368
+par_created=585
+pool_timeout=0
+unexpected_exception=0
+handled_error=0
+oci_errors=0
