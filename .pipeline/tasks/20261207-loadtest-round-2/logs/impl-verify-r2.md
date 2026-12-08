@@ -1,0 +1,10 @@
+## Closure
+- V-r1-02: closed — `.pipeline/tasks/20261207-loadtest-round-2/spec-changelog.md:17` records each statement's rows examined on the test image (MySQL 8.0.41, plan table empty, 315 posts). All posts before: joined list 955, count 0. All posts after: id page 10, count 0, fetch by ids 30 (total 40, bound 60). Host list: joined list 70, count 30 (total 100, bound 112). `result.md:121` repeats the same values.
+- V-r1-03: closed — `.pipeline/tasks/20261207-loadtest-round-2/measurement/local/C-after.digest.txt:8` shows the list fetch at 45,696 rows over 2,591 calls (17.6 per call). `C-after.mysqlcpu.txt` and `C-after-3.json` are also present. `result.md:106-113` sets these numbers beside the A-scan and B-idx runs: MySQL CPU 20.3% → 10.9%, rows per call about 5,000 → 17.6.
+- V-r1-04: closed — `.pipeline/tasks/20261207-loadtest-round-2/result.md:19` opens the `## 에픽 기준 결과` G3 section. `result.md:39-93` holds the production measurement. `result.md:170` records the host-list gap in criterion 1 with the human decision. `result.md:172-181` lists the follow-ups C-r1-08 requires: counting PAR before the restart, the missing `lt_data` `PROCESS` grant, `findAllWithPlan` and `findAllByPlanUuidWithPlan`, the COMMIT and autocommit round trips, the production EXPLAIN and the improvement-2 effect handed to round 3, 500 vs 503, and the swap stall.
+
+No defects found.
+
+## Follow-ups
+- spec.md REQ-001's test text still says "No `TRUNCATE` (other specs share the server ...)". The fix diff now empties the digest table in `rowsExamined` (`PostListRowsExaminedDockerTest.kt:259`), and only spec-changelog records this. It is safe as things stand: `dockerTest` has no `maxParallelForks`, and there is no Kotest parallelism config, so specs run one at a time. It becomes unsafe if specs ever run in parallel. spec.md also still says digest length 8,192 is implied by the earlier changelog line, while the code now uses 4,096.
+- In `result.md`, the G3 row "개선 2 수행" reads 확인됨, but the `## gate 근거` section still says "(최종 게이트 뒤 채움)". REQ-005 marks that row 확인됨 only once it is merged with gate evidence, so fill it after the final gate.
