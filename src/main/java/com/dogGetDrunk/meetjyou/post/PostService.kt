@@ -49,6 +49,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -197,7 +198,7 @@ class PostService(
 
     @Transactional(readOnly = true)
     fun getAllPosts(pageable: Pageable): Page<GetPostResponse> {
-        val posts = postRepository.findAllWithAuthor(pageable)
+        val posts = resolvePostPage(findPostPageIds(pageable))
         if (posts.content.isEmpty()) return posts.map { buildGetPostResponse(it, 0L) }
 
         val ctx = loadPostContextMaps(posts.content, currentUserProvider.uuid)
@@ -315,6 +316,23 @@ class PostService(
         )
     }
 
+    private fun findPostPageIds(pageable: Pageable): Page<Long> =
+        if (pageable.sort.any { it.property.contains(PROPERTY_PATH_SEPARATOR) }) {
+            postRepository.findPageIdsSortedByAssociation(pageable)
+        } else {
+            postRepository.findPageIds(pageable)
+        }
+
+    // Both reads share this read-only transaction's snapshot and every post has a party (NOT NULL FK, the
+    // fetch's only inner join), so an id of the page always comes back; a missing one is a defect, not a
+    // row to skip.
+    private fun resolvePostPage(ids: Page<Long>): Page<Post> {
+        if (ids.content.isEmpty()) return PageImpl(emptyList(), ids.pageable, ids.totalElements)
+        val byId = postRepository.findAllWithAuthorByIdIn(ids.content).associateBy { it.id }
+        val posts = ids.content.map { id -> byId[id] ?: error("post $id of the page not loaded") }
+        return PageImpl(posts, ids.pageable, ids.totalElements)
+    }
+
     private fun findCurrentHosts(partyUuids: List<UUID>): Map<UUID, User> =
         userPartyRepository
             .findAllWithUserByPartyUuidInAndRoleAndMemberStatus(partyUuids, PartyRole.HOST, MemberStatus.JOINED)
@@ -414,5 +432,10 @@ class PostService(
         val deduped = compPreferences.distinctBy { it.preference.id }
         compPreferenceRepository.saveAll(deduped)
         log.debug("Saved {} companion preferences for postUuid: {}", deduped.size, post.uuid)
+    }
+
+    private companion object {
+        // Sort.Order property "plan.title": a path through an association, not a post column.
+        const val PROPERTY_PATH_SEPARATOR = '.'
     }
 }

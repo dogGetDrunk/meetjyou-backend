@@ -15,6 +15,9 @@ object SharedMySql {
     private const val IMAGE = "mysql:8.0.41"
     // Cached Spring contexts keep their pools open for the whole run, which outgrows the default 151.
     private const val MAX_CONNECTIONS = 500
+    // performance_schema keeps 1,024 bytes of each statement's digest text by default, which cuts an
+    // entity fetch with many columns before its FROM clause; specs that pick digests by table need it whole.
+    private const val MAX_DIGEST_LENGTH = 4096
     private const val DATABASE_PREFIX = "spec_"
     private const val ROOT_USER = "root"
 
@@ -22,7 +25,11 @@ object SharedMySql {
 
     private val container: MySQLContainer<*> by lazy {
         val mysql = MySQLContainer(DockerImageName.parse(IMAGE))
-        mysql.withCommand("--max_connections=$MAX_CONNECTIONS")
+        mysql.withCommand(
+            "--max_connections=$MAX_CONNECTIONS",
+            "--max_digest_length=$MAX_DIGEST_LENGTH",
+            "--performance_schema_max_digest_length=$MAX_DIGEST_LENGTH",
+        )
         mysql.start()
         mysql
     }
