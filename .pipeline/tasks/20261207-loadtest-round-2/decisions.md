@@ -28,6 +28,5 @@
 | 1 | V-r1-02 | 수용 | Per-statement rows examined on the test image recorded for both lists before and after (count statement included) in spec-changelog | 메인 설계자 |  |
 | 1 | V-r1-03 | 수용 | Not yet run when round 1 started (M3). Local stage-3 rerun done and recorded in measurement/local and result.md | 메인 설계자 |  |
 | 1 | V-r1-04 | 수용 | Not yet written when round 1 started (M4). result.md written with the G3 record, follow-ups and the host-list gap of criterion 1 | 메인 설계자 |  |
-| 2 | (none) | — | Round 2: V-r1-02..04 closed, no defects. Follow-up applied: spec.md REQ-001 test text matches the digest reset and 4,096 length | 메인 설계자 | |
 
 사람 결정: 파티장별 모집글 목록(`findAllByHost`)은 바꾸지 않고 전체 목록만 두 단계 조회로 바꿈. M1 측정에서 개선 전 코드의 파티장 목록이 글 315개와 2,015개 모두 100행만 읽어(사용자 const → user_party → post 순서의 실행 계획) 개선 전 실패를 만들 수 없음. 파티장 목록 행 수 테스트는 회귀 방지로 남기고, 의도 성공 기준 1의 "개선 전 코드에서 실패"는 파티장 목록에서 못 채움으로 result.md에 기록 민석, "전체 목록만 고침 (Recommended)" 선택(2026-12-08, AskUserQuestion)
