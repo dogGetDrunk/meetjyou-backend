@@ -1,0 +1,24 @@
++---------+-------+--------+---------+-------+--------------------------------------------------------------------------------------------------------------------------+
+| total_s | cnt   | avg_ms | rows_ex | noidx | q                                                                                                                        |
++---------+-------+--------+---------+-------+--------------------------------------------------------------------------------------------------------------------------+
+|    9.49 | 15116 |   0.63 |       0 |     0 | COMMIT                                                                                                                   |
+|    2.63 | 10372 |   0.25 |   10372 |     0 | SELECT `u1_0` . `id` , `u1_0` . `auth_provider` , `u1_0` . `bio` , `u1_0` . `created_at` , `u1_0` . `email` , `u1_0` . ` |
+|    2.09 | 30234 |   0.07 |       0 |     0 | SET `autocommit` = ?                                                                                                     |
+|    1.62 |  4507 |   0.36 |   51466 |     0 | SELECT `up1_0` . `id` , `up1_0` . `joined_at` , `up1_0` . `last_read_message_id` , `up1_0` . `member_status` , `up1_0` . |
+|    1.58 |  2653 |   0.59 |   68728 |     0 | SELECT `p1_0` . `id` , `a1_0` . `id` , `a1_0` . `auth_provider` , `a1_0` . `bio` , `a1_0` . `created_at` , `a1_0` . `ema |
+|    1.31 |  4179 |   0.31 |    6993 |     0 | SELECT `pa1_0` . `id` , `pa1_0` . `applicant_id` , `pa1_0` . `applicant_read` , `pa1_0` . `applied_at` , `pa1_0` . `host |
+|    1.22 |  2320 |   0.53 |       0 |     0 | SELECT COUNT ( `p1_0` . `id` ) FROM `post` `p1_0`                                                                        |
+|    1.05 |  4180 |   0.25 |    6804 |     0 | SELECT `up1_0` . `id` , `up1_0` . `joined_at` , `up1_0` . `last_read_message_id` , `up1_0` . `member_status` , `up1_0` . |
+|    0.85 |  2172 |   0.39 |   13386 |     0 | SELECT `up1_0` . `id` , `up1_0` . `joined_at` , `up1_0` . `last_read_message_id` , `up1_0` . `member_status` , `up1_0` . |
+|     0.6 |  2172 |   0.27 |    6544 |     0 | SELECT `pa1_0` . `id` , `pa1_0` . `applicant_id` , `pa1_0` . `applicant_read` , `pa1_0` . `applied_at` , `pa1_0` . `host |
+|    0.54 |  2172 |   0.25 |    8924 |     0 | SELECT `cr1_0` . `room_id` , `p1_0` . `id` , `p1_0` . `capacity` , `p1_0` . `created_at` , `p1_0` . `destination` , `p1_ |
+|     0.5 |  2653 |   0.19 |       0 |     0 | SELECT `cp1_0` . `id` , `cp1_0` . `post_id` , `cp1_0` . `preference_id` FROM `comp_preference` `cp1_0` WHERE `cp1_0` . ` |
+|     0.4 |  2653 |   0.15 |   14189 |     0 | SELECT `pvc1_0` . `post_id` , `pvc1_0` . `views` FROM `post_view_counts` `pvc1_0` WHERE `pvc1_0` . `post_id` IN (...)    |
+|    0.35 |  1872 |   0.19 |       0 |     0 | INSERT INTO `refresh_token` ( `created_at` , `expires_at` , `jti` , `replaced_by_jti` , `revoked` , `revoked_at` , `sess |
+|    0.33 |  1527 |   0.21 |    1527 |     0 | SELECT `p1_0` . `id` , `p1_0` . `author_id` , `p1_0` . `content` , `p1_0` . `created_at` , `p1_0` . `is_instant` , `p1_0 |
++---------+-------+--------+---------+-------+--------------------------------------------------------------------------------------------------------------------------+
++-------+---------+----------+
+| all_s | all_cnt | all_rows |
++-------+---------+----------+
+| 29.72 |  113023 |   216380 |
++-------+---------+----------+

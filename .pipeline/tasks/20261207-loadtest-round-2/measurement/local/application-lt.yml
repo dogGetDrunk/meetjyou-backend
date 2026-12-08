@@ -1,0 +1,48 @@
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:33306/meetjyou?characterEncoding=UTF-8&serverTimezone=Asia/Seoul
+    username: root
+    password: <local>
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+  sql:
+    init:
+      mode: never
+  security:
+    user:
+      name: local
+      password: local
+logging:
+  level:
+    root: INFO
+    org.springframework.security: INFO
+    org.hibernate.orm.jdbc.bind: INFO
+    com.dogGetDrunk.meetjyou.auth.dev: ERROR
+dns:
+  url: http://localhost
+oracle:
+  oci:
+    bucket-name: fake
+    namespace: fake
+    par-expiration-minutes: 60
+    region: ap-seoul-1
+    auth:
+      mode: FILE
+      config-file-path: /private/tmp/claude-501/s/812408601124/scratchpad/local/oci-config
+      profile: DEFAULT
+jwt:
+  issuer: local
+  access-expiration: 7200000
+  refresh-expiration: 2592000000
+  secret-key: dGVzdC1qd3Qtc2VjcmV0LWtleS1mb3ItaW50ZWdyYXRpb24tdGVzdCE=
+auth:
+  kakao: {issuer: https://kauth.kakao.com, jwks-uri: https://kauth.kakao.com/oauth/keys, access-token-info-uri: https://kauth.kakao.com/v1/user/access_token_info, user-info-uri: https://kapi.kakao.com/v2/user/me, client-id: x, app-id: 1, clock-skew-seconds: 60, jwk-cache-ttl-minutes: 60}
+  google: {issuer: https://accounts.google.com, clients: {android: x, web: x, ios: x}}
+  apple: {issuer: https://appleid.apple.com, jwks-uri: https://appleid.apple.com/auth/keys, client-id: x, clock-skew-seconds: 60, jwk-cache-ttl-minutes: 60}
+app:
+  websocket:
+    allowed-origin-patterns:
+      - "*"
