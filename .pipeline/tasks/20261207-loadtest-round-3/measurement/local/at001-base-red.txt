@@ -1,0 +1,5 @@
+AT-001 against base main code (commit e7f82f8, WebSocketConfig unchanged), 2026-12-08T11:27:43
+tests=3 failures=3 errors=0
+- Then: 둘 다 scheduledTaskScheduler가 아니다: org.opentest4j.AssertionFailedError: expected:<false> but was:<true>
+- Then: 수신 채널은 수신 전용, 송신 채널은 송신 전용 빈을 쓴다: org.springframework.beans.factory.NoSuchBeanDefinitionException: No bean named 'chatInboundChannelExecutor' available
+- Then: 수신은 고정 8개 chat-inbound-, 송신은 고정 4개 chat-outbound-: org.springframework.beans.factory.NoSuchBeanDefinitionException: No bean named 'chatInboundChannelExecutor' available

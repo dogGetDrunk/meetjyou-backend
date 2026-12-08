@@ -110,13 +110,17 @@ class ScheduledTaskAlertIntegrationTest : BehaviorSpec() {
         // AT-003-2 step 1
         given("AT-003-2: 컨텍스트의 @Scheduled 처리기가") {
             `when`("작업 등록에 쓰는 스케줄러를 꺼내면") {
-                then("scheduledTaskScheduler 빈과 같은 인스턴스이고 messageBrokerTaskScheduler와는 다르다") {
+                then("scheduledTaskScheduler 빈(scheduled- 스레드 2개)과 같고 messageBrokerTaskScheduler와는 다르다") {
                     val registered = registeredScheduler()
+                    val scheduler = scheduledTaskScheduler()
 
                     registered shouldNotBe null
-                    (registered === scheduledTaskScheduler()) shouldBe true
+                    (registered === scheduler) shouldBe true
                     val broker = context.getBean(BROKER_SCHEDULER_BEAN)
                     (registered === broker) shouldBe false
+                    // getPoolSize() counts live threads; the configured size is the executor's core size.
+                    scheduler.scheduledThreadPoolExecutor.corePoolSize shouldBe EXPECTED_POOL_SIZE
+                    scheduler.threadNamePrefix shouldBe EXPECTED_THREAD_PREFIX
                 }
             }
         }
@@ -168,6 +172,8 @@ class ScheduledTaskAlertIntegrationTest : BehaviorSpec() {
     private companion object {
         const val SCHEDULED_SCHEDULER_BEAN = "scheduledTaskScheduler"
         const val BROKER_SCHEDULER_BEAN = "messageBrokerTaskScheduler"
+        const val EXPECTED_POOL_SIZE = 2
+        const val EXPECTED_THREAD_PREFIX = "scheduled-"
         const val TIMEOUT_MILLIS = 10_000L
         const val POLL_MILLIS = 50L
     }

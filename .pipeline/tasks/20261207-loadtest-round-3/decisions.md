@@ -5,6 +5,12 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 테스트가 운영 상수를 참조하면 기준 커밋에서 컴파일되지 않음. 기대값을 리터럴로 단언하도록 REQ-001 AC-3 수정 | Claude Opus 5.5 | |
+| 1 | C-r1-02 | 수용 | 이름 조회 실패로 빨간불이 나면 결함을 증명하지 못함. "스케줄러가 아님" 검사를 기준에도 있는 빈끼리 비교하는 별도 then으로 분리, 기준 실행 출력을 `measurement/local/at001-base-red.txt` 에 저장(REQ-001 AC-4) | Claude Opus 5.5 | |
+| 1 | C-r1-03 | 수용 | REQ-005에 의도 성공 기준 1의 항목별 AC-1~8 추가, REQ-003 AC-3에 가설 실험 두 가지와 스레드 덤프 기록 추가 | Claude Opus 5.5 | |
+| 1 | C-r1-04 | 수용 | `src/main` 에 `@Async`, `@EnableAsync`, 실행기 타입 주입 없음 확인. 이름으로 `applicationTaskExecutor` 를 찾는 Boot 소비자는 지금도 그 빈이 없어 영향 없음. 배경 사실에 기록 | Claude Opus 5.5 | |
+| 1 | C-r1-05 | 수용 | `chat.md` 의 `paths:` 에 `config/WebSocketConfig.kt`, `config/ScheduleConfig.kt` 를 더하고 불변식 한 줄 추가로 확정. 프로젝트 `CLAUDE.md` 는 모듈 횡단 규칙만 두므로 제외 | Claude Opus 5.5 | |
+| 1 | C-r1-06 | 수용 | 고친 빌드를 3회 실행하고 3회 모두 8단계 PASS여야 통과로 고정. 고치기 전 결과는 1회이고 기준과 거리가 멀어 그대로 쓰되 횟수 차이를 결과에 적음 | Claude Opus 5.5 | |
 
 ## 구현 후 검증 결정
 
