@@ -5,6 +5,14 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | Intent criterion 1 covers both lists. AT-002 must also be red on the unchanged code; the busy host's posts are seeded as the oldest rows so the old joined plan has to scan. Cannot be made red within the stop rule → stop and ask the human (no reinterpretation) | 메인 설계자 | |
+| 1 | C-r1-02 | 수용 | Counted set named exactly: digests of this spec's schema with ``FROM `post` `` (post table only; other tables' batch loads excluded by the closing backtick). Count query stays inside; the all-posts count measured 0 rows examined per call on MySQL 8.0.41 locally (digest-L1, 2,289 calls); M1 records it on the test image | 메인 설계자 | |
+| 1 | C-r1-03 | 수용 | Busy host's posts are the oldest; host id query rewritten as an inner join from the memberships (not EXISTS) so it can drive from the host's k parties; bounds derived per statement (60 all posts, 112 host list) and measured values recorded | 메인 설계자 | |
+| 1 | C-r1-04 | 수용 | Fallback join declaration applies to both id queries; host-list `sort=plan.title` case added to AT-003 | 메인 설계자 | |
+| 1 | C-r1-05 | 수용 | Stop rule: still green at N = 2,000 after ANALYZE → stop at M1, record rows and EXPLAIN, ask the human | 메인 설계자 | |
+| 1 | C-r1-06 | 수용 | Partly already true (the draft uses NOT_SUPPORTED, no test transaction), but the spec did not say it. Spec now fixes: one committed seed in beforeSpec, created_at rewrite and ANALYZE after commit, each call in its own TransactionTemplate, own database per spec | 메인 설계자 | |
+| 1 | C-r1-07 | 수용 | Missing id is impossible by schema (party_id NOT NULL + FK, the only inner join) and the shared snapshot, so it is a defect: `?: throw IllegalStateException` naming the id, never a short page | 메인 설계자 | |
+| 1 | C-r1-08 | 수용 | REQ-005 now lists the follow-ups the intent routes to result.md | 메인 설계자 | |
 
 ## 구현 후 검증 결정
 
@@ -16,3 +24,5 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+
+사람 결정: 파티장별 모집글 목록(`findAllByHost`)은 바꾸지 않고 전체 목록만 두 단계 조회로 바꿈. M1 측정에서 개선 전 코드의 파티장 목록이 글 315개와 2,015개 모두 100행만 읽어(사용자 const → user_party → post 순서의 실행 계획) 개선 전 실패를 만들 수 없음. 파티장 목록 행 수 테스트는 회귀 방지로 남기고, 의도 성공 기준 1의 "개선 전 코드에서 실패"는 파티장 목록에서 못 채움으로 result.md에 기록 민석, "전체 목록만 고침 (Recommended)" 선택(2026-12-08, AskUserQuestion)

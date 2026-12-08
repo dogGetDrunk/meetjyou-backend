@@ -189,7 +189,7 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
             }
         }
 
-        // Both list queries that embed plans (findAllWithAuthor, findAllByAuthorUuidWithAuthor) must keep
+        // Both list queries that embed plans (findAllWithAuthorByIdIn, findAllByHost) must keep
         // fetch-joining party: the cut reads post.party for every row.
         given("계획 공개 모집글 목록") {
             then("다른 사용자가 2건이든 6건이든 조회해도 SQL 문 수가 같다") {

@@ -13,11 +13,10 @@ import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import java.util.UUID
 
 @Repository
-interface PostRepository : JpaRepository<Post, Long>, PostRowLock {
+interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueries {
     fun findByUuid(uuid: UUID): Post?
     fun findByParty_Uuid(partyUuid: UUID): Post?
     fun findAllByParty_UuidIn(partyUuids: Collection<UUID>): List<Post>
-    override fun findAll(pageable: Pageable): Page<Post>
     fun findAllByPlan_UuidIn(planUuids: Collection<UUID>): List<Post>
 
     // Party-exit bulk delete: after the posts' child rows, before the party.
@@ -58,13 +57,4 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock {
         @Param("memberStatus") memberStatus: MemberStatus,
         pageable: Pageable,
     ): Page<Post>
-
-    @Query(
-        value = """
-            SELECT p FROM Post p JOIN FETCH p.party pa LEFT JOIN FETCH pa.place
-            LEFT JOIN FETCH p.author LEFT JOIN FETCH p.plan
-        """,
-        countQuery = "SELECT COUNT(p) FROM Post p",
-    )
-    fun findAllWithAuthor(pageable: Pageable): Page<Post>
 }

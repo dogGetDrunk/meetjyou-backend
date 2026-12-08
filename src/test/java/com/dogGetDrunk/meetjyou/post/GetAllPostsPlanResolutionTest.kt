@@ -102,7 +102,8 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
 
         fun stubAs(viewerUuid: UUID) {
             every { currentUserProvider.uuid } returns viewerUuid
-            every { postRepository.findAllWithAuthor(any<Pageable>()) } returns PageImpl(listOf(post))
+            every { postRepository.findPageIds(any<Pageable>()) } returns PageImpl(listOf(post.id))
+            every { postRepository.findAllWithAuthorByIdIn(listOf(post.id)) } returns listOf(post)
             every { postRepository.findByUuid(post.uuid) } returns post
             every { compPreferenceRepository.findAllByPostIn(listOf(post)) } returns emptyList()
             every { markerRepository.findAllByPlan_UuidIn(listOf(plan.uuid)) } returns markers
@@ -126,7 +127,8 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
             SecurityContextHolder.getContext().authentication =
                 UsernamePasswordAuthenticationToken(principal, null, emptyList())
             every { currentUserProvider.uuid } returns user.uuid
-            every { postRepository.findAllWithAuthor(any<Pageable>()) } returns PageImpl(listOf(post))
+            every { postRepository.findPageIds(any<Pageable>()) } returns PageImpl(listOf(post.id))
+            every { postRepository.findAllWithAuthorByIdIn(listOf(post.id)) } returns listOf(post)
             every { compPreferenceRepository.findAllByPostIn(listOf(post)) } returns emptyList()
             every { markerRepository.findAllByPlan_UuidIn(listOf(plan.uuid)) } returns emptyList()
             every {
