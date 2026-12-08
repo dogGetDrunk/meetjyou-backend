@@ -24,5 +24,9 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | V-r1-01 | 기각-감수 | Keep the separate association-sort id query (`findPageIdsSortedByAssociation`) instead of putting the joins back into the one id query: the default sort keeps reading the post table alone. Class fix for the stale spec: spec.md's fixed interface and REQ-001..003 now state every change logged in spec-changelog (`PostListQueries`, the association-sort query, the removed `findAll` redeclaration, the host list unchanged). Association-sort rows are recorded once in spec-changelog, not bounded by a test | 메인 설계자 | 민석, "구현대로 유지 (Recommended)" 선택(2026-12-08, AskUserQuestion) |
+| 1 | V-r1-02 | 수용 | Per-statement rows examined on the test image recorded for both lists before and after (count statement included) in spec-changelog | 메인 설계자 |  |
+| 1 | V-r1-03 | 수용 | Not yet run when round 1 started (M3). Local stage-3 rerun done and recorded in measurement/local and result.md | 메인 설계자 |  |
+| 1 | V-r1-04 | 수용 | Not yet written when round 1 started (M4). result.md written with the G3 record, follow-ups and the host-list gap of criterion 1 | 메인 설계자 |  |
 
 사람 결정: 파티장별 모집글 목록(`findAllByHost`)은 바꾸지 않고 전체 목록만 두 단계 조회로 바꿈. M1 측정에서 개선 전 코드의 파티장 목록이 글 315개와 2,015개 모두 100행만 읽어(사용자 const → user_party → post 순서의 실행 계획) 개선 전 실패를 만들 수 없음. 파티장 목록 행 수 테스트는 회귀 방지로 남기고, 의도 성공 기준 1의 "개선 전 코드에서 실패"는 파티장 목록에서 못 채움으로 result.md에 기록 민석, "전체 목록만 고침 (Recommended)" 선택(2026-12-08, AskUserQuestion)

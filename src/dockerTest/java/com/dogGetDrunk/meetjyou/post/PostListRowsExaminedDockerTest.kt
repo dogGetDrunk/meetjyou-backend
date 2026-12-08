@@ -213,9 +213,15 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
             registry.add("spring.datasource.url") { mysql.jdbcUrl }
             registry.add("spring.datasource.username") { mysql.username }
             registry.add("spring.datasource.password") { mysql.password }
+            registry.add("spring.datasource.hikari.maximum-pool-size") { POOL_SIZE }
+            registry.add("spring.datasource.hikari.minimum-idle") { POOL_SIZE }
         }
 
         private const val BASE_PACKAGE = "com.dogGetDrunk.meetjyou"
+
+        // The app's pool keeps 50 idle connections per cached context, and every dockerTest context
+        // shares one server with max_connections=500; this spec reads in one transaction at a time.
+        private const val POOL_SIZE = 2
         private const val TAG_LENGTH = 8
         private const val OTHER_POSTS = 300
         private const val BUSY_HOST_POSTS = 15
@@ -240,11 +246,17 @@ private const val POST_STATEMENT_TOTALS = """
     WHERE SCHEMA_NAME = ? AND DIGEST_TEXT LIKE '%FROM `post` %'
 """
 
+private const val RESET_DIGESTS = "TRUNCATE performance_schema.events_statements_summary_by_digest"
+
 private data class StatementTotals(val statements: Long, val rowsExamined: Long)
 
 // Rows examined by statements reading the post table in this spec's database while [block] runs.
 // Fails when no such statement was counted, so a filter that stops matching can't pass by measuring 0.
+// The digest table holds a fixed number of digests for the whole server and every spec's database adds
+// its own, so late in a full run it is full and new digests are not counted: it is emptied first. Specs
+// run one at a time, and the only other reader (JdbcSessionStateRoundTripDockerTest) empties it too.
 private fun rowsExamined(mysql: MySqlDatabase, block: () -> Unit): Long {
+    mysql.rootConnection().use { connection -> connection.createStatement().use { it.execute(RESET_DIGESTS) } }
     val before = postStatementTotals(mysql)
     block()
     val after = postStatementTotals(mysql)

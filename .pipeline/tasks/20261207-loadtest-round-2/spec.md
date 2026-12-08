@@ -14,11 +14,13 @@ Scope recap (intent): the two post list reads (all posts, posts of the parties a
 ### REQ-001 All-posts list reads one page of ids first
 
 - 요구사항:
-  - New `PostRepository.findPageIds(pageable): Page<Long>`: `SELECT p.id FROM Post p`, count query unchanged (`SELECT COUNT(p) FROM Post p`). Spring Data appends the pageable's sort and limit to this query, so sorting and limiting involve the post table only (plus implicit joins only when the client sorts by an association path)
-  - New `PostRepository.findAllWithAuthorByIdIn(ids): List<Post>`: the current join list (`JOIN FETCH p.party pa LEFT JOIN FETCH pa.place LEFT JOIN FETCH p.author LEFT JOIN FETCH p.plan`) with `WHERE p.id IN :ids`, no sort
+  - The list queries live in `PostListQueries` (`@NoRepositoryBean`, extended by `PostRepository`, so callers and mocks keep using `PostRepository`; detekt TooManyFunctions)
+  - New `findPageIds(pageable): Page<Long>`: `SELECT p.id FROM Post p`, count query unchanged (`SELECT COUNT(p) FROM Post p`). Spring Data appends the pageable's sort and limit to this query, so sorting and limiting involve the post table only (plus implicit joins only when the client sorts by an association path)
+  - New `findPageIdsSortedByAssociation(pageable): Page<Long>`: the same id page with the old query's joins declared as plain joins (`JOIN p.party pa LEFT JOIN pa.place LEFT JOIN p.author LEFT JOIN p.plan`), count unchanged. `PostService` uses it only when a sort property is a path through an association (contains `.`, e.g. `plan.title`); every other sort uses `findPageIds` (human decision V-r1-01)
+  - New `findAllWithAuthorByIdIn(ids): List<Post>`: the current join list (`JOIN FETCH p.party pa LEFT JOIN FETCH pa.place LEFT JOIN FETCH p.author LEFT JOIN FETCH p.plan`) with `WHERE p.id IN :ids`, no sort
   - `PostService.getAllPosts` (same `@Transactional(readOnly = true)`, so both reads see one REPEATABLE READ snapshot): ids page → when empty, return the empty page mapped as today without the second query → fetch by ids → order the entities by the id page's order (`associateBy(id)`, then walk the id list) → `PageImpl(content, ids.pageable, ids.totalElements)` → context maps and responses as today
   - An id of the page missing from the fetch (C-r1-07): impossible by schema and snapshot (`post.party_id` NOT NULL with FK, the fetch's only inner join is that party; both reads share the transaction's snapshot), so it is a server defect: `?: throw IllegalStateException` naming the id (500 through the generic handler), never a silent short page
-  - `findAllWithAuthor` is removed (no other caller)
+  - `findAllWithAuthor` is removed (no other caller), and so is `PostRepository`'s redeclared `override fun findAll(pageable): Page<Post>` (no caller; the inherited `JpaRepository.findAll(Pageable)` stays)
 - 수용 기준:
   - On MySQL with an empty `plan` table and far more posts than a page, one `getAllPosts` call examines a number of `post`-touching rows bounded by the page size, not by the table size (≤ 100 rows for a page of 10; the unchanged code examines several times the post count)
   - Same content, order and metadata as before (REQ-003)
@@ -40,7 +42,7 @@ Scope recap (intent): the two post list reads (all posts, posts of the parties a
 ### REQ-003 Behavior unchanged
 
 - 요구사항: nothing the client sees changes: items, item fields (representative host, region, companion spec, views, plan view, my application status), order for the default sort and for client sorts, `totalElements`, `totalPages`, `number`, `size`, empty pages, unknown sort → 400, host list membership rule, unknown user → 404
-  - Sorting by an association path (e.g. `sort=party.capacity`, `sort=plan.title`) keeps the old row set: a post without a plan still appears when sorting by `plan.title`. If Hibernate's implicit join in the id query's `order by` turns out to be an inner join that drops such rows, the id query declares the old query's joins as plain (non-fetch) joins (`JOIN p.party pa LEFT JOIN pa.place LEFT JOIN p.author LEFT JOIN p.plan`) and AT-001 must stay green with them. The host list keeps its query, so its association sorts are unchanged (its `sort=plan.title` case stays as a guard)
+  - Sorting by an association path (e.g. `sort=party.capacity`, `sort=plan.title`) keeps the old row set: a post without a plan still appears when sorting by `plan.title`. The join-free id query lost such rows (Hibernate joins the path implicitly as an inner join), so association-path sorts go to `findPageIdsSortedByAssociation`, which declares the old joins (REQ-001; human decision V-r1-01). The host list keeps its query, so its association sorts are unchanged (its `sort=plan.title` case stays as a guard)
 - 수용 기준: as above; all existing tests pass
 - 수용 테스트 ID: AT-003
 - 테스트:
@@ -69,7 +71,8 @@ Scope recap (intent): the two post list reads (all posts, posts of the parties a
 ### API 시그니처·DTO
 
 - No HTTP API or DTO change
-- `PostRepository`: + `findPageIds(pageable: Pageable): Page<Long>`, + `findAllWithAuthorByIdIn(ids: Collection<Long>): List<Post>`; − `findAllWithAuthor`. `findAllByHost` unchanged
+- New `PostListQueries` (`@NoRepositoryBean`, `PostRepository` extends it): `findPageIds(pageable: Pageable): Page<Long>`, `findPageIdsSortedByAssociation(pageable: Pageable): Page<Long>`, `findAllWithAuthorByIdIn(ids: Collection<Long>): List<Post>`
+- `PostRepository`: − `findAllWithAuthor`, − redeclared `findAll(pageable)`; `findAllByHost` unchanged
 - Query count per all-posts call: +1 (id page, then fetch); the count query and the context batch loads are unchanged. Host list: no change
 
 ### DB 스키마
