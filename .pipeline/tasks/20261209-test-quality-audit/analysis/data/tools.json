@@ -1,0 +1,5 @@
+{
+ "pit": "1.30.2",
+ "mutators": "ConditionalsBoundary, Increments, InvertNegatives, Math, NegateConditionals, VoidMethodCall, EmptyObjectReturnVals, FalseReturnVals, TrueReturnVals, NullReturnVals, PrimitiveReturns",
+ "commit": "71855ce"
+}

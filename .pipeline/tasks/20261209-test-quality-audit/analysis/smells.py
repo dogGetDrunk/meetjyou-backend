@@ -22,14 +22,14 @@ JUNIT_TEST = re.compile(r"@Test(?!\w)[\s\S]{0,200}?\b(?:fun|void)\s+(`[^`]+`|\w+
 
 ASSERTION = re.compile(
     r"\bshould\w*|\bassert\w*|\bverify\w*|\bcoVerify\w*|\bconfirmVerified|\bexpect\w*\(|\bfail\(|\.andExpect|"
-    r"\bcheck\w*\(|\binspecting|\bforAll\w*|\bforOne|\bforNone|\bforExactly")
+    r"\binspecting|\bforAll\w*|\bforOne|\bforNone|\bforExactly")
 
 SMELL_RULES = {
     "assertion_free": None,  # derived: no ASSERTION match in the leaf body
     "empty_test": None,      # derived: body has no code
     "sleepy_test": re.compile(r"\bThread\.sleep\(|\bdelay\(|TimeUnit\.\w+\.sleep\("),
     "conditional_logic": re.compile(r"(?<![\w`])if\s*\(|(?<![\w`])for\s*\(|(?<![\w`])while\s*\(|(?<![\w`])when\s*(\([^\"]|\{)"),
-    "exception_handling": re.compile(r"(?<![\w.])try\s*\{|\bcatch\s*\("),
+    "exception_handling": re.compile(r"\bcatch\s*\("),
     "redundant_print": re.compile(r"(?<![\w.])print(ln)?\(|System\.(out|err)\."),
     "duplicate_assert": None,  # derived: the same assertion line twice in one leaf
     "sensitive_equality": re.compile(r"toString\(\)\s*(shouldBe|shouldContain|==)|assertEquals\([^)]*toString\(\)"),
@@ -134,12 +134,34 @@ def extract_leaves(code):
     return leaves
 
 
-def leaf_smells(body, masked_body):
+FUNCTION_DEF = re.compile(r"\bfun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(`[^`]+`|\w+)\s*\([^{=]*?[{=]")
+
+
+def asserting_helpers(code, masked):
+    """Names of functions in the file whose bodies assert; a leaf that calls one delegates its check."""
+    names = set()
+    for m in FUNCTION_DEF.finditer(masked):
+        if masked[m.end() - 1] == "{":
+            body = masked[m.end():matching_brace(masked, m.end() - 1)]
+        else:
+            body = masked[m.end():masked.find("\n\n", m.end())]
+        if ASSERTION.search(body):
+            names.add(m.group(1).strip("`"))
+    return names
+
+
+def _asserts(masked_body, helpers):
+    if ASSERTION.search(masked_body):
+        return True
+    return any(re.search(rf"(?<![\w.]){re.escape(h)}\s*\(", masked_body) for h in helpers)
+
+
+def leaf_smells(body, masked_body, helpers=frozenset()):
     found = []
     code_only = masked_body.strip()
     if not code_only:
         return ["empty_test", "assertion_free"]
-    if not ASSERTION.search(masked_body):
+    if not _asserts(masked_body, helpers):
         found.append("assertion_free")
     for smell, rule in SMELL_RULES.items():
         if rule is None:
@@ -147,7 +169,9 @@ def leaf_smells(body, masked_body):
         target = body if smell == "string_absence_check" else masked_body
         if rule.search(target):
             found.append(smell)
-    assertion_lines = [ln.strip() for ln in body.splitlines() if ASSERTION.search(ln) and len(ln.strip()) > 10]
+    # A line that only opens a block (verify { ... }, shouldThrow<X> { ... }) differs by its contents.
+    assertion_lines = [ln.strip() for ln in body.splitlines()
+                       if ASSERTION.search(ln) and len(ln.strip()) > 10 and not ln.rstrip().endswith("{")]
     if len(assertion_lines) != len(set(assertion_lines)):
         found.append("duplicate_assert")
     return found
@@ -157,10 +181,11 @@ def scan_file(path, rel):
     with open(path, encoding="utf-8") as f:
         code = f.read()
     leaves = extract_leaves(code)
+    helpers = asserting_helpers(code, strip_strings_and_comments(code))
     rows = []
     for name, body, masked, start in leaves:
         line = code.count("\n", 0, start) + 1
-        rows.append({"file": rel, "line": line, "leaf": name, "smells": leaf_smells(body, masked)})
+        rows.append({"file": rel, "line": line, "leaf": name, "smells": leaf_smells(body, masked, helpers)})
     file_smells = ["mystery_guest"] if MYSTERY_GUEST.search(strip_strings_and_comments(code)) else []
     return rows, file_smells
 

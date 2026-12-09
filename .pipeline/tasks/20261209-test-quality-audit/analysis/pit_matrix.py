@@ -1,6 +1,6 @@
 """Reads PIT mutations.xml files (full mutation matrix) and classifies mutants and tests.
 
-Run: python3 pit_matrix.py <out.json> <sourceSet>=<mutations.xml> [...]
+Run: python3 pit_matrix.py <out.json> <gradle test-results dir> <sourceSet>="<glob of mutations.xml>" [...]
 Standard library only, so it runs on any machine with Python 3 (run from this folder).
 """
 import json
@@ -251,19 +251,142 @@ def _ratio(n, d):
 
 
 def load_runs(pairs):
+    """pairs: "<sourceSet>=<glob of mutations.xml>"; every file of a source set is one run."""
+    import glob
     runs = []
     for pair in pairs:
-        source_set, path = pair.split("=", 1)
-        with open(path, encoding="utf-8") as f:
-            runs.append(parse_mutations(f.read(), source_set))
+        source_set, pattern = pair.split("=", 1)
+        for path in sorted(glob.glob(pattern)):
+            with open(path, encoding="utf-8") as f:
+                runs.append(parse_mutations(f.read(), source_set))
     return runs
 
 
+def gradle_leaf_names(results_dir, task):
+    """Leaf tests Gradle ran, as (class, display name) pairs from its JUnit XML."""
+    import glob
+    import os
+    names = []
+    for path in glob.glob(os.path.join(results_dir, task, "*.xml")):
+        for case in ET.parse(path).getroot().iter("testcase"):
+            names.append((case.get("classname"), case.get("name")))
+    return names
+
+
+def identity_check(runs_of_set, gradle_names):
+    """Spec C-r1-02: distinct test ids in the matrix vs Gradle's leaf count, and no spec under two engines."""
+    engines_per_spec = defaultdict(set)
+    ids = set()
+    for mutants in runs_of_set:
+        for m in mutants:
+            for raw in m["killing"] + m["succeeding"]:
+                spec, leaf, engine = canonical_test(raw)
+                engines_per_spec[spec].add(engine)
+                ids.add(test_key(spec, leaf))
+    gradle_specs = {c for c, _ in gradle_names}
+    return {
+        "matrixTests": len(ids),
+        "gradleLeaves": len(gradle_names),
+        "gradleSpecs": len(gradle_specs),
+        "matrixSpecs": len(engines_per_spec),
+        "specsUnderTwoEngines": sorted(s for s, e in engines_per_spec.items() if len(e) > 1),
+    }
+
+
+_KOTEST_PREFIX = re.compile(r"^(Given|When|Then|And|But|Feature|Scenario|Context|Describe|It|Should|Expect): ")
+
+
+def _last_segment(name):
+    return _KOTEST_PREFIX.sub("", name.strip())
+
+
+def all_test_keys(gradle_names, matrix_keys):
+    """Every test Gradle ran, as matrix keys. Gradle keeps only the last name segment, which can repeat
+    inside one spec, so the match is a per-spec multiset of last segments: a Gradle leaf left over has no
+    matrix entry, which means it covered no mutant."""
+    by_spec = defaultdict(Counter)
+    for k in matrix_keys:
+        spec, leaf = k.split("::", 1)
+        by_spec[spec][_last_segment(leaf.split(" / ")[-1])] += 1
+    keys = set(matrix_keys)
+    leftovers = Counter()
+    for cls, name in gradle_names:
+        last = _last_segment(name)
+        if by_spec[cls][last] > 0:
+            by_spec[cls][last] -= 1
+        else:
+            leftovers[(cls, last)] += 1
+            keys.add(f"{cls}::{last} #{leftovers[(cls, last)]}")
+    return keys
+
+
+def summarize_categories(category, stats, groups):
+    counts = Counter(category.values())
+    total = len(category)
+    measurable = total - counts["out_of_scope"] - counts["no_coverage"]
+    meaningless = sum(counts[c] for c in MEANINGLESS)
+    return {
+        "total": total, "counts": dict(counts), "measurable": measurable,
+        "meaningless": meaningless,
+        "meaninglessRatioOfAll": _ratio(meaningless, total),
+        "meaninglessRatioOfMeasurable": _ratio(meaningless, measurable),
+        "equalGroups": len(groups), "equalGroupSizes": dict(Counter(len(g) for g in groups)),
+        "tests": {t: dict(stats[t], category=c) for t, c in sorted(category.items())},
+    }
+
+
+def survivors(merged):
+    rows = []
+    for key, m in merged.items():
+        kind = survivor_kind(m)
+        if kind and not is_noise(m):
+            rows.append({"kind": kind, "package": package_of(m["cls"]), "cls": m["cls"], "method": m["method"],
+                         "line": m["line"], "mutator": m["mutator"], "description": m["description"],
+                         "coveringTests": len(m["covering"])})
+    return sorted(rows, key=lambda r: (r["kind"], r["cls"], r["line"]))
+
+
+def status_counts(merged):
+    return dict(Counter(m["status"] for m in merged.values()))
+
+
 def main(argv):
-    out_path, pairs = argv[1], argv[2:]
-    runs = load_runs(pairs)
-    merged = merge_mutants(runs)
-    json.dump({"mutants": len(merged), "packages": package_scores(merged)}, open(out_path, "w"), ensure_ascii=False, indent=1)
+    """argv: out.json results_dir set=glob [set=glob ...]"""
+    out_path, results_dir, pairs = argv[1], argv[2], argv[3:]
+    per_set = {}
+    all_runs = []
+    report = {"perSourceSet": {}}
+    for pair in pairs:
+        source_set = pair.split("=", 1)[0]
+        runs = load_runs([pair])
+        all_runs.extend(runs)
+        gradle = gradle_leaf_names(results_dir, source_set)
+        merged = merge_mutants(runs)
+        keys = {k for m in merged.values() for k in m["covering"]}
+        category, stats, groups = classify_tests(merged, all_test_keys(gradle, keys))
+        per_set[source_set] = gradle
+        report["perSourceSet"][source_set] = {
+            "identity": identity_check(runs, gradle),
+            "mutants": len(merged), "statuses": status_counts(merged),
+            "packages": package_scores(merged),
+            "categories": {k: v for k, v in summarize_categories(category, stats, groups).items() if k != "tests"},
+        }
+    merged = merge_mutants(all_runs)
+    keys = {k for m in merged.values() for k in m["covering"]}
+    gradle_all = [n for names in per_set.values() for n in names]
+    category, stats, groups = classify_tests(merged, all_test_keys(gradle_all, keys))
+    report["merged"] = {
+        "mutants": len(merged), "noise": sum(1 for m in merged.values() if is_noise(m)),
+        "statuses": status_counts(merged), "packages": package_scores(merged),
+        "categories": summarize_categories(category, stats, groups),
+        "equalGroups": groups, "survivors": survivors(merged),
+        "pseudoTested": pseudo_tested_methods(merged),
+    }
+    report["rules"] = {"noiseMethods": NOISE_METHOD_PATTERNS, "noiseDescriptions": NOISE_DESCRIPTION_PATTERNS,
+                       "outOfScopePackages": OUT_OF_SCOPE_PACKAGES, "outOfScopeClasses": OUT_OF_SCOPE_CLASSES,
+                       "outOfScopeClassPattern": OUT_OF_SCOPE_CLASS_NAME_PATTERN}
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

@@ -130,3 +130,68 @@ class NoiseAndSurvivorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SmellRulesTest(unittest.TestCase):
+    """One positive and one negative case per smell rule (spec REQ-005)."""
+
+    def smells_of(self, leaf_body, helpers=frozenset()):
+        import smells
+        return smells.leaf_smells(leaf_body, smells.strip_strings_and_comments(leaf_body), helpers)
+
+    def test_assertion_free(self):
+        self.assertIn("assertion_free", self.smells_of("sut.run()"))
+        self.assertNotIn("assertion_free", self.smells_of("sut.run() shouldBe 1"))
+
+    def test_assertion_delegated_to_a_helper_is_not_assertion_free(self):
+        self.assertNotIn("assertion_free", self.smells_of("rejects256(kind)", frozenset({"rejects256"})))
+
+    def test_empty_test(self):
+        self.assertIn("empty_test", self.smells_of("  // later\n"))
+        self.assertNotIn("empty_test", self.smells_of("x shouldBe 1"))
+
+    def test_sleepy_test(self):
+        self.assertIn("sleepy_test", self.smells_of("Thread.sleep(300)\nx shouldBe 1"))
+        self.assertNotIn("sleepy_test", self.smells_of("eventually(1.seconds) { x shouldBe 1 }"))
+
+    def test_conditional_logic(self):
+        self.assertIn("conditional_logic", self.smells_of("for (p in paths) { p shouldBe 1 }"))
+        self.assertNotIn("conditional_logic", self.smells_of('`when`("a") { x shouldBe 1 }'))
+
+    def test_exception_handling_is_catch_only(self):
+        self.assertIn("exception_handling", self.smells_of("try { run() } catch (e: Exception) { fail() }"))
+        self.assertNotIn("exception_handling", self.smells_of("try { x shouldBe 1 } finally { reset() }"))
+
+    def test_redundant_print(self):
+        self.assertIn("redundant_print", self.smells_of('println(x)\nx shouldBe 1'))
+        self.assertNotIn("redundant_print", self.smells_of('x shouldBe "println"'))
+
+    def test_duplicate_assert(self):
+        self.assertIn("duplicate_assert", self.smells_of("count() shouldBe 1L\nrun()\ncount() shouldBe 1L"))
+        self.assertNotIn("duplicate_assert", self.smells_of("verify(exactly = 1) {\n a()\n}\nverify(exactly = 1) {\n b()\n}"))
+
+    def test_sensitive_equality(self):
+        self.assertIn("sensitive_equality", self.smells_of('path.toString() shouldBe "nickname"'))
+        self.assertNotIn("sensitive_equality", self.smells_of('path.name shouldBe "nickname"'))
+
+    def test_string_absence_check(self):
+        self.assertIn("string_absence_check", self.smells_of('json.contains("itinStartAfterNow") shouldBe false'))
+        self.assertNotIn("string_absence_check", self.smells_of('keys shouldContain "id"'))
+
+    def test_real_clock(self):
+        self.assertIn("real_clock", self.smells_of("val t = Instant.now()\nt shouldBe t"))
+        self.assertNotIn("real_clock", self.smells_of("val t = clock.instant()\nt shouldBe t"))
+
+    def test_leaf_extraction_takes_innermost_kotest_calls_and_junit_methods(self):
+        import smells
+        code = 'class A : BehaviorSpec({\n given("g") {\n  `when`("w") {\n   then("t1") { 1 shouldBe 1 }\n   then("t2") { 2 shouldBe 2 }\n  }\n }\n})\nclass B {\n @Test\n fun works() { assertTrue(true) }\n}\n'
+        self.assertEqual([leaf[0] for leaf in smells.extract_leaves(code)], ["t1", "t2", "works"])
+
+
+class GradleMatchTest(unittest.TestCase):
+    def test_gradle_leaf_without_matrix_entry_becomes_a_no_coverage_key(self):
+        matrix = {pm.test_key(SPEC, "a / b / ok")}
+        gradle = [(SPEC, "Then: ok"), (SPEC, "Then: ok"), (SPEC, "Then: idle")]
+        keys = pm.all_test_keys(gradle, matrix)
+        self.assertEqual(len(keys), 3)
+        self.assertIn(pm.test_key(SPEC, "a / b / ok"), keys)
