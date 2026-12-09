@@ -13,6 +13,8 @@ plugins {
     id("io.spring.dependency-management")
     id("io.gatling.gradle") version "3.15.1.1"
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
+    id("info.solidsoft.pitest") version "1.19.0"
+    id("org.jetbrains.kotlinx.kover") version "0.9.11" apply false
     kotlin("kapt")
 }
 
@@ -300,4 +302,79 @@ tasks.withType<KotlinJvmCompile>().configureEach {
         freeCompilerArgs.add("-Xjsr305=strict")
         jvmTarget.set(JvmTarget.JVM_21)
     }
+}
+
+// Mutation testing (PIT) measures whether the tests catch injected defects, which pass/fail alone
+// cannot show. It is an analysis tool run by hand (docs/testing/test-quality-audit.md); nothing in
+// build or check depends on it, because a full run takes hours.
+//   ./gradlew pitest                              -> src/test against main
+//   ./gradlew pitest -PpitestSourceSet=dockerTest -> src/dockerTest (needs Docker) against main + loadtestData
+//   ./gradlew pitest -PpitestSourceSet=gatlingTest -> src/gatlingTest against the Gatling tooling
+//   add -PpitestEngine=descartes to remove whole method bodies instead (pseudo-tested methods)
+val pitestSourceSetName = providers.gradleProperty("pitestSourceSet").getOrElse("test")
+val pitestEngine = providers.gradleProperty("pitestEngine").getOrElse("gregor")
+// Narrows a run to one package (e.g. -PpitestTargets=com.dogGetDrunk.meetjyou.version.*) for a quick look.
+val pitestTargets = providers.gradleProperty("pitestTargets").getOrElse("com.dogGetDrunk.meetjyou.*")
+// Keeps one report per narrowed run apart (e.g. -PpitestReportSuffix=-party).
+val pitestReportSuffix = providers.gradleProperty("pitestReportSuffix").getOrElse("")
+
+// Spring context start-up inside PIT's minion JVM exceeds PIT's default timeout (factor 1.25,
+// 4 s), and PIT scores a timeout as a kill: on the version package 55 of 98 mutants "timed out"
+// with the defaults and none with these values.
+val pitestTimeoutConstMillis = 30_000
+val pitestTimeoutFactor = "2.0"
+
+// Tests that pass under Gradle but fail in PIT's coverage run, where every test shares one
+// instrumented JVM; PIT refuses to start on a red suite. Each entry is reported as a finding.
+val pitestExcludedTestClasses = listOf(
+    "com.dogGetDrunk.meetjyou.post.PostIdempotencyIntegrationTest",
+)
+
+pitest {
+    pitestVersion.set("1.30.2")
+    excludedTestClasses.set(pitestExcludedTestClasses)
+    mutationEngine.set(pitestEngine)
+    // Per-package runs (analysis/run_pitest.sh) may hit a package with nothing to mutate.
+    failWhenNoMutations.set(false)
+    mutators.set(listOf("DEFAULTS"))
+    targetClasses.set(listOf(pitestTargets))
+    targetTests.set(listOf("com.dogGetDrunk.meetjyou.*"))
+    junit5PluginVersion.set("1.2.3")
+    // The plugin would add its own junit-platform-launcher (1.13.x via kotest's junit-bom) next to
+    // Spring Boot's 1.11 engine, and the regular test task then dies with NoClassDefFoundError.
+    // The launcher the test classpath already has is enough.
+    addJUnitPlatformLauncher.set(false)
+    testSourceSets.set(listOf(sourceSets[pitestSourceSetName]))
+    mainSourceSets.set(
+        when (pitestSourceSetName) {
+            "gatlingTest" -> listOf(sourceSets["gatling"])
+            "dockerTest" -> listOf(sourceSets.main.get(), loadtestDataSourceSet)
+            else -> listOf(sourceSets.main.get())
+        },
+    )
+    // Kotlin inserts null-check calls the source never wrote; removing them changes nothing observable.
+    avoidCallsTo.set(listOf("kotlin.jvm.internal"))
+    timeoutConstInMillis.set(pitestTimeoutConstMillis)
+    timeoutFactor.set(pitestTimeoutFactor.toBigDecimal())
+    threads.set(Runtime.getRuntime().availableProcessors())
+    outputFormats.set(listOf("XML", "HTML"))
+    timestampedReports.set(false)
+    exportLineCoverage.set(true)
+    // The full matrix (every covering test run against every mutant) is what shows redundant tests;
+    // Descartes only needs to know whether a method is pseudo-tested, so it stops at the first kill.
+    fullMutationMatrix.set(pitestEngine != "descartes")
+    verbose.set(providers.gradleProperty("pitestVerbose").isPresent)
+    reportDir.set(layout.buildDirectory.dir("reports/pitest/$pitestSourceSetName-$pitestEngine$pitestReportSuffix"))
+}
+
+// Kover adds koverVerify to check and instruments every test task once applied, so it is applied only
+// on request: ./gradlew test koverXmlReport -Pkover -x dockerTest -x gatlingTest (one test task per run
+// keeps each source set's coverage apart).
+if (providers.gradleProperty("kover").isPresent) {
+    apply(plugin = "org.jetbrains.kotlinx.kover")
+}
+
+dependencies {
+    "pitest"("io.kotest:kotest-extensions-pitest:6.0.3")
+    "pitest"("eu.stamp-project:descartes:1.3.4")
 }

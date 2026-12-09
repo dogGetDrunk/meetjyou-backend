@@ -23,9 +23,10 @@
 - 요구사항: `build.gradle.kts` 에 Kover와 PIT(Gradle 플러그인 `info.solidsoft.pitest`, Kotest 연동, JUnit5 연동)를 추가. `build`/`check`/`test` 의존 경로에는 넣지 않고 수동 실행 태스크로만 둠
 - PIT 설정: 대상 클래스 `com.dogGetDrunk.meetjyou.*`, 변이 연산자는 PIT `DEFAULTS` 그룹으로 고정하고 보고서 재실행 절에 연산자 목록을 인쇄(C-r1-05), `fullMutationMatrix=true`, XML+HTML 출력, P2의 timeout 보정, `avoidCallsTo` 에 `kotlin.jvm.internal` 추가(P3), 스레드 수는 실행 환경에 맞춤
 - 테스트 소스셋: `test` 는 PIT 기본 실행. `dockerTest` 와 `gatlingTest` 는 별도 실행으로 측정(Gradle 속성으로 대상 소스셋 전환). `gatlingTest` 는 Gatling 소스셋의 부하 도구 클래스(`com.dogGetDrunk.meetjyou.loadtest.*`, 단계 판정, 계정과 픽스처 파일, 가짜 데이터 가드)를 검사하는 JUnit5 단위 테스트라 intent의 "실행 가능한 Kotlin/Java 테스트"에 해당, 그 실행의 대상 클래스는 Gatling 소스셋 출력으로 둠. Gatling 시나리오 자체는 REQ-006 프로세스 수준(C-r1-07)
-- 실행 중단 기준: 소스셋 하나의 PIT 실행이 벽시계 6시간 안에 끝나지 않거나 같은 설정으로 2회 연속 비정상 종료하면 그 소스셋은 커버리지(Kover)만 측정하고 기준, 시도, 이유를 한계 절에 기록(C-r1-10)
+- 실행 방식: 최상위 패키지 하나씩 순서대로 실행(`analysis/run_pitest.sh`), 끝난 패키지 보고서는 남고 재실행은 남은 패키지만. PIT 실행 중에는 다른 무거운 작업(게이트 등)을 같이 돌리지 않음(CPU 경합이 가짜 시간 초과를 만듦)
+- 실행 중단 기준: 소스셋 하나의 PIT 실행(패키지 합)이 벽시계 12시간(`test`) 또는 6시간(`dockerTest`, `gatlingTest`, Descartes) 안에 끝나지 않거나 같은 패키지가 같은 설정으로 2회 연속 비정상 종료하면 그 소스셋은 커버리지(Kover)만 측정하고 기준, 시도, 이유를 한계 절에 기록(C-r1-10)
 - 식별 사전 확인(C-r1-02): 소스셋마다 행렬의 서로 다른 테스트 식별자 수가 같은 소스셋 Gradle 테스트 보고서(`build/test-results`)의 leaf 테스트 수와 같고, 한 스펙이 두 엔진 이름 형식으로 나타나지 않음을 스크립트로 확인. 다르면 식별 규칙을 고치거나 JUnit5 플러그인 범위를 조정한 뒤 재실행, 남은 차이는 한계 절에 기록
-- 가짜로 테스트된 메서드: Descartes 엔진을 같은 PIT으로 별도 실행. PIT 1.30.2와 호환되지 않으면 일반 변이 결과에서 "커버되는데 그 메서드의 변이가 하나도 검출되지 않은 메서드"로 대체 산출하고 대체했다는 사실을 한계에 기록
+- 가짜로 테스트된 메서드: Descartes 엔진을 같은 PIT으로 별도 실행(전체 행렬 없이, 첫 검출에서 멈춤). PIT 1.30.2와 호환되지 않으면 일반 변이 결과에서 "커버되는데 그 메서드의 변이가 하나도 검출되지 않은 메서드"로 대체 산출하고 대체했다는 사실을 한계에 기록
 - 수용 기준: `./gradlew build` 와 `./gradlew dockerTest` 통과, `./gradlew build --dry-run` 출력에 pitest와 kover 리포트 태스크가 없음, 소스셋별 식별 사전 확인 통과(또는 차이가 한계 절에 기록됨)
 - 수용 테스트 ID: AT-001
 - 테스트: 기존 테스트 그대로(게이트 `./gradlew test build`, `./gradlew dockerTest`). 빌드 설정 변경이라 새 테스트 없음, dry-run 출력 확인은 명령 실행으로

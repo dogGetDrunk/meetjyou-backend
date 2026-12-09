@@ -1,0 +1,270 @@
+"""Reads PIT mutations.xml files (full mutation matrix) and classifies mutants and tests.
+
+Run: python3 pit_matrix.py <out.json> <sourceSet>=<mutations.xml> [...]
+Standard library only, so it runs on any machine with Python 3 (run from this folder).
+"""
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from collections import Counter, defaultdict
+
+# PIT statuses. Only KILLED names a killing test reliably; the others are counted, not attributed.
+DETECTED_STATUSES = {"KILLED", "TIMED_OUT", "MEMORY_ERROR", "RUN_ERROR"}
+
+# Mutators of PIT's DEFAULTS group, grouped by what a survivor says about the tests.
+EDGE_MUTATORS = {"ConditionalsBoundaryMutator", "NegateConditionalsMutator"}
+ASSERT_MUTATORS = {
+    "BooleanFalseReturnValsMutator", "BooleanTrueReturnValsMutator", "EmptyObjectReturnValsMutator",
+    "NullReturnValsMutator", "PrimitiveReturnsMutator", "VoidMethodCallMutator",
+}
+ARITH_MUTATORS = {"MathMutator", "IncrementsMutator", "InvertNegsMutator"}
+
+# Compiler-generated code: a mutant here is noise, not a test gap. Kept as data so the report can print it.
+NOISE_METHOD_PATTERNS = [r"^component\d+$", r"^copy(\$default)?$", r"^equals$", r"^hashCode$", r"^toString$"]
+NOISE_DESCRIPTION_PATTERNS = [r"kotlin/jvm/internal/Intrinsics"]
+
+# Tests that check files, conventions or SQL rather than running mutable Kotlin code.
+OUT_OF_SCOPE_PACKAGES = ["com.dogGetDrunk.meetjyou.convention."]
+OUT_OF_SCOPE_CLASSES = [
+    "com.dogGetDrunk.meetjyou.config.ManagementPortBindingTest",
+    "com.dogGetDrunk.meetjyou.deploy.DeployWorkflowSecretsTest",
+    "com.dogGetDrunk.meetjyou.deploy.WriteDotenvDockerTest",
+]
+OUT_OF_SCOPE_CLASS_NAME_PATTERN = r"Migration\w*DockerTest$"
+
+PACKAGE_ROOT = "com.dogGetDrunk.meetjyou."
+
+
+def short_mutator(fqcn):
+    return fqcn.rsplit(".", 1)[-1]
+
+
+def mutant_id(m):
+    return "|".join([m["cls"], m["method"], m["desc"], str(m["line"]), m["mutator"], m["indexes"]])
+
+
+def is_noise(m):
+    if any(re.search(p, m["method"]) for p in NOISE_METHOD_PATTERNS):
+        return True
+    return any(re.search(p, m["description"]) for p in NOISE_DESCRIPTION_PATTERNS)
+
+
+_JUNIT_PART = re.compile(r"\[(\w[\w-]*):([^\]]*)\]")
+
+
+def canonical_test(raw):
+    """Returns (spec class, leaf path, engine). Accepts both PIT name formats seen in practice."""
+    raw = raw.strip()
+    if "[engine:" in raw:
+        raw = raw[raw.index("[engine:"):]
+        parts = _JUNIT_PART.findall(raw)
+        engine = parts[0][1]
+        spec = next((v for k, v in parts if k in ("spec", "class")), "")
+        leaf = [v for k, v in parts if k in ("test", "method", "nested-class", "test-template")]
+        return spec, " / ".join(leaf), engine
+    head, sep, path = raw.partition("/")
+    spec = head
+    half = len(head) // 2
+    if len(head) % 2 == 1 and head[:half] == head[half + 1:]:
+        spec = head[:half]
+    leaf = " / ".join(p.strip() for p in path.split(" -- ")) if sep else ""
+    return spec, leaf, "kotest-plugin"
+
+
+def test_key(spec, leaf):
+    return f"{spec}::{leaf}"
+
+
+def split_tests(text):
+    return [t for t in (text or "").split("|") if t.strip()]
+
+
+def parse_mutations(xml_text, source_set):
+    root = ET.fromstring(xml_text)
+    out = []
+    for el in root.findall("mutation"):
+        out.append({
+            "cls": el.findtext("mutatedClass"),
+            "method": el.findtext("mutatedMethod"),
+            "desc": el.findtext("methodDescription") or "",
+            "line": int(el.findtext("lineNumber") or 0),
+            "mutator": short_mutator(el.findtext("mutator") or ""),
+            "indexes": ",".join(i.text for i in el.iter("index")),
+            "description": el.findtext("description") or "",
+            "status": el.get("status"),
+            "file": el.findtext("sourceFile"),
+            "killing": split_tests(el.findtext("killingTests")),
+            "succeeding": split_tests(el.findtext("succeedingTests")),
+            "sourceSet": source_set,
+        })
+    return out
+
+
+def package_of(cls):
+    rest = cls[len(PACKAGE_ROOT):] if cls.startswith(PACKAGE_ROOT) else cls
+    return rest.split(".", 1)[0] if "." in rest else "(root)"
+
+
+def is_out_of_scope(spec):
+    if any(spec.startswith(p) for p in OUT_OF_SCOPE_PACKAGES):
+        return True
+    if spec in OUT_OF_SCOPE_CLASSES:
+        return True
+    return re.search(OUT_OF_SCOPE_CLASS_NAME_PATTERN, spec) is not None
+
+
+_STATUS_RANK = ["KILLED", "TIMED_OUT", "MEMORY_ERROR", "RUN_ERROR", "SURVIVED", "NO_COVERAGE", "NON_VIABLE"]
+
+
+def _better_status(a, b):
+    ra = _STATUS_RANK.index(a) if a in _STATUS_RANK else len(_STATUS_RANK)
+    rb = _STATUS_RANK.index(b) if b in _STATUS_RANK else len(_STATUS_RANK)
+    return a if ra <= rb else b
+
+
+def merge_mutants(mutant_lists):
+    """Merges the runs of several source sets by mutant identity. A mutant is killed if any run killed it."""
+    merged = {}
+    for mutants in mutant_lists:
+        for m in mutants:
+            key = mutant_id(m)
+            killing = {test_key(*canonical_test(t)[:2]) for t in m["killing"]}
+            covering = killing | {test_key(*canonical_test(t)[:2]) for t in m["succeeding"]}
+            if key not in merged:
+                merged[key] = dict(m, killing=set(), covering=set(), sourceSets=set())
+            cur = merged[key]
+            cur["status"] = _better_status(cur["status"], m["status"])
+            cur["killing"] |= killing
+            cur["covering"] |= covering
+            cur["sourceSets"].add(m["sourceSet"])
+    return merged
+
+
+def _per_test_sets(merged):
+    covered, killed, killers = defaultdict(set), defaultdict(set), {}
+    for key, m in merged.items():
+        if is_noise(m):
+            continue
+        for t in m["covering"]:
+            covered[t].add(key)
+        for t in m["killing"]:
+            killed[t].add(key)
+        killers[key] = m["killing"]
+    return covered, killed, killers
+
+
+def _is_proper_subset_of_other(t, killed, killers):
+    mine = killed[t]
+    rarest = min(mine, key=lambda k: len(killers[k]))
+    return any(u != t and mine < killed[u] for u in killers[rarest])
+
+
+def _equal_set_groups(candidates, killed):
+    groups = defaultdict(list)
+    for t in candidates:
+        groups[frozenset(killed[t])].append(t)
+    return [sorted(g) for g in groups.values() if len(g) > 1]
+
+
+def classify_tests(merged, all_tests):
+    """Puts every test in exactly one category (spec REQ-003)."""
+    covered, killed, killers = _per_test_sets(merged)
+    category, unique_count = {}, {}
+    zero_unique = []
+    for t in sorted(set(all_tests) | set(covered)):
+        spec = t.split("::", 1)[0]
+        unique_count[t] = sum(1 for k in killed[t] if len(killers[k]) == 1)
+        if is_out_of_scope(spec):
+            category[t] = "out_of_scope"
+        elif not covered[t]:
+            category[t] = "no_coverage"
+        elif not killed[t]:
+            category[t] = "no_kill"
+        elif unique_count[t] > 0:
+            category[t] = "unique"
+        elif _is_proper_subset_of_other(t, killed, killers):
+            category[t] = "redundant_subset"
+        else:
+            zero_unique.append(t)
+    groups = _equal_set_groups(zero_unique, killed)
+    for g in groups:
+        category[g[0]] = "equal_group_representative"
+        for t in g[1:]:
+            category[t] = "redundant_equal"
+    for t in zero_unique:
+        category.setdefault(t, "spread")
+    stats = {t: {"covered": len(covered[t]), "killed": len(killed[t]), "unique": unique_count[t]} for t in category}
+    return category, stats, groups
+
+
+MEANINGLESS = {"no_kill", "redundant_subset", "redundant_equal"}
+
+
+def survivor_kind(m):
+    if m["status"] == "NO_COVERAGE":
+        return "no_coverage"
+    if m["status"] != "SURVIVED":
+        return None
+    if m["mutator"] in EDGE_MUTATORS:
+        return "edge"
+    if m["mutator"] in ASSERT_MUTATORS:
+        return "assert"
+    if m["mutator"] in ARITH_MUTATORS:
+        return "arith"
+    return "other"
+
+
+def package_scores(merged):
+    rows = defaultdict(Counter)
+    for m in merged.values():
+        pkg = package_of(m["cls"])
+        if is_noise(m):
+            rows[pkg]["noise"] += 1
+            continue
+        rows[pkg]["total"] += 1
+        rows[pkg][m["status"]] += 1
+    out = {}
+    for pkg, c in sorted(rows.items()):
+        total = c["total"]
+        detected = sum(c[s] for s in DETECTED_STATUSES)
+        out[pkg] = dict(c, strict=_ratio(c["KILLED"], total), detected_rate=_ratio(detected, total))
+    return out
+
+
+def pseudo_tested_methods(merged):
+    """Methods whose covered mutants all survived: the tests run them but notice no change."""
+    by_method = defaultdict(list)
+    for m in merged.values():
+        if not is_noise(m):
+            by_method[(m["cls"], m["method"], m["desc"])].append(m)
+    result = []
+    for (cls, method, desc), ms in sorted(by_method.items()):
+        covered = [m for m in ms if m["status"] != "NO_COVERAGE"]
+        if covered and all(m["status"] == "SURVIVED" for m in covered):
+            result.append({"cls": cls, "method": method, "desc": desc, "mutants": len(covered)})
+    return result
+
+
+def _ratio(n, d):
+    return round(n / d, 4) if d else None
+
+
+def load_runs(pairs):
+    runs = []
+    for pair in pairs:
+        source_set, path = pair.split("=", 1)
+        with open(path, encoding="utf-8") as f:
+            runs.append(parse_mutations(f.read(), source_set))
+    return runs
+
+
+def main(argv):
+    out_path, pairs = argv[1], argv[2:]
+    runs = load_runs(pairs)
+    merged = merge_mutants(runs)
+    json.dump({"mutants": len(merged), "packages": package_scores(merged)}, open(out_path, "w"), ensure_ascii=False, indent=1)
+
+
+if __name__ == "__main__":
+    main(sys.argv)

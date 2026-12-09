@@ -12,3 +12,5 @@
 | 2026-12-10 | REQ-006 | 파이프라인 정책 검사 단계 항목 추가 | 비평 C-r1-08 수용 | claude-opus-5-5 |
 | 2026-12-10 | REQ-007 | md와 HTML 수치를 같은 데이터에서 생성, 대조 검사 | 비평 C-r1-09 수용 | claude-opus-5-5 |
 | 2026-12-10 | REQ-001, REQ-002 | PIT 상태 점수 규칙과 실행 중단 기준 | 비평 C-r1-10 수용 | claude-opus-5-5 |
+| 2026-12-10 | REQ-001 | 패키지별 순차 실행, 중단 기준 test 12시간(나머지 6시간), Descartes는 전체 행렬 없이 | 알림 패키지 실측: 변이 167개 29분(변이당 테스트 141회), 전체 test 소스셋 추정 6~7시간으로 6시간 기준을 넘을 수 있음. 사람이 감수한 "수 시간" 비용 안에서 중단 기준만 조정 | claude-opus-5-5 |
+| 2026-12-10 | REQ-001 | PIT Gradle 플러그인의 JUnit launcher 자동 추가를 끄고(`addJUnitPlatformLauncher=false`), PostIdempotencyIntegrationTest를 PIT에서 제외 | 플러그인이 launcher 1.13.x를 테스트 클래스패스에 넣어 Spring Boot의 엔진 1.11.4와 섞이면서 일반 `test` 태스크까지 NoClassDefFoundError로 실패함(원본 빌드는 1.11.4로 일관, dependencyInsight 비교로 확인). 동시성 테스트 2개는 PIT 단일 JVM 커버리지 단계에서만 실패해 PIT가 시작을 거부, 보고서 발견 사항으로 기록 | claude-opus-5-5 |
