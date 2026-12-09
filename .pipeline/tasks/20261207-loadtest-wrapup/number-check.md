@@ -1,1667 +1,243 @@
 # 숫자 대조
 
-> `number_check.py` 가 만든 표. 보고서, 아티팩트 페이지, 이 태스크 `result.md` 의 개선 3 절에서 숫자를 모두 뽑아 출처에서 같은 값을 찾음.
-> 개선 3 숫자의 출처는 이 태스크 `measurement/` 원자료(결과 JSON에서 이 스크립트가 직접 계산한 값 포함). 앞 시점은 그 회차 `result.md` 나 `measurement/analysis.md`.
-> 13 이하 정수는 단계 이름, 반복 수, 절 번호라 출처 검색이 의미 없어 읽어서 확인함. 출처 없음: 0건.
+> `number_check.py` 가 만든 표. 숫자마다 무엇의 값인지(주장)를 정하고, 그 값을 출처에서 직접 계산하거나 출처의 정해진 절에서 앞뒤 말과 함께 읽어 와, 같은 앞뒤 말을 가진 문장이 문서의 정해진 절에 있는지 봄.
+> 개선 3 숫자의 출처는 이 태스크 `measurement/` 원자료(결과 JSON, `analysis.md`, 앱 로그 건수, 정리와 픽스처 출력). 앞 시점은 그 회차 `measurement/`, 원자료를 커밋하지 않은 1회차는 그 `result.md` 표, 로컬 실험과 규약 이력은 그 회차 `result.md`, `intent.md`, `epic.md` 의 정해진 절.
+> 문서의 숫자는 모두 통과한 주장이나 표기(단계 이름, 회차 이름, 날짜, 절 번호) 안에 있어야 함. 어느 쪽에도 없는 숫자는 "주장 없음"으로 실패.
 
-| 문서 | 숫자 | 쓰인 곳 | 출처 | 결과 |
-|---|---|---|---|---|
-| 보고서 | 0 | 2. 한눈에 보기, 3. 측정 방법 요약, 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 0.7 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 1 | 1. 결론, 2. 한눈에 보기, 3. 측정 방법 요약 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 1.1 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 1.3 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 1.7 | 개선 3 뒤 (마무리 측정, 2026-12-08~09), 6. 같은 부하에서의 변화, 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 1.8 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 1.9 | 개선 2 뒤 (3회차, 2026-12-08) | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 2 | 1. 결론, 2. 한눈에 보기, 3. 측정 방법 요약 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 2.0 | 6. 같은 부하에서의 변화 | 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 2.1 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 2.4 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 2.5 | 2. 한눈에 보기, 3. 측정 방법 요약, 6. 같은 부하에서의 변화 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 2.9 | 1. 결론, 2. 한눈에 보기, 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md; 계산: (29.84 - 28.99) / 29.07 = 2.9% (also the stage-3 steal maximum of round 3) | 일치 |
-| 보고서 | 3 | 부하 개선 루프 보고서: 기준선부터 개선 3까지, 2. 한눈에 보기, 3. 측정 방법 요약 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 3.0 | 6. 같은 부하에서의 변화, 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 계산: max of improvement-3 stage-3 steal (1.7, 2.1, 2.1, 2.2, 3.0), analysis.md | 일치 |
-| 보고서 | 3.1 | 개선 2 뒤 (3회차, 2026-12-08), 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 3.28 | 2. 한눈에 보기 | 개선 3 원자료: raw JSON (derived by this script); 계산: 29.07 / 8.86 = 3.28 | 일치 |
-| 보고서 | 3.3 | 1. 결론 | 계산: 29.07 / 8.86 = 3.28, rounded | 일치 |
-| 보고서 | 3.42 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 3.5 | 2. 한눈에 보기, 3. 측정 방법 요약, 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 3.8 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 3.88 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R5.app.dockerstats.txt | 일치 |
-| 보고서 | 4 | 2. 한눈에 보기, 3. 측정 방법 요약, 4. 회차별 이야기 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 4.0 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 4.4 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 4.8 | 2. 한눈에 보기, 개선 2 뒤 (3회차, 2026-12-08) | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 5 | 1. 결론, 2. 한눈에 보기, 3. 측정 방법 요약 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 5.5 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 6 | 2. 한눈에 보기, 3. 측정 방법 요약, 기준선 (1회차, 2026-12-07) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 7 | 3. 측정 방법 요약, 개선 3 뒤 (마무리 측정, 2026-12-08~09), 7. 규약 변경 이력 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 7.11 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 7.20 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 7.2 | 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 7.28 | 7. 규약 변경 이력 | 20261207-loadtest-round-1 result.md; 규약: epic.md | 일치 |
-| 보고서 | 7.31 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 7.44 | 7. 규약 변경 이력 | 20261207-loadtest-round-1 result.md; 규약: epic.md | 일치 |
-| 보고서 | 7.53 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 7.6 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 7.61 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 8 | 1. 결론, 2. 한눈에 보기, 3. 측정 방법 요약 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 8.0 | 3. 측정 방법 요약 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: measurement-protocol.md | 일치 |
-| 보고서 | 8.5 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 8.86 | 1. 결론, 2. 한눈에 보기, 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: raw JSON (derived by this script); 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 09 | 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: R1.app.dockerstats.txt; 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 9 | 8. 측정의 한계, 9. 남은 병목과 후속 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 9.06 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 9.25 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 9.48 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R4.app.dockerstats.txt | 일치 |
-| 보고서 | 9.7 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 10 | 부하 개선 루프 보고서: 기준선부터 개선 3까지, 1. 결론, 2. 한눈에 보기 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 10.65 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 10.74 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 10.86 | 2. 한눈에 보기, 개선 1 뒤 (2회차, 2026-12-07), 개선 2 뒤 (3회차, 2026-12-08) | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 10.9 | 개선 1 뒤 (2회차, 2026-12-07) | 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 10.97 | 2. 한눈에 보기, 시점별 반복 5회의 한계, 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 11 | 6. 같은 부하에서의 변화, 11. 부록 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 11.11 | 7. 규약 변경 이력 | 20261207-loadtest-round-1 result.md; 규약: epic.md | 일치 |
-| 보고서 | 11.18 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 11.26 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 11.8 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 12 | 기준선 (1회차, 2026-12-07) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 12.0 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 12.6 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 12.62 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 13 | 3. 측정 방법 요약, 기준선 (1회차, 2026-12-07), 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 13.33 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 13.91 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 14.0 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 14.4 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 14.5 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 14.76 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 15 | 2. 한눈에 보기, 기준선 (1회차, 2026-12-07), 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: R1.app.dockerstats.txt; 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: measurement-protocol.md | 일치 |
-| 보고서 | 15.9 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 16.8 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 16.9 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 17 | 1. 결론, 2. 한눈에 보기, 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 17.4 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 17.9 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 18.14 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 18.5 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 18.68 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 19 | 2. 한눈에 보기, 개선 3 뒤 (마무리 측정, 2026-12-08~09), 5. 병목이 옮겨 간 길 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: epic.md | 일치 |
-| 보고서 | 19.8 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 20 | 개선 3 뒤 (마무리 측정, 2026-12-08~09), 9. 남은 병목과 후속 | 개선 3 원자료: R1.app.dockerstats.txt; 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 20.3 | 개선 1 뒤 (2회차, 2026-12-07) | 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 21.42 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 21.52 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 21.76 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 22 | 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 22.03 | 2. 한눈에 보기, 개선 2 뒤 (3회차, 2026-12-08), 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R4.app.dockerstats.txt; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 22.28 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 22.3 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 22.38 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 22.48 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 22.6 | 2. 한눈에 보기, 개선 1 뒤 (2회차, 2026-12-07) | 20261207-loadtest-round-2 result.md; 계산: 10.86 / 8.86 = 1.226 (+22.6%), round-2 result | 일치 |
-| 보고서 | 22.9 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 23.1 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 24 | 2. 한눈에 보기, 개선 2 뒤 (3회차, 2026-12-08) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 24.12 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 24.15 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 24.78 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 25.8 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 26 | 기준선 (1회차, 2026-12-07) | 개선 3 원자료: R1.app.dockerstats.txt; 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 26.5 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 28 | 2. 한눈에 보기, 개선 2 뒤 (3회차, 2026-12-08) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 28.3 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 28.99 | 2. 한눈에 보기, 시점별 반복 5회의 한계, 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 29.07 | 1. 결론, 2. 한눈에 보기, 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 29.42 | 2. 한눈에 보기, 시점별 반복 5회의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 29.84 | 2. 한눈에 보기, 시점별 반복 5회의 한계, 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 30 | 1. 결론, 2. 한눈에 보기 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md; 계산: baseline rps about 30 (30.31 at the median repetition), round-1 result | 일치 |
-| 보고서 | 30.31 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 30.69 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 32 | 2. 한눈에 보기, 8. 측정의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 32.0 | 2. 한눈에 보기, 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 계산: 29.07 / 22.03 - 1 = 32.0% | 일치 |
-| 보고서 | 32.8 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 32.9 | 2. 한눈에 보기, 개선 2 뒤 (3회차, 2026-12-08) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 33 | 8. 측정의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md; 계산: stage gap 6 -> 8 = 33% | 일치 |
-| 보고서 | 33.07 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 33.4 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 34 | 2. 한눈에 보기, 개선 3 뒤 (마무리 측정, 2026-12-08~09), 5. 병목이 옮겨 간 길 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 34.06 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 35.7 | 6. 같은 부하에서의 변화 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 35.76 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 35.97 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 36.06 | 시점별 반복 5회의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 36.4 | 2. 한눈에 보기 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 36.42 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 36.53 | 시점별 반복 5회의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 39.4 | 6. 같은 부하에서의 변화 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 39.7 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 40 | 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 41 | 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 41.4 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 45.3 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 45.8 | 1. 결론, 2. 한눈에 보기 | 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 46 | 8. 측정의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 49.6 | 6. 같은 부하에서의 변화 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 50 | 2. 한눈에 보기, 3. 측정 방법 요약, 기준선 (1회차, 2026-12-07) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 50.1 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 50.2 | 6. 같은 부하에서의 변화 | 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 51 | 7. 규약 변경 이력 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 52 | 2. 한눈에 보기, 개선 3 뒤 (마무리 측정, 2026-12-08~09), 9. 남은 병목과 후속 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 52.2 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 54 | 2. 한눈에 보기, 개선 3 뒤 (마무리 측정, 2026-12-08~09), 9. 남은 병목과 후속 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md | 일치 |
-| 보고서 | 54.3 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 55.6 | 개선 1 뒤 (2회차, 2026-12-07) | 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 60 | 6. 같은 부하에서의 변화 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md; 규약: epic.md | 일치 |
-| 보고서 | 60.4 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 64.9 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 70.93 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 71.14 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 72.17 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 72.2 | 2. 한눈에 보기 | 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 72.22 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 72.43 | 시점별 반복 5회의 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 73.2 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 74 | 2. 한눈에 보기, 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 74.0 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 74.3 | 개선 2 뒤 (3회차, 2026-12-08) | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 76 | 2. 한눈에 보기, 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 76.1 | 개선 2 뒤 (3회차, 2026-12-08) | 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 80.7 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 82.1 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 82.3 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 84.9 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 85.2 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 85.3 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 87.0 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 89.1 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 89.2 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 90.8 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 92.1 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 93.89 | 시점별 반복 5회의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 94.2 | 개선 3 뒤 단계별 서버 자원 (유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 94.61 | 시점별 반복 5회의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 95 | 1. 결론, 2. 한눈에 보기 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 analysis.md; 계산: improvement-3 rps about 95 (95.17 and 94.61 at the two median repetitions) | 일치 |
-| 보고서 | 95.17 | 시점별 반복 5회의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 95.81 | 시점별 반복 5회의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 95.89 | 시점별 반복 5회의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 보고서 | 102.9 | 2. 한눈에 보기, 개선 2 뒤 (3회차, 2026-12-08) | 20261207-loadtest-round-3 result.md; 계산: 22.03 / 10.86 = 2.029 (+102.9%), round-3 result | 일치 |
-| 보고서 | 120 | 3. 측정 방법 요약 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: epic.md | 일치 |
-| 보고서 | 180 | 3. 측정 방법 요약 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 360 | 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 386 | 개선 3 뒤 (마무리 측정, 2026-12-08~09) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| 보고서 | 412 | 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: R1.app.vmstat.txt; 개선 3 원자료: R1.db.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 보고서 | 500 | 1. 결론, 개선 3 뒤 (마무리 측정, 2026-12-08~09), 9. 남은 병목과 후속 | 개선 3 원자료: R2.app.vmstat.txt; 개선 3 원자료: cleanup-before-R2.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 503 | 9. 남은 병목과 후속 | 개선 3 원자료: R1.app.vmstat.txt; 개선 3 원자료: R4.db.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 691 | 개선 2 뒤 (3회차, 2026-12-08) | 개선 3 원자료: R3.app.vmstat.txt; 개선 3 원자료: R4.db.vmstat.txt; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 715 | 개선 3 뒤 (마무리 측정, 2026-12-08~09), 9. 남은 병목과 후속 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.db.vmstat.txt | 일치 |
-| 보고서 | 939 | 7. 규약 변경 이력 | 개선 3 원자료: R2.app.vmstat.txt; 개선 3 원자료: R5.app.vmstat.txt; 규약: epic.md | 일치 |
-| 보고서 | 992 | 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: R3.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 1100 | 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: R1.app.vmstat.txt; 개선 3 원자료: R2.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 1329 | 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: R1.app.vmstat.txt; 개선 3 원자료: R3.db.vmstat.txt; 20261207-loadtest-round-2 result.md | 일치 |
-| 보고서 | 1529 | 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: R1.db.vmstat.txt; 개선 3 원자료: R5.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 보고서 | 1872 | 3. 측정 방법 요약 | 개선 3 원자료: R2.db.vmstat.txt; 개선 3 원자료: R3.db.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: epic.md | 일치 |
-| 보고서 | 2026 | 부하 개선 루프 보고서: 기준선부터 개선 3까지, 기준선 (1회차, 2026-12-07), 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: R1.app-log-counts.txt; 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 보고서 | 2168 | 개선 2 뒤 (3회차, 2026-12-08) | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 보고서 | 2258 | 7. 규약 변경 이력 | 개선 3 원자료: R1.db.vmstat.txt; 개선 3 원자료: R2.app.vmstat.txt; 규약: epic.md | 일치 |
-| 보고서 | 5000 | 개선 1 뒤 (2회차, 2026-12-07) | 개선 3 원자료: R3.db.vmstat.txt; 개선 3 원자료: R4.db.vmstat.txt; 20261207-loadtest-round-2 result.md | 일치 |
-| 아티팩트 | 0 | 이렇게 쟀음, 이 숫자의 한계, 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 0.5 | 스크립트 데이터 drawHero | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md; 규약: epic.md | 일치 |
-| 아티팩트 | 0.7 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 1 | #hero, 병목은 DB와 앱 사이를 오가며 옮겨 감, 이렇게 쟀음 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 1.1 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 아티팩트 | 1.3 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 1.7 | 스크립트 데이터 SAME, 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 1.8 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 2 | 병목은 DB와 앱 사이를 오가며 옮겨 감, 이렇게 쟀음, 남은 일 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 2.0 | 스크립트 데이터 SAME | 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 2.1 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 2.4 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 2.5 | 이렇게 쟀음, 스크립트 데이터 P, 스크립트 데이터 ST | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 2.9 | 병목 세 개를 고쳐 버티는 부하가 3.3배가 됨, 스크립트 데이터 P, 스크립트 데이터 SAME | 개선 3 원자료: raw JSON (derived by this script); 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md; 계산: (29.84 - 28.99) / 29.07 = 2.9% (also the stage-3 steal maximum of round 3) | 일치 |
-| 아티팩트 | 3 | 병목은 DB와 앱 사이를 오가며 옮겨 감, 같은 부하에서 DB VM의 압박이 사라짐, 개선 3 뒤: 8단계부터 DB steal이 치솟음 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 3.0 | 스크립트 데이터 SAME, 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 계산: max of improvement-3 stage-3 steal (1.7, 2.1, 2.1, 2.2, 3.0), analysis.md | 일치 |
-| 아티팩트 | 3.1 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 3.3 | 병목 세 개를 고쳐 버티는 부하가 3.3배가 됨 | 계산: 29.07 / 8.86 = 3.28, rounded | 일치 |
-| 아티팩트 | 3.42 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 3.5 | 이렇게 쟀음, 스크립트 데이터 P, 스크립트 데이터 ST | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 3.8 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 3.88 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R5.app.dockerstats.txt | 일치 |
-| 아티팩트 | 4 | 이렇게 쟀음, 스크립트 데이터 P, 스크립트 데이터 SAME | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 4.0 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 4.4 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 4.8 | 스크립트 데이터 P | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 5 | 병목 세 개를 고쳐 버티는 부하가 3.3배가 됨, #hero, 개선 3 뒤: 8단계부터 DB steal이 치솟음 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 5.5 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 6 | 개선 3 뒤: 8단계부터 DB steal이 치솟음, 이렇게 쟀음, 이 숫자의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 7 | 이 숫자의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 7.11 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 7.20 | 스크립트 데이터 P | 20261207-loadtest-round-1 result.md | 일치 |
-| 아티팩트 | 7.31 | 스크립트 데이터 P | 20261207-loadtest-round-1 result.md | 일치 |
-| 아티팩트 | 7.53 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 7.6 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 7.61 | 스크립트 데이터 P | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 8 | 개선 3 뒤: 8단계부터 DB steal이 치솟음, 이렇게 쟀음, 이 숫자의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 8.5 | 스크립트 데이터 STEAL, 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 8.86 | 병목 세 개를 고쳐 버티는 부하가 3.3배가 됨, 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 아티팩트 | 9 | 이 숫자의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 9.06 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 9.25 | 스크립트 데이터 P | 20261207-loadtest-round-1 result.md | 일치 |
-| 아티팩트 | 9.48 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R4.app.dockerstats.txt | 일치 |
-| 아티팩트 | 9.7 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 10 | #route, 개선 3 뒤: 8단계부터 DB steal이 치솟음, 이렇게 쟀음 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 10.65 | 스크립트 데이터 P | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 10.74 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 10.86 | 스크립트 데이터 P | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 아티팩트 | 10.97 | 스크립트 데이터 P, 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 11 | 같은 부하에서 DB VM의 압박이 사라짐 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 11.18 | 스크립트 데이터 P | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 11.26 | 스크립트 데이터 P | 20261207-loadtest-round-1 result.md | 일치 |
-| 아티팩트 | 11.8 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 12.0 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 12.6 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 12.62 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 13 | 이렇게 쟀음, 스크립트 데이터 FIX | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 13.33 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 13.91 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 14.0 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 14.4 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 14.5 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 14.76 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 15 | 스크립트 데이터 P | 개선 3 원자료: R1.app.dockerstats.txt; 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: measurement-protocol.md | 일치 |
-| 아티팩트 | 15.9 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 16.8 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 17 | 개선 3 뒤: 8단계부터 DB steal이 치솟음, 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 아티팩트 | 17.4 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 17.9 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 18.14 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 18.5 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md | 일치 |
-| 아티팩트 | 18.68 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 19 | 남은 일, 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 21.42 | 스크립트 데이터 P | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 21.52 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 21.76 | 스크립트 데이터 P | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 22.03 | 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R4.app.dockerstats.txt; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 22.28 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 22.3 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 22.38 | 스크립트 데이터 P | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 22.48 | 스크립트 데이터 P | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 22.9 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 24 | 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 25.8 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md | 일치 |
-| 아티팩트 | 26.5 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 28 | 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 아티팩트 | 28.99 | 스크립트 데이터 P, 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 29.07 | 병목 세 개를 고쳐 버티는 부하가 3.3배가 됨, 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 아티팩트 | 29.42 | 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 29.84 | 스크립트 데이터 P, 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 30 | 병목 세 개를 고쳐 버티는 부하가 3.3배가 됨, 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md; 계산: baseline rps about 30 (30.31 at the median repetition), round-1 result | 일치 |
-| 아티팩트 | 32 | 이 숫자의 한계, 스크립트 데이터 drawHero | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 아티팩트 | 32.8 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 32.9 | 스크립트 데이터 P | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 아티팩트 | 33 | 이 숫자의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md; 계산: stage gap 6 -> 8 = 33% | 일치 |
-| 아티팩트 | 33.07 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 33.4 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| 아티팩트 | 34 | 남은 일, 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 34.06 | 스크립트 데이터 FLOW | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 35.7 | 스크립트 데이터 SAME | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 36.4 | 스크립트 데이터 P | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 아티팩트 | 39.4 | 스크립트 데이터 SAME | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 39.7 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 41.4 | 스크립트 데이터 APP | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 45.3 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 45.8 | 병목 세 개를 고쳐 버티는 부하가 3.3배가 됨, 스크립트 데이터 P | 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 아티팩트 | 46 | 이 숫자의 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 아티팩트 | 49.6 | 스크립트 데이터 SAME | 20261207-loadtest-round-1 result.md | 일치 |
-| 아티팩트 | 50 | 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 50.1 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 50.2 | 스크립트 데이터 SAME | 20261207-loadtest-round-1 result.md | 일치 |
-| 아티팩트 | 51 | 이렇게 쟀음 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 52 | 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| 아티팩트 | 52.2 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 54 | 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md | 일치 |
-| 아티팩트 | 54.3 | 스크립트 데이터 STEAL | 개선 3 원자료: analysis.md | 일치 |
-| 아티팩트 | 60 | 스크립트 데이터 drawProf | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md; 규약: epic.md | 일치 |
-| 아티팩트 | 72.2 | 스크립트 데이터 P | 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 아티팩트 | 74 | 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md | 일치 |
-| 아티팩트 | 76 | 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 95 | 병목 세 개를 고쳐 버티는 부하가 3.3배가 됨, 스크립트 데이터 P | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 analysis.md; 계산: improvement-3 rps about 95 (95.17 and 94.61 at the two median repetitions) | 일치 |
-| 아티팩트 | 120 | 이렇게 쟀음, 스크립트 데이터 drawHero | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 180 | 이렇게 쟀음 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| 아티팩트 | 500 | 남은 일 | 개선 3 원자료: R2.app.vmstat.txt; 개선 3 원자료: cleanup-before-R2.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 아티팩트 | 503 | 남은 일 | 개선 3 원자료: R1.app.vmstat.txt; 개선 3 원자료: R4.db.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| 아티팩트 | 520 | 스크립트 데이터 drawProf | 개선 3 원자료: R1.app.vmstat.txt; 개선 3 원자료: R2.app.vmstat.txt | 일치 |
-| 아티팩트 | 715 | 남은 일 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.db.vmstat.txt | 일치 |
-| result.md G3 | 0 | 한계 단계(8)의 p95 (기준 1,000ms), 서버 자원 (단계별 유지 구간 평균, 5회 범위), 정리와 잔여 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 1 | 조건, 한계 단계(8)의 p95 (기준 1,000ms), 정리와 잔여 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 1.320 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 계산: 29.07 / 22.03 = 1.320 | 일치 |
-| result.md G3 | 2 | 조건, 반복별 한계, PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 2.5 | 조건 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 2.9 | 반복별 한계, 중단 규칙 판정 | 개선 3 원자료: raw JSON (derived by this script); 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md; 계산: (29.84 - 28.99) / 29.07 = 2.9% (also the stage-3 steal maximum of round 3) | 일치 |
-| result.md G3 | 3 | 개선 3 효과 측정 (G3), 조건, 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 3.5 | 조건 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 4 | 조건, PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 4.8 | 반복별 한계 | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 5 | 조건, 반복별 한계, 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 6 | 조건, 반복별 한계, 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 7 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 7.23 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script) | 일치 |
-| result.md G3 | 8.0 | 조건 | 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: measurement-protocol.md | 일치 |
-| result.md G3 | 8 | 조건, 반복별 한계, 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 8.36 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script) | 일치 |
-| result.md G3 | 9 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 10 | 조건, 반복별 한계, 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 10.18 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script) | 일치 |
-| result.md G3 | 11 | PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 11.08 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 11.1 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 11.4 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md | 일치 |
-| result.md G3 | 12.70 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.app.dockerstats.txt | 일치 |
-| result.md G3 | 12.7 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 13 | 조건 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 14.3 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| result.md G3 | 14.5 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| result.md G3 | 15.1 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| result.md G3 | 15.9 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 16 | 조건 | 개선 3 원자료: R1.app.dockerstats.txt; 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 16.9 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| result.md G3 | 17 | 반복별 한계, 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 17.9 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 18 | PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 19 | 반복별 한계, PAR 호출과 서버 로그, 중단 규칙 판정 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 19.8 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 20 | 서버 자원 (단계별 유지 구간 평균, 5회 범위), PAR 호출과 서버 로그 | 개선 3 원자료: R1.app.dockerstats.txt; 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 21 | PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 22 | 조건 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 22.03 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R4.app.dockerstats.txt; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 23.1 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 24 | PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 24.1 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 25 | 반복별 한계, 중단 규칙 판정 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md; 계산: stage gap 8 -> 10 = 25% | 일치 |
-| result.md G3 | 25.8 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-1 result.md | 일치 |
-| result.md G3 | 26.5 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 28.2 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 28.3 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 28.99 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 29.07 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 result.md | 일치 |
-| result.md G3 | 29.42 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 29.84 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 30 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md; 계산: baseline rps about 30 (30.31 at the median repetition), round-1 result | 일치 |
-| result.md G3 | 32.0 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 계산: 29.07 / 22.03 - 1 = 32.0% | 일치 |
-| result.md G3 | 32.8 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 33.07 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 33.4 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 34 | PAR 호출과 서버 로그, 중단 규칙 판정 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app-log-counts.txt; 20261207-loadtest-round-2 analysis.md | 일치 |
-| result.md G3 | 34.06 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 39.7 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 40 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 41.4 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 44 | 정리와 잔여 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 45.3 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 45.9 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 49.2 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 50 | 조건, 반복별 한계, 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 50.1 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 52 | 중단 규칙 판정 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-3 analysis.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| result.md G3 | 52.2 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 54 | 중단 규칙 판정 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md | 일치 |
-| result.md G3 | 54.3 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 60.4 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 64.9 | 서버 자원 (단계별 유지 구간 평균, 5회 범위) | 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 72 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-3 result.md; 계산: smallest stage-8 join p95 715 / 1000 = 71.5%, rounded to 72% | 일치 |
-| result.md G3 | 87 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-3 result.md; 계산: 870 / 1000 = 87% | 일치 |
-| result.md G3 | 93.89 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 94.61 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 95 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 analysis.md; 계산: improvement-3 rps about 95 (95.17 and 94.61 at the two median repetitions) | 일치 |
-| result.md G3 | 95.17 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 95.81 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 95.89 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 113.86 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 114.34 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: analysis.md | 일치 |
-| result.md G3 | 120 | 조건 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 180 | 조건 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.app.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 360 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 368 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-3 result.md | 일치 |
-| result.md G3 | 381 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 386 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 392 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R3.db.vmstat.txt | 일치 |
-| result.md G3 | 401 | 정리와 잔여 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 402 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt | 일치 |
-| result.md G3 | 405 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.app.vmstat.txt | 일치 |
-| result.md G3 | 422 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.app.vmstat.txt | 일치 |
-| result.md G3 | 428 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R3.db.vmstat.txt; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md; 규약: measurement-protocol.md | 일치 |
-| result.md G3 | 430 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 437 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt | 일치 |
-| result.md G3 | 450 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.db.vmstat.txt | 일치 |
-| result.md G3 | 463 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt; 20261207-loadtest-round-3 result.md | 일치 |
-| result.md G3 | 491 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.db.vmstat.txt | 일치 |
-| result.md G3 | 500 | 정리와 잔여, PAR 호출과 서버 로그 | 개선 3 원자료: R2.app.vmstat.txt; 개선 3 원자료: cleanup-before-R2.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 511 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R3.app.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-2 analysis.md | 일치 |
-| result.md G3 | 609 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt | 일치 |
-| result.md G3 | 620 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 624 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 638 | PAR 호출과 서버 로그 | 개선 3 원자료: R2.app.vmstat.txt; 개선 3 원자료: R3.db.vmstat.txt; 20261207-loadtest-round-2 result.md | 일치 |
-| result.md G3 | 641 | PAR 호출과 서버 로그 | 개선 3 원자료: R1.app.dockerstats.txt; 개선 3 원자료: R1.app.vmstat.txt | 일치 |
-| result.md G3 | 673 | PAR 호출과 서버 로그 | 개선 3 원자료: R2.app-log-counts.txt; 개선 3 원자료: R3.app.vmstat.txt | 일치 |
-| result.md G3 | 683 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R3.app.vmstat.txt | 일치 |
-| result.md G3 | 692 | PAR 호출과 서버 로그 | 개선 3 원자료: R1.app-log-counts.txt; 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 693 | PAR 호출과 서버 로그 | 개선 3 원자료: R2.db.vmstat.txt; 개선 3 원자료: R4.app-log-counts.txt | 일치 |
-| result.md G3 | 715 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.db.vmstat.txt | 일치 |
-| result.md G3 | 735 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 747 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.dockerstats.txt | 일치 |
-| result.md G3 | 760 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 860 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 870 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 1746 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 1872 | 조건 | 개선 3 원자료: R2.db.vmstat.txt; 개선 3 원자료: R3.db.vmstat.txt; 20261207-loadtest-round-2 result.md; 20261207-loadtest-round-3 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 1926 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 2026 | 조건 | 개선 3 원자료: R1.app-log-counts.txt; 개선 3 원자료: R1.app.dockerstats.txt; 20261207-loadtest-round-1 result.md; 20261207-loadtest-round-2 result.md; 규약: epic.md | 일치 |
-| result.md G3 | 2168 | 한계 단계(8)의 p95 (기준 1,000ms) | 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 2208 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.db.vmstat.txt | 일치 |
-| result.md G3 | 2385 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt | 일치 |
-| result.md G3 | 2480 | 한계 단계(8)의 p95 (기준 1,000ms) | 개선 3 원자료: R2.app.vmstat.txt; 개선 3 원자료: R3.db.vmstat.txt; 20261207-loadtest-round-3 result.md; 20261207-loadtest-round-3 analysis.md | 일치 |
-| result.md G3 | 2657 | 반복별 한계 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt | 일치 |
-| result.md G3 | 3337 | PAR 호출과 서버 로그 | 개선 3 원자료: R4.app.vmstat.txt; 개선 3 원자료: R5.db.vmstat.txt; 계산: 692 + 673 + 641 + 693 + 638 | 일치 |
-| result.md G3 | 4920 | PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R1.app.vmstat.txt | 일치 |
-| result.md G3 | 5254 | PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R4.db.vmstat.txt | 일치 |
-| result.md G3 | 5354 | PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R3.app.vmstat.txt | 일치 |
-| result.md G3 | 5429 | PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R5.app.vmstat.txt | 일치 |
-| result.md G3 | 5458 | PAR 호출과 서버 로그 | 개선 3 원자료: raw JSON (derived by this script); 개선 3 원자료: R2.app.vmstat.txt | 일치 |
-| result.md G3 | 26415 | PAR 호출과 서버 로그 | 계산: 5,429 + 5,254 + 4,920 + 5,354 + 5,458 | 일치 |
+## 보고서
 
-## 결과 JSON에서 계산한 값
+- 숫자 512개 중 512개를 주장 100건과 표기 13건이 덮음. 불일치 0, 주장 없음 0
 
-```
-R1-1 flows 3.42 rps 12.12 verdict PASS
-R1-1 fail_count 0
-R1-1 GET /posts p95 185 185 fail% 0.00
-R1-1 GET /posts/{uuid} p95 176 176 fail% 0.00
-R1-1 GET /posts/author/{uuid} p95 131 131 fail% 0.00
-R1-1 GET /users/me/parties p95 122 122 fail% 0.00
-R1-1 GET /users/{uuid}/basic-info p95 113 113 fail% 0.00
-R1-1 POST /posts/img/thumbnail/par/download p95 291 291 fail% 0.00
-R1-1 POST /posts/{uuid}/img/original/par/download p95 100 100 fail% 0.00
-R1-1 GET /notification-center/notices p95 134 134 fail% 0.00
-R1-1 GET /notification-center/received-applications p95 99 99 fail% 0.00
-R1-1 GET /notification-center/sent-applications p95 99 99 fail% 0.00
-R1-1 POST /notification-center/notices/read p95 126 126 fail% 0.00
-R1-1 POST /notification-center/received-applications/read p95 123 123 fail% 0.00
-R1-1 POST /notification-center/sent-applications/read p95 132 132 fail% 0.00
-R1-1 POST /parties/{uuid}/join-requests p95 225 225 fail% 0.00
-R1-1 POST /parties p95 145 145 fail% 0.00
-R1-1 POST /posts p95 70 70 fail% 0.00
-R1-1 GET /chat/rooms/{uuid}/messages p95 77 77 fail% 0.00
-R1-1 POST /chat/rooms/{uuid}/read p95 126 126 fail% 0.00
-R1-1 WS open /ws-chat p95 48 48 fail% 0.00
-R1-1 STOMP CONNECT p95 151 151 fail% 0.00
-R1-1 STOMP SEND echo p95 154 154 fail% 0.00
-R1-10 flows 33.69 rps 113.89 verdict FAIL
-R1-10 fail_count 17
-R1-10 GET /posts p95 4903 4,903 fail% 0.02
-R1-10 GET /posts/{uuid} p95 5124 5,124 fail% 0.00
-R1-10 GET /posts/author/{uuid} p95 4199 4,199 fail% 0.00
-R1-10 GET /users/me/parties p95 4417 4,417 fail% 0.00
-R1-10 GET /users/{uuid}/basic-info p95 4135 4,135 fail% 0.00
-R1-10 POST /posts/img/thumbnail/par/download p95 563 563 fail% 0.00
-R1-10 POST /posts/{uuid}/img/original/par/download p95 1093 1,093 fail% 0.00
-R1-10 GET /notification-center/notices p95 4824 4,824 fail% 0.00
-R1-10 GET /notification-center/received-applications p95 4135 4,135 fail% 0.17
-R1-10 GET /notification-center/sent-applications p95 4416 4,416 fail% 0.00
-R1-10 POST /notification-center/notices/read p95 4222 4,222 fail% 0.17
-R1-10 POST /notification-center/received-applications/read p95 4953 4,953 fail% 0.00
-R1-10 POST /notification-center/sent-applications/read p95 4400 4,400 fail% 0.00
-R1-10 POST /parties/{uuid}/join-requests p95 6071 6,071 fail% 0.00
-R1-10 POST /parties/{uuid}/join-requests/{applicant}/approve p95 7493 7,493 fail% 0.00
-R1-10 POST /parties p95 5004 5,004 fail% 0.00
-R1-10 POST /posts p95 4780 4,780 fail% 0.00
-R1-10 GET /chat/rooms/{uuid}/messages p95 4199 4,199 fail% 0.00
-R1-10 POST /chat/rooms/{uuid}/read p95 4694 4,694 fail% 0.00
-R1-10 WS open /ws-chat p95 2208 2,208 fail% 0.00
-R1-10 STOMP CONNECT p95 4302 4,302 fail% 10.18
-R1-10 STOMP SEND echo p95 3382 3,382 fail% 0.36
-R1-2.5 flows 9.08 rps 30.06 verdict PASS
-R1-2.5 fail_count 0
-R1-2.5 GET /posts p95 177 177 fail% 0.00
-R1-2.5 GET /posts/{uuid} p95 178 178 fail% 0.00
-R1-2.5 GET /posts/author/{uuid} p95 137 137 fail% 0.00
-R1-2.5 GET /users/me/parties p95 113 113 fail% 0.00
-R1-2.5 GET /users/{uuid}/basic-info p95 118 118 fail% 0.00
-R1-2.5 POST /posts/img/thumbnail/par/download p95 102 102 fail% 0.00
-R1-2.5 POST /posts/{uuid}/img/original/par/download p95 72 72 fail% 0.00
-R1-2.5 GET /notification-center/notices p95 132 132 fail% 0.00
-R1-2.5 GET /notification-center/received-applications p95 110 110 fail% 0.00
-R1-2.5 GET /notification-center/sent-applications p95 122 122 fail% 0.00
-R1-2.5 POST /notification-center/notices/read p95 80 80 fail% 0.00
-R1-2.5 POST /notification-center/received-applications/read p95 114 114 fail% 0.00
-R1-2.5 POST /notification-center/sent-applications/read p95 124 124 fail% 0.00
-R1-2.5 POST /parties/{uuid}/join-requests p95 194 194 fail% 0.00
-R1-2.5 POST /parties p95 153 153 fail% 0.00
-R1-2.5 POST /posts p95 128 128 fail% 0.00
-R1-2.5 GET /chat/rooms/{uuid}/messages p95 116 116 fail% 0.00
-R1-2.5 POST /chat/rooms/{uuid}/read p95 109 109 fail% 0.00
-R1-2.5 WS open /ws-chat p95 131 131 fail% 0.00
-R1-2.5 STOMP CONNECT p95 139 139 fail% 0.00
-R1-2.5 STOMP SEND echo p95 145 145 fail% 0.00
-R1-2 flows 7.53 rps 24.70 verdict PASS
-R1-2 fail_count 0
-R1-2 GET /posts p95 179 179 fail% 0.00
-R1-2 GET /posts/{uuid} p95 175 175 fail% 0.00
-R1-2 GET /posts/author/{uuid} p95 119 119 fail% 0.00
-R1-2 GET /users/me/parties p95 115 115 fail% 0.00
-R1-2 GET /users/{uuid}/basic-info p95 121 121 fail% 0.00
-R1-2 POST /posts/img/thumbnail/par/download p95 104 104 fail% 0.00
-R1-2 POST /posts/{uuid}/img/original/par/download p95 106 106 fail% 0.00
-R1-2 GET /notification-center/notices p95 128 128 fail% 0.00
-R1-2 GET /notification-center/received-applications p95 111 111 fail% 0.00
-R1-2 GET /notification-center/sent-applications p95 123 123 fail% 0.00
-R1-2 POST /notification-center/notices/read p95 106 106 fail% 0.00
-R1-2 POST /notification-center/received-applications/read p95 120 120 fail% 0.00
-R1-2 POST /notification-center/sent-applications/read p95 123 123 fail% 0.00
-R1-2 POST /parties/{uuid}/join-requests p95 180 180 fail% 0.00
-R1-2 POST /parties p95 54 54 fail% 0.00
-R1-2 POST /posts p95 63 63 fail% 0.00
-R1-2 GET /chat/rooms/{uuid}/messages p95 110 110 fail% 0.00
-R1-2 POST /chat/rooms/{uuid}/read p95 120 120 fail% 0.00
-R1-2 WS open /ws-chat p95 51 51 fail% 0.00
-R1-2 STOMP CONNECT p95 137 137 fail% 0.00
-R1-2 STOMP SEND echo p95 140 140 fail% 0.00
-R1-3.5 flows 13.33 rps 42.93 verdict PASS
-R1-3.5 fail_count 0
-R1-3.5 GET /posts p95 111 111 fail% 0.00
-R1-3.5 GET /posts/{uuid} p95 126 126 fail% 0.00
-R1-3.5 GET /posts/author/{uuid} p95 82 82 fail% 0.00
-R1-3.5 GET /users/me/parties p95 55 55 fail% 0.00
-R1-3.5 GET /users/{uuid}/basic-info p95 58 58 fail% 0.00
-R1-3.5 POST /posts/img/thumbnail/par/download p95 152 152 fail% 0.00
-R1-3.5 POST /posts/{uuid}/img/original/par/download p95 51 51 fail% 0.00
-R1-3.5 GET /notification-center/notices p95 54 54 fail% 0.00
-R1-3.5 GET /notification-center/received-applications p95 50 50 fail% 0.00
-R1-3.5 GET /notification-center/sent-applications p95 61 61 fail% 0.00
-R1-3.5 POST /notification-center/notices/read p95 61 61 fail% 0.00
-R1-3.5 POST /notification-center/received-applications/read p95 66 66 fail% 0.00
-R1-3.5 POST /notification-center/sent-applications/read p95 53 53 fail% 0.00
-R1-3.5 POST /parties/{uuid}/join-requests p95 152 152 fail% 0.00
-R1-3.5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 177 177 fail% 0.00
-R1-3.5 POST /parties p95 71 71 fail% 0.00
-R1-3.5 POST /posts p95 81 81 fail% 0.00
-R1-3.5 GET /chat/rooms/{uuid}/messages p95 76 76 fail% 0.00
-R1-3.5 POST /chat/rooms/{uuid}/read p95 66 66 fail% 0.00
-R1-3.5 WS open /ws-chat p95 47 47 fail% 0.00
-R1-3.5 STOMP CONNECT p95 87 87 fail% 0.00
-R1-3.5 STOMP SEND echo p95 85 85 fail% 0.00
-R1-3 flows 10.97 rps 35.94 verdict PASS
-R1-3 fail_count 0
-R1-3 GET /posts p95 183 183 fail% 0.00
-R1-3 GET /posts/{uuid} p95 186 186 fail% 0.00
-R1-3 GET /posts/author/{uuid} p95 148 148 fail% 0.00
-R1-3 GET /users/me/parties p95 127 127 fail% 0.00
-R1-3 GET /users/{uuid}/basic-info p95 123 123 fail% 0.00
-R1-3 POST /posts/img/thumbnail/par/download p95 109 109 fail% 0.00
-R1-3 POST /posts/{uuid}/img/original/par/download p95 78 78 fail% 0.00
-R1-3 GET /notification-center/notices p95 120 120 fail% 0.00
-R1-3 GET /notification-center/received-applications p95 113 113 fail% 0.00
-R1-3 GET /notification-center/sent-applications p95 109 109 fail% 0.00
-R1-3 POST /notification-center/notices/read p95 109 109 fail% 0.00
-R1-3 POST /notification-center/received-applications/read p95 117 117 fail% 0.00
-R1-3 POST /notification-center/sent-applications/read p95 132 132 fail% 0.00
-R1-3 POST /parties/{uuid}/join-requests p95 220 220 fail% 0.00
-R1-3 POST /parties p95 284 284 fail% 0.00
-R1-3 POST /posts p95 175 175 fail% 0.00
-R1-3 GET /chat/rooms/{uuid}/messages p95 126 126 fail% 0.00
-R1-3 POST /chat/rooms/{uuid}/read p95 128 128 fail% 0.00
-R1-3 WS open /ws-chat p95 127 127 fail% 0.00
-R1-3 STOMP CONNECT p95 97 97 fail% 0.00
-R1-3 STOMP SEND echo p95 149 149 fail% 0.00
-R1-4 flows 14.51 rps 47.34 verdict PASS
-R1-4 fail_count 0
-R1-4 GET /posts p95 112 112 fail% 0.00
-R1-4 GET /posts/{uuid} p95 135 135 fail% 0.00
-R1-4 GET /posts/author/{uuid} p95 82 82 fail% 0.00
-R1-4 GET /users/me/parties p95 57 57 fail% 0.00
-R1-4 GET /users/{uuid}/basic-info p95 65 65 fail% 0.00
-R1-4 POST /posts/img/thumbnail/par/download p95 108 108 fail% 0.00
-R1-4 POST /posts/{uuid}/img/original/par/download p95 46 46 fail% 0.00
-R1-4 GET /notification-center/notices p95 61 61 fail% 0.00
-R1-4 GET /notification-center/received-applications p95 68 68 fail% 0.00
-R1-4 GET /notification-center/sent-applications p95 60 60 fail% 0.00
-R1-4 POST /notification-center/notices/read p95 64 64 fail% 0.00
-R1-4 POST /notification-center/received-applications/read p95 53 53 fail% 0.00
-R1-4 POST /notification-center/sent-applications/read p95 50 50 fail% 0.00
-R1-4 POST /parties/{uuid}/join-requests p95 138 138 fail% 0.00
-R1-4 POST /parties p95 73 73 fail% 0.00
-R1-4 POST /posts p95 94 94 fail% 0.00
-R1-4 GET /chat/rooms/{uuid}/messages p95 88 88 fail% 0.00
-R1-4 POST /chat/rooms/{uuid}/read p95 74 74 fail% 0.00
-R1-4 WS open /ws-chat p95 46 46 fail% 0.00
-R1-4 STOMP CONNECT p95 89 89 fail% 0.00
-R1-4 STOMP SEND echo p95 97 97 fail% 0.00
-R1-5 flows 18.57 rps 60.92 verdict PASS
-R1-5 fail_count 0
-R1-5 GET /posts p95 135 135 fail% 0.00
-R1-5 GET /posts/{uuid} p95 181 181 fail% 0.00
-R1-5 GET /posts/author/{uuid} p95 111 111 fail% 0.00
-R1-5 GET /users/me/parties p95 80 80 fail% 0.00
-R1-5 GET /users/{uuid}/basic-info p95 86 86 fail% 0.00
-R1-5 POST /posts/img/thumbnail/par/download p95 237 237 fail% 0.00
-R1-5 POST /posts/{uuid}/img/original/par/download p95 48 48 fail% 0.00
-R1-5 GET /notification-center/notices p95 78 78 fail% 0.00
-R1-5 GET /notification-center/received-applications p95 82 82 fail% 0.00
-R1-5 GET /notification-center/sent-applications p95 94 94 fail% 0.00
-R1-5 POST /notification-center/notices/read p95 88 88 fail% 0.00
-R1-5 POST /notification-center/received-applications/read p95 78 78 fail% 0.00
-R1-5 POST /notification-center/sent-applications/read p95 77 77 fail% 0.00
-R1-5 POST /parties/{uuid}/join-requests p95 199 199 fail% 0.00
-R1-5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 312 312 fail% 0.00
-R1-5 POST /parties p95 69 69 fail% 0.00
-R1-5 POST /posts p95 83 83 fail% 0.00
-R1-5 GET /chat/rooms/{uuid}/messages p95 89 89 fail% 0.00
-R1-5 POST /chat/rooms/{uuid}/read p95 85 85 fail% 0.00
-R1-5 WS open /ws-chat p95 46 46 fail% 0.00
-R1-5 STOMP CONNECT p95 120 120 fail% 0.00
-R1-5 STOMP SEND echo p95 116 116 fail% 0.00
-R1-6 flows 21.52 rps 70.77 verdict PASS
-R1-6 fail_count 0
-R1-6 GET /posts p95 181 181 fail% 0.00
-R1-6 GET /posts/{uuid} p95 233 233 fail% 0.00
-R1-6 GET /posts/author/{uuid} p95 161 161 fail% 0.00
-R1-6 GET /users/me/parties p95 99 99 fail% 0.00
-R1-6 GET /users/{uuid}/basic-info p95 100 100 fail% 0.00
-R1-6 POST /posts/img/thumbnail/par/download p95 198 198 fail% 0.00
-R1-6 POST /posts/{uuid}/img/original/par/download p95 52 52 fail% 0.00
-R1-6 GET /notification-center/notices p95 101 101 fail% 0.00
-R1-6 GET /notification-center/received-applications p95 101 101 fail% 0.00
-R1-6 GET /notification-center/sent-applications p95 110 110 fail% 0.00
-R1-6 POST /notification-center/notices/read p95 101 101 fail% 0.00
-R1-6 POST /notification-center/received-applications/read p95 114 114 fail% 0.00
-R1-6 POST /notification-center/sent-applications/read p95 93 93 fail% 0.00
-R1-6 POST /parties/{uuid}/join-requests p95 271 271 fail% 0.00
-R1-6 POST /parties p95 119 119 fail% 0.00
-R1-6 POST /posts p95 195 195 fail% 0.00
-R1-6 GET /chat/rooms/{uuid}/messages p95 126 126 fail% 0.00
-R1-6 POST /chat/rooms/{uuid}/read p95 104 104 fail% 0.00
-R1-6 WS open /ws-chat p95 48 48 fail% 0.00
-R1-6 STOMP CONNECT p95 158 158 fail% 0.00
-R1-6 STOMP SEND echo p95 176 176 fail% 0.00
-R1-8 flows 29.42 rps 95.81 verdict PASS
-R1-8 fail_count 0
-R1-8 GET /posts p95 430 430 fail% 0.00
-R1-8 GET /posts/{uuid} p95 609 609 fail% 0.00
-R1-8 GET /posts/author/{uuid} p95 399 399 fail% 0.00
-R1-8 GET /users/me/parties p95 218 218 fail% 0.00
-R1-8 GET /users/{uuid}/basic-info p95 219 219 fail% 0.00
-R1-8 POST /posts/img/thumbnail/par/download p95 293 293 fail% 0.00
-R1-8 POST /posts/{uuid}/img/original/par/download p95 137 137 fail% 0.00
-R1-8 GET /notification-center/notices p95 259 259 fail% 0.00
-R1-8 GET /notification-center/received-applications p95 217 217 fail% 0.00
-R1-8 GET /notification-center/sent-applications p95 295 295 fail% 0.00
-R1-8 POST /notification-center/notices/read p95 274 274 fail% 0.00
-R1-8 POST /notification-center/received-applications/read p95 296 296 fail% 0.00
-R1-8 POST /notification-center/sent-applications/read p95 225 225 fail% 0.00
-R1-8 POST /parties/{uuid}/join-requests p95 735 735 fail% 0.00
-R1-8 POST /parties/{uuid}/join-requests/{applicant}/approve p95 1200 1,200 fail% 0.00
-R1-8 POST /parties p95 304 304 fail% 0.00
-R1-8 POST /posts p95 384 384 fail% 0.00
-R1-8 GET /chat/rooms/{uuid}/messages p95 401 401 fail% 0.00
-R1-8 POST /chat/rooms/{uuid}/read p95 317 317 fail% 0.00
-R1-8 WS open /ws-chat p95 47 47 fail% 0.00
-R1-8 STOMP CONNECT p95 360 360 fail% 0.00
-R1-8 STOMP SEND echo p95 402 402 fail% 0.00
-R2-1 flows 3.71 rps 12.16 verdict PASS
-R2-1 fail_count 0
-R2-1 GET /posts p95 116 116 fail% 0.00
-R2-1 GET /posts/{uuid} p95 121 121 fail% 0.00
-R2-1 GET /posts/author/{uuid} p95 77 77 fail% 0.00
-R2-1 GET /users/me/parties p95 54 54 fail% 0.00
-R2-1 GET /users/{uuid}/basic-info p95 56 56 fail% 0.00
-R2-1 POST /posts/img/thumbnail/par/download p95 50 50 fail% 0.00
-R2-1 POST /posts/{uuid}/img/original/par/download p95 46 46 fail% 0.00
-R2-1 GET /notification-center/notices p95 52 52 fail% 0.00
-R2-1 GET /notification-center/received-applications p95 48 48 fail% 0.00
-R2-1 GET /notification-center/sent-applications p95 55 55 fail% 0.00
-R2-1 POST /notification-center/notices/read p95 49 49 fail% 0.00
-R2-1 POST /notification-center/received-applications/read p95 46 46 fail% 0.00
-R2-1 POST /notification-center/sent-applications/read p95 60 60 fail% 0.00
-R2-1 POST /parties/{uuid}/join-requests p95 140 140 fail% 0.00
-R2-1 POST /parties p95 57 57 fail% 0.00
-R2-1 POST /posts p95 75 75 fail% 0.00
-R2-1 GET /chat/rooms/{uuid}/messages p95 54 54 fail% 0.00
-R2-1 POST /chat/rooms/{uuid}/read p95 52 52 fail% 0.00
-R2-1 WS open /ws-chat p95 48 48 fail% 0.00
-R2-1 STOMP CONNECT p95 94 94 fail% 0.00
-R2-1 STOMP SEND echo p95 81 81 fail% 0.00
-R2-10 flows 33.61 rps 114.31 verdict FAIL
-R2-10 fail_count 17
-R2-10 GET /posts p95 5405 5,405 fail% 0.02
-R2-10 GET /posts/{uuid} p95 5570 5,570 fail% 0.04
-R2-10 GET /posts/author/{uuid} p95 4981 4,981 fail% 0.00
-R2-10 GET /users/me/parties p95 4998 4,998 fail% 0.07
-R2-10 GET /users/{uuid}/basic-info p95 4809 4,809 fail% 0.00
-R2-10 POST /posts/img/thumbnail/par/download p95 436 436 fail% 0.00
-R2-10 POST /posts/{uuid}/img/original/par/download p95 107 107 fail% 0.00
-R2-10 GET /notification-center/notices p95 4802 4,802 fail% 0.00
-R2-10 GET /notification-center/received-applications p95 4446 4,446 fail% 0.00
-R2-10 GET /notification-center/sent-applications p95 5194 5,194 fail% 0.00
-R2-10 POST /notification-center/notices/read p95 4802 4,802 fail% 0.00
-R2-10 POST /notification-center/received-applications/read p95 4779 4,779 fail% 0.00
-R2-10 POST /notification-center/sent-applications/read p95 4900 4,900 fail% 0.22
-R2-10 POST /parties/{uuid}/join-requests p95 7248 7,248 fail% 0.00
-R2-10 POST /parties/{uuid}/join-requests/{applicant}/approve p95 4900 4,900 fail% 0.00
-R2-10 POST /parties p95 4960 4,960 fail% 0.00
-R2-10 POST /posts p95 4982 4,982 fail% 0.00
-R2-10 GET /chat/rooms/{uuid}/messages p95 4991 4,991 fail% 0.00
-R2-10 POST /chat/rooms/{uuid}/read p95 5312 5,312 fail% 0.00
-R2-10 WS open /ws-chat p95 2657 2,657 fail% 0.00
-R2-10 STOMP CONNECT p95 4571 4,571 fail% 12.70
-R2-10 STOMP SEND echo p95 3640 3,640 fail% 1.15
-R2-2.5 flows 9.28 rps 30.27 verdict PASS
-R2-2.5 fail_count 0
-R2-2.5 GET /posts p95 113 113 fail% 0.00
-R2-2.5 GET /posts/{uuid} p95 123 123 fail% 0.00
-R2-2.5 GET /posts/author/{uuid} p95 79 79 fail% 0.00
-R2-2.5 GET /users/me/parties p95 55 55 fail% 0.00
-R2-2.5 GET /users/{uuid}/basic-info p95 55 55 fail% 0.00
-R2-2.5 POST /posts/img/thumbnail/par/download p95 48 48 fail% 0.00
-R2-2.5 POST /posts/{uuid}/img/original/par/download p95 53 53 fail% 0.00
-R2-2.5 GET /notification-center/notices p95 60 60 fail% 0.00
-R2-2.5 GET /notification-center/received-applications p95 53 53 fail% 0.00
-R2-2.5 GET /notification-center/sent-applications p95 59 59 fail% 0.00
-R2-2.5 POST /notification-center/notices/read p95 55 55 fail% 0.00
-R2-2.5 POST /notification-center/received-applications/read p95 43 43 fail% 0.00
-R2-2.5 POST /notification-center/sent-applications/read p95 61 61 fail% 0.00
-R2-2.5 POST /parties/{uuid}/join-requests p95 152 152 fail% 0.00
-R2-2.5 POST /parties p95 82 82 fail% 0.00
-R2-2.5 POST /posts p95 90 90 fail% 0.00
-R2-2.5 GET /chat/rooms/{uuid}/messages p95 80 80 fail% 0.00
-R2-2.5 POST /chat/rooms/{uuid}/read p95 63 63 fail% 0.00
-R2-2.5 WS open /ws-chat p95 50 50 fail% 0.00
-R2-2.5 STOMP CONNECT p95 93 93 fail% 0.00
-R2-2.5 STOMP SEND echo p95 83 83 fail% 0.00
-R2-2 flows 7.39 rps 25.09 verdict PASS
-R2-2 fail_count 0
-R2-2 GET /posts p95 113 113 fail% 0.00
-R2-2 GET /posts/{uuid} p95 123 123 fail% 0.00
-R2-2 GET /posts/author/{uuid} p95 76 76 fail% 0.00
-R2-2 GET /users/me/parties p95 55 55 fail% 0.00
-R2-2 GET /users/{uuid}/basic-info p95 56 56 fail% 0.00
-R2-2 POST /posts/img/thumbnail/par/download p95 49 49 fail% 0.00
-R2-2 POST /posts/{uuid}/img/original/par/download p95 48 48 fail% 0.00
-R2-2 GET /notification-center/notices p95 57 57 fail% 0.00
-R2-2 GET /notification-center/received-applications p95 50 50 fail% 0.00
-R2-2 GET /notification-center/sent-applications p95 60 60 fail% 0.00
-R2-2 POST /notification-center/notices/read p95 56 56 fail% 0.00
-R2-2 POST /notification-center/received-applications/read p95 41 41 fail% 0.00
-R2-2 POST /notification-center/sent-applications/read p95 57 57 fail% 0.00
-R2-2 POST /parties/{uuid}/join-requests p95 137 137 fail% 0.00
-R2-2 POST /parties p95 73 73 fail% 0.00
-R2-2 POST /posts p95 78 78 fail% 0.00
-R2-2 GET /chat/rooms/{uuid}/messages p95 59 59 fail% 0.00
-R2-2 POST /chat/rooms/{uuid}/read p95 54 54 fail% 0.00
-R2-2 WS open /ws-chat p95 46 46 fail% 0.00
-R2-2 STOMP CONNECT p95 91 91 fail% 0.00
-R2-2 STOMP SEND echo p95 82 82 fail% 0.00
-R2-3.5 flows 12.62 rps 41.08 verdict PASS
-R2-3.5 fail_count 0
-R2-3.5 GET /posts p95 113 113 fail% 0.00
-R2-3.5 GET /posts/{uuid} p95 128 128 fail% 0.00
-R2-3.5 GET /posts/author/{uuid} p95 79 79 fail% 0.00
-R2-3.5 GET /users/me/parties p95 57 57 fail% 0.00
-R2-3.5 GET /users/{uuid}/basic-info p95 58 58 fail% 0.00
-R2-3.5 POST /posts/img/thumbnail/par/download p95 89 89 fail% 0.00
-R2-3.5 POST /posts/{uuid}/img/original/par/download p95 48 48 fail% 0.00
-R2-3.5 GET /notification-center/notices p95 61 61 fail% 0.00
-R2-3.5 GET /notification-center/received-applications p95 59 59 fail% 0.00
-R2-3.5 GET /notification-center/sent-applications p95 61 61 fail% 0.00
-R2-3.5 POST /notification-center/notices/read p95 56 56 fail% 0.00
-R2-3.5 POST /notification-center/received-applications/read p95 55 55 fail% 0.00
-R2-3.5 POST /notification-center/sent-applications/read p95 56 56 fail% 0.00
-R2-3.5 POST /parties/{uuid}/join-requests p95 149 149 fail% 0.00
-R2-3.5 POST /parties p95 68 68 fail% 0.00
-R2-3.5 POST /posts p95 78 78 fail% 0.00
-R2-3.5 GET /chat/rooms/{uuid}/messages p95 76 76 fail% 0.00
-R2-3.5 POST /chat/rooms/{uuid}/read p95 67 67 fail% 0.00
-R2-3.5 WS open /ws-chat p95 47 47 fail% 0.00
-R2-3.5 STOMP CONNECT p95 92 92 fail% 0.00
-R2-3.5 STOMP SEND echo p95 84 84 fail% 0.00
-R2-3 flows 10.97 rps 35.78 verdict PASS
-R2-3 fail_count 0
-R2-3 GET /posts p95 112 112 fail% 0.00
-R2-3 GET /posts/{uuid} p95 130 130 fail% 0.00
-R2-3 GET /posts/author/{uuid} p95 79 79 fail% 0.00
-R2-3 GET /users/me/parties p95 57 57 fail% 0.00
-R2-3 GET /users/{uuid}/basic-info p95 58 58 fail% 0.00
-R2-3 POST /posts/img/thumbnail/par/download p95 48 48 fail% 0.00
-R2-3 POST /posts/{uuid}/img/original/par/download p95 49 49 fail% 0.00
-R2-3 GET /notification-center/notices p95 57 57 fail% 0.00
-R2-3 GET /notification-center/received-applications p95 58 58 fail% 0.00
-R2-3 GET /notification-center/sent-applications p95 60 60 fail% 0.00
-R2-3 POST /notification-center/notices/read p95 65 65 fail% 0.00
-R2-3 POST /notification-center/received-applications/read p95 59 59 fail% 0.00
-R2-3 POST /notification-center/sent-applications/read p95 54 54 fail% 0.00
-R2-3 POST /parties/{uuid}/join-requests p95 158 158 fail% 0.00
-R2-3 POST /parties/{uuid}/join-requests/{applicant}/approve p95 227 227 fail% 0.00
-R2-3 POST /parties p95 73 73 fail% 0.00
-R2-3 POST /posts p95 79 79 fail% 0.00
-R2-3 GET /chat/rooms/{uuid}/messages p95 81 81 fail% 0.00
-R2-3 POST /chat/rooms/{uuid}/read p95 64 64 fail% 0.00
-R2-3 WS open /ws-chat p95 48 48 fail% 0.00
-R2-3 STOMP CONNECT p95 93 93 fail% 0.00
-R2-3 STOMP SEND echo p95 93 93 fail% 0.00
-R2-4 flows 14.76 rps 47.45 verdict PASS
-R2-4 fail_count 0
-R2-4 GET /posts p95 120 120 fail% 0.00
-R2-4 GET /posts/{uuid} p95 144 144 fail% 0.00
-R2-4 GET /posts/author/{uuid} p95 95 95 fail% 0.00
-R2-4 GET /users/me/parties p95 60 60 fail% 0.00
-R2-4 GET /users/{uuid}/basic-info p95 67 67 fail% 0.00
-R2-4 POST /posts/img/thumbnail/par/download p95 143 143 fail% 0.00
-R2-4 POST /posts/{uuid}/img/original/par/download p95 47 47 fail% 0.00
-R2-4 GET /notification-center/notices p95 64 64 fail% 0.00
-R2-4 GET /notification-center/received-applications p95 70 70 fail% 0.00
-R2-4 GET /notification-center/sent-applications p95 78 78 fail% 0.00
-R2-4 POST /notification-center/notices/read p95 68 68 fail% 0.00
-R2-4 POST /notification-center/received-applications/read p95 68 68 fail% 0.00
-R2-4 POST /notification-center/sent-applications/read p95 58 58 fail% 0.00
-R2-4 POST /parties/{uuid}/join-requests p95 177 177 fail% 0.00
-R2-4 POST /parties/{uuid}/join-requests/{applicant}/approve p95 166 166 fail% 0.00
-R2-4 POST /parties p95 131 131 fail% 0.00
-R2-4 POST /posts p95 97 97 fail% 0.00
-R2-4 GET /chat/rooms/{uuid}/messages p95 82 82 fail% 0.00
-R2-4 POST /chat/rooms/{uuid}/read p95 70 70 fail% 0.00
-R2-4 WS open /ws-chat p95 48 48 fail% 0.00
-R2-4 STOMP CONNECT p95 113 113 fail% 0.00
-R2-4 STOMP SEND echo p95 94 94 fail% 0.00
-R2-5 flows 18.14 rps 60.11 verdict PASS
-R2-5 fail_count 0
-R2-5 GET /posts p95 132 132 fail% 0.00
-R2-5 GET /posts/{uuid} p95 179 179 fail% 0.00
-R2-5 GET /posts/author/{uuid} p95 110 110 fail% 0.00
-R2-5 GET /users/me/parties p95 79 79 fail% 0.00
-R2-5 GET /users/{uuid}/basic-info p95 85 85 fail% 0.00
-R2-5 POST /posts/img/thumbnail/par/download p95 195 195 fail% 0.00
-R2-5 POST /posts/{uuid}/img/original/par/download p95 51 51 fail% 0.00
-R2-5 GET /notification-center/notices p95 74 74 fail% 0.00
-R2-5 GET /notification-center/received-applications p95 84 84 fail% 0.00
-R2-5 GET /notification-center/sent-applications p95 93 93 fail% 0.00
-R2-5 POST /notification-center/notices/read p95 88 88 fail% 0.00
-R2-5 POST /notification-center/received-applications/read p95 60 60 fail% 0.00
-R2-5 POST /notification-center/sent-applications/read p95 77 77 fail% 0.00
-R2-5 POST /parties/{uuid}/join-requests p95 219 219 fail% 0.00
-R2-5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 248 248 fail% 0.00
-R2-5 POST /parties p95 95 95 fail% 0.00
-R2-5 POST /posts p95 157 157 fail% 0.00
-R2-5 GET /chat/rooms/{uuid}/messages p95 94 94 fail% 0.00
-R2-5 POST /chat/rooms/{uuid}/read p95 88 88 fail% 0.00
-R2-5 WS open /ws-chat p95 47 47 fail% 0.00
-R2-5 STOMP CONNECT p95 113 113 fail% 0.00
-R2-5 STOMP SEND echo p95 121 121 fail% 0.00
-R2-6 flows 21.68 rps 70.58 verdict PASS
-R2-6 fail_count 0
-R2-6 GET /posts p95 182 182 fail% 0.00
-R2-6 GET /posts/{uuid} p95 237 237 fail% 0.00
-R2-6 GET /posts/author/{uuid} p95 177 177 fail% 0.00
-R2-6 GET /users/me/parties p95 102 102 fail% 0.00
-R2-6 GET /users/{uuid}/basic-info p95 104 104 fail% 0.00
-R2-6 POST /posts/img/thumbnail/par/download p95 156 156 fail% 0.00
-R2-6 POST /posts/{uuid}/img/original/par/download p95 46 46 fail% 0.00
-R2-6 GET /notification-center/notices p95 98 98 fail% 0.00
-R2-6 GET /notification-center/received-applications p95 101 101 fail% 0.00
-R2-6 GET /notification-center/sent-applications p95 108 108 fail% 0.00
-R2-6 POST /notification-center/notices/read p95 100 100 fail% 0.00
-R2-6 POST /notification-center/received-applications/read p95 92 92 fail% 0.00
-R2-6 POST /notification-center/sent-applications/read p95 90 90 fail% 0.00
-R2-6 POST /parties/{uuid}/join-requests p95 299 299 fail% 0.00
-R2-6 POST /parties/{uuid}/join-requests/{applicant}/approve p95 229 229 fail% 0.00
-R2-6 POST /parties p95 146 146 fail% 0.00
-R2-6 POST /posts p95 167 167 fail% 0.00
-R2-6 GET /chat/rooms/{uuid}/messages p95 119 119 fail% 0.00
-R2-6 POST /chat/rooms/{uuid}/read p95 108 108 fail% 0.00
-R2-6 WS open /ws-chat p95 47 47 fail% 0.00
-R2-6 STOMP CONNECT p95 160 160 fail% 0.00
-R2-6 STOMP SEND echo p95 168 168 fail% 0.00
-R2-8 flows 29.07 rps 95.17 verdict PASS
-R2-8 fail_count 0
-R2-8 GET /posts p95 491 491 fail% 0.00
-R2-8 GET /posts/{uuid} p95 683 683 fail% 0.00
-R2-8 GET /posts/author/{uuid} p95 409 409 fail% 0.00
-R2-8 GET /users/me/parties p95 278 278 fail% 0.00
-R2-8 GET /users/{uuid}/basic-info p95 274 274 fail% 0.00
-R2-8 POST /posts/img/thumbnail/par/download p95 243 243 fail% 0.00
-R2-8 POST /posts/{uuid}/img/original/par/download p95 88 88 fail% 0.00
-R2-8 GET /notification-center/notices p95 282 282 fail% 0.00
-R2-8 GET /notification-center/received-applications p95 285 285 fail% 0.00
-R2-8 GET /notification-center/sent-applications p95 301 301 fail% 0.00
-R2-8 POST /notification-center/notices/read p95 291 291 fail% 0.00
-R2-8 POST /notification-center/received-applications/read p95 262 262 fail% 0.00
-R2-8 POST /notification-center/sent-applications/read p95 238 238 fail% 0.00
-R2-8 POST /parties/{uuid}/join-requests p95 870 870 fail% 0.00
-R2-8 POST /parties/{uuid}/join-requests/{applicant}/approve p95 1007 1,007 fail% 0.00
-R2-8 POST /parties p95 319 319 fail% 0.00
-R2-8 POST /posts p95 409 409 fail% 0.00
-R2-8 GET /chat/rooms/{uuid}/messages p95 482 482 fail% 0.00
-R2-8 POST /chat/rooms/{uuid}/read p95 311 311 fail% 0.00
-R2-8 WS open /ws-chat p95 48 48 fail% 0.00
-R2-8 STOMP CONNECT p95 392 392 fail% 0.00
-R2-8 STOMP SEND echo p95 437 437 fail% 0.00
-R3-1 flows 3.55 rps 11.67 verdict PASS
-R3-1 fail_count 0
-R3-1 GET /posts p95 119 119 fail% 0.00
-R3-1 GET /posts/{uuid} p95 124 124 fail% 0.00
-R3-1 GET /posts/author/{uuid} p95 79 79 fail% 0.00
-R3-1 GET /users/me/parties p95 58 58 fail% 0.00
-R3-1 GET /users/{uuid}/basic-info p95 55 55 fail% 0.00
-R3-1 POST /posts/img/thumbnail/par/download p95 259 259 fail% 0.00
-R3-1 POST /posts/{uuid}/img/original/par/download p95 48 48 fail% 0.00
-R3-1 GET /notification-center/notices p95 61 61 fail% 0.00
-R3-1 GET /notification-center/received-applications p95 55 55 fail% 0.00
-R3-1 GET /notification-center/sent-applications p95 53 53 fail% 0.00
-R3-1 POST /notification-center/notices/read p95 53 53 fail% 0.00
-R3-1 POST /notification-center/received-applications/read p95 51 51 fail% 0.00
-R3-1 POST /notification-center/sent-applications/read p95 63 63 fail% 0.00
-R3-1 POST /parties/{uuid}/join-requests p95 139 139 fail% 0.00
-R3-1 POST /parties p95 74 74 fail% 0.00
-R3-1 POST /posts p95 76 76 fail% 0.00
-R3-1 GET /chat/rooms/{uuid}/messages p95 57 57 fail% 0.00
-R3-1 POST /chat/rooms/{uuid}/read p95 54 54 fail% 0.00
-R3-1 WS open /ws-chat p95 48 48 fail% 0.00
-R3-1 STOMP CONNECT p95 97 97 fail% 0.00
-R3-1 STOMP SEND echo p95 87 87 fail% 0.00
-R3-10 flows 33.07 rps 114.28 verdict FAIL
-R3-10 fail_count 17
-R3-10 GET /posts p95 5194 5,194 fail% 0.08
-R3-10 GET /posts/{uuid} p95 5409 5,409 fail% 0.00
-R3-10 GET /posts/author/{uuid} p95 4786 4,786 fail% 0.00
-R3-10 GET /users/me/parties p95 4579 4,579 fail% 0.02
-R3-10 GET /users/{uuid}/basic-info p95 4529 4,529 fail% 0.00
-R3-10 POST /posts/img/thumbnail/par/download p95 458 458 fail% 0.00
-R3-10 POST /posts/{uuid}/img/original/par/download p95 158 158 fail% 0.00
-R3-10 GET /notification-center/notices p95 4957 4,957 fail% 0.00
-R3-10 GET /notification-center/received-applications p95 4388 4,388 fail% 0.00
-R3-10 GET /notification-center/sent-applications p95 4759 4,759 fail% 0.33
-R3-10 POST /notification-center/notices/read p95 4585 4,585 fail% 0.00
-R3-10 POST /notification-center/received-applications/read p95 5104 5,104 fail% 0.00
-R3-10 POST /notification-center/sent-applications/read p95 4745 4,745 fail% 0.00
-R3-10 POST /parties/{uuid}/join-requests p95 7183 7,183 fail% 0.00
-R3-10 POST /parties/{uuid}/join-requests/{applicant}/approve p95 6891 6,891 fail% 0.00
-R3-10 POST /parties p95 5054 5,054 fail% 0.00
-R3-10 POST /posts p95 4355 4,355 fail% 0.00
-R3-10 GET /chat/rooms/{uuid}/messages p95 4486 4,486 fail% 0.00
-R3-10 POST /chat/rooms/{uuid}/read p95 5258 5,258 fail% 0.00
-R3-10 WS open /ws-chat p95 2385 2,385 fail% 0.00
-R3-10 STOMP CONNECT p95 4670 4,670 fail% 11.08
-R3-10 STOMP SEND echo p95 3666 3,666 fail% 1.42
-R3-2.5 flows 9.06 rps 30.61 verdict PASS
-R3-2.5 fail_count 0
-R3-2.5 GET /posts p95 128 128 fail% 0.00
-R3-2.5 GET /posts/{uuid} p95 143 143 fail% 0.00
-R3-2.5 GET /posts/author/{uuid} p95 115 115 fail% 0.00
-R3-2.5 GET /users/me/parties p95 62 62 fail% 0.00
-R3-2.5 GET /users/{uuid}/basic-info p95 61 61 fail% 0.00
-R3-2.5 POST /posts/img/thumbnail/par/download p95 50 50 fail% 0.00
-R3-2.5 POST /posts/{uuid}/img/original/par/download p95 48 48 fail% 0.00
-R3-2.5 GET /notification-center/notices p95 95 95 fail% 0.00
-R3-2.5 GET /notification-center/received-applications p95 93 93 fail% 0.00
-R3-2.5 GET /notification-center/sent-applications p95 75 75 fail% 0.00
-R3-2.5 POST /notification-center/notices/read p95 67 67 fail% 0.00
-R3-2.5 POST /notification-center/received-applications/read p95 45 45 fail% 0.00
-R3-2.5 POST /notification-center/sent-applications/read p95 65 65 fail% 0.00
-R3-2.5 POST /parties/{uuid}/join-requests p95 158 158 fail% 0.00
-R3-2.5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 525 525 fail% 0.00
-R3-2.5 POST /parties p95 83 83 fail% 0.00
-R3-2.5 POST /posts p95 88 88 fail% 0.00
-R3-2.5 GET /chat/rooms/{uuid}/messages p95 93 93 fail% 0.00
-R3-2.5 POST /chat/rooms/{uuid}/read p95 95 95 fail% 0.00
-R3-2.5 WS open /ws-chat p95 45 45 fail% 0.00
-R3-2.5 STOMP CONNECT p95 112 112 fail% 0.00
-R3-2.5 STOMP SEND echo p95 104 104 fail% 0.00
-R3-2 flows 7.19 rps 24.61 verdict PASS
-R3-2 fail_count 0
-R3-2 GET /posts p95 119 119 fail% 0.00
-R3-2 GET /posts/{uuid} p95 121 121 fail% 0.00
-R3-2 GET /posts/author/{uuid} p95 78 78 fail% 0.00
-R3-2 GET /users/me/parties p95 55 55 fail% 0.00
-R3-2 GET /users/{uuid}/basic-info p95 58 58 fail% 0.00
-R3-2 POST /posts/img/thumbnail/par/download p95 54 54 fail% 0.00
-R3-2 POST /posts/{uuid}/img/original/par/download p95 54 54 fail% 0.00
-R3-2 GET /notification-center/notices p95 60 60 fail% 0.00
-R3-2 GET /notification-center/received-applications p95 58 58 fail% 0.00
-R3-2 GET /notification-center/sent-applications p95 60 60 fail% 0.00
-R3-2 POST /notification-center/notices/read p95 55 55 fail% 0.00
-R3-2 POST /notification-center/received-applications/read p95 41 41 fail% 0.00
-R3-2 POST /notification-center/sent-applications/read p95 57 57 fail% 0.00
-R3-2 POST /parties/{uuid}/join-requests p95 145 145 fail% 0.00
-R3-2 POST /parties p95 60 60 fail% 0.00
-R3-2 POST /posts p95 81 81 fail% 0.00
-R3-2 GET /chat/rooms/{uuid}/messages p95 68 68 fail% 0.00
-R3-2 POST /chat/rooms/{uuid}/read p95 89 89 fail% 0.00
-R3-2 WS open /ws-chat p95 48 48 fail% 0.00
-R3-2 STOMP CONNECT p95 101 101 fail% 0.00
-R3-2 STOMP SEND echo p95 117 117 fail% 0.00
-R3-3.5 flows 12.98 rps 42.51 verdict PASS
-R3-3.5 fail_count 0
-R3-3.5 GET /posts p95 116 116 fail% 0.00
-R3-3.5 GET /posts/{uuid} p95 139 139 fail% 0.00
-R3-3.5 GET /posts/author/{uuid} p95 89 89 fail% 0.00
-R3-3.5 GET /users/me/parties p95 62 62 fail% 0.00
-R3-3.5 GET /users/{uuid}/basic-info p95 70 70 fail% 0.00
-R3-3.5 POST /posts/img/thumbnail/par/download p95 85 85 fail% 0.00
-R3-3.5 POST /posts/{uuid}/img/original/par/download p95 49 49 fail% 0.00
-R3-3.5 GET /notification-center/notices p95 75 75 fail% 0.00
-R3-3.5 GET /notification-center/received-applications p95 62 62 fail% 0.00
-R3-3.5 GET /notification-center/sent-applications p95 73 73 fail% 0.00
-R3-3.5 POST /notification-center/notices/read p95 67 67 fail% 0.00
-R3-3.5 POST /notification-center/received-applications/read p95 71 71 fail% 0.00
-R3-3.5 POST /notification-center/sent-applications/read p95 80 80 fail% 0.00
-R3-3.5 POST /parties/{uuid}/join-requests p95 197 197 fail% 0.00
-R3-3.5 POST /parties p95 138 138 fail% 0.00
-R3-3.5 POST /posts p95 89 89 fail% 0.00
-R3-3.5 GET /chat/rooms/{uuid}/messages p95 87 87 fail% 0.00
-R3-3.5 POST /chat/rooms/{uuid}/read p95 65 65 fail% 0.00
-R3-3.5 WS open /ws-chat p95 46 46 fail% 0.00
-R3-3.5 STOMP CONNECT p95 96 96 fail% 0.00
-R3-3.5 STOMP SEND echo p95 99 99 fail% 0.00
-R3-3 flows 10.74 rps 35.50 verdict PASS
-R3-3 fail_count 0
-R3-3 GET /posts p95 111 111 fail% 0.00
-R3-3 GET /posts/{uuid} p95 127 127 fail% 0.00
-R3-3 GET /posts/author/{uuid} p95 86 86 fail% 0.00
-R3-3 GET /users/me/parties p95 56 56 fail% 0.00
-R3-3 GET /users/{uuid}/basic-info p95 60 60 fail% 0.00
-R3-3 POST /posts/img/thumbnail/par/download p95 91 91 fail% 0.00
-R3-3 POST /posts/{uuid}/img/original/par/download p95 46 46 fail% 0.00
-R3-3 GET /notification-center/notices p95 57 57 fail% 0.00
-R3-3 GET /notification-center/received-applications p95 51 51 fail% 0.00
-R3-3 GET /notification-center/sent-applications p95 59 59 fail% 0.00
-R3-3 POST /notification-center/notices/read p95 51 51 fail% 0.00
-R3-3 POST /notification-center/received-applications/read p95 44 44 fail% 0.00
-R3-3 POST /notification-center/sent-applications/read p95 55 55 fail% 0.00
-R3-3 POST /parties/{uuid}/join-requests p95 136 136 fail% 0.00
-R3-3 POST /parties p95 83 83 fail% 0.00
-R3-3 POST /posts p95 108 108 fail% 0.00
-R3-3 GET /chat/rooms/{uuid}/messages p95 79 79 fail% 0.00
-R3-3 POST /chat/rooms/{uuid}/read p95 66 66 fail% 0.00
-R3-3 WS open /ws-chat p95 47 47 fail% 0.00
-R3-3 STOMP CONNECT p95 91 91 fail% 0.00
-R3-3 STOMP SEND echo p95 83 83 fail% 0.00
-R3-4 flows 13.91 rps 45.42 verdict PASS
-R3-4 fail_count 0
-R3-4 GET /posts p95 111 111 fail% 0.00
-R3-4 GET /posts/{uuid} p95 133 133 fail% 0.00
-R3-4 GET /posts/author/{uuid} p95 80 80 fail% 0.00
-R3-4 GET /users/me/parties p95 58 58 fail% 0.00
-R3-4 GET /users/{uuid}/basic-info p95 60 60 fail% 0.00
-R3-4 POST /posts/img/thumbnail/par/download p95 234 234 fail% 0.00
-R3-4 POST /posts/{uuid}/img/original/par/download p95 55 55 fail% 0.00
-R3-4 GET /notification-center/notices p95 56 56 fail% 0.00
-R3-4 GET /notification-center/received-applications p95 64 64 fail% 0.00
-R3-4 GET /notification-center/sent-applications p95 67 67 fail% 0.00
-R3-4 POST /notification-center/notices/read p95 67 67 fail% 0.00
-R3-4 POST /notification-center/received-applications/read p95 73 73 fail% 0.00
-R3-4 POST /notification-center/sent-applications/read p95 58 58 fail% 0.00
-R3-4 POST /parties/{uuid}/join-requests p95 171 171 fail% 0.00
-R3-4 POST /parties/{uuid}/join-requests/{applicant}/approve p95 185 185 fail% 0.00
-R3-4 POST /parties p95 98 98 fail% 0.00
-R3-4 POST /posts p95 115 115 fail% 0.00
-R3-4 GET /chat/rooms/{uuid}/messages p95 94 94 fail% 0.00
-R3-4 POST /chat/rooms/{uuid}/read p95 69 69 fail% 0.00
-R3-4 WS open /ws-chat p95 46 46 fail% 0.00
-R3-4 STOMP CONNECT p95 91 91 fail% 0.00
-R3-4 STOMP SEND echo p95 84 84 fail% 0.00
-R3-5 flows 18.64 rps 60.68 verdict PASS
-R3-5 fail_count 0
-R3-5 GET /posts p95 120 120 fail% 0.00
-R3-5 GET /posts/{uuid} p95 170 170 fail% 0.00
-R3-5 GET /posts/author/{uuid} p95 102 102 fail% 0.00
-R3-5 GET /users/me/parties p95 75 75 fail% 0.00
-R3-5 GET /users/{uuid}/basic-info p95 82 82 fail% 0.00
-R3-5 POST /posts/img/thumbnail/par/download p95 216 216 fail% 0.00
-R3-5 POST /posts/{uuid}/img/original/par/download p95 48 48 fail% 0.00
-R3-5 GET /notification-center/notices p95 71 71 fail% 0.00
-R3-5 GET /notification-center/received-applications p95 84 84 fail% 0.00
-R3-5 GET /notification-center/sent-applications p95 87 87 fail% 0.00
-R3-5 POST /notification-center/notices/read p95 85 85 fail% 0.00
-R3-5 POST /notification-center/received-applications/read p95 59 59 fail% 0.00
-R3-5 POST /notification-center/sent-applications/read p95 74 74 fail% 0.00
-R3-5 POST /parties/{uuid}/join-requests p95 208 208 fail% 0.00
-R3-5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 227 227 fail% 0.00
-R3-5 POST /parties p95 70 70 fail% 0.00
-R3-5 POST /posts p95 104 104 fail% 0.00
-R3-5 GET /chat/rooms/{uuid}/messages p95 96 96 fail% 0.00
-R3-5 POST /chat/rooms/{uuid}/read p95 84 84 fail% 0.00
-R3-5 WS open /ws-chat p95 46 46 fail% 0.00
-R3-5 STOMP CONNECT p95 118 118 fail% 0.00
-R3-5 STOMP SEND echo p95 114 114 fail% 0.00
-R3-6 flows 21.71 rps 70.94 verdict PASS
-R3-6 fail_count 0
-R3-6 GET /posts p95 202 202 fail% 0.00
-R3-6 GET /posts/{uuid} p95 287 287 fail% 0.00
-R3-6 GET /posts/author/{uuid} p95 180 180 fail% 0.00
-R3-6 GET /users/me/parties p95 109 109 fail% 0.00
-R3-6 GET /users/{uuid}/basic-info p95 108 108 fail% 0.00
-R3-6 POST /posts/img/thumbnail/par/download p95 196 196 fail% 0.00
-R3-6 POST /posts/{uuid}/img/original/par/download p95 53 53 fail% 0.00
-R3-6 GET /notification-center/notices p95 105 105 fail% 0.00
-R3-6 GET /notification-center/received-applications p95 105 105 fail% 0.00
-R3-6 GET /notification-center/sent-applications p95 113 113 fail% 0.00
-R3-6 POST /notification-center/notices/read p95 110 110 fail% 0.00
-R3-6 POST /notification-center/received-applications/read p95 102 102 fail% 0.00
-R3-6 POST /notification-center/sent-applications/read p95 105 105 fail% 0.00
-R3-6 POST /parties/{uuid}/join-requests p95 369 369 fail% 0.00
-R3-6 POST /parties/{uuid}/join-requests/{applicant}/approve p95 289 289 fail% 0.00
-R3-6 POST /parties p95 501 501 fail% 0.00
-R3-6 POST /posts p95 902 902 fail% 0.00
-R3-6 GET /chat/rooms/{uuid}/messages p95 170 170 fail% 0.00
-R3-6 POST /chat/rooms/{uuid}/read p95 125 125 fail% 0.00
-R3-6 WS open /ws-chat p95 45 45 fail% 0.00
-R3-6 STOMP CONNECT p95 164 164 fail% 0.00
-R3-6 STOMP SEND echo p95 186 186 fail% 0.00
-R3-8 flows 29.07 rps 94.61 verdict PASS
-R3-8 fail_count 0
-R3-8 GET /posts p95 422 422 fail% 0.00
-R3-8 GET /posts/{uuid} p95 624 624 fail% 0.00
-R3-8 GET /posts/author/{uuid} p95 399 399 fail% 0.00
-R3-8 GET /users/me/parties p95 214 214 fail% 0.00
-R3-8 GET /users/{uuid}/basic-info p95 220 220 fail% 0.00
-R3-8 POST /posts/img/thumbnail/par/download p95 278 278 fail% 0.00
-R3-8 POST /posts/{uuid}/img/original/par/download p95 57 57 fail% 0.00
-R3-8 GET /notification-center/notices p95 261 261 fail% 0.00
-R3-8 GET /notification-center/received-applications p95 217 217 fail% 0.00
-R3-8 GET /notification-center/sent-applications p95 298 298 fail% 0.00
-R3-8 POST /notification-center/notices/read p95 286 286 fail% 0.00
-R3-8 POST /notification-center/received-applications/read p95 206 206 fail% 0.00
-R3-8 POST /notification-center/sent-applications/read p95 202 202 fail% 0.00
-R3-8 POST /parties/{uuid}/join-requests p95 715 715 fail% 0.00
-R3-8 POST /parties/{uuid}/join-requests/{applicant}/approve p95 888 888 fail% 0.00
-R3-8 POST /parties p95 297 297 fail% 0.00
-R3-8 POST /posts p95 320 320 fail% 0.00
-R3-8 GET /chat/rooms/{uuid}/messages p95 402 402 fail% 0.00
-R3-8 POST /chat/rooms/{uuid}/read p95 297 297 fail% 0.00
-R3-8 WS open /ws-chat p95 46 46 fail% 0.00
-R3-8 STOMP CONNECT p95 368 368 fail% 0.00
-R3-8 STOMP SEND echo p95 386 386 fail% 0.00
-R4-1 flows 3.88 rps 12.67 verdict PASS
-R4-1 fail_count 0
-R4-1 GET /posts p95 117 117 fail% 0.00
-R4-1 GET /posts/{uuid} p95 122 122 fail% 0.00
-R4-1 GET /posts/author/{uuid} p95 76 76 fail% 0.00
-R4-1 GET /users/me/parties p95 55 55 fail% 0.00
-R4-1 GET /users/{uuid}/basic-info p95 57 57 fail% 0.00
-R4-1 POST /posts/img/thumbnail/par/download p95 58 58 fail% 0.00
-R4-1 POST /posts/{uuid}/img/original/par/download p95 55 55 fail% 0.00
-R4-1 GET /notification-center/notices p95 58 58 fail% 0.00
-R4-1 GET /notification-center/received-applications p95 50 50 fail% 0.00
-R4-1 GET /notification-center/sent-applications p95 60 60 fail% 0.00
-R4-1 POST /notification-center/notices/read p95 54 54 fail% 0.00
-R4-1 POST /notification-center/received-applications/read p95 89 89 fail% 0.00
-R4-1 POST /notification-center/sent-applications/read p95 61 61 fail% 0.00
-R4-1 POST /parties/{uuid}/join-requests p95 152 152 fail% 0.00
-R4-1 POST /parties p95 75 75 fail% 0.00
-R4-1 POST /posts p95 70 70 fail% 0.00
-R4-1 GET /chat/rooms/{uuid}/messages p95 53 53 fail% 0.00
-R4-1 POST /chat/rooms/{uuid}/read p95 59 59 fail% 0.00
-R4-1 WS open /ws-chat p95 47 47 fail% 0.00
-R4-1 STOMP CONNECT p95 84 84 fail% 0.00
-R4-1 STOMP SEND echo p95 82 82 fail% 0.00
-R4-10 flows 34.06 rps 113.86 verdict FAIL
-R4-10 fail_count 19
-R4-10 GET /posts p95 4716 4,716 fail% 0.04
-R4-10 GET /posts/{uuid} p95 4901 4,901 fail% 0.00
-R4-10 GET /posts/author/{uuid} p95 4120 4,120 fail% 0.00
-R4-10 GET /users/me/parties p95 4088 4,088 fail% 0.02
-R4-10 GET /users/{uuid}/basic-info p95 3916 3,916 fail% 0.04
-R4-10 POST /posts/img/thumbnail/par/download p95 311 311 fail% 0.00
-R4-10 POST /posts/{uuid}/img/original/par/download p95 85 85 fail% 0.00
-R4-10 GET /notification-center/notices p95 4376 4,376 fail% 0.00
-R4-10 GET /notification-center/received-applications p95 3971 3,971 fail% 0.16
-R4-10 GET /notification-center/sent-applications p95 4414 4,414 fail% 0.00
-R4-10 POST /notification-center/notices/read p95 4197 4,197 fail% 0.00
-R4-10 POST /notification-center/received-applications/read p95 4284 4,284 fail% 0.00
-R4-10 POST /notification-center/sent-applications/read p95 4559 4,559 fail% 0.00
-R4-10 POST /parties/{uuid}/join-requests p95 6835 6,835 fail% 0.00
-R4-10 POST /parties/{uuid}/join-requests/{applicant}/approve p95 6193 6,193 fail% 0.00
-R4-10 POST /parties p95 5271 5,271 fail% 0.00
-R4-10 POST /posts p95 4323 4,323 fail% 0.00
-R4-10 GET /chat/rooms/{uuid}/messages p95 4303 4,303 fail% 0.00
-R4-10 POST /chat/rooms/{uuid}/read p95 4807 4,807 fail% 0.00
-R4-10 WS open /ws-chat p95 1926 1,926 fail% 0.00
-R4-10 STOMP CONNECT p95 4398 4,398 fail% 8.36
-R4-10 STOMP SEND echo p95 3502 3,502 fail% 0.19
-R4-2.5 flows 9.48 rps 30.47 verdict PASS
-R4-2.5 fail_count 0
-R4-2.5 GET /posts p95 109 109 fail% 0.00
-R4-2.5 GET /posts/{uuid} p95 117 117 fail% 0.00
-R4-2.5 GET /posts/author/{uuid} p95 73 73 fail% 0.00
-R4-2.5 GET /users/me/parties p95 54 54 fail% 0.00
-R4-2.5 GET /users/{uuid}/basic-info p95 53 53 fail% 0.00
-R4-2.5 POST /posts/img/thumbnail/par/download p95 47 47 fail% 0.00
-R4-2.5 POST /posts/{uuid}/img/original/par/download p95 50 50 fail% 0.00
-R4-2.5 GET /notification-center/notices p95 55 55 fail% 0.00
-R4-2.5 GET /notification-center/received-applications p95 53 53 fail% 0.00
-R4-2.5 GET /notification-center/sent-applications p95 56 56 fail% 0.00
-R4-2.5 POST /notification-center/notices/read p95 49 49 fail% 0.00
-R4-2.5 POST /notification-center/received-applications/read p95 40 40 fail% 0.00
-R4-2.5 POST /notification-center/sent-applications/read p95 53 53 fail% 0.00
-R4-2.5 POST /parties/{uuid}/join-requests p95 137 137 fail% 0.00
-R4-2.5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 172 172 fail% 0.00
-R4-2.5 POST /parties p95 65 65 fail% 0.00
-R4-2.5 POST /posts p95 69 69 fail% 0.00
-R4-2.5 GET /chat/rooms/{uuid}/messages p95 78 78 fail% 0.00
-R4-2.5 POST /chat/rooms/{uuid}/read p95 62 62 fail% 0.00
-R4-2.5 WS open /ws-chat p95 48 48 fail% 0.00
-R4-2.5 STOMP CONNECT p95 81 81 fail% 0.00
-R4-2.5 STOMP SEND echo p95 81 81 fail% 0.00
-R4-2 flows 7.11 rps 24.19 verdict PASS
-R4-2 fail_count 0
-R4-2 GET /posts p95 112 112 fail% 0.00
-R4-2 GET /posts/{uuid} p95 117 117 fail% 0.00
-R4-2 GET /posts/author/{uuid} p95 76 76 fail% 0.00
-R4-2 GET /users/me/parties p95 54 54 fail% 0.00
-R4-2 GET /users/{uuid}/basic-info p95 53 53 fail% 0.00
-R4-2 POST /posts/img/thumbnail/par/download p95 67 67 fail% 0.00
-R4-2 POST /posts/{uuid}/img/original/par/download p95 45 45 fail% 0.00
-R4-2 GET /notification-center/notices p95 57 57 fail% 0.00
-R4-2 GET /notification-center/received-applications p95 50 50 fail% 0.00
-R4-2 GET /notification-center/sent-applications p95 59 59 fail% 0.00
-R4-2 POST /notification-center/notices/read p95 50 50 fail% 0.00
-R4-2 POST /notification-center/received-applications/read p95 47 47 fail% 0.00
-R4-2 POST /notification-center/sent-applications/read p95 57 57 fail% 0.00
-R4-2 POST /parties/{uuid}/join-requests p95 141 141 fail% 0.00
-R4-2 POST /parties p95 88 88 fail% 0.00
-R4-2 POST /posts p95 73 73 fail% 0.00
-R4-2 GET /chat/rooms/{uuid}/messages p95 66 66 fail% 0.00
-R4-2 POST /chat/rooms/{uuid}/read p95 53 53 fail% 0.00
-R4-2 WS open /ws-chat p95 47 47 fail% 0.00
-R4-2 STOMP CONNECT p95 88 88 fail% 0.00
-R4-2 STOMP SEND echo p95 84 84 fail% 0.00
-R4-3.5 flows 12.73 rps 41.45 verdict PASS
-R4-3.5 fail_count 0
-R4-3.5 GET /posts p95 116 116 fail% 0.00
-R4-3.5 GET /posts/{uuid} p95 131 131 fail% 0.00
-R4-3.5 GET /posts/author/{uuid} p95 84 84 fail% 0.00
-R4-3.5 GET /users/me/parties p95 58 58 fail% 0.00
-R4-3.5 GET /users/{uuid}/basic-info p95 63 63 fail% 0.00
-R4-3.5 POST /posts/img/thumbnail/par/download p95 69 69 fail% 0.00
-R4-3.5 POST /posts/{uuid}/img/original/par/download p95 45 45 fail% 0.00
-R4-3.5 GET /notification-center/notices p95 63 63 fail% 0.00
-R4-3.5 GET /notification-center/received-applications p95 56 56 fail% 0.00
-R4-3.5 GET /notification-center/sent-applications p95 65 65 fail% 0.00
-R4-3.5 POST /notification-center/notices/read p95 68 68 fail% 0.00
-R4-3.5 POST /notification-center/received-applications/read p95 52 52 fail% 0.00
-R4-3.5 POST /notification-center/sent-applications/read p95 61 61 fail% 0.00
-R4-3.5 POST /parties/{uuid}/join-requests p95 155 155 fail% 0.00
-R4-3.5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 191 191 fail% 0.00
-R4-3.5 POST /parties p95 72 72 fail% 0.00
-R4-3.5 POST /posts p95 85 85 fail% 0.00
-R4-3.5 GET /chat/rooms/{uuid}/messages p95 86 86 fail% 0.00
-R4-3.5 POST /chat/rooms/{uuid}/read p95 66 66 fail% 0.00
-R4-3.5 WS open /ws-chat p95 50 50 fail% 0.00
-R4-3.5 STOMP CONNECT p95 95 95 fail% 0.00
-R4-3.5 STOMP SEND echo p95 95 95 fail% 0.00
-R4-3 flows 10.95 rps 36.06 verdict PASS
-R4-3 fail_count 0
-R4-3 GET /posts p95 111 111 fail% 0.00
-R4-3 GET /posts/{uuid} p95 120 120 fail% 0.00
-R4-3 GET /posts/author/{uuid} p95 74 74 fail% 0.00
-R4-3 GET /users/me/parties p95 54 54 fail% 0.00
-R4-3 GET /users/{uuid}/basic-info p95 54 54 fail% 0.00
-R4-3 POST /posts/img/thumbnail/par/download p95 141 141 fail% 0.00
-R4-3 POST /posts/{uuid}/img/original/par/download p95 51 51 fail% 0.00
-R4-3 GET /notification-center/notices p95 55 55 fail% 0.00
-R4-3 GET /notification-center/received-applications p95 51 51 fail% 0.00
-R4-3 GET /notification-center/sent-applications p95 58 58 fail% 0.00
-R4-3 POST /notification-center/notices/read p95 53 53 fail% 0.00
-R4-3 POST /notification-center/received-applications/read p95 52 52 fail% 0.00
-R4-3 POST /notification-center/sent-applications/read p95 51 51 fail% 0.00
-R4-3 POST /parties/{uuid}/join-requests p95 140 140 fail% 0.00
-R4-3 POST /parties/{uuid}/join-requests/{applicant}/approve p95 176 176 fail% 0.00
-R4-3 POST /parties p95 72 72 fail% 0.00
-R4-3 POST /posts p95 80 80 fail% 0.00
-R4-3 GET /chat/rooms/{uuid}/messages p95 78 78 fail% 0.00
-R4-3 POST /chat/rooms/{uuid}/read p95 60 60 fail% 0.00
-R4-3 WS open /ws-chat p95 48 48 fail% 0.00
-R4-3 STOMP CONNECT p95 88 88 fail% 0.00
-R4-3 STOMP SEND echo p95 84 84 fail% 0.00
-R4-4 flows 14.44 rps 47.96 verdict PASS
-R4-4 fail_count 0
-R4-4 GET /posts p95 112 112 fail% 0.00
-R4-4 GET /posts/{uuid} p95 132 132 fail% 0.00
-R4-4 GET /posts/author/{uuid} p95 95 95 fail% 0.00
-R4-4 GET /users/me/parties p95 58 58 fail% 0.00
-R4-4 GET /users/{uuid}/basic-info p95 62 62 fail% 0.00
-R4-4 POST /posts/img/thumbnail/par/download p95 231 231 fail% 0.00
-R4-4 POST /posts/{uuid}/img/original/par/download p95 45 45 fail% 0.00
-R4-4 GET /notification-center/notices p95 64 64 fail% 0.00
-R4-4 GET /notification-center/received-applications p95 57 57 fail% 0.00
-R4-4 GET /notification-center/sent-applications p95 58 58 fail% 0.00
-R4-4 POST /notification-center/notices/read p95 62 62 fail% 0.00
-R4-4 POST /notification-center/received-applications/read p95 54 54 fail% 0.00
-R4-4 POST /notification-center/sent-applications/read p95 58 58 fail% 0.00
-R4-4 POST /parties/{uuid}/join-requests p95 181 181 fail% 0.00
-R4-4 POST /parties/{uuid}/join-requests/{applicant}/approve p95 211 211 fail% 0.00
-R4-4 POST /parties p95 76 76 fail% 0.00
-R4-4 POST /posts p95 86 86 fail% 0.00
-R4-4 GET /chat/rooms/{uuid}/messages p95 82 82 fail% 0.00
-R4-4 POST /chat/rooms/{uuid}/read p95 79 79 fail% 0.00
-R4-4 WS open /ws-chat p95 46 46 fail% 0.00
-R4-4 STOMP CONNECT p95 99 99 fail% 0.00
-R4-4 STOMP SEND echo p95 91 91 fail% 0.00
-R4-5 flows 18.68 rps 59.63 verdict PASS
-R4-5 fail_count 0
-R4-5 GET /posts p95 135 135 fail% 0.00
-R4-5 GET /posts/{uuid} p95 185 185 fail% 0.00
-R4-5 GET /posts/author/{uuid} p95 113 113 fail% 0.00
-R4-5 GET /users/me/parties p95 81 81 fail% 0.00
-R4-5 GET /users/{uuid}/basic-info p95 86 86 fail% 0.00
-R4-5 POST /posts/img/thumbnail/par/download p95 186 186 fail% 0.00
-R4-5 POST /posts/{uuid}/img/original/par/download p95 44 44 fail% 0.00
-R4-5 GET /notification-center/notices p95 82 82 fail% 0.00
-R4-5 GET /notification-center/received-applications p95 89 89 fail% 0.00
-R4-5 GET /notification-center/sent-applications p95 95 95 fail% 0.00
-R4-5 POST /notification-center/notices/read p95 91 91 fail% 0.00
-R4-5 POST /notification-center/received-applications/read p95 85 85 fail% 0.00
-R4-5 POST /notification-center/sent-applications/read p95 80 80 fail% 0.00
-R4-5 POST /parties/{uuid}/join-requests p95 243 243 fail% 0.00
-R4-5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 368 368 fail% 0.00
-R4-5 POST /parties p95 116 116 fail% 0.00
-R4-5 POST /posts p95 134 134 fail% 0.00
-R4-5 GET /chat/rooms/{uuid}/messages p95 94 94 fail% 0.00
-R4-5 POST /chat/rooms/{uuid}/read p95 92 92 fail% 0.00
-R4-5 WS open /ws-chat p95 47 47 fail% 0.00
-R4-5 STOMP CONNECT p95 132 132 fail% 0.00
-R4-5 STOMP SEND echo p95 141 141 fail% 0.00
-R4-6 flows 21.64 rps 70.87 verdict PASS
-R4-6 fail_count 0
-R4-6 GET /posts p95 193 193 fail% 0.00
-R4-6 GET /posts/{uuid} p95 262 262 fail% 0.00
-R4-6 GET /posts/author/{uuid} p95 174 174 fail% 0.00
-R4-6 GET /users/me/parties p95 102 102 fail% 0.00
-R4-6 GET /users/{uuid}/basic-info p95 104 104 fail% 0.00
-R4-6 POST /posts/img/thumbnail/par/download p95 211 211 fail% 0.00
-R4-6 POST /posts/{uuid}/img/original/par/download p95 46 46 fail% 0.00
-R4-6 GET /notification-center/notices p95 103 103 fail% 0.00
-R4-6 GET /notification-center/received-applications p95 104 104 fail% 0.00
-R4-6 GET /notification-center/sent-applications p95 110 110 fail% 0.00
-R4-6 POST /notification-center/notices/read p95 106 106 fail% 0.00
-R4-6 POST /notification-center/received-applications/read p95 96 96 fail% 0.00
-R4-6 POST /notification-center/sent-applications/read p95 98 98 fail% 0.00
-R4-6 POST /parties/{uuid}/join-requests p95 293 293 fail% 0.00
-R4-6 POST /parties/{uuid}/join-requests/{applicant}/approve p95 483 483 fail% 0.00
-R4-6 POST /parties p95 136 136 fail% 0.00
-R4-6 POST /posts p95 135 135 fail% 0.00
-R4-6 GET /chat/rooms/{uuid}/messages p95 119 119 fail% 0.00
-R4-6 POST /chat/rooms/{uuid}/read p95 107 107 fail% 0.00
-R4-6 WS open /ws-chat p95 46 46 fail% 0.00
-R4-6 STOMP CONNECT p95 165 165 fail% 0.00
-R4-6 STOMP SEND echo p95 170 170 fail% 0.00
-R4-8 flows 29.84 rps 95.89 verdict PASS
-R4-8 fail_count 0
-R4-8 GET /posts p95 511 511 fail% 0.00
-R4-8 GET /posts/{uuid} p95 747 747 fail% 0.00
-R4-8 GET /posts/author/{uuid} p95 483 483 fail% 0.00
-R4-8 GET /users/me/parties p95 293 293 fail% 0.00
-R4-8 GET /users/{uuid}/basic-info p95 297 297 fail% 0.00
-R4-8 POST /posts/img/thumbnail/par/download p95 338 338 fail% 0.00
-R4-8 POST /posts/{uuid}/img/original/par/download p95 136 136 fail% 0.00
-R4-8 GET /notification-center/notices p95 311 311 fail% 0.00
-R4-8 GET /notification-center/received-applications p95 303 303 fail% 0.00
-R4-8 GET /notification-center/sent-applications p95 316 316 fail% 0.00
-R4-8 POST /notification-center/notices/read p95 305 305 fail% 0.00
-R4-8 POST /notification-center/received-applications/read p95 249 249 fail% 0.00
-R4-8 POST /notification-center/sent-applications/read p95 267 267 fail% 0.00
-R4-8 POST /parties/{uuid}/join-requests p95 860 860 fail% 0.00
-R4-8 POST /parties/{uuid}/join-requests/{applicant}/approve p95 1109 1,109 fail% 0.00
-R4-8 POST /parties p95 325 325 fail% 0.00
-R4-8 POST /posts p95 487 487 fail% 0.00
-R4-8 GET /chat/rooms/{uuid}/messages p95 428 428 fail% 0.00
-R4-8 POST /chat/rooms/{uuid}/read p95 328 328 fail% 0.00
-R4-8 WS open /ws-chat p95 45 45 fail% 0.00
-R4-8 STOMP CONNECT p95 463 463 fail% 0.00
-R4-8 STOMP SEND echo p95 428 428 fail% 0.00
-R5-1 flows 3.69 rps 12.52 verdict PASS
-R5-1 fail_count 0
-R5-1 GET /posts p95 123 123 fail% 0.00
-R5-1 GET /posts/{uuid} p95 127 127 fail% 0.00
-R5-1 GET /posts/author/{uuid} p95 77 77 fail% 0.00
-R5-1 GET /users/me/parties p95 59 59 fail% 0.00
-R5-1 GET /users/{uuid}/basic-info p95 59 59 fail% 0.00
-R5-1 POST /posts/img/thumbnail/par/download p95 58 58 fail% 0.00
-R5-1 POST /posts/{uuid}/img/original/par/download p95 45 45 fail% 0.00
-R5-1 GET /notification-center/notices p95 62 62 fail% 0.00
-R5-1 GET /notification-center/received-applications p95 77 77 fail% 0.00
-R5-1 GET /notification-center/sent-applications p95 64 64 fail% 0.00
-R5-1 POST /notification-center/notices/read p95 58 58 fail% 0.00
-R5-1 POST /notification-center/received-applications/read p95 51 51 fail% 0.00
-R5-1 POST /notification-center/sent-applications/read p95 60 60 fail% 0.00
-R5-1 POST /parties/{uuid}/join-requests p95 301 301 fail% 0.00
-R5-1 POST /parties p95 64 64 fail% 0.00
-R5-1 POST /posts p95 78 78 fail% 0.00
-R5-1 GET /chat/rooms/{uuid}/messages p95 52 52 fail% 0.00
-R5-1 POST /chat/rooms/{uuid}/read p95 59 59 fail% 0.00
-R5-1 WS open /ws-chat p95 47 47 fail% 0.00
-R5-1 STOMP CONNECT p95 102 102 fail% 0.00
-R5-1 STOMP SEND echo p95 118 118 fail% 0.00
-R5-10 flows 33.81 rps 114.34 verdict FAIL
-R5-10 fail_count 19
-R5-10 GET /posts p95 4650 4,650 fail% 0.04
-R5-10 GET /posts/{uuid} p95 4714 4,714 fail% 0.04
-R5-10 GET /posts/author/{uuid} p95 3829 3,829 fail% 0.00
-R5-10 GET /users/me/parties p95 4086 4,086 fail% 0.02
-R5-10 GET /users/{uuid}/basic-info p95 4011 4,011 fail% 0.00
-R5-10 POST /posts/img/thumbnail/par/download p95 195 195 fail% 0.00
-R5-10 POST /posts/{uuid}/img/original/par/download p95 452 452 fail% 0.00
-R5-10 GET /notification-center/notices p95 4505 4,505 fail% 0.16
-R5-10 GET /notification-center/received-applications p95 3712 3,712 fail% 0.16
-R5-10 GET /notification-center/sent-applications p95 3989 3,989 fail% 0.00
-R5-10 POST /notification-center/notices/read p95 3895 3,895 fail% 0.00
-R5-10 POST /notification-center/received-applications/read p95 3882 3,882 fail% 0.00
-R5-10 POST /notification-center/sent-applications/read p95 4075 4,075 fail% 0.00
-R5-10 POST /parties/{uuid}/join-requests p95 5706 5,706 fail% 0.00
-R5-10 POST /parties/{uuid}/join-requests/{applicant}/approve p95 5190 5,190 fail% 0.00
-R5-10 POST /parties p95 4568 4,568 fail% 0.00
-R5-10 POST /posts p95 3999 3,999 fail% 0.00
-R5-10 GET /chat/rooms/{uuid}/messages p95 3982 3,982 fail% 0.00
-R5-10 POST /chat/rooms/{uuid}/read p95 4139 4,139 fail% 0.00
-R5-10 WS open /ws-chat p95 1746 1,746 fail% 0.00
-R5-10 STOMP CONNECT p95 4193 4,193 fail% 7.23
-R5-10 STOMP SEND echo p95 3277 3,277 fail% 0.18
-R5-2.5 flows 9.37 rps 30.13 verdict PASS
-R5-2.5 fail_count 0
-R5-2.5 GET /posts p95 112 112 fail% 0.00
-R5-2.5 GET /posts/{uuid} p95 117 117 fail% 0.00
-R5-2.5 GET /posts/author/{uuid} p95 79 79 fail% 0.00
-R5-2.5 GET /users/me/parties p95 54 54 fail% 0.00
-R5-2.5 GET /users/{uuid}/basic-info p95 53 53 fail% 0.00
-R5-2.5 POST /posts/img/thumbnail/par/download p95 55 55 fail% 0.00
-R5-2.5 POST /posts/{uuid}/img/original/par/download p95 51 51 fail% 0.00
-R5-2.5 GET /notification-center/notices p95 59 59 fail% 0.00
-R5-2.5 GET /notification-center/received-applications p95 53 53 fail% 0.00
-R5-2.5 GET /notification-center/sent-applications p95 58 58 fail% 0.00
-R5-2.5 POST /notification-center/notices/read p95 53 53 fail% 0.00
-R5-2.5 POST /notification-center/received-applications/read p95 55 55 fail% 0.00
-R5-2.5 POST /notification-center/sent-applications/read p95 54 54 fail% 0.00
-R5-2.5 POST /parties/{uuid}/join-requests p95 146 146 fail% 0.00
-R5-2.5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 173 173 fail% 0.00
-R5-2.5 POST /parties p95 65 65 fail% 0.00
-R5-2.5 POST /posts p95 80 80 fail% 0.00
-R5-2.5 GET /chat/rooms/{uuid}/messages p95 66 66 fail% 0.00
-R5-2.5 POST /chat/rooms/{uuid}/read p95 58 58 fail% 0.00
-R5-2.5 WS open /ws-chat p95 54 54 fail% 0.00
-R5-2.5 STOMP CONNECT p95 83 83 fail% 0.00
-R5-2.5 STOMP SEND echo p95 78 78 fail% 0.00
-R5-2 flows 7.53 rps 24.24 verdict PASS
-R5-2 fail_count 0
-R5-2 GET /posts p95 110 110 fail% 0.00
-R5-2 GET /posts/{uuid} p95 122 122 fail% 0.00
-R5-2 GET /posts/author/{uuid} p95 77 77 fail% 0.00
-R5-2 GET /users/me/parties p95 53 53 fail% 0.00
-R5-2 GET /users/{uuid}/basic-info p95 53 53 fail% 0.00
-R5-2 POST /posts/img/thumbnail/par/download p95 46 46 fail% 0.00
-R5-2 POST /posts/{uuid}/img/original/par/download p95 48 48 fail% 0.00
-R5-2 GET /notification-center/notices p95 59 59 fail% 0.00
-R5-2 GET /notification-center/received-applications p95 50 50 fail% 0.00
-R5-2 GET /notification-center/sent-applications p95 59 59 fail% 0.00
-R5-2 POST /notification-center/notices/read p95 54 54 fail% 0.00
-R5-2 POST /notification-center/received-applications/read p95 46 46 fail% 0.00
-R5-2 POST /notification-center/sent-applications/read p95 62 62 fail% 0.00
-R5-2 POST /parties/{uuid}/join-requests p95 138 138 fail% 0.00
-R5-2 POST /parties p95 74 74 fail% 0.00
-R5-2 POST /posts p95 88 88 fail% 0.00
-R5-2 GET /chat/rooms/{uuid}/messages p95 67 67 fail% 0.00
-R5-2 POST /chat/rooms/{uuid}/read p95 62 62 fail% 0.00
-R5-2 WS open /ws-chat p95 44 44 fail% 0.00
-R5-2 STOMP CONNECT p95 100 100 fail% 0.00
-R5-2 STOMP SEND echo p95 85 85 fail% 0.00
-R5-3.5 flows 13.18 rps 42.88 verdict PASS
-R5-3.5 fail_count 0
-R5-3.5 GET /posts p95 111 111 fail% 0.00
-R5-3.5 GET /posts/{uuid} p95 124 124 fail% 0.00
-R5-3.5 GET /posts/author/{uuid} p95 79 79 fail% 0.00
-R5-3.5 GET /users/me/parties p95 58 58 fail% 0.00
-R5-3.5 GET /users/{uuid}/basic-info p95 56 56 fail% 0.00
-R5-3.5 POST /posts/img/thumbnail/par/download p95 54 54 fail% 0.00
-R5-3.5 POST /posts/{uuid}/img/original/par/download p95 50 50 fail% 0.00
-R5-3.5 GET /notification-center/notices p95 57 57 fail% 0.00
-R5-3.5 GET /notification-center/received-applications p95 53 53 fail% 0.00
-R5-3.5 GET /notification-center/sent-applications p95 60 60 fail% 0.00
-R5-3.5 POST /notification-center/notices/read p95 60 60 fail% 0.00
-R5-3.5 POST /notification-center/received-applications/read p95 54 54 fail% 0.00
-R5-3.5 POST /notification-center/sent-applications/read p95 57 57 fail% 0.00
-R5-3.5 POST /parties/{uuid}/join-requests p95 168 168 fail% 0.00
-R5-3.5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 191 191 fail% 0.00
-R5-3.5 POST /parties p95 68 68 fail% 0.00
-R5-3.5 POST /posts p95 77 77 fail% 0.00
-R5-3.5 GET /chat/rooms/{uuid}/messages p95 76 76 fail% 0.00
-R5-3.5 POST /chat/rooms/{uuid}/read p95 58 58 fail% 0.00
-R5-3.5 WS open /ws-chat p95 46 46 fail% 0.00
-R5-3.5 STOMP CONNECT p95 89 89 fail% 0.00
-R5-3.5 STOMP SEND echo p95 87 87 fail% 0.00
-R5-3 flows 10.97 rps 36.53 verdict PASS
-R5-3 fail_count 0
-R5-3 GET /posts p95 111 111 fail% 0.00
-R5-3 GET /posts/{uuid} p95 121 121 fail% 0.00
-R5-3 GET /posts/author/{uuid} p95 75 75 fail% 0.00
-R5-3 GET /users/me/parties p95 55 55 fail% 0.00
-R5-3 GET /users/{uuid}/basic-info p95 54 54 fail% 0.00
-R5-3 POST /posts/img/thumbnail/par/download p95 52 52 fail% 0.00
-R5-3 POST /posts/{uuid}/img/original/par/download p95 46 46 fail% 0.00
-R5-3 GET /notification-center/notices p95 53 53 fail% 0.00
-R5-3 GET /notification-center/received-applications p95 52 52 fail% 0.00
-R5-3 GET /notification-center/sent-applications p95 67 67 fail% 0.00
-R5-3 POST /notification-center/notices/read p95 57 57 fail% 0.00
-R5-3 POST /notification-center/received-applications/read p95 39 39 fail% 0.00
-R5-3 POST /notification-center/sent-applications/read p95 57 57 fail% 0.00
-R5-3 POST /parties/{uuid}/join-requests p95 145 145 fail% 0.00
-R5-3 POST /parties/{uuid}/join-requests/{applicant}/approve p95 196 196 fail% 0.00
-R5-3 POST /parties p95 119 119 fail% 0.00
-R5-3 POST /posts p95 120 120 fail% 0.00
-R5-3 GET /chat/rooms/{uuid}/messages p95 75 75 fail% 0.00
-R5-3 POST /chat/rooms/{uuid}/read p95 68 68 fail% 0.00
-R5-3 WS open /ws-chat p95 46 46 fail% 0.00
-R5-3 STOMP CONNECT p95 91 91 fail% 0.00
-R5-3 STOMP SEND echo p95 80 80 fail% 0.00
-R5-4 flows 14.63 rps 47.59 verdict PASS
-R5-4 fail_count 0
-R5-4 GET /posts p95 113 113 fail% 0.00
-R5-4 GET /posts/{uuid} p95 130 130 fail% 0.00
-R5-4 GET /posts/author/{uuid} p95 86 86 fail% 0.00
-R5-4 GET /users/me/parties p95 60 60 fail% 0.00
-R5-4 GET /users/{uuid}/basic-info p95 61 61 fail% 0.00
-R5-4 POST /posts/img/thumbnail/par/download p95 242 242 fail% 0.00
-R5-4 POST /posts/{uuid}/img/original/par/download p95 56 56 fail% 0.00
-R5-4 GET /notification-center/notices p95 60 60 fail% 0.00
-R5-4 GET /notification-center/received-applications p95 59 59 fail% 0.00
-R5-4 GET /notification-center/sent-applications p95 64 64 fail% 0.00
-R5-4 POST /notification-center/notices/read p95 55 55 fail% 0.00
-R5-4 POST /notification-center/received-applications/read p95 50 50 fail% 0.00
-R5-4 POST /notification-center/sent-applications/read p95 56 56 fail% 0.00
-R5-4 POST /parties/{uuid}/join-requests p95 155 155 fail% 0.00
-R5-4 POST /parties p95 66 66 fail% 0.00
-R5-4 POST /posts p95 93 93 fail% 0.00
-R5-4 GET /chat/rooms/{uuid}/messages p95 88 88 fail% 0.00
-R5-4 POST /chat/rooms/{uuid}/read p95 73 73 fail% 0.00
-R5-4 WS open /ws-chat p95 46 46 fail% 0.00
-R5-4 STOMP CONNECT p95 92 92 fail% 0.00
-R5-4 STOMP SEND echo p95 89 89 fail% 0.00
-R5-5 flows 18.54 rps 60.69 verdict PASS
-R5-5 fail_count 0
-R5-5 GET /posts p95 134 134 fail% 0.00
-R5-5 GET /posts/{uuid} p95 191 191 fail% 0.00
-R5-5 GET /posts/author/{uuid} p95 116 116 fail% 0.00
-R5-5 GET /users/me/parties p95 81 81 fail% 0.00
-R5-5 GET /users/{uuid}/basic-info p95 87 87 fail% 0.00
-R5-5 POST /posts/img/thumbnail/par/download p95 213 213 fail% 0.00
-R5-5 POST /posts/{uuid}/img/original/par/download p95 48 48 fail% 0.00
-R5-5 GET /notification-center/notices p95 84 84 fail% 0.00
-R5-5 GET /notification-center/received-applications p95 94 94 fail% 0.00
-R5-5 GET /notification-center/sent-applications p95 100 100 fail% 0.00
-R5-5 POST /notification-center/notices/read p95 94 94 fail% 0.00
-R5-5 POST /notification-center/received-applications/read p95 72 72 fail% 0.00
-R5-5 POST /notification-center/sent-applications/read p95 77 77 fail% 0.00
-R5-5 POST /parties/{uuid}/join-requests p95 231 231 fail% 0.00
-R5-5 POST /parties/{uuid}/join-requests/{applicant}/approve p95 236 236 fail% 0.00
-R5-5 POST /parties p95 78 78 fail% 0.00
-R5-5 POST /posts p95 123 123 fail% 0.00
-R5-5 GET /chat/rooms/{uuid}/messages p95 110 110 fail% 0.00
-R5-5 POST /chat/rooms/{uuid}/read p95 95 95 fail% 0.00
-R5-5 WS open /ws-chat p95 46 46 fail% 0.00
-R5-5 STOMP CONNECT p95 149 149 fail% 0.00
-R5-5 STOMP SEND echo p95 119 119 fail% 0.00
-R5-6 flows 22.28 rps 72.02 verdict PASS
-R5-6 fail_count 0
-R5-6 GET /posts p95 188 188 fail% 0.00
-R5-6 GET /posts/{uuid} p95 243 243 fail% 0.00
-R5-6 GET /posts/author/{uuid} p95 178 178 fail% 0.00
-R5-6 GET /users/me/parties p95 101 101 fail% 0.00
-R5-6 GET /users/{uuid}/basic-info p95 102 102 fail% 0.00
-R5-6 POST /posts/img/thumbnail/par/download p95 198 198 fail% 0.00
-R5-6 POST /posts/{uuid}/img/original/par/download p95 48 48 fail% 0.00
-R5-6 GET /notification-center/notices p95 101 101 fail% 0.00
-R5-6 GET /notification-center/received-applications p95 100 100 fail% 0.00
-R5-6 GET /notification-center/sent-applications p95 107 107 fail% 0.00
-R5-6 POST /notification-center/notices/read p95 103 103 fail% 0.00
-R5-6 POST /notification-center/received-applications/read p95 107 107 fail% 0.00
-R5-6 POST /notification-center/sent-applications/read p95 91 91 fail% 0.00
-R5-6 POST /parties/{uuid}/join-requests p95 259 259 fail% 0.00
-R5-6 POST /parties/{uuid}/join-requests/{applicant}/approve p95 328 328 fail% 0.00
-R5-6 POST /parties p95 136 136 fail% 0.00
-R5-6 POST /posts p95 209 209 fail% 0.00
-R5-6 GET /chat/rooms/{uuid}/messages p95 128 128 fail% 0.00
-R5-6 POST /chat/rooms/{uuid}/read p95 107 107 fail% 0.00
-R5-6 WS open /ws-chat p95 45 45 fail% 0.00
-R5-6 STOMP CONNECT p95 173 173 fail% 0.00
-R5-6 STOMP SEND echo p95 170 170 fail% 0.00
-R5-8 flows 28.99 rps 93.89 verdict PASS
-R5-8 fail_count 0
-R5-8 GET /posts p95 450 450 fail% 0.00
-R5-8 GET /posts/{uuid} p95 620 620 fail% 0.00
-R5-8 GET /posts/author/{uuid} p95 398 398 fail% 0.00
-R5-8 GET /users/me/parties p95 233 233 fail% 0.00
-R5-8 GET /users/{uuid}/basic-info p95 224 224 fail% 0.00
-R5-8 POST /posts/img/thumbnail/par/download p95 233 233 fail% 0.00
-R5-8 POST /posts/{uuid}/img/original/par/download p95 127 127 fail% 0.00
-R5-8 GET /notification-center/notices p95 268 268 fail% 0.00
-R5-8 GET /notification-center/received-applications p95 278 278 fail% 0.00
-R5-8 GET /notification-center/sent-applications p95 299 299 fail% 0.00
-R5-8 POST /notification-center/notices/read p95 281 281 fail% 0.00
-R5-8 POST /notification-center/received-applications/read p95 279 279 fail% 0.00
-R5-8 POST /notification-center/sent-applications/read p95 257 257 fail% 0.00
-R5-8 POST /parties/{uuid}/join-requests p95 760 760 fail% 0.00
-R5-8 POST /parties/{uuid}/join-requests/{applicant}/approve p95 1097 1,097 fail% 0.00
-R5-8 POST /parties p95 317 317 fail% 0.00
-R5-8 POST /posts p95 402 402 fail% 0.00
-R5-8 GET /chat/rooms/{uuid}/messages p95 431 431 fail% 0.00
-R5-8 POST /chat/rooms/{uuid}/read p95 309 309 fail% 0.00
-R5-8 WS open /ws-chat p95 46 46 fail% 0.00
-R5-8 STOMP CONNECT p95 381 381 fail% 0.00
-R5-8 STOMP SEND echo p95 405 405 fail% 0.00
-R1 par_used 5429 5,429 par_skipped 11
-R2 par_used 5254 5,254 par_skipped 0
-R3 par_used 4920 4,920 par_skipped 11
-R4 par_used 5354 5,354 par_skipped 18
-R5 par_used 5458 5,458 par_skipped 0
-limit flows [29.42, 29.07, 29.07, 29.84, 28.99] median 29.07
-spread (29.84 - 28.99) / 29.07 = 2.9%
-change vs 22.03 = 1.320 = +32.0%
-vs baseline 8.86 = 3.28x
-```
+| 절 | 문서 문장 | 출처 | 결과 |
+|---|---|---|---|
+| 결론 | 풀 대기 초과 일부가 500으로 | 상태 코드 | 표기 |
+| 결론 | 풀 고갈의 500 응답 | 상태 코드 | 표기 |
+| 결론 | **기준선 8.86 → 개선 1 뒤 10.86 → 개선 2 뒤 22.03 → 개선 3 뒤 29.07, 기준선 대비 약 3.3배** | 중앙값: 1회차 result.md 반복별 한계, 2회차와 3회차 결과 JSON, 개선 3 원자료 결과 JSON. 배수 29.07 ÷ 8.86 | 일치 |
+| 결론 | (약 30 → 95 rps) | 중앙값 반복의 rps: 1회차 result.md R2 30.31, 개선 3 원자료 R2와 R3 | 일치 |
+| 결론 | 운영에서 5회씩, 네 번 잼 | 반복 R1~R5, 시점 4개 | 일치 |
+| 결론 | **45.8% → 2.9%** | (최대 − 최소) ÷ 중앙값: 1회차 result.md, 개선 3 원자료 | 일치 |
+| 결론 | 지금 한계(8단계와 10단계 사이) | 개선 3 원자료 결과 JSON 판정 | 일치 |
+| 결론 | 10단계에서 API 17개가 동시에 | 개선 3 원자료 결과 JSON, 5회 모두 FAIL한 API 수 | 일치 |
+| 결론 | 채팅 처리 스레드 2개 | 3회차 intent.md 근본 원인 | 일치 |
+| 한눈에 | bar [8.86, 10.86, 22.03, 29.07] | 결론과 같은 중앙값 | 일치 |
+| 한눈에 | 0 --> 32 | 축 범위 | 표기 |
+| 한눈에 | 초당 화면 흐름, 운영 5회 | 반복 수 | 일치 |
+| 한눈에 | (5회 중 3회 이상) | 규약의 처음 무너지는 API 정의 | 표기 |
+| 한눈에 | \| 기준선 \| `89e53a0` \| 없음 \| 8.86 \| 30 \| 2.5, 2.5, 3, 2, 2 \| 45.8% \| 채팅 연결 4/5, 채팅 전송 4/5, 가입 신청 3/5 \| 채팅이 먼저 무너짐. 3단계 DB steal 50%, 앱 CPU 15% \| | 1회차 result.md 조건, 반복별 한계, 서버 자원 3단계(steal 49.6~50.2, 앱 14.5~14.9) | 일치 |
+| 한눈에 | \| 개선 1 뒤 \| `6de5388` \| 채팅 DB 왕복 줄이기(PR #364) \| 10.86 (+22.6%) \| 36.4 \| 3, 2, 3, 3, 3 \| 32.9% \| 채팅 연결, 가입 신청, 모집글 목록, 모집글 상세 각 4/5 등(시스템 전체) \| DB VM CPU 포화. 3.5단계 steal 74~76%, idle 0~2% \| | 2회차 결과 JSON(커밋, 한계, 첫 FAIL 단계 API 4/5 집합), analysis.md 3.5단계, PR 번호는 2회차 result.md | 일치 |
+| 한눈에 | \| 개선 2 뒤 \| `889574b` \| + 모집글 목록 두 단계 조회(PR #370) \| 22.03 (+102.9%) \| 72.2 \| 6, 6, 6, 6, 6 \| 4.8% \| 채팅 연결 5/5, 채팅 전송 5/5(이 둘만) \| 채팅 처리 줄. 8단계 DB idle 24~28%로 DB는 여유 \| | 3회차 결과 JSON, analysis.md 8단계 | 일치 |
+| 한눈에 | \| 개선 3 뒤 \| `f43714d` \| + 채팅 채널 전용 실행기(PR #371) \| 29.07 (+32.0%) \| 95 \| 8, 8, 8, 8, 8 \| 2.9% \| 같은 API 17개 각 5/5(함께 무너짐) \| DB 연결 대기. 10단계 풀 대기 초과 19~34건, steal 52~54% \| | 개선 3 원자료: 결과 JSON, R*.app-log-counts.txt pool_timeout, analysis.md 10단계 | 일치 |
+| 한눈에 | 기준선 대비 배수는 29.07 ÷ 8.86 = 3.28 | 계산 | 일치 |
+| 한눈에 | 반복별 한계(초당 흐름): 기준선 9.25, 8.86, 11.26, 7.20, 7.31 / 개선 1 뒤 11.18, 7.61, 10.65, 10.97, 10.86 / 개선 2 뒤 22.38, 22.03, 21.76, 21.42, 22.48 / 개선 3 뒤 29.42, 29.07, 29.07, 29.84, 28.99 | 1회차 result.md 표, 각 회차 결과 JSON | 일치 |
+| 측정 방법 | 반복마다 정리하고 가짜 행 0건 | 각 회차 cleanup 기록(cleanup verified) | 일치 |
+| 측정 방법 | p95 1초나 실패율 1%를 넘으면 그 단계 FAIL. 표본 50개 미만인 API는 판정에서 뺌 | measurement-protocol.md 판정 | 일치 |
+| 측정 방법 | 초당 세션 1, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 13. 단계마다 예열 120초, 유지 180초 | measurement-protocol.md 단계 표, 결과 JSON warmupSec와 holdSec | 일치 |
+| 측정 방법 | 반복 5회, 시점 비교는 | measurement-protocol.md 반복 | 일치 |
+| 측정 방법 | 1회차가 v2 전에 v1로 잰 3회는 | epic.md v2 v1 3회 | 일치 |
+| 측정 방법 | `t4g.small` 2 vCPU, DB OCI VM의 MySQL 8.0.41 | ADR 0003(앱 vCPU), 3회차 result.md 조건(MySQL 버전) | 일치 |
+| 측정 방법 | 가짜 계정 1,872개, 반복마다 파티와 모집글 1,872개씩 준비 | 개선 3 원자료 fixture-R1.txt, 3회차 result.md 운영 EXPLAIN의 글 1,873개(가짜 + 실제 1) | 일치 |
+| 기준선 (1회차 | 채팅 연결과 채팅 전송(5회 중 각 4회) | 1회차 result.md 반복별 한계 | 일치 |
+| 기준선 (1회차 | (3단계 992ms) | 1회차 result.md p95 여유 R3 | 일치 |
+| 기준선 (1회차 | 앱 CPU는 3단계에서도 15% 안팎인데 DB VM은 3단계 steal 50%, idle 26% | 1회차 result.md 서버 자원 3단계 | 일치 |
+| 기준선 (1회차 | DB 문을 각각 13개 보내는 경로 | 1회차 result.md 결과 요약(개선 전 문 수) | 일치 |
+| 기준선 (1회차 | (2026-10 "증설 불가" 결정과 같은 방향) | epic.md v2 1회차 판정 | 일치 |
+| 기준선 (1회차 | 개선 1(PR #364): 채팅 연결(이미 들어간 방 재입장)의 DB 문 13 → 6, 메시지 전송 13 → 6, 방 잠금 아래 문 12 → 5 | 1회차 result.md 결과 요약 | 일치 |
+| 기준선 (1회차 | 연결만 줄이기 | 설명 | 표기 |
+| 개선 1 뒤 (2회차 | 한계 중앙값 8.86 → 10.86(+22.6%) | 중앙값 | 일치 |
+| 개선 1 뒤 (2회차 | 3단계 채팅 p95가 약 절반(전송 992 → 412~475ms) | 1회차 result.md R3 3단계, 2회차 결과 JSON 3단계 PASS 반복 | 일치 |
+| 개선 1 뒤 (2회차 | 3.5단계에서 API 15개 안팎이 동시에 FAIL, 커넥션 풀 대기 초과 1,100~1,529건 | 2회차 result.md 결과 요약, 서버 자원(로그는 남지 않음) | 일치 |
+| 개선 1 뒤 (2회차 | 3.5단계 DB steal 74~76%, idle 0~2% | 2회차 analysis.md 3.5단계 | 일치 |
+| 개선 1 뒤 (2회차 | DB 문장 시간의 55.6%, 호출당 약 5,000행 | 2회차 result.md 대상을 고른 방법, 로컬 재현 전후 | 일치 |
+| 개선 1 뒤 (2회차 | 계획 테이블이 비어 있으면(운영 0행) | 설명(정리 기록) | 표기 |
+| 개선 1 뒤 (2회차 | 개선 2(PR #370) | 3회차 result.md | 일치 |
+| 개선 1 뒤 (2회차 | 로컬 3단계에서 MySQL CPU 20.3% → 10.9%, 읽은 행 1,329만 → 22만 | 2회차 result.md 결과 요약 | 일치 |
+| 개선 2 뒤 (3회차 | 한계 중앙값 10.86 → 22.03(+102.9%), 흔들림 32.9% → 4.8%, 5회 모두 6단계 | 2회차, 3회차 결과 JSON | 일치 |
+| 개선 2 뒤 (3회차 | 같은 3.5단계 DB steal 74.3~76.1% → 1.9~3.1% | 2회차, 3회차 analysis.md 3.5단계 | 일치 |
+| 개선 2 뒤 (3회차 | 인덱스로 10행만 읽음 | 3회차 result.md 결과 요약 | 일치 |
+| 개선 2 뒤 (3회차 | 5회 모두 8단계에서 | 3회차 결과 JSON | 일치 |
+| 개선 2 뒤 (3회차 | (p95 2,168~3,590ms) | 3회차 결과 JSON 8단계 채팅 두 API | 일치 |
+| 개선 2 뒤 (3회차 | (DB idle 24~28%) | 3회차 analysis.md 8단계 | 일치 |
+| 개선 2 뒤 (3회차 | 예약 작업용 스레드 2개에서 | 3회차 intent.md 근본 원인 | 일치 |
+| 개선 2 뒤 (3회차 | 2026-11에 예약 작업을 떼려고 | 3회차 intent.md 근본 원인 | 일치 |
+| 개선 2 뒤 (3회차 | "스레드 2개 vs 8개" | 3회차 intent.md 로컬 인과 실험 | 일치 |
+| 개선 2 뒤 (3회차 | 개선 3(PR #371): 채팅 수신 채널에 전용 스레드 8개, 송신 채널에 4개 | 3회차 result.md 결과 요약 | 일치 |
+| 개선 2 뒤 (3회차 | (로컬 8단계 p95 691~1,383ms) | 3회차 result.md 남은 후속 작업 | 일치 |
+| 개선 2 뒤 (3회차 | 채팅은 1초 이하가 됐으나 | 판정 기준 1초 | 표기 |
+| 개선 3 뒤 (마무리 | 한계 중앙값 22.03 → 29.07(+32.0%), 흔들림 2.9%, 5회 모두 8단계 | 개선 3 원자료 결과 JSON | 일치 |
+| 개선 3 뒤 (마무리 | 8단계 채팅 연결 360~463ms, 전송 386~437ms, 실패 0 | 개선 3 원자료 결과 JSON 8단계 | 일치 |
+| 개선 3 뒤 (마무리 | 5회 모두 10단계에서 같은 API 17개가 FAIL(R4, R5는 표본이 50개를 넘은 파티 생성과 모집글 생성까지 19개) | 개선 3 원자료 결과 JSON 10단계 | 일치 |
+| 개선 3 뒤 (마무리 | p95 1.7~7.2초, 채팅 연결 실패 7~13% | 개선 3 원자료 결과 JSON 10단계 FAIL API p95 1,746~7,248ms, CONNECT 실패율 7.23~12.70% | 일치 |
+| 개선 3 뒤 (마무리 | 커넥션 풀(50개) 대기 5초 초과 19~34건, 그중 반복당 2~5건이 500 | 개선 3 원자료 R*.app-log-counts.txt, 풀 크기와 대기 시간은 application.yml Hikari 설정 | 일치 |
+| 개선 3 뒤 (마무리 | 10단계 DB steal 52~54%, idle 17~20%, 앱 CPU 40~41% | 개선 3 원자료 analysis.md 10단계 | 일치 |
+| 개선 3 뒤 (마무리 | 8단계에서 여유가 가장 작은 API는 예측대로 가입 신청(p95 715~870ms) | 개선 3 원자료 결과 JSON 8단계 | 일치 |
+| 개선 3 뒤 (마무리 | 10단계에서는 가입 신청 하나가 아니라 | 개선 3 원자료 결과 JSON | 일치 |
+| 병목이 옮겨 간 길 | 기준선 8.86<br/>채팅이 먼저 무너짐<br/>3단계 steal 50% | 1회차 result.md | 일치 |
+| 병목이 옮겨 간 길 | 개선 1: 채팅 DB 문 13→6 | 1회차 result.md 결과 요약 | 일치 |
+| 병목이 옮겨 간 길 | 개선 1 뒤 10.86<br/>DB VM CPU 포화<br/>3.5단계 idle 0~2% | 2회차 | 일치 |
+| 병목이 옮겨 간 길 | 개선 2 뒤 22.03<br/>채팅 처리 줄<br/>예약 작업 스레드 2개 | 3회차 | 일치 |
+| 병목이 옮겨 간 길 | 개선 3 뒤 29.07<br/>DB 연결 대기<br/>풀 대기 초과 19~34건 | 개선 3 원자료 | 일치 |
+| 병목이 옮겨 간 길 | - 기준선 8.86: 채팅이 먼저 무너짐, 3단계 steal 50% → 개선 1(채팅 DB 문 13 → 6) | 1회차 result.md | 일치 |
+| 병목이 옮겨 간 길 | - 개선 1 뒤 10.86: DB VM CPU 포화, 3.5단계 idle 0~2% | 2회차 결과 JSON, analysis.md | 일치 |
+| 병목이 옮겨 간 길 | - 개선 2 뒤 22.03: 채팅 처리 줄, 예약 작업 스레드 2개 | 3회차 결과 JSON, intent.md | 일치 |
+| 병목이 옮겨 간 길 | - 개선 3 뒤 29.07: DB 연결 대기, 풀 대기 초과 19~34건 | 개선 3 원자료 | 일치 |
+| 병목이 옮겨 간 길 | 개선 1과 2는 | 개선 이름(개선 2) | 표기 |
+| 같은 부하에서의 변화 | 같은 3단계(초당 세션 3, 네 시점의 초당 흐름 10.5~11.3) | 3단계 초당 흐름 10.47~11.26(기준선은 3단계를 통과한 R3만 남음) | 일치 |
+| 같은 부하에서의 변화 | 값은 3단계까지 간 반복 중 최댓값이고, 앞 시점은 3단계 전에 | 아래 표 | 일치 |
+| 같은 부하에서의 변화 | bar [50.2, 39.4, 2.9, 3.0] | 아래 표의 최댓값 | 일치 |
+| 같은 부하에서의 변화 | 3단계 DB VM steal % (3단계까지 간 반복 중 최댓값) | 제목 | 일치 |
+| 같은 부하에서의 변화 | 0 --> 60 | 축 범위 | 표기 |
+| 같은 부하에서의 변화 | \| 시점 \| 3단계 DB steal 범위 \| 반복 수 \| | 표 머리(단계 이름) | 표기 |
+| 같은 부하에서의 변화 | \| 기준선 \| 49.6~50.2% \| 3(R1~R3, R4와 R5는 2.5단계에서 FAIL) \| | 1회차 result.md 서버 자원 3단계, 반복별 한계 | 일치 |
+| 같은 부하에서의 변화 | \| 개선 1 뒤 \| 35.7~39.4% \| 4(R2는 2.5단계에서 FAIL) \| | 2회차 analysis.md 3단계, 결과 JSON | 일치 |
+| 같은 부하에서의 변화 | \| 개선 2 뒤 \| 2.0~2.9% \| 5 \| | 3회차 analysis.md 3단계 | 일치 |
+| 같은 부하에서의 변화 | \| 개선 3 뒤 \| 1.7~3.0% \| 5 \| | 개선 3 원자료 analysis.md 3단계 | 일치 |
+| 규약 변경 이력 | 단계 1, 2, 3, 5, 8, 10, 13, 3회 반복 | epic.md v2 규약 v2 | 일치 |
+| 규약 변경 이력 | 초당 흐름 11.11, 7.44, 7.28(단계 3, 2, 2)로 흔들림 51%, 단계 2와 3 사이 간격(50%) | epic.md v2 규약 v2 | 일치 |
+| 규약 변경 이력 | 반복마다 2~3배 달랐음(3단계 채팅 연결 939, 2,258, 2,910ms) | epic.md v2 규약 v2 | 일치 |
+| 규약 변경 이력 | 한계 근처 단계를 촘촘히(2, 2.5, 3, 3.5, 4, 5, 6), 반복 5회 | measurement-protocol.md 단계 표 | 일치 |
+| 규약 변경 이력 | v1 3회는 | epic.md v2 | 일치 |
+| 측정의 한계 | 규약에 7, 9단계가 없음 | 규약에 없는 단계 이름 | 표기 |
+| 측정의 한계 | 개선 2 뒤 한계는 6과 8 사이, 개선 3 뒤는 8과 10 사이라 개선 3의 +32% | 결과 JSON | 일치 |
+| 측정의 한계 | (46%, 33%) | 흔들림 반올림 | 일치 |
+| 측정의 한계 | 개선 2 이후에는 DB가 여유로워 흔들림이 5% 아래로 | 3회차 4.8%, 개선 3 2.9% | 일치 |
+| 측정의 한계 | 에픽 기준 G2의 | 기준 id | 표기 |
+| 측정의 한계 | 버퍼 풀 미스는 모든 측정에서 0% | 2회차, 3회차, 개선 3 analysis.md BP miss 전부 0 | 일치 |
+| 남은 병목과 후속 | 10단계에서 풀 대기 초과 19~34건, DB steal 52~54%, idle 17~20% | 개선 3 원자료 | 일치 |
+| 남은 병목과 후속 | 운영 8단계에서도 여유가 가장 작은 API(p95 715~870ms) | 개선 3 원자료 결과 JSON 8단계 | 일치 |
+| 남은 병목과 후속 | 다만 10단계에서는 모든 API가 | 개선 3 원자료 결과 JSON | 일치 |
+| 남은 병목과 후속 | 2026-10 "DB VM 증설 불가" 결정 | epic.md v2 | 일치 |
+| 남은 병목과 후속 | 풀 고갈이 500으로 나감**: 일시적 과부하를 503으로 | 상태 코드 | 표기 |
+| 시점별 반복 | \| 기준선 \| 9.25 (2.5, 30.69 rps) \| 8.86 (2.5, 30.31) \| 11.26 (3, 35.76) \| 7.20 (2, 24.12) \| 7.31 (2, 24.15) \| | 1회차 result.md 표 | 일치 |
+| 시점별 반복 | \| 개선 1 뒤 \| 11.18 (3, 36.53) \| 7.61 (2, 24.78) \| 10.65 (3, 36.06) \| 10.97 (3, 35.97) \| 10.86 (3, 36.42) \| | 결과 JSON 한계 단계 | 일치 |
+| 시점별 반복 | \| 개선 2 뒤 \| 22.38 (6, 72.17) \| 22.03 (6, 72.22) \| 21.76 (6, 71.14) \| 21.42 (6, 70.93) \| 22.48 (6, 72.43) \| | 결과 JSON 한계 단계 | 일치 |
+| 시점별 반복 | \| 개선 3 뒤 \| 29.42 (8, 95.81) \| 29.07 (8, 95.17) \| 29.07 (8, 94.61) \| 29.84 (8, 95.89) \| 28.99 (8, 93.89) \| | 결과 JSON 한계 단계 | 일치 |
+| 개선 3 뒤 단계별 | \| 1 \| 3.42~3.88 \| 0.7~1.8% \| 92.1~94.2% \| 5.5~8.5% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | \| 2 \| 7.11~7.53 \| 1.1~2.4% \| 89.2~90.8% \| 9.7~12.0% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | \| 2.5 \| 9.06~9.48 \| 1.3~4.0% \| 85.2~89.1% \| 11.8~12.6% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | \| 3 \| 10.74~10.97 \| 1.7~3.0% \| 85.3~87.0% \| 14.0~14.4% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | \| 3.5 \| 12.62~13.33 \| 2.1~3.8% \| 82.3~84.9% \| 15.9~16.8% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | \| 4 \| 13.91~14.76 \| 3.1~4.4% \| 80.7~82.1% \| 17.4~18.5% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | \| 5 \| 18.14~18.68 \| 7.6~8.5% \| 73.2~74.0% \| 22.3~22.9% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | \| 6 \| 21.52~22.28 \| 14.5~17.9% \| 60.4~64.9% \| 25.8~26.5% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | \| 8 \| 28.99~29.84 \| 45.3~50.1% \| 23.1~28.3% \| 32.8~33.4% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | \| 10 \| 33.07~34.06 \| 52.2~54.3% \| 16.9~19.8% \| 39.7~41.4% \| | 개선 3 원자료 결과 JSON flowsPerSec, analysis.md | 일치 |
+| 개선 3 뒤 단계별 | 버퍼 풀 미스는 모든 단계 0% | 개선 3 원자료 analysis.md BP miss | 일치 |
+| 개선 3 뒤 단계별 | 6단계에서 8단계로 갈 때 steal이 약 3배로 뜀(14.5~17.9% → 45.3~50.1%) | 개선 3 원자료 analysis.md, 최솟값끼리 45.3 ÷ 14.5 | 일치 |
+
+## result.md 개선 3 절
+
+- 숫자 235개 중 235개를 주장 48건과 표기 6건이 덮음. 불일치 0, 주장 없음 0
+
+| 절 | 문서 문장 | 출처 | 결과 |
+|---|---|---|---|
+| 조건 | 측정: 2026-12-08 16:34Z~22:55Z | 개선 3 원자료 R1.app-log-counts.txt 시작, rep.log all done | 일치 |
+| 조건 | MySQL 8.0.41 | 3회차 result.md 조건(같은 DB) | 일치 |
+| 조건 | 가짜 계정 1,872개, 반복마다 파티 1,872개 픽스처 | 개선 3 원자료 fixture-R*.txt | 일치 |
+| 조건 | 단계 1, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 13(초당 세션), 예열 120초, 유지 180초 | measurement-protocol.md, 결과 JSON | 일치 |
+| 조건 | p95 1초나 실패율 1%를 넘으면 FAIL, 표본 50개 미만은 판정 안 함 | measurement-protocol.md 판정 | 일치 |
+| 조건 | 5회 모두 반복 시작과 끝에 | 개선 3 원자료 rep.log | 일치 |
+| 조건 | 10초 간격 6번 모두 2 이하 | 반복 전 DB 안정 확인 절차(run-all.sh) | 표기 |
+| 반복별 한계 | \| R1 \| 8 \| 29.42 \| 95.81 \| 10 \| API 17개 FAIL, p95 2,208~6,071ms, CONNECT 실패 10.18% \| | 개선 3 원자료 R1-*.json | 일치 |
+| 반복별 한계 | \| R2 \| 8 \| 29.07 \| 95.17 \| 10 \| API 17개 FAIL, p95 2,657~7,248ms, CONNECT 실패 12.70% \| | 개선 3 원자료 R2-*.json | 일치 |
+| 반복별 한계 | \| R3 \| 8 \| 29.07 \| 94.61 \| 10 \| API 17개 FAIL, p95 2,385~7,183ms, CONNECT 실패 11.08% \| | 개선 3 원자료 R3-*.json | 일치 |
+| 반복별 한계 | \| R4 \| 8 \| 29.84 \| 95.89 \| 10 \| API 19개 FAIL, p95 1,926~6,835ms, CONNECT 실패 8.36% \| | 개선 3 원자료 R4-*.json | 일치 |
+| 반복별 한계 | \| R5 \| 8 \| 28.99 \| 93.89 \| 10 \| API 19개 FAIL, p95 1,746~5,706ms, CONNECT 실패 7.23% \| | 개선 3 원자료 R5-*.json | 일치 |
+| 반복별 한계 | 초당 흐름 29.07(R2와 R3, 단계 8), 약 95 rps | 개선 3 원자료 결과 JSON | 일치 |
+| 반복별 한계 | 3회차 22.03 대비 **+32.0%** (29.07 ÷ 22.03 = 1.320) | 3회차 결과 JSON, 계산 | 일치 |
+| 반복별 한계 | (29.84 − 28.99) ÷ 29.07 = 2.9%** (3회차 4.8%) | 계산 | 일치 |
+| 반복별 한계 | (5회 중 3회 이상)**: 17개가 각 5/5 | measurement-protocol.md, 개선 3 원자료 결과 JSON | 일치 |
+| 반복별 한계 | 알림 센터 조회 3개와 읽음 3개 | API 이름 목록 | 표기 |
+| 반복별 한계 | 파티 생성과 모집글 생성은 2/5(R4, R5에서만 표본 50개를 넘음) | 개선 3 원자료 결과 JSON | 일치 |
+| 반복별 한계 | 규약에 9단계가 없어 진짜 한계는 8과 10 사이(간격 25%). 3회차 한계도 6과 8 사이였으므로 +32.0%는 | 규약 단계, 계산 | 일치 |
+| 반복별 한계 | 10단계 실제 도달 부하: 초당 흐름 33.07~34.06, rps 113.86~114.34 | 개선 3 원자료 R*-10.json | 일치 |
+| 한계 단계(8)의 p95 | \| R1 \| 735 \| 609 \| 430 \| 402 \| 360 \| | 개선 3 원자료 R1-8.json | 일치 |
+| 한계 단계(8)의 p95 | \| R2 \| 870 \| 683 \| 491 \| 437 \| 392 \| | 개선 3 원자료 R2-8.json | 일치 |
+| 한계 단계(8)의 p95 | \| R3 \| 715 \| 624 \| 422 \| 386 \| 368 \| | 개선 3 원자료 R3-8.json | 일치 |
+| 한계 단계(8)의 p95 | \| R4 \| 860 \| 747 \| 511 \| 428 \| 463 \| | 개선 3 원자료 R4-8.json | 일치 |
+| 한계 단계(8)의 p95 | \| R5 \| 760 \| 620 \| 450 \| 405 \| 381 \| | 개선 3 원자료 R5-8.json | 일치 |
+| 한계 단계(8)의 p95 | 표본 50개 이상인 API 중 p95 상위 | measurement-protocol.md | 일치 |
+| 한계 단계(8)의 p95 | (기준의 72~87%) | 715 ÷ 1,000, 870 ÷ 1,000 | 일치 |
+| 한계 단계(8)의 p95 | 채팅 연결과 전송은 8단계에서 실패 0 | 개선 3 원자료 R*-8.json failures | 일치 |
+| 한계 단계(8)의 p95 | 3회차 운영 8단계는 SEND echo 2,168~3,527ms, CONNECT 2,480~3,590ms로 FAIL | 3회차 결과 JSON 8단계 | 일치 |
+| 서버 자원 | \| 6 \| 14.5~17.9% \| 60.4~64.9% \| 11.1~11.4% \| 25.8~26.5% \| 0% \| | 개선 3 원자료 analysis.md 6단계 | 일치 |
+| 서버 자원 | \| 8 \| 45.3~50.1% \| 23.1~28.3% \| 12.7~14.3% \| 32.8~33.4% \| 0% \| | 개선 3 원자료 analysis.md 8단계 | 일치 |
+| 서버 자원 | \| 10 \| 52.2~54.3% \| 16.9~19.8% \| 15.1~15.9% \| 39.7~41.4% \| 0% \| | 개선 3 원자료 analysis.md 10단계 | 일치 |
+| 서버 자원 | vmstat 5초와 DB 상태 30초 간격 | 수집 간격(monitor.sh, dbcheck.sh) | 표기 |
+| 서버 자원 | 8단계 자원은 3회차 8단계(steal 45.9~49.2%, idle 24.1~28.2%) | 3회차 analysis.md 8단계 | 일치 |
+| 서버 자원 | 채팅 줄이 풀려 8단계를 통과함 | 개선 3 원자료 결과 JSON | 일치 |
+| 서버 자원 | 10단계에서도 DB idle이 17~20% 남고 앱 CPU는 40% 안팎 | 개선 3 원자료 analysis.md 10단계 | 일치 |
+| 정리와 잔여 | 반복 전 정리 5회 | 개선 3 원자료 cleanup-before-R*.txt 5개 | 일치 |
+| 정리와 잔여 | (사용자 8, 파티 1, 모집글 1, 리프레시 토큰 44 등, 사라진 행 0, 새 행 0 | 개선 3 원자료 cleanup-final.txt 실제 행 수 | 일치 |
+| 정리와 잔여 | 가짜 행 0건 | 개선 3 원자료 cleanup-*.txt cleanup verified | 일치 |
+| 정리와 잔여 | 10단계의 500 알림 포함 | 단계 이름과 상태 코드 | 표기 |
+| 정리와 잔여 | 발급 요청 401 확인 | 상태 코드 | 표기 |
+| PAR 호출과 서버 로그 | 예상 못 한 예외(500) | 상태 코드 | 표기 |
+| PAR 호출과 서버 로그 | \| R1 \| 5,429 \| 11 \| 692 \| 19 \| 4 \| 0 \| | 개선 3 원자료 R1-*.json parCallsUsed와 parCallsSkipped 합, R1.app-log-counts.txt | 일치 |
+| PAR 호출과 서버 로그 | \| R2 \| 5,254 \| 0 \| 673 \| 24 \| 4 \| 0 \| | 개선 3 원자료 R2-*.json parCallsUsed와 parCallsSkipped 합, R2.app-log-counts.txt | 일치 |
+| PAR 호출과 서버 로그 | \| R3 \| 4,920 \| 11 \| 641 \| 34 \| 5 \| 0 \| | 개선 3 원자료 R3-*.json parCallsUsed와 parCallsSkipped 합, R3.app-log-counts.txt | 일치 |
+| PAR 호출과 서버 로그 | \| R4 \| 5,354 \| 18 \| 693 \| 21 \| 2 \| 0 \| | 개선 3 원자료 R4-*.json parCallsUsed와 parCallsSkipped 합, R4.app-log-counts.txt | 일치 |
+| PAR 호출과 서버 로그 | \| R5 \| 5,458 \| 0 \| 638 \| 20 \| 4 \| 0 \| | 개선 3 원자료 R5-*.json parCallsUsed와 parCallsSkipped 합, R5.app-log-counts.txt | 일치 |
+| PAR 호출과 서버 로그 | 합: 시뮬레이션 26,415, 서버 생성 3,337 | 위 표의 합 | 일치 |
+| PAR 호출과 서버 로그 | 500은 모두 | 개선 3 원자료 unexpected-exception-types.txt | 일치 |
+| PAR 호출과 서버 로그 | 커넥션 풀에서 5초 안에 | application.yml Hikari connection-timeout | 일치 |
+| PAR 호출과 서버 로그 | 3회차는 풀 대기 초과와 500 모두 0건 | 3회차 R*.app-log-counts.txt | 일치 |
+| 중단 규칙 판정 | 10단계 DB steal 52~54%, 커넥션 풀 대기 초과 19~34건 | 개선 3 원자료 | 일치 |
+| 중단 규칙 판정 | (2회차 idle 0~2%) | 2회차 analysis.md 3.5단계 | 일치 |
+| 중단 규칙 판정 | 흔들림 2.9%는 단계 한 칸(25%) | 계산 | 일치 |
+
+## 아티팩트
+
+- 숫자 241개 중 241개를 주장 46건과 표기 4건이 덮음. 불일치 0, 주장 없음 0
+
+| 절 | 문서 문장 | 출처 | 결과 |
+|---|---|---|---|
+| 병목 세 개를 | 버티는 부하가 3.3배가 됨 | 29.07 ÷ 8.86 | 일치 |
+| 병목 세 개를 | 네 번 쟀음 | 시점 4개 | 일치 |
+| 병목 세 개를 | 운영에서 5회 반복한 | 반복 수 | 일치 |
+| 병목 세 개를 | <span>8.86</span> <span>→ 29.07</span> | 중앙값 | 일치 |
+| 병목 세 개를 | <span>약 30</span> <span>→ 95</span> | 중앙값 반복의 rps | 일치 |
+| 병목 세 개를 | <span>45.8%</span> <span>→ 2.9%</span> | 흔들림 | 일치 |
+| 병목 세 개를 | 막대 = 5회 반복 한계의 중앙값 | 반복 수 | 일치 |
+| 병목 세 개를 | p95 1초나 실패율 1%를 넘기 전 | measurement-protocol.md | 일치 |
+| 병목은 DB와 | 개선 1과 2는 | 개선 이름(개선 2) | 표기 |
+| 병목은 DB와 | 10단계에서 DB 연결을 오래 쥐는 경로 | 개선 3 원자료 | 일치 |
+| 같은 부하에서 DB VM | 값은 3단계까지 간 반복 중 최댓값 | 보고서 6절과 같은 계산 | 일치 |
+| 같은 부하에서 DB VM | 3단계(초당 세션 3, 네 시점의 초당 흐름 10.5~11.3) | 1회차 R3, 각 회차 결과 JSON 3단계 | 일치 |
+| 개선 3 뒤: 8단계부터 | 개선 3 뒤: 8단계부터 DB steal이 치솟음 | 개선 3 원자료 analysis.md | 일치 |
+| 개선 3 뒤: 8단계부터 | 띠는 5회의 최소에서 최대 | 반복 수 | 일치 |
+| 개선 3 뒤: 8단계부터 | 6단계에서 8단계로 갈 때 steal이 약 3배로 뛰고, 10단계에서 API 17개가 함께 무너짐 | 개선 3 원자료 | 일치 |
+| 네 시점 비교 | 5회 중 3회 이상 FAIL 단계에서 | measurement-protocol.md | 일치 |
+| 네 시점 비교 | 같은 R 번호라도 | 반복 이름 | 표기 |
+| 이렇게 쟀음 | 운영 서버(앱 2 vCPU, 별도 클라우드의 DB VM) | ADR 0003 | 일치 |
+| 이렇게 쟀음 | 초당 세션 1, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 13 계단, 단계마다 예열 120초와 유지 180초 | measurement-protocol.md | 일치 |
+| 이렇게 쟀음 | 반복 5회, 중앙값 비교 | measurement-protocol.md | 일치 |
+| 이렇게 쟀음 | 가짜 행 0건 | 개선 3 원자료 cleanup | 일치 |
+| 이렇게 쟀음 | 처음 3회 측정은 단계가 성겨 흔들림 51% | epic.md v2 | 일치 |
+| 이렇게 쟀음 | 5회로 늘린 규약 | measurement-protocol.md | 일치 |
+| 이 숫자의 한계 | 규약에 7, 9단계가 없음 | 규약에 없는 단계 이름 | 표기 |
+| 이 숫자의 한계 | 개선 3의 +32%는 단계 단위 값이고 실제 폭은 6~8과 8~10 사이 | 결과 JSON | 일치 |
+| 이 숫자의 한계 | 앞의 두 시점 흔들림(46%, 33%) | 흔들림 | 일치 |
+| 이 숫자의 한계 | 버퍼 풀 미스는 모든 측정에서 0% | analysis.md | 일치 |
+| 남은 일 | 10단계 커넥션 풀 대기 초과 19~34건 | 개선 3 원자료 app-log-counts | 일치 |
+| 남은 일 | 일시적 과부하를 503으로 | 상태 코드 | 표기 |
+| 남은 일 | 풀 고갈이 500으로 나감(반복당 2~5건) | 개선 3 원자료 app-log-counts | 일치 |
+| 남은 일 | 8단계에서 여유가 가장 작음(p95 715~870ms) | 개선 3 원자료 결과 JSON | 일치 |
+| script P | {name:'기준선', med:8.86, rps:'30', stage:'2.5', reps:[9.25,8.86,11.26,7.20,7.31], stages:'2.5, 2.5, 3, 2, 2', spread:'45.8%' | 보고서와 같은 출처(중앙값, rps, 반복별 한계, 흔들림) | 일치 |
+| script P | {name:'개선 1 뒤', med:10.86, rps:'36.4', stage:'3', reps:[11.18,7.61,10.65,10.97,10.86], stages:'3, 2, 3, 3, 3', spread:'32.9%' | 보고서와 같은 출처(중앙값, rps, 반복별 한계, 흔들림) | 일치 |
+| script P | {name:'개선 2 뒤', med:22.03, rps:'72.2', stage:'6', reps:[22.38,22.03,21.76,21.42,22.48], stages:'6, 6, 6, 6, 6', spread:'4.8%' | 보고서와 같은 출처(중앙값, rps, 반복별 한계, 흔들림) | 일치 |
+| script P | {name:'개선 3 뒤', med:29.07, rps:'95', stage:'8', reps:[29.42,29.07,29.07,29.84,28.99], stages:'8, 8, 8, 8, 8', spread:'2.9%' | 보고서와 같은 출처(중앙값, rps, 반복별 한계, 흔들림) | 일치 |
+| script P | api:'채팅 연결 4/5, 채팅 전송 4/5, 가입 신청 3/5' | 1회차 result.md | 일치 |
+| script P | ev:'3단계 DB steal 50%, 앱 CPU 15%' | 1회차 result.md 서버 자원 | 일치 |
+| script P | fix:'채팅 DB 왕복 줄이기(PR #364)', api:'채팅 연결, 가입 신청, 모집글 목록, 모집글 상세 각 4/5 등' | 2회차 결과 JSON | 일치 |
+| script P | ev:'3.5단계 steal 74~76%, idle 0~2%' | 2회차 analysis.md | 일치 |
+| script P | fix:'모집글 목록 두 단계 조회(PR #370)', api:'채팅 연결 5/5, 채팅 전송 5/5' | 3회차 결과 JSON | 일치 |
+| script P | ev:'예약 작업 스레드 2개를 채팅이 같이 씀, 8단계 DB idle 24~28%' | 3회차 intent.md, analysis.md | 일치 |
+| script P | fix:'채팅 채널 전용 실행기(PR #371)', api:'같은 API 17개 각 5/5' | 개선 3 원자료 | 일치 |
+| script P | ev:'10단계 풀 대기 초과 19~34건, steal 52~54%' | 개선 3 원자료 | 일치 |
+| script FIX | '개선 1: 채팅 DB 문 13 → 6 (PR #364)' | 1회차 result.md 결과 요약 | 일치 |
+| script FIX | '개선 2: 목록 두 단계 조회 (PR #370)','개선 3: 채팅 전용 실행기 (PR #371)' | PR 번호 | 일치 |
+| script SAME | const SAME = [['기준선',50.2,'49.6~50.2%, 3회'],['개선 1 뒤',39.4,'35.7~39.4%, 4회'],['개선 2 뒤',2.9,'2.0~2.9%, 5회'],['개선 3 뒤',3.0,'1.7~3.0%, 5회']]; | 보고서 6절 표와 같은 출처 | 일치 |
+| script ST | const ST = ['1','2','2.5','3','3.5','4','5','6','8','10']; | 개선 3 원자료 단계 | 일치 |
+| script STEAL | const STEAL = [[0.7,1.8],[1.1,2.4],[1.3,4.0],[1.7,3.0],[2.1,3.8],[3.1,4.4],[7.6,8.5],[14.5,17.9],[45.3,50.1],[52.2,54.3]]; | 개선 3 원자료 analysis.md | 일치 |
+| script APP | const APP = [[5.5,8.5],[9.7,12.0],[11.8,12.6],[14.0,14.4],[15.9,16.8],[17.4,18.5],[22.3,22.9],[25.8,26.5],[32.8,33.4],[39.7,41.4]]; | 개선 3 원자료 analysis.md | 일치 |
+| script FLOW | const FLOW = ['3.42~3.88','7.11~7.53','9.06~9.48','10.74~10.97','12.62~13.33','13.91~14.76','18.14~18.68','21.52~22.28','28.99~29.84','33.07~34.06']; | 개선 3 원자료 결과 JSON flowsPerSec | 일치 |
