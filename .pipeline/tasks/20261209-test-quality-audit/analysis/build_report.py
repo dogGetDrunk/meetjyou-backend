@@ -77,9 +77,10 @@ def table_packages(ctx):
         cov = ctx.get("kover", {}).get("packages", {}).get(pkg, {})
         rows.append([pkg, s.get("total", 0), s.get("noise", 0), s.get("KILLED", 0), s.get("SURVIVED", 0),
                      s.get("NO_COVERAGE", 0), s.get("TIMED_OUT", 0) + s.get("MEMORY_ERROR", 0) + s.get("RUN_ERROR", 0),
-                     pct(s.get("strict")), pct(cov.get("line")), pct(cov.get("branch"))])
+                     pct(s.get("strict")), pct(s.get("detected_rate")), pct(s.get("strict_with_noise")),
+                     pct(cov.get("line")), pct(cov.get("branch"))])
     return md_table(["패키지", "변이", "잡음(제외)", "검출", "생존", "미실행", "시간 초과 등", "엄격 검출률",
-                     "줄 커버리지", "분기 커버리지"], rows)
+                     "검출률(시간 초과 등 포함)", "엄격 검출률(잡음 포함)", "줄 커버리지", "분기 커버리지"], rows)
 
 
 def table_categories(ctx):
@@ -120,9 +121,10 @@ def table_identity(ctx):
     rows = []
     for name, s in ctx["pit"]["perSourceSet"].items():
         i = s["identity"]
-        rows.append([name, i["gradleLeaves"], i["matrixTests"], i["gradleSpecs"], i["matrixSpecs"],
-                     len(i["specsUnderTwoEngines"])])
-    return md_table(["소스셋", "Gradle leaf", "행렬의 테스트", "Gradle 스펙", "행렬의 스펙", "두 엔진에 나온 스펙"], rows)
+        rows.append([name, i["gradleLeaves"], i["matrixLeafTests"], i["containersDropped"], i["gradleSpecs"],
+                     i["matrixSpecs"], len(i["specsUnderTwoEngines"])])
+    return md_table(["소스셋", "Gradle leaf", "행렬의 leaf", "뺀 상위 묶음", "Gradle 스펙", "행렬의 스펙",
+                     "두 엔진에 나온 스펙"], rows)
 
 
 def list_tests(ctx, category, limit=None):

@@ -1,4 +1,5 @@
 """Checks the analysis rules on small hand-made inputs. Run: python3 -m unittest test_analysis (from this folder)."""
+import os
 import unittest
 
 import pit_matrix as pm
@@ -195,3 +196,40 @@ class GradleMatchTest(unittest.TestCase):
         keys = pm.all_test_keys(gradle, matrix)
         self.assertEqual(len(keys), 3)
         self.assertIn(pm.test_key(SPEC, "a / b / ok"), keys)
+
+
+class ContainerTest(unittest.TestCase):
+    def test_container_path_is_dropped_when_its_leaf_is_present(self):
+        merged = {"m1": {"killing": {"S::a", "S::a / b"}, "covering": {"S::a", "S::a / b", "S::c"}}}
+        self.assertEqual(pm.drop_containers(merged), ["S::a"])
+        self.assertEqual(merged["m1"]["killing"], {"S::a / b"})
+        self.assertEqual(merged["m1"]["covering"], {"S::a / b", "S::c"})
+
+
+import build_report as br
+
+
+class ReportRenderTest(unittest.TestCase):
+    CTX = {"a": {"b": 0.1234, "n": 7}, "rows": [{"x": 3}]}
+
+    def test_placeholders_take_values_from_data(self):
+        out = br.render_md("n={{a.n}} p={{pct:a.b}} x={{rows.0.x}}", self.CTX)
+        self.assertEqual(out, "n=7 p=12.3% x=3")
+
+    def test_missing_value_fails_instead_of_printing_a_guess(self):
+        with self.assertRaises(KeyError):
+            br.render_md("{{a.missing}}", self.CTX)
+
+    def test_table_converts_to_html_with_escaped_pipes(self):
+        md = br.md_table(["h1", "h2"], [["a|b", "`c`"]])
+        html_out = br.md_to_html(md)
+        self.assertIn("<td>a|b</td>", html_out)
+        self.assertIn("<code>c</code>", html_out)
+
+    def test_template_has_no_unknown_table_or_line_reference(self):
+        import re
+        with open(os.path.join(os.path.dirname(__file__), "report_template.md"), encoding="utf-8") as f:
+            text = f.read()
+        for name in re.findall(r"\{\{table:(\w+)\}\}", text):
+            self.assertIn(name, br.TABLES)
+        self.assertIsNone(re.search(r"\.(kt|kts|md|yml|py):\d", text))

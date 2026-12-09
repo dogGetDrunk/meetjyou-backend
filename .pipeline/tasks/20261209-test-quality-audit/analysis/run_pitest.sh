@@ -24,7 +24,8 @@ fi
 
 for pkg in "${packages[@]}"; do
   report="${base}/${source_set}-${engine}-${pkg}/mutations.xml"
-  if [ -s "${report}" ]; then
+  # PIT streams mutations.xml as results arrive, so only a closed file means a finished package.
+  if grep -q "</mutations>" "${report}" 2>/dev/null; then
     echo "skip ${pkg} (report exists)"
     continue
   fi

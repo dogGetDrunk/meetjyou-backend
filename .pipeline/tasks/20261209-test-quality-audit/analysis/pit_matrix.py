@@ -141,6 +141,18 @@ def merge_mutants(mutant_lists):
     return merged
 
 
+def drop_containers(merged):
+    """Kotest reports a failing container next to its failing leaves, so a container path shows up as a
+    test of its own. A key that is a path prefix of another key in the same spec is a container: drop it,
+    its leaves already carry the result. Returns the dropped keys."""
+    keys = {k for m in merged.values() for k in m["covering"]}
+    containers = {k for k in keys if any(o.startswith(f"{k} / ") for o in keys)}
+    for m in merged.values():
+        m["killing"] -= containers
+        m["covering"] -= containers
+    return sorted(containers)
+
+
 def _per_test_sets(merged):
     covered, killed, killers = defaultdict(set), defaultdict(set), {}
     for key, m in merged.items():
@@ -221,6 +233,7 @@ def package_scores(merged):
         pkg = package_of(m["cls"])
         if is_noise(m):
             rows[pkg]["noise"] += 1
+            rows[pkg]["noise_KILLED"] += m["status"] == "KILLED"
             continue
         rows[pkg]["total"] += 1
         rows[pkg][m["status"]] += 1
@@ -228,7 +241,8 @@ def package_scores(merged):
     for pkg, c in sorted(rows.items()):
         total = c["total"]
         detected = sum(c[s] for s in DETECTED_STATUSES)
-        out[pkg] = dict(c, strict=_ratio(c["KILLED"], total), detected_rate=_ratio(detected, total))
+        out[pkg] = dict(c, strict=_ratio(c["KILLED"], total), detected_rate=_ratio(detected, total),
+                        strict_with_noise=_ratio(c["KILLED"] + c["noise_KILLED"], total + c["noise"]))
     return out
 
 
@@ -362,16 +376,18 @@ def main(argv):
         all_runs.extend(runs)
         gradle = gradle_leaf_names(results_dir, source_set)
         merged = merge_mutants(runs)
+        containers = drop_containers(merged)
         keys = {k for m in merged.values() for k in m["covering"]}
         category, stats, groups = classify_tests(merged, all_test_keys(gradle, keys))
         per_set[source_set] = gradle
         report["perSourceSet"][source_set] = {
-            "identity": identity_check(runs, gradle),
+            "identity": dict(identity_check(runs, gradle), containersDropped=len(containers), matrixLeafTests=len(keys)),
             "mutants": len(merged), "statuses": status_counts(merged),
             "packages": package_scores(merged),
             "categories": {k: v for k, v in summarize_categories(category, stats, groups).items() if k != "tests"},
         }
     merged = merge_mutants(all_runs)
+    drop_containers(merged)
     keys = {k for m in merged.values() for k in m["covering"]}
     gradle_all = [n for names in per_set.values() for n in names]
     category, stats, groups = classify_tests(merged, all_test_keys(gradle_all, keys))
