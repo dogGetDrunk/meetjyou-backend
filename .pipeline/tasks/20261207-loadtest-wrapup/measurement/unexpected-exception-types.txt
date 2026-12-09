@@ -1,0 +1,6 @@
+# Exception types logged as 'Handling unexpected Exception.' (HTTP 500), per repetition window, from the saved app logs
+R1 4 org.springframework.transaction.CannotCreateTransactionException 
+R2 4 org.springframework.transaction.CannotCreateTransactionException 
+R3 5 org.springframework.transaction.CannotCreateTransactionException 
+R4 2 org.springframework.transaction.CannotCreateTransactionException 
+R5 4 org.springframework.transaction.CannotCreateTransactionException 

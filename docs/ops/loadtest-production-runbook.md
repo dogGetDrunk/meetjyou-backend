@@ -15,7 +15,9 @@ gh api repos/dogGetDrunk/meetjyou-backend/commits/main --jq .sha   # 직전 배�
 export SERVER_COMMIT=<위 커밋>
 ```
 
-**1-3 → 토큰 발급 켜기.** 앱 호스트의 `.env` 에 `LOAD_TEST_TOKEN_ENABLED=true` , 32자 이상 `LOAD_TEST_TOKEN_SECRET` , 토큰 수명 `LOAD_TEST_TOKEN_TTL_MILLIS` 를 넣고 앱을 재시작(계정 발급 태스크 `20261207-loadtest-accounts` 결정: 수명은 서버 변경 없이 회차마다 환경변수로 늘림). 시작 로그 `[LOAD-TEST-TOKEN] enabled=true` 확인. 수명은 반복 하나(단계 11개 × 최대 약 8분 + 픽스처 준비, 실제로는 첫 FAIL에서 멈춰 약 40분)보다 길게, 예: `7200000` (2시간). 기본값 5분이면 단계 시작 전 만료 검사에서 멈춤. 수명을 길게 둔 동안 토큰이 새면 그만큼 유효하므로 끝나면 바로 끔(6-2).
+**1-3 → 토큰 발급 켜기.** 앱 호스트의 `.env` 에 `LOAD_TEST_TOKEN_ENABLED=true` , 32자 이상 `LOAD_TEST_TOKEN_SECRET` , 토큰 수명 `LOAD_TEST_TOKEN_TTL_MILLIS` 를 넣고 앱을 재시작(계정 발급 태스크 `20261207-loadtest-accounts` 결정: 수명은 서버 변경 없이 회차마다 환경변수로 늘림). 시작 로그 `[LOAD-TEST-TOKEN] enabled=true` 확인. 수명은 반복 하나(단계 11개 × 최대 약 8분 + 픽스처 준비, 실제로는 첫 FAIL에서 멈춰 약 40분)보다 길게, 예: `7200000` (2시간). 기본값 5분이면 단계 시작 전 만료 검사에서 멈춤. 수명을 길게 둔 동안 토큰이 새면 그만큼 유효하므로 끝나면 바로 끔(6-2). 켜기 전에 `.env` 를 백업 파일로 복사해 두면, 끌 때 백업으로 되돌리는 것만으로 켜짐 값과 수명 값이 함께 사라짐(마무리 측정에서 쓴 방법).
+
+**1-3a → 측정 DB 계정 비밀번호.** 적재와 정리 도구, 반복 전 DB 안정 확인이 측정 DB 계정으로 접속함. 그 비밀번호는 측정 뒤 지우는 로컬 비밀값 파일에만 두므로 다음 회차에 남아 있지 않을 수 있음. 가진 값으로 접속이 거부되면 사람이 DB 관리자 계정으로 측정 계정의 비밀번호를 새로 만들고, 새 값은 화면에 띄우지 않고 로컬 비밀값 파일(권한 600)로만 옮김. 측정 전에 이 계정으로 접속해 확인(마무리 측정에서 겪음).
 
 **1-4 → 계정 파일 발급.** 묶음 발급 API로 `ceil(가장 높은 단계 × 120 × 1.2)` 개를 받고 계정 파일(UTF-8 CSV, 머리줄 `userUuid,accessToken,expiresAt` )로 바꿈. 상한은 **2,000개** (규약의 가장 높은 단계 13이면 1,872개). 처음 만들 때 프록시 시간 초과가 나면 `count` 를 500씩 늘려 여러 번 부름(이미 있는 계정은 다시 만들지 않음, IP당 분당 5회 제한). 응답과 계정 파일은 토큰이 들어 있어 커밋하지 않고 측정 뒤 지움.
 
@@ -119,6 +121,6 @@ ssh <app-host> 'docker compose -p meetjyou logs --since <시작 시각> --until 
 
 **6-1 → 데이터 정리.** 적재와 정리 태스크의 정리 도구로 이번 측정 계정이 소유한 행을 지우고, 그 도구의 테이블별 0건 확인 쿼리와 실제 행 불변 확인 결과를 결과에 붙임. 지울 수 없는 잔여(ID 번호 건너뜀, DB 파일 크기, binlog, 백업, PAR, Discord 알림)는 그 도구 문서의 감수 목록대로.
 
-**6-2 → 토큰 발급 끄기.** 끄려면 앱 컨테이너를 다시 만들어야 하고 그때 컨테이너 로그가 지워지므로, 먼저 5장대로 모든 반복의 앱 로그가 로컬에 저장됐는지 확인. 그다음 앱 호스트 `.env` 의 `LOAD_TEST_TOKEN_ENABLED=false` 로 돌리고(수명 값도 지움) 재시작, 시작 로그에 `[LOAD-TEST-TOKEN] enabled=true` 가 없는지 확인. 다음 배포가 `.env` 를 GitHub secret으로 다시 쓰므로 secret `LOAD_TEST_TOKEN_ENABLED` 도 꺼져 있는지 확인. 로컬의 `build/loadtest/tokens.json` 과 `accounts.csv` 를 지움.
+**6-2 → 토큰 발급 끄기.** 끄려면 앱 컨테이너를 다시 만들어야 하고 그때 컨테이너 로그가 지워지므로, 먼저 5장대로 모든 반복의 앱 로그가 로컬에 저장됐는지 확인. 그다음 앱 호스트 `.env` 의 `LOAD_TEST_TOKEN_ENABLED=false` 로 돌리고(수명 값도 지움. 1-3에서 백업했으면 백업으로 되돌리고 백업 파일을 지움) 재시작, 시작 로그에 `[LOAD-TEST-TOKEN] enabled=true` 가 없는지 확인. 다음 배포가 `.env` 를 GitHub secret으로 다시 쓰므로 secret `LOAD_TEST_TOKEN_ENABLED` 도 꺼져 있는지 확인. 로컬의 `build/loadtest/tokens.json` 과 `accounts.csv` 를 지움.
 
 **6-3 → 머지 재개 공지.** 측정 끝과 결과 위치를 팀에 알림.
