@@ -57,7 +57,7 @@
 ### REQ-004 개별 테스트 품질: 엣지 케이스 누락과 가짜 테스트 (SC4)
 
 - 요구사항: 살아남은 변이를 분류
-  - 경계와 분기 누락: 커버된 줄의 `ConditionalsBoundary`, `NegateConditionals` 생존 → 엣지 케이스 누락 후보
+  - 경계와 분기 누락: 커버된 줄의 `ConditionalsBoundary`, `NegateConditionals`, `RemoveConditional`(조건을 항상 거짓으로 강제) 생존 → 엣지 케이스 누락 후보
   - 검증 누락: 커버된 줄의 반환값 변이(`*ReturnVals`, `PrimitiveReturns`, getter의 반환값 변이 포함)와 `VoidMethodCall` 생존 → 결과를 확인하지 않는 테스트 후보. 분류는 `DEFAULTS` 그룹 연산자만 참조(C-r1-05)
   - 미실행: `NO_COVERAGE`
 - 엣지 케이스 누락 후보 중 최대 20건을 읽어 실제 누락 여부(동작 동일 변이였는지 포함)를 판정해 정밀도 보고, 확인된 사례는 파일, 함수, 어떤 입력이 검사되지 않는지로 기술

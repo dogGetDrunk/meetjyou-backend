@@ -352,8 +352,9 @@ pitest {
             else -> listOf(sourceSets.main.get())
         },
     )
-    // Kotlin inserts null-check calls the source never wrote; removing them changes nothing observable.
-    avoidCallsTo.set(listOf("kotlin.jvm.internal"))
+    // avoidCallsTo is left at PIT's default (logging only). Listing kotlin.jvm.internal there skips every
+    // line that calls Intrinsics, which in Kotlin includes each object == / != (Intrinsics.areEqual), so
+    // real conditions went unmutated. The inserted null-check calls are filtered in the analysis instead.
     timeoutConstInMillis.set(pitestTimeoutConstMillis)
     timeoutFactor.set(pitestTimeoutFactor.toBigDecimal())
     threads.set(Runtime.getRuntime().availableProcessors())

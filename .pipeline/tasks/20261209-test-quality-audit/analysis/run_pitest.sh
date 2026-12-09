@@ -35,7 +35,8 @@ for pkg in "${packages[@]}"; do
     target="com.dogGetDrunk.meetjyou.${pkg}.*"
   fi
   started=$(date +%s)
-  ./gradlew pitest --no-daemon -q \
+  # --no-build-cache: the pitest task is cacheable, and a cache hit restores an older report without running.
+  ./gradlew pitest --no-daemon -q --no-build-cache \
     -PpitestSourceSet="${source_set}" -PpitestEngine="${engine}" \
     -PpitestTargets="${target}" -PpitestReportSuffix="-${pkg}" \
     > "${base}/${source_set}-${engine}-${pkg}.log" 2>&1

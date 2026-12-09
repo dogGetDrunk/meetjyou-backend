@@ -1,6 +1,7 @@
 """Counts tests per layer from Gradle's JUnit XML results.
 
 Run (from this folder): python3 layers.py <repo root> <test-results dir> <out.json>
+Also writes test-classes.json (test class -> layer) next to <out.json>, read by pit_matrix.py.
 Layer of a test class = where it lives and what it starts: src/dockerTest (real MySQL), src/gatlingTest
 (load tooling), @SpringBootTest/@DataJpaTest/@WebMvcTest in src/test (Spring on H2), the convention
 package (Konsist and file checks), everything else in src/test (no Spring).
@@ -62,6 +63,8 @@ def count(root, results):
 
 
 if __name__ == "__main__":
+    with open(os.path.join(os.path.dirname(sys.argv[3]), "test-classes.json"), "w", encoding="utf-8") as f:
+        json.dump(class_layers(sys.argv[1]), f, ensure_ascii=False, indent=1, sort_keys=True)
     data = count(sys.argv[1], sys.argv[2])
     with open(sys.argv[3], "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)

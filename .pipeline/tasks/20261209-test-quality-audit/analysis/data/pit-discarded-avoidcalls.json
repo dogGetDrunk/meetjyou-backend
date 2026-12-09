@@ -1,0 +1,52 @@
+{
+ "note": "test source set measured with avoidCallsTo=kotlin.jvm.internal (discarded run, kept for comparison); version package restored from build cache",
+ "mutants": 2362,
+ "statuses": {
+  "KILLED": 1689,
+  "SURVIVED": 440,
+  "NO_COVERAGE": 201,
+  "TIMED_OUT": 32
+ },
+ "mutators": {
+  "RemoveConditionalMutator_EQUAL_ELSE": 1052,
+  "VoidMethodCallMutator": 747,
+  "EmptyObjectReturnValsMutator": 164,
+  "NullReturnValsMutator": 162,
+  "BooleanTrueReturnValsMutator": 55,
+  "MathMutator": 42,
+  "ConditionalsBoundaryMutator": 41,
+  "RemoveConditionalMutator_ORDER_ELSE": 41,
+  "PrimitiveReturnsMutator": 32,
+  "BooleanFalseReturnValsMutator": 23,
+  "IncrementsMutator": 3
+ },
+ "categories": {
+  "total": 1283,
+  "counts": {
+   "redundant_subset": 620,
+   "no_kill": 190,
+   "unique": 181,
+   "no_coverage": 9,
+   "out_of_scope": 55,
+   "equal_group_representative": 25,
+   "redundant_equal": 32,
+   "spread": 171
+  },
+  "measurable": 1219,
+  "meaningless": 842,
+  "meaninglessRatioOfAll": 0.6563,
+  "meaninglessRatioOfMeasurable": 0.6907,
+  "equalGroups": 25,
+  "equalGroupSizes": {
+   "2": 20,
+   "4": 2,
+   "3": 3
+  }
+ },
+ "survivorKinds": {
+  "arith": 18,
+  "assert": 242,
+  "edge": 180,
+  "no_coverage": 201
+ }
+}

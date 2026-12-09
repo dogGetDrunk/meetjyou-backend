@@ -222,7 +222,8 @@ def derived(ctx):
                     "assert": kinds.get("assert", 0), "killed": killed, "total": total},
         "layer_ratio": {k: v["leaves"] / layers["total"] for k, v in layers["layers"].items()},
         "ci_flaky_list": flaky,
-        "tools": load("tools.json"),
+        "tools": dict(load("tools.json"), mutators=", ".join(
+            f"{name.replace('Mutator', '')} {count}" for name, count in merged["mutators"].items())),
         "pit_commit": load("tools.json")["commit"],
     }
 

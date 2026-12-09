@@ -4,16 +4,22 @@ Run: python3 pit_matrix.py <out.json> <gradle test-results dir> <sourceSet>="<gl
 Standard library only, so it runs on any machine with Python 3 (run from this folder).
 """
 import json
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
+from urllib.parse import unquote
 from collections import Counter, defaultdict
 
 # PIT statuses. Only KILLED names a killing test reliably; the others are counted, not attributed.
 DETECTED_STATUSES = {"KILLED", "TIMED_OUT", "MEMORY_ERROR", "RUN_ERROR"}
 
 # Mutators of PIT's DEFAULTS group, grouped by what a survivor says about the tests.
-EDGE_MUTATORS = {"ConditionalsBoundaryMutator", "NegateConditionalsMutator"}
+# PIT 1.30 DEFAULTS mutate conditions with RemoveConditional (EQUAL_ELSE, ORDER_ELSE: the condition is forced
+# false) instead of NegateConditionals; a survivor of either means a branch no test checks.
+EDGE_MUTATORS = {"ConditionalsBoundaryMutator", "NegateConditionalsMutator", "RemoveConditionalMutator_EQUAL_ELSE",
+                 "RemoveConditionalMutator_ORDER_ELSE", "RemoveConditionalMutator_EQUAL_IF",
+                 "RemoveConditionalMutator_ORDER_IF"}
 ASSERT_MUTATORS = {
     "BooleanFalseReturnValsMutator", "BooleanTrueReturnValsMutator", "EmptyObjectReturnValsMutator",
     "NullReturnValsMutator", "PrimitiveReturnsMutator", "VoidMethodCallMutator",
@@ -50,25 +56,28 @@ def is_noise(m):
     return any(re.search(p, m["description"]) for p in NOISE_DESCRIPTION_PATTERNS)
 
 
+# Joins the levels of a nested test name; test names themselves contain " / " (decoded "%2F").
+PATH_SEP = " › "
 _JUNIT_PART = re.compile(r"\[(\w[\w-]*):([^\]]*)\]")
 
 
 def canonical_test(raw):
     """Returns (spec class, leaf path, engine). Accepts both PIT name formats seen in practice."""
+    # The JUnit platform id form percent-encodes "/" and ":" inside names; Gradle reports them decoded.
     raw = raw.strip()
     if "[engine:" in raw:
         raw = raw[raw.index("[engine:"):]
         parts = _JUNIT_PART.findall(raw)
         engine = parts[0][1]
         spec = next((v for k, v in parts if k in ("spec", "class")), "")
-        leaf = [v for k, v in parts if k in ("test", "method", "nested-class", "test-template")]
-        return spec, " / ".join(leaf), engine
+        leaf = [unquote(v) for k, v in parts if k in ("test", "method", "nested-class", "test-template")]
+        return spec, PATH_SEP.join(leaf), engine
     head, sep, path = raw.partition("/")
     spec = head
     half = len(head) // 2
     if len(head) % 2 == 1 and head[:half] == head[half + 1:]:
         spec = head[:half]
-    leaf = " / ".join(p.strip() for p in path.split(" -- ")) if sep else ""
+    leaf = PATH_SEP.join(p.strip() for p in path.split(" -- ")) if sep else ""
     return spec, leaf, "kotest-plugin"
 
 
@@ -146,7 +155,7 @@ def drop_containers(merged):
     test of its own. A key that is a path prefix of another key in the same spec is a container: drop it,
     its leaves already carry the result. Returns the dropped keys."""
     keys = {k for m in merged.values() for k in m["covering"]}
-    containers = {k for k in keys if any(o.startswith(f"{k} / ") for o in keys)}
+    containers = {k for k in keys if any(o.startswith(f"{k}{PATH_SEP}") for o in keys)}
     for m in merged.values():
         m["killing"] -= containers
         m["covering"] -= containers
@@ -170,6 +179,31 @@ def _is_proper_subset_of_other(t, killed, killers):
     mine = killed[t]
     rarest = min(mine, key=lambda k: len(killers[k]))
     return any(u != t and mine < killed[u] for u in killers[rarest])
+
+
+def subsumers(t, killed, killers):
+    """Tests whose killed set strictly contains t's."""
+    mine = killed[t]
+    rarest = min(mine, key=lambda k: len(killers[k]))
+    return sorted(u for u in killers[rarest] if u != t and mine < killed[u])
+
+
+def subset_context(category, merged, layer_of_class):
+    """For each proper-subset test: is a subsumer in the same layer, the same spec, and one example.
+    Context only; the category itself follows the spec definition."""
+    _, killed, killers = _per_test_sets(merged)
+    out = {}
+    for t, c in category.items():
+        if c != "redundant_subset":
+            continue
+        subs = subsumers(t, killed, killers)
+        spec = t.split("::", 1)[0]
+        layer = layer_of_class.get(spec, "unknown")
+        same_layer = [u for u in subs if layer_of_class.get(u.split("::", 1)[0], "unknown") == layer]
+        out[t] = {"layer": layer, "subsumers": len(subs), "sameLayer": bool(same_layer),
+                  "sameSpec": any(u.split("::", 1)[0] == spec for u in subs),
+                  "example": (same_layer or subs)[0]}
+    return out
 
 
 def _equal_set_groups(candidates, killed):
@@ -272,7 +306,11 @@ def load_runs(pairs):
         source_set, pattern = pair.split("=", 1)
         for path in sorted(glob.glob(pattern)):
             with open(path, encoding="utf-8") as f:
-                runs.append(parse_mutations(f.read(), source_set))
+                text = f.read()
+            if "</mutations>" not in text:
+                print(f"skip unfinished report {path}", file=sys.stderr)
+                continue
+            runs.append(parse_mutations(text, source_set))
     return runs
 
 
@@ -321,7 +359,7 @@ def all_test_keys(gradle_names, matrix_keys):
     by_spec = defaultdict(Counter)
     for k in matrix_keys:
         spec, leaf = k.split("::", 1)
-        by_spec[spec][_last_segment(leaf.split(" / ")[-1])] += 1
+        by_spec[spec][_last_segment(leaf.split(PATH_SEP)[-1])] += 1
     keys = set(matrix_keys)
     leftovers = Counter()
     for cls, name in gradle_names:
@@ -391,11 +429,25 @@ def main(argv):
     keys = {k for m in merged.values() for k in m["covering"]}
     gradle_all = [n for names in per_set.values() for n in names]
     category, stats, groups = classify_tests(merged, all_test_keys(gradle_all, keys))
+    layer_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "test-classes.json")
+    layer_of_class = {}
+    if os.path.exists(layer_path):
+        with open(layer_path, encoding="utf-8") as f:
+            layer_of_class = json.load(f)
+    context = subset_context(category, merged, layer_of_class)
     report["merged"] = {
         "mutants": len(merged), "noise": sum(1 for m in merged.values() if is_noise(m)),
         "statuses": status_counts(merged), "packages": package_scores(merged),
+        "mutators": dict(Counter(m["mutator"] for m in merged.values()).most_common()),
         "categories": summarize_categories(category, stats, groups),
-        "equalGroups": groups, "survivors": survivors(merged),
+        "equalGroups": groups, "survivors": survivors(merged), "subsetContext": context,
+        "subsetSummary": {
+            "total": len(context),
+            "sameLayer": sum(1 for v in context.values() if v["sameLayer"]),
+            "sameSpec": sum(1 for v in context.values() if v["sameSpec"]),
+            "byLayer": dict(Counter(v["layer"] for v in context.values())),
+            "onlyOtherLayerByLayer": dict(Counter(v["layer"] for v in context.values() if not v["sameLayer"])),
+        },
         "pseudoTested": pseudo_tested_methods(merged),
     }
     report["rules"] = {"noiseMethods": NOISE_METHOD_PATTERNS, "noiseDescriptions": NOISE_DESCRIPTION_PATTERNS,

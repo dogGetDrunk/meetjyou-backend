@@ -27,16 +27,16 @@ def key(leaf):
 class CanonicalTestTest(unittest.TestCase):
     def test_junit_platform_format_keeps_full_kotest_path(self):
         raw = f"[engine:kotest]/[spec:{SPEC}]/[test:Given a]/[test:When b]/[test:Then c]"
-        self.assertEqual(pm.canonical_test(raw), (SPEC, "Given a / When b / Then c", "kotest"))
+        self.assertEqual(pm.canonical_test(raw), (SPEC, "Given a › When b › Then c", "kotest"))
 
     def test_kotest_plugin_format_maps_to_the_same_key(self):
         raw = f"{SPEC}.{SPEC}/Given a -- When b -- Then c"
         spec, leaf, _ = pm.canonical_test(raw)
-        self.assertEqual((spec, leaf), (SPEC, "Given a / When b / Then c"))
+        self.assertEqual((spec, leaf), (SPEC, "Given a › When b › Then c"))
 
     def test_class_prefixed_format_seen_in_mutations_xml(self):
         raw = f"{SPEC}.[engine:kotest]/[spec:{SPEC}]/[test:Given a]/[test:Then c]"
-        self.assertEqual(pm.canonical_test(raw), (SPEC, "Given a / Then c", "kotest"))
+        self.assertEqual(pm.canonical_test(raw), (SPEC, "Given a › Then c", "kotest"))
 
     def test_junit_jupiter_method(self):
         raw = "[engine:junit-jupiter]/[class:a.B]/[method:works()]"
@@ -191,19 +191,19 @@ class SmellRulesTest(unittest.TestCase):
 
 class GradleMatchTest(unittest.TestCase):
     def test_gradle_leaf_without_matrix_entry_becomes_a_no_coverage_key(self):
-        matrix = {pm.test_key(SPEC, "a / b / ok")}
+        matrix = {pm.test_key(SPEC, "a › b › ok")}
         gradle = [(SPEC, "Then: ok"), (SPEC, "Then: ok"), (SPEC, "Then: idle")]
         keys = pm.all_test_keys(gradle, matrix)
         self.assertEqual(len(keys), 3)
-        self.assertIn(pm.test_key(SPEC, "a / b / ok"), keys)
+        self.assertIn(pm.test_key(SPEC, "a › b › ok"), keys)
 
 
 class ContainerTest(unittest.TestCase):
     def test_container_path_is_dropped_when_its_leaf_is_present(self):
-        merged = {"m1": {"killing": {"S::a", "S::a / b"}, "covering": {"S::a", "S::a / b", "S::c"}}}
+        merged = {"m1": {"killing": {"S::a", "S::a › b"}, "covering": {"S::a", "S::a › b", "S::c"}}}
         self.assertEqual(pm.drop_containers(merged), ["S::a"])
-        self.assertEqual(merged["m1"]["killing"], {"S::a / b"})
-        self.assertEqual(merged["m1"]["covering"], {"S::a / b", "S::c"})
+        self.assertEqual(merged["m1"]["killing"], {"S::a › b"})
+        self.assertEqual(merged["m1"]["covering"], {"S::a › b", "S::c"})
 
 
 import build_report as br
@@ -233,3 +233,13 @@ class ReportRenderTest(unittest.TestCase):
         for name in re.findall(r"\{\{table:(\w+)\}\}", text):
             self.assertIn(name, br.TABLES)
         self.assertIsNone(re.search(r"\.(kt|kts|md|yml|py):\d", text))
+
+
+class EncodingTest(unittest.TestCase):
+    def test_percent_encoded_names_are_decoded(self):
+        raw = "[engine:kotest]/[spec:a.S]/[test:H1%3A x %2Fauth]/[test:y]"
+        self.assertEqual(pm.canonical_test(raw)[1], "H1: x /auth › y")
+
+    def test_removed_condition_survivor_is_a_branch_miss(self):
+        m = {"status": "SURVIVED", "mutator": "RemoveConditionalMutator_EQUAL_ELSE"}
+        self.assertEqual(pm.survivor_kind(m), "edge")

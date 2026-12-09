@@ -22,7 +22,7 @@
 
 ### 2.2 도구와 설정
 
-- PIT {{tools.pit}}(Gradle 플러그인 `info.solidsoft.pitest` 1.19.0, Kotest 연동 `kotest-extensions-pitest` 6.0.3, JUnit 5 연동 1.2.3), 변이 연산자 `DEFAULTS` 그룹: {{tools.mutators}}
+- PIT {{tools.pit}}(Gradle 플러그인 `info.solidsoft.pitest` 1.19.0, Kotest 연동 `kotest-extensions-pitest` 6.0.3, JUnit 5 연동 1.2.3), 변이 연산자 `DEFAULTS` 그룹(실제 생성된 연산자와 변이 수: {{tools.mutators}})
 - 전체 변이 행렬(full mutation matrix): 변이마다 그 코드를 실행하는 모든 테스트를 돌려 어떤 테스트가 어떤 변이를 잡는지 기록. 테스트별 고유 검출과 중복 판정의 근거
 - 시간 초과 보정: PIT 기본값(배수 1.25, 상수 4초)에서는 Spring 컨텍스트 기동 시간 때문에 버전 패키지 변이 98개 중 55개가 "시간 초과"로 나왔고 PIT는 이를 검출로 셈. 배수 2.0, 상수 30초로 바꾸자 0개. 이 보정 없이 낸 점수는 부풀려짐
 - Kotlin 잡음: 컴파일러가 만든 `componentN`, `copy`, data class의 `equals`/`hashCode`/`toString` 변이와 `Intrinsics` null 검사 호출 제거 변이는 점수 계산에서 뺌(규칙: {{pit.rules.noiseMethods}})
