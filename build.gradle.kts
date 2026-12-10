@@ -343,6 +343,11 @@ val pitestThreadCount = providers.gradleProperty("pitestThreads").getOrElse(defa
 fun measurementSystemProperties(sourceSetName: String): Map<String, String> {
     // Cache statistics (size, hits, misses) are how the audit counts the contexts a run creates.
     val properties = mutableMapOf("logging.level.org.springframework.test.context.cache" to "DEBUG")
+    // RANDOM_PORT contexts bind Tomcat on the dual-stack wildcard, and the OS may hand out a port that
+    // another local process already holds on 127.0.0.1. Requests to localhost then reach that process
+    // (404), so a long measurement run records false failures and false kills. Binding loopback makes
+    // the OS refuse such a port.
+    properties["server.address"] = "127.0.0.1"
     if (testContextCacheMax > 0) {
         properties["spring.test.context.cache.maxSize"] = testContextCacheMax.toString()
         // H2 tests share one in-memory database, and create-drop drops its tables when an evicted
