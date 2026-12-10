@@ -11,3 +11,5 @@
 | 2026-12-10 | REQ-005 | Descartes 소스 세트 범위와 합산 규칙 | C-r1-08 | claude-opus-5-5 |
 | 2026-12-10 | REQ-007 | 실행기를 PIT 기준 실행으로 명시, 보정 집합을 간헐 실패 테스트로, 보정값을 모든 점수에 | C-r1-04, C-r1-05 | claude-opus-5-5 |
 | 2026-12-10 | REQ-008 | 변이 없는 결함의 비교 규칙, 임시 워크트리로 한정 | C-r1-10 | claude-opus-5-5 |
+| 2026-12-10 | REQ-007 | 동등성 비교를 PIT 기준 실행(검사한 테스트 수, 건너뜀, 대상 패키지 줄 커버리지와 변이 결과)과 Kover 실행(`test` 전체 줄, 분기 커버리지)으로 나눔 | PIT Gradle 플러그인 1.19.0에 커버리지만 재는 dry run 옵션이 없어(확장 속성 목록 확인) PIT 기준 실행만으로는 전체 줄 커버리지를 낼 수 없음. C-r1-05의 "점수를 내는 실행기, 또는 둘 다"에 해당 | claude-opus-5-5 |
+| 2026-12-10 | REQ-007 | 진단 실행을 `analysis/diag_runs.sh`, `analysis/diag-test-props.gradle`(그 실행에만 시스템 프로퍼티를 넣는 init-script), `analysis/diag_summary.py` 로 고정 | SC7 재실행 가능성. 빌드 설정을 진단 전용 속성으로 늘리지 않고 init-script로 한정 | claude-opus-5-5 |
