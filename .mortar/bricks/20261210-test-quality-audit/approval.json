@@ -1,0 +1,8 @@
+{
+  "approved_by": "민석(damiannlee)",
+  "approved_at": "2026-12-10T10:27:22.200547+00:00",
+  "evidence": "2026-12-10 브릭 세션 대화에서 intent 승인 요청에 \"승인\"",
+  "intent_sha256": "275aef6f4ec28d55487dc2661f7315b22408bfa3b4575e0e0c5e0614b266dc93",
+  "size": "M",
+  "request_sha256": "363b197acd74a12cee0eb460c72d55d11cbf916763483789a2473b9dea1f781b"
+}
