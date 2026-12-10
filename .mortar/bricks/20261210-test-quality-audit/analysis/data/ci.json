@@ -1,0 +1,34 @@
+{
+ "runs": 200,
+ "from": "2026-11-07",
+ "to": "2026-12-09",
+ "durations": {
+  "pull_request": {
+   "runs": 108,
+   "median": 8.2,
+   "p90": 10.1
+  },
+  "merge_group": {
+   "runs": 32,
+   "median": 9.1,
+   "p90": 11.1
+  },
+  "push": {
+   "runs": 49,
+   "median": 7.8,
+   "p90": 9.6
+  }
+ },
+ "failedRuns": 11,
+ "rerunPassed": 4,
+ "flakyRuns": 9,
+ "flakyRatio": 0.045,
+ "flakyByTest": {
+  "ChatStompFrameGuardIntegrationTest": 6,
+  "BroadcastConcurrencyDockerTest": 1,
+  "ChatAccessRevocationIntegrationTest": 1,
+  "dockerTest MySQL connection": 1
+ },
+ "realFailures": 3,
+ "unknownFailures": 3
+}

@@ -13,6 +13,8 @@ plugins {
     id("io.spring.dependency-management")
     id("io.gatling.gradle") version "3.15.1.1"
     id("io.gitlab.arturbosch.detekt") version "1.23.8"
+    id("info.solidsoft.pitest") version "1.19.0"
+    id("org.jetbrains.kotlinx.kover") version "0.9.11" apply false
     kotlin("kapt")
 }
 
@@ -300,4 +302,113 @@ tasks.withType<KotlinJvmCompile>().configureEach {
         freeCompilerArgs.add("-Xjsr305=strict")
         jvmTarget.set(JvmTarget.JVM_21)
     }
+}
+
+// Mutation testing (PIT) measures whether the tests catch injected defects, which pass/fail alone
+// cannot show. It is an analysis tool run by hand (docs/testing/test-quality-audit.md); nothing in
+// build or check depends on it, because a full run takes hours.
+//   ./gradlew pitest                              -> src/test against main
+//   ./gradlew pitest -PpitestSourceSet=dockerTest -> src/dockerTest (needs Docker) against main + loadtestData
+//   ./gradlew pitest -PpitestSourceSet=gatlingTest -> src/gatlingTest against the Gatling tooling
+//   add -PpitestEngine=descartes to remove whole method bodies instead (pseudo-tested methods)
+val pitestSourceSetName = providers.gradleProperty("pitestSourceSet").getOrElse("test")
+val pitestEngine = providers.gradleProperty("pitestEngine").getOrElse("gregor")
+// Narrows a run to one package (e.g. -PpitestTargets=com.dogGetDrunk.meetjyou.version.*) for a quick look.
+val pitestTargets = providers.gradleProperty("pitestTargets").getOrElse("com.dogGetDrunk.meetjyou.*")
+// Keeps one report per narrowed run apart (e.g. -PpitestReportSuffix=-party).
+val pitestReportSuffix = providers.gradleProperty("pitestReportSuffix").getOrElse("")
+
+// Spring context start-up inside PIT's minion JVM exceeds PIT's default timeout (factor 1.25,
+// 4 s), and PIT scores a timeout as a kill: on the version package 55 of 98 mutants "timed out"
+// with the defaults and none with these values.
+val pitestTimeoutConstMillis = 30_000
+val pitestTimeoutFactor = "2.0"
+
+// Measurement-only settings. They reach PIT's worker JVM and a test task run with -Pkover, never a
+// regular test run, so the suite CI runs stays exactly as it is.
+//   -PtestContextCacheMax=<n>  Spring test context cache cap (0 = Spring's default of 32, no override)
+//   -PpitestHeap=<size>        worker heap (also the test heap under -Pkover)
+//   -PpitestThreads=<n>        PIT worker count; each worker holds its own contexts, so heap x threads
+//                              has to fit in memory next to Docker's MySQL for dockerTest
+val defaultTestContextCacheMax = "8"
+val defaultMeasurementHeap = "3g"
+val defaultPitestThreads = "4"
+val testContextCacheMax = providers.gradleProperty("testContextCacheMax").getOrElse(defaultTestContextCacheMax).toInt()
+val measurementHeap = providers.gradleProperty("pitestHeap").getOrElse(defaultMeasurementHeap)
+val pitestThreadCount = providers.gradleProperty("pitestThreads").getOrElse(defaultPitestThreads).toInt()
+
+fun measurementSystemProperties(sourceSetName: String): Map<String, String> {
+    // Cache statistics (size, hits, misses) are how the audit counts the contexts a run creates.
+    val properties = mutableMapOf("logging.level.org.springframework.test.context.cache" to "DEBUG")
+    if (testContextCacheMax > 0) {
+        properties["spring.test.context.cache.maxSize"] = testContextCacheMax.toString()
+        // H2 tests share one in-memory database, and create-drop drops its tables when an evicted
+        // context closes, breaking every context still alive. create rebuilds them on start-up as
+        // today and leaves them on close, which is what a run that never evicts already sees.
+        // dockerTest runs Flyway on MySQL with ddl-auto=none, so it gets the cap alone.
+        if (sourceSetName == "test") {
+            properties["spring.jpa.hibernate.ddl-auto"] = "create"
+        }
+    }
+    return properties
+}
+
+pitest {
+    pitestVersion.set("1.30.2")
+    // A test that fails without any mutation is skipped instead of aborting the run; the audit's
+    // run script then fails the run unless every skipped test is on its allowlist of known causes.
+    skipFailingTests.set(true)
+    mutationEngine.set(pitestEngine)
+    // Per-package runs (analysis/run_pitest.sh) may hit a package with nothing to mutate.
+    failWhenNoMutations.set(false)
+    mutators.set(listOf("DEFAULTS"))
+    targetClasses.set(listOf(pitestTargets))
+    targetTests.set(listOf("com.dogGetDrunk.meetjyou.*"))
+    junit5PluginVersion.set("1.2.3")
+    // The plugin would add its own junit-platform-launcher (1.13.x via kotest's junit-bom) next to
+    // Spring Boot's 1.11 engine, and the regular test task then dies with NoClassDefFoundError.
+    // The launcher the test classpath already has is enough.
+    addJUnitPlatformLauncher.set(false)
+    testSourceSets.set(listOf(sourceSets[pitestSourceSetName]))
+    mainSourceSets.set(
+        when (pitestSourceSetName) {
+            "gatlingTest" -> listOf(sourceSets["gatling"])
+            "dockerTest" -> listOf(sourceSets.main.get(), loadtestDataSourceSet)
+            else -> listOf(sourceSets.main.get())
+        },
+    )
+    // avoidCallsTo is left at PIT's default (logging only). Listing kotlin.jvm.internal there skips every
+    // line that calls Intrinsics, which in Kotlin includes each object == / != (Intrinsics.areEqual), so
+    // real conditions went unmutated. The inserted null-check calls are filtered in the analysis instead.
+    timeoutConstInMillis.set(pitestTimeoutConstMillis)
+    timeoutFactor.set(pitestTimeoutFactor.toBigDecimal())
+    threads.set(pitestThreadCount)
+    jvmArgs.set(
+        listOf("-Xmx$measurementHeap") +
+            measurementSystemProperties(pitestSourceSetName).map { (key, value) -> "-D$key=$value" },
+    )
+    outputFormats.set(listOf("XML", "HTML"))
+    timestampedReports.set(false)
+    exportLineCoverage.set(true)
+    // The full matrix (every covering test run against every mutant) is what shows redundant tests;
+    // Descartes only needs to know whether a method is pseudo-tested, so it stops at the first kill.
+    fullMutationMatrix.set(pitestEngine != "descartes")
+    verbose.set(providers.gradleProperty("pitestVerbose").isPresent)
+    reportDir.set(layout.buildDirectory.dir("reports/pitest/$pitestSourceSetName-$pitestEngine$pitestReportSuffix"))
+}
+
+// Kover adds koverVerify to check and instruments every test task once applied, so it is applied only
+// on request: ./gradlew test koverXmlReport -Pkover -x dockerTest -x gatlingTest (one test task per run
+// keeps each source set's coverage apart).
+if (providers.gradleProperty("kover").isPresent) {
+    apply(plugin = "org.jetbrains.kotlinx.kover")
+    tasks.withType<Test>().configureEach {
+        systemProperties(measurementSystemProperties(name))
+        maxHeapSize = measurementHeap
+    }
+}
+
+dependencies {
+    "pitest"("io.kotest:kotest-extensions-pitest:6.0.3")
+    "pitest"("eu.stamp-project:descartes:1.3.4")
 }
