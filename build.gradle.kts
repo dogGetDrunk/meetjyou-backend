@@ -330,7 +330,10 @@ val pitestTimeoutFactor = "2.0"
 //   -PpitestHeap=<size>        worker heap (also the test heap under -Pkover)
 //   -PpitestThreads=<n>        PIT worker count; each worker holds its own contexts, so heap x threads
 //                              has to fit in memory next to Docker's MySQL for dockerTest
-val defaultTestContextCacheMax = "8"
+// No cap by default: the H2 suite needs about 31 distinct contexts, and a smaller LRU cache evicts on
+// every full-matrix pass, so PIT spent about half of its time restarting contexts (auth package, cap 8).
+// The 3g worker heap holds all of them; a rise in PIT MEMORY_ERROR results is the signal to cap again.
+val defaultTestContextCacheMax = "0"
 val defaultMeasurementHeap = "3g"
 val defaultPitestThreads = "4"
 val testContextCacheMax = providers.gradleProperty("testContextCacheMax").getOrElse(defaultTestContextCacheMax).toInt()
