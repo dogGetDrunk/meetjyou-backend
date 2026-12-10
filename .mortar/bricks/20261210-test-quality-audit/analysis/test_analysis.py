@@ -270,3 +270,30 @@ class SkippedTestGuardTest(unittest.TestCase):
         line = ("PIT >> INFO : MINION : PIT >> SEVERE : Description [testClass="
                 "com.dogGetDrunk.meetjyou.post.PostIdempotencyIntegrationTest, name=[engine:kotest]/[test:x]]")
         self.assertEqual(cs.disallowed(cs.skipped_tests([line])), [])
+
+
+class FlakyCorrectionAndIdentityTest(unittest.TestCase):
+    APPLE = "com.dogGetDrunk.meetjyou.auth.social.apple.AppleInvalidClaimsLoginIntegrationTest"
+
+    def test_mutant_killed_only_by_a_flaky_class_counts_as_survived(self):
+        merged = {
+            "a": dict(mutant(1), status="KILLED", killing={f"{self.APPLE}::x"}),
+            "b": dict(mutant(2), status="KILLED", killing={f"{self.APPLE}::x", key("Then ok")}),
+        }
+        corrected = pm.corrected_for_flaky(merged, [self.APPLE])
+        self.assertEqual((corrected["a"]["status"], corrected["b"]["status"]), ("SURVIVED", "KILLED"))
+        self.assertEqual(merged["a"]["status"], "KILLED")
+
+    def test_matrix_test_without_a_gradle_leaf_is_unmapped(self):
+        gradle = [(SPEC, "Then ok")]
+        self.assertEqual(pm.unmapped_matrix_keys(gradle, {key("Then ok"), key("Then ghost")}), [key("Then ghost")])
+
+    def test_gradle_leaf_skipped_by_pit_is_counted_as_skipped_not_no_coverage(self):
+        gradle = [(SPEC, "Then ok"), (SPEC, "Then red"), (SPEC, "Then idle")]
+        matrix_keys = {key("Then ok")}
+        category = {k: "no_coverage" for k in pm.all_test_keys(gradle, matrix_keys)}
+        category[key("Then ok")] = "unique"
+        skipped = [(SPEC, f"[engine:kotest]/[spec:{SPEC}]/[test:Given a]/[test:Then red]")]
+        pm.mark_skipped(category, matrix_keys, skipped)
+        breakdown = pm.leftover_breakdown(category, matrix_keys)
+        self.assertEqual(breakdown, {"total": 2, "skipped": 1, "no_coverage": 1})

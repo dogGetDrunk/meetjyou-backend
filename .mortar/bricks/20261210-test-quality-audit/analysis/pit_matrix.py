@@ -1,6 +1,7 @@
 """Reads PIT mutations.xml files (full mutation matrix) and classifies mutants and tests.
 
 Run: python3 pit_matrix.py <out.json> <gradle test-results dir> <sourceSet>="<glob of mutations.xml>" [...]
+     [--skipped="<glob of check_skipped.py JSON>"] [--flaky=<JSON list of flaky test classes>]
 Standard library only, so it runs on any machine with Python 3 (run from this folder).
 """
 import json
@@ -40,6 +41,14 @@ OUT_OF_SCOPE_CLASSES = [
 OUT_OF_SCOPE_CLASS_NAME_PATTERN = r"Migration\w*DockerTest$"
 
 PACKAGE_ROOT = "com.dogGetDrunk.meetjyou."
+
+# test and dockerTest mutate the same main code, so a mutant either of them kills is judged on the combined
+# matrix; gatlingTest mutates the Gatling tooling and stands alone (spec REQ-004).
+COMBINED_SOURCE_SETS = ("test", "dockerTest")
+
+# Tests shown to fail at random. A mutant only they killed may be a chance failure, so the corrected score
+# counts it as survived (spec REQ-007). The repeat runs add any further flaky class through --flaky.
+DEFAULT_FLAKY_CLASSES = ["com.dogGetDrunk.meetjyou.auth.social.apple.AppleInvalidClaimsLoginIntegrationTest"]
 
 
 def short_mutator(fqcn):
@@ -245,6 +254,61 @@ def classify_tests(merged, all_tests):
 
 
 MEANINGLESS = {"no_kill", "redundant_subset", "redundant_equal"}
+# Categories with nothing to judge: the test ran no mutant or did not run at all.
+NOT_MEASURABLE = {"out_of_scope", "no_coverage", "skipped"}
+
+
+def corrected_for_flaky(merged, flaky_classes):
+    """A copy where a mutant killed only by flaky test classes counts as survived."""
+    flaky = set(flaky_classes)
+    out = {}
+    for key, m in merged.items():
+        killers = m["killing"]
+        if m["status"] == "KILLED" and killers and all(k.split("::", 1)[0] in flaky for k in killers):
+            out[key] = dict(m, status="SURVIVED", killing=set())
+        else:
+            out[key] = m
+    return out
+
+
+def mark_skipped(category, matrix_keys, skipped_pairs):
+    """Gradle leaves without a matrix entry that PIT skipped (red without mutation) move from no_coverage to
+    skipped. skipped_pairs: (class, raw PIT test name) from check_skipped.py; matched by spec and last segment."""
+    wanted = Counter()
+    for cls, raw in skipped_pairs:
+        spec, leaf, _ = canonical_test(raw)
+        wanted[(spec or cls, _last_segment(leaf.split(PATH_SEP)[-1]))] += 1
+    for t in sorted(category):
+        if t in matrix_keys or category[t] != "no_coverage":
+            continue
+        spec, leaf = t.split("::", 1)
+        pair = (spec, _last_segment(leaf.split(" #", 1)[0]))
+        if wanted[pair] > 0:
+            wanted[pair] -= 1
+            category[t] = "skipped"
+    return category
+
+
+def unmapped_matrix_keys(gradle_names, matrix_keys):
+    """Matrix tests with no Gradle leaf of the same spec and last name segment (spec REQ-002: must be none)."""
+    by_spec = defaultdict(Counter)
+    for cls, name in gradle_names:
+        by_spec[cls][_last_segment(name)] += 1
+    unmapped = []
+    for k in sorted(matrix_keys):
+        spec, leaf = k.split("::", 1)
+        last = _last_segment(leaf.split(PATH_SEP)[-1])
+        if by_spec[spec][last] > 0:
+            by_spec[spec][last] -= 1
+        else:
+            unmapped.append(k)
+    return unmapped
+
+
+def leftover_breakdown(category, matrix_keys):
+    """Gradle leaves missing from the matrix, split into the categories that explain why."""
+    counts = Counter(c for t, c in category.items() if t not in matrix_keys)
+    return {"total": sum(counts.values()), **dict(counts)}
 
 
 def survivor_kind(m):
@@ -375,7 +439,7 @@ def all_test_keys(gradle_names, matrix_keys):
 def summarize_categories(category, stats, groups):
     counts = Counter(category.values())
     total = len(category)
-    measurable = total - counts["out_of_scope"] - counts["no_coverage"]
+    measurable = total - sum(counts[c] for c in NOT_MEASURABLE)
     meaningless = sum(counts[c] for c in MEANINGLESS)
     return {
         "total": total, "counts": dict(counts), "measurable": measurable,
@@ -402,57 +466,93 @@ def status_counts(merged):
     return dict(Counter(m["status"] for m in merged.values()))
 
 
-def main(argv):
-    """argv: out.json results_dir set=glob [set=glob ...]"""
-    out_path, results_dir, pairs = argv[1], argv[2], argv[3:]
-    per_set = {}
-    all_runs = []
-    report = {"perSourceSet": {}}
-    for pair in pairs:
-        source_set = pair.split("=", 1)[0]
-        runs = load_runs([pair])
-        all_runs.extend(runs)
-        gradle = gradle_leaf_names(results_dir, source_set)
-        merged = merge_mutants(runs)
-        containers = drop_containers(merged)
-        keys = {k for m in merged.values() for k in m["covering"]}
-        category, stats, groups = classify_tests(merged, all_test_keys(gradle, keys))
-        per_set[source_set] = gradle
-        report["perSourceSet"][source_set] = {
-            "identity": dict(identity_check(runs, gradle), containersDropped=len(containers), matrixLeafTests=len(keys)),
-            "mutants": len(merged), "statuses": status_counts(merged),
-            "packages": package_scores(merged),
-            "categories": {k: v for k, v in summarize_categories(category, stats, groups).items() if k != "tests"},
-        }
-    merged = merge_mutants(all_runs)
-    drop_containers(merged)
+def parse_args(argv):
+    """argv: out.json results_dir set=glob [set=glob ...] [--skipped=glob] [--flaky=file]"""
+    import glob
+    options = {"skipped": [], "flaky": list(DEFAULT_FLAKY_CLASSES)}
+    positional = []
+    for arg in argv[1:]:
+        if arg.startswith("--skipped="):
+            for path in sorted(glob.glob(arg.split("=", 1)[1])):
+                with open(path, encoding="utf-8") as f:
+                    options["skipped"].extend((e["class"], e["name"]) for e in json.load(f)["skipped"])
+        elif arg.startswith("--flaky="):
+            with open(arg.split("=", 1)[1], encoding="utf-8") as f:
+                options["flaky"] = sorted(set(options["flaky"]) | set(json.load(f)))
+        else:
+            positional.append(arg)
+    return positional[0], positional[1], positional[2:], options
+
+
+def analyze(runs, gradle, options):
+    """One matrix: categories, identity check and scores, raw and corrected for flaky tests."""
+    merged = merge_mutants(runs)
+    containers = drop_containers(merged)
     keys = {k for m in merged.values() for k in m["covering"]}
-    gradle_all = [n for names in per_set.values() for n in names]
-    category, stats, groups = classify_tests(merged, all_test_keys(gradle_all, keys))
+    category, stats, groups = classify_tests(merged, all_test_keys(gradle, keys))
+    mark_skipped(category, keys, options["skipped"])
+    corrected = corrected_for_flaky(merged, options["flaky"])
+    identity = dict(identity_check(runs, gradle), containersDropped=len(containers), matrixLeafTests=len(keys),
+                    unmappedMatrixTests=unmapped_matrix_keys(gradle, keys),
+                    gradleLeavesWithoutMatrix=leftover_breakdown(category, keys))
+    return merged, corrected, category, stats, groups, identity
+
+
+def scores(merged, corrected):
+    return {"statuses": status_counts(merged), "packages": package_scores(merged),
+            "statusesCorrected": status_counts(corrected), "packagesCorrected": package_scores(corrected)}
+
+
+def load_layers():
     layer_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "test-classes.json")
-    layer_of_class = {}
-    if os.path.exists(layer_path):
-        with open(layer_path, encoding="utf-8") as f:
-            layer_of_class = json.load(f)
-    context = subset_context(category, merged, layer_of_class)
-    report["merged"] = {
-        "mutants": len(merged), "noise": sum(1 for m in merged.values() if is_noise(m)),
-        "statuses": status_counts(merged), "packages": package_scores(merged),
-        "mutators": dict(Counter(m["mutator"] for m in merged.values()).most_common()),
-        "categories": summarize_categories(category, stats, groups),
-        "equalGroups": groups, "survivors": survivors(merged), "subsetContext": context,
-        "subsetSummary": {
+    if not os.path.exists(layer_path):
+        return {}
+    with open(layer_path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def combined_report(merged, corrected, category, stats, groups, identity):
+    context = subset_context(category, merged, load_layers())
+    return dict(
+        scores(merged, corrected), mutants=len(merged), identity=identity,
+        noise=sum(1 for m in merged.values() if is_noise(m)),
+        mutators=dict(Counter(m["mutator"] for m in merged.values()).most_common()),
+        categories=summarize_categories(category, stats, groups),
+        equalGroups=groups, survivors=survivors(merged), subsetContext=context,
+        subsetSummary={
             "total": len(context),
             "sameLayer": sum(1 for v in context.values() if v["sameLayer"]),
             "sameSpec": sum(1 for v in context.values() if v["sameSpec"]),
             "byLayer": dict(Counter(v["layer"] for v in context.values())),
             "onlyOtherLayerByLayer": dict(Counter(v["layer"] for v in context.values() if not v["sameLayer"])),
         },
-        "pseudoTested": pseudo_tested_methods(merged),
-    }
+        pseudoTested=pseudo_tested_methods(merged),
+    )
+
+
+def main(argv):
+    out_path, results_dir, pairs, options = parse_args(argv)
+    report = {"perSourceSet": {}, "flakyClasses": options["flaky"],
+              "skipped": [{"class": c, "name": n} for c, n in options["skipped"]]}
+    runs_by_set, gradle_by_set = {}, {}
+    for pair in pairs:
+        source_set = pair.split("=", 1)[0]
+        runs_by_set[source_set] = load_runs([pair])
+        gradle_by_set[source_set] = gradle_leaf_names(results_dir, source_set)
+        merged, corrected, category, stats, groups, identity = analyze(
+            runs_by_set[source_set], gradle_by_set[source_set], options)
+        summary = {k: v for k, v in summarize_categories(category, stats, groups).items() if k != "tests"}
+        report["perSourceSet"][source_set] = dict(scores(merged, corrected), identity=identity,
+                                                  mutants=len(merged), categories=summary)
+    combined = [s for s in COMBINED_SOURCE_SETS if s in runs_by_set]
+    runs = [r for s in combined for r in runs_by_set[s]]
+    gradle = [n for s in combined for n in gradle_by_set[s]]
+    report["merged"] = dict(combined_report(*analyze(runs, gradle, options)), sourceSets=combined)
     report["rules"] = {"noiseMethods": NOISE_METHOD_PATTERNS, "noiseDescriptions": NOISE_DESCRIPTION_PATTERNS,
                        "outOfScopePackages": OUT_OF_SCOPE_PACKAGES, "outOfScopeClasses": OUT_OF_SCOPE_CLASSES,
-                       "outOfScopeClassPattern": OUT_OF_SCOPE_CLASS_NAME_PATTERN}
+                       "outOfScopeClassPattern": OUT_OF_SCOPE_CLASS_NAME_PATTERN,
+                       "edgeMutators": sorted(EDGE_MUTATORS), "assertMutators": sorted(ASSERT_MUTATORS),
+                       "combinedSourceSets": list(COMBINED_SOURCE_SETS)}
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
 
