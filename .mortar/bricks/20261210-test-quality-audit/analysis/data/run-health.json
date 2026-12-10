@@ -1,0 +1,212 @@
+{
+ "pitBaselines": {
+  "cap8": {
+   "cacheStats": {
+    "size": 2,
+    "maxSize": 8,
+    "hitCount": 8618,
+    "missCount": 2,
+    "failureCount": 0
+   },
+   "testsExamined": "3998",
+   "coverageSeconds": "157",
+   "lineCoverage": "112/146",
+   "mutations": [
+    "73",
+    "46"
+   ],
+   "skipped": []
+  },
+  "nocap": {
+   "cacheStats": {
+    "size": 2,
+    "maxSize": 32,
+    "hitCount": 8618,
+    "missCount": 2,
+    "failureCount": 0
+   },
+   "testsExamined": "3998",
+   "coverageSeconds": "114",
+   "lineCoverage": "112/146",
+   "mutations": [
+    "73",
+    "46"
+   ],
+   "skipped": [
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostIdempotencyIntegrationTest",
+     "name": "[engine:kotest]/[spec:com.dogGetDrunk.meetjyou.post.PostIdempotencyIntegrationTest]/[test:동일한 Idempotency-Key와 동일한 바디로 두 요청이 동시에 들어오면]/[test:둘 다 사전 조회를 통과해 생성 경로로 진입해도]/[test:Post row는 정확히 1개만 생성되고 둘 다 같은 uuid로 200을 받는다]"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostIdempotencyIntegrationTest",
+     "name": "[engine:kotest]/[spec:com.dogGetDrunk.meetjyou.post.PostIdempotencyIntegrationTest]/[test:동일한 Idempotency-Key로 서로 다른 바디의 두 요청이 동시에 들어오면]/[test:하나는 유니크 제약에 걸려 롤백되면]/[test:이긴 쪽은 200, 진 쪽은 컨트롤러의 해시 재검증에 의해 409를 받는다]"
+    }
+   ]
+  }
+ },
+ "koverNoCap": {
+  "totals": {
+   "tests": 1284,
+   "failures": 0,
+   "errors": 0,
+   "skipped": 0
+  },
+  "cacheStats": {
+   "size": 28,
+   "maxSize": 32,
+   "hitCount": 3666,
+   "missCount": 28,
+   "failureCount": 0
+  },
+  "kover": {
+   "INSTRUCTION": {
+    "covered": 37960,
+    "missed": 63408,
+    "total": 101368
+   },
+   "BRANCH": {
+    "covered": 1593,
+    "missed": 1534,
+    "total": 3127
+   },
+   "LINE": {
+    "covered": 6584,
+    "missed": 6929,
+    "total": 13513
+   },
+   "METHOD": {
+    "covered": 1457,
+    "missed": 1838,
+    "total": 3295
+   },
+   "CLASS": {
+    "covered": 527,
+    "missed": 750,
+    "total": 1277
+   }
+  }
+ },
+ "koverCap8": {
+  "totals": {
+   "tests": 1284,
+   "failures": 0,
+   "errors": 0,
+   "skipped": 0
+  },
+  "cacheStats": {
+   "size": 8,
+   "maxSize": 8,
+   "hitCount": 3648,
+   "missCount": 37,
+   "failureCount": 0
+  },
+  "kover": {
+   "INSTRUCTION": {
+    "covered": 37960,
+    "missed": 63408,
+    "total": 101368
+   },
+   "BRANCH": {
+    "covered": 1593,
+    "missed": 1534,
+    "total": 3127
+   },
+   "LINE": {
+    "covered": 6584,
+    "missed": 6929,
+    "total": 13513
+   },
+   "METHOD": {
+    "covered": 1457,
+    "missed": 1838,
+    "total": 3295
+   },
+   "CLASS": {
+    "covered": 527,
+    "missed": 750,
+    "total": 1277
+   }
+  }
+ },
+ "capOnly": {
+  "totals": {
+   "tests": 1284,
+   "failures": 96,
+   "errors": 0,
+   "skipped": 0
+  },
+  "cacheStats": {
+   "size": 8,
+   "maxSize": 8,
+   "hitCount": 3648,
+   "missCount": 37,
+   "failureCount": 0
+  },
+  "kover": null,
+  "failingByClass": {
+   "ChatPushRecipientIntegrationTest": 2,
+   "ChatStompFrameGuardIntegrationTest": 8,
+   "ChatUnreadAggregationIntegrationTest": 4,
+   "SortParameterIntegrationTest": 7,
+   "IdempotencyKeyLengthIntegrationTest": 9,
+   "NonConflictIntegrityIntegrationTest": 2,
+   "BroadcastPreferenceBatchIntegrationTest": 2,
+   "NoticeBroadcastFailureIntegrationTest": 1,
+   "TermsReconsentFailureIntegrationTest": 1,
+   "NotificationOutboxDedupKeyLengthTest": 2,
+   "CreatePartyIntegrationTest": 4,
+   "PartyPostLostUpdateIntegrationTest": 4,
+   "ReapplicationTimeIntegrationTest": 7,
+   "UpdatePartyNameIntegrationTest": 5,
+   "UserPartyLostUpdateIntegrationTest": 7,
+   "MarkerInputValidationIntegrationTest": 5,
+   "PostAuthorSummaryIntegrationTest": 5,
+   "PostDetailConnectionIntegrationTest": 3,
+   "PostIdempotencyIntegrationTest": 2,
+   "PostPartySyncIntegrationTest": 8,
+   "PostPerPartyUniqueIntegrationTest": 1,
+   "UpdatePostCompPreferenceIntegrationTest": 1,
+   "SocialAccountIntegrationTest": 6
+  },
+  "firstMessages": [
+   "io.kotest.engine.extensions.ExtensionException$BeforeEachException: org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement",
+   "org.hibernate.exception.SQLGrammarException: could not prepare statement [Table \"TERMS\" not found (this database is empty); SQL statement:",
+   "org.hibernate.exception.SQLGrammarException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:",
+   "org.opentest4j.AssertionFailedError: Expected exception org.springframework.dao.DataIntegrityViolationException but a InvalidDataAccessResourceUsageException wa",
+   "org.opentest4j.AssertionFailedError: No exception expected, but a InvalidDataAccessResourceUsageException was thrown with message: \"could not prepare statement "
+  ]
+ },
+ "appleFlaky": {
+  "alone": {
+   "runs": 20,
+   "runsWithAppleFailure": 0,
+   "failedRuns": []
+  },
+  "authPackage": {
+   "runs": 10,
+   "runsWithAppleFailure": 0,
+   "failedRuns": []
+  },
+  "fullRuns": {
+   "runs": 3,
+   "runsWithAppleFailure": 0,
+   "failedRuns": []
+  },
+  "concurrent": {
+   "runs": 18,
+   "runsWithAppleFailure": 0
+  }
+ },
+ "concurrentOtherCheckout": {
+  "ref": "origin/main d5207c8",
+  "tasks": "test dockerTest",
+  "test": {
+   "tests": 1283,
+   "failed": 0
+  },
+  "dockerTest": {
+   "tests": 246,
+   "failed": 0
+  }
+ }
+}

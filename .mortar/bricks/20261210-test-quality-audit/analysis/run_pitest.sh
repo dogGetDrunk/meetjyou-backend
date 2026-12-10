@@ -26,6 +26,8 @@ else
   packages=()
   for d in "${root}"/*/; do packages+=("$(basename "${d}")"); done
   packages+=("_root")
+  # dockerTest also mutates the load-test data generator (spec REQ-002: mainSourceSets main + loadtestData).
+  [ "${source_set}" = "dockerTest" ] && packages+=("loadtestdata")
 fi
 
 for pkg in "${packages[@]}"; do

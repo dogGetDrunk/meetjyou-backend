@@ -1,0 +1,21 @@
+{
+ "measuredAt": "2026-12-10",
+ "commit": "18d6185",
+ "baselineMain": {"ref": "origin/main d5207c8", "test": {"tests": 1283, "failed": 0}, "dockerTest": {"tests": 246, "failed": 0}},
+ "defects": [
+  {"id": "defect-a1-plan-json-key-leak", "origin": "PR #125: CreatePlanRequest validator method leaked into the Idempotency-Key request hash",
+   "revived": "remove @JsonIgnore from CreatePlanRequest.isItinFinishAfterItinStart",
+   "test": {"tests": 1284, "failed": 0}, "dockerTest": {"tests": 246, "failed": 0}, "caughtBy": [],
+   "note": "AssertTrueValidatorJsonIgnoreTest checks UpdatePartyInfoRequest, CreatePartyRequest and UpdatePlanRequest, not CreatePlanRequest. The method is time-independent, so the leaked key changes no hash between retries today"},
+  {"id": "defect-a2-party-time-dependent-hash", "origin": "PR #125 class: an Instant.now()-dependent validator method in the request hash; CreatePostRequest's itinerary moved to CreatePartyRequest on 2026-12-02",
+   "revived": "remove @JsonIgnore from CreatePartyRequest.isItinStartAfterNow",
+   "test": {"tests": 1284, "failed": 2}, "dockerTest": {"tests": 246, "failed": 0},
+   "caughtBy": ["IdempotencyKeyServiceTest", "AssertTrueValidatorJsonIgnoreTest"]},
+  {"id": "defect-b-uuid-binary", "origin": "commit beab99d (2026-08-04): POST /posts returned 500 on MySQL, H2 passed",
+   "revived": "remove @JdbcTypeCode(Types.VARCHAR) from IdempotencyKey.resourceUuid",
+   "test": {"tests": 1284, "failed": 0}, "dockerTest": {"tests": 246, "failed": 0}, "caughtBy": [],
+   "realOnMySqlToday": {"probe": "one-record round trip through IdempotencyKeyRepository on Testcontainers MySQL, not committed",
+     "withoutDefect": "passed", "withDefect": "failed: JpaSystemException, Incorrect string value for column 'resource_uuid' (insert into idempotency_key)"},
+   "note": "no dockerTest spec touches the idempotency_key table"}
+ ]
+}
