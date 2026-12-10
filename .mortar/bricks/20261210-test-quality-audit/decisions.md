@@ -5,6 +5,16 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | dockerTest 스펙은 `DynamicPropertySource` 로 `ddl-auto=none` 을 넣어 시스템 프로퍼티보다 앞서지만 모든 스펙이 그런지는 확인 안 됨, 덮어쓰기를 H2 `test` 소스 세트에만 한정해도 잃는 것이 없음. REQ-002에서 `ddl-auto` 는 `test` 에만, dockerTest와 gatlingTest는 캐시 상한과 통계 로그만, dockerTest 작업 JVM 인자에 `ddl-auto` 가 없음을 수용 기준에 추가 | claude-opus-5-5 |  |
+| 1 | C-r1-02 | 수용 | `skipFailingTests` 옵션 존재만 확인했고 로그 형식은 미확인. 마일스톤 1에서 일부러 실패하는 leaf 하나로 커밋 없는 기준 실행을 해 실제 로그 줄을 고정 입력으로 저장, 이름이 안 나오면 Gradle leaf 식별자 - PIT 기준 실행 식별자로 산출하고 어느 방식인지 기록 | claude-opus-5-5 |  |
+| 1 | C-r1-03 | 수용 | 행렬에는 커버 0, 건너뜀, 범위 밖 테스트가 나타나지 않아 등식이 구조상 불가. 행렬 식별자(패키지 실행 합집합) ⊆ Gradle leaf 식별자(매핑 안 된 것 0), Gradle leaf - 행렬 = 커버 0 ∪ 범위 밖 ∪ 건너뜀(각각 셈)으로 바꾸고, leaf 식별자와 분모의 출처를 Gradle 테스트 보고서로 명시 | claude-opus-5-5 |  |
+| 1 | C-r1-04 | 수용 | intent의 보정 대상은 간헐 실패 테스트이지 허용 건너뜀 목록이 아님. 보정 집합 = `AppleInvalidClaimsLoginIntegrationTest` + REQ-007 반복 실행에서 간헐 실패로 확인된 테스트, 점수를 내는 모든 곳(소스 세트, 패키지, 통합 행렬)에 보정값 병기 | claude-opus-5-5 |  |
+| 1 | C-r1-05 | 수용 | 실행기와 힙이 정해지지 않으면 1g Gradle 실행이 통계 로그 전에 죽을 수 있음. 컨텍스트 수와 SC5a 동등성은 점수를 내는 PIT 기준 실행(작업 JVM 힙 `pitestHeap`)으로, 커버리지 동등성은 Kover 실행으로도 확인. Kover 실행은 `-Pkover` 일 때만 테스트 힙을 올리고 SC9 확인에 포함 | claude-opus-5-5 |  |
+| 1 | C-r1-06 | 수용 | dry-run은 태스크 동작을 실행하지 않아 시스템 프로퍼티와 힙을 보여 주지 않음. 커밋하지 않는 `--init-script` 로 `test`, `dockerTest`, `gatlingTest` 의 `systemProperties`, `allJvmArgs`, `maxHeapSize` 를 base와 브릭에서 출력해 diff, 명령은 result에 남김 | claude-opus-5-5 |  |
+| 1 | C-r1-07 | 수용 | 표본 추출과 판정이 재현되지 않으면 정밀도가 SC7을 못 지킴. 스크립트의 시드 고정 무작위 추출, 판정과 근거 한 줄을 `analysis/data/` 데이터 파일로 저장, 정밀도는 보고서 생성기가 그 파일에서 계산 | claude-opus-5-5 |  |
+| 1 | C-r1-08 | 수용 | Descartes는 `test`, `dockerTest`, `gatlingTest` 각각 실행. 같은 main을 공유하는 `test`+`dockerTest` 는 합쳐서 판정(어느 쪽 테스트도 극단 변이를 검출하지 못한 메서드만 가짜로 테스트됨), 소스 세트별 목록은 보조로 병기. `gatlingTest` 는 따로 | claude-opus-5-5 |  |
+| 1 | C-r1-09 | 수용 | 예외 목록 한 줄과 자기 점검 예시 한 줄, 두 줄 변경을 SC9의 예외로 읽음(사람 결정). `.pipeline/tasks/` 예외는 코드와 CLAUDE.md 둘 다 유지하고 `.mortar/bricks/` 를 더함 | claude-opus-5-5 | 민석(damiannlee), "두 줄 허용 (추천)"(2026-12-10 선택지 답) |
+| 1 | C-r1-10 | 수용 | 결함 B는 스키마나 애너테이션 수준이라 변이가 없을 수 있음. 결함 위치에 변이가 없으면 "변이로 표현 불가"와 같은 메서드의 가장 가까운 덮인 변이와 검출 여부를 보고. 방법은 커밋하지 않는 임시 워크트리로 한정하고 끝나면 제거 | claude-opus-5-5 |  |
 
 ## 구현 후 검증 결정
 
