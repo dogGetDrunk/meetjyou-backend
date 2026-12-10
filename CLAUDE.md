@@ -145,9 +145,9 @@ Context-compaction preserve/drop rules → global CLAUDE.md §9 (pure meta, not 
 
 ## Pipeline guardrails
 
-- 파이프라인 공통 계약: 전역 `agent-pipeline guide` 및 설치본 `defaults/prompts/roles/`, 프로젝트 설정 `.pipeline/project.yaml`
-- 태스크 시작: `/task`, 또는 명령 없는 구현 요청 시 수정 전 1회 확인("태스크로 진행 / S 예외로 바로 수정") — 이 확인이 스펙 카드 대체
-- 태스크 문서: `.pipeline/tasks/<YYYYMMDD-slug>/`, 승인 = intent PR 머지(M·L) 또는 `task/<키>` push(S) — 엔진이 base ref 반영 여부 검사
+- 파이프라인 공통 계약: 전역 `mortar guide` 및 설치본 `defaults/prompts/roles/`, 프로젝트 설정 `.mortar/project.yaml`
+- 브릭 시작: `/mission`, 또는 명령 없는 구현 요청 시 수정 전 1회 확인("브릭으로 진행 / S 예외로 바로 수정") — 이 확인이 스펙 카드 대체
+- 브릭 문서: `.mortar/bricks/<YYYYMMDD-slug>/`(옛 `.pipeline/tasks/` 는 지난 기록), 승인 = intent PR 머지(M·L) 또는 `brick/<키>` push(S) — 엔진이 base ref 반영 여부 검사
 - 운영 배포·운영/공유 DB migration·force push·보호 브랜치 직접 push·시크릿 접근 금지
 - 승인된 intent 수정 금지, 변경 필요 시 사람 결정 게이트
 - 구현 에이전트의 수용 테스트 수정 금지, 오류 의심 시 escalation

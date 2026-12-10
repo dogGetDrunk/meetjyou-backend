@@ -1,0 +1,8 @@
+version: 1
+base_ref: origin/main
+merge_method: merge
+ci: queue
+gate:
+- - ./gradlew
+  - test
+  - build
