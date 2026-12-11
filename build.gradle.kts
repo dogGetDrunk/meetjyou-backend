@@ -333,6 +333,7 @@ val pitestTimeoutFactor = "2.0"
 // No cap by default: the H2 suite needs about 31 distinct contexts, and a smaller LRU cache evicts on
 // every full-matrix pass, so PIT spent about half of its time restarting contexts (auth package, cap 8).
 // The 3g worker heap holds all of them; a rise in PIT MEMORY_ERROR results is the signal to cap again.
+// Never evicting also means never recreating the shared H2 tables, which the per-class reset below covers.
 val defaultTestContextCacheMax = "0"
 val defaultMeasurementHeap = "3g"
 val defaultPitestThreads = "4"
@@ -348,6 +349,13 @@ fun measurementSystemProperties(sourceSetName: String): Map<String, String> {
     // (404), so a long measurement run records false failures and false kills. Binding loopback makes
     // the OS refuse such a port.
     properties["server.address"] = "127.0.0.1"
+    // Without eviction no context restarts, so nothing recreates the shared H2 tables between mutants and
+    // rows left by one test make another fail on a later pass. MeasurementH2ResetListener (test support)
+    // empties them whenever a new test class starts. The database name must match application-test.yml;
+    // the URL carries no options because PIT splits its JVM arguments at commas.
+    if (sourceSetName == "test") {
+        properties["meetjyou.measurement.h2ResetUrl"] = "jdbc:h2:mem:testdb"
+    }
     if (testContextCacheMax > 0) {
         properties["spring.test.context.cache.maxSize"] = testContextCacheMax.toString()
         // H2 tests share one in-memory database, and create-drop drops its tables when an evicted
