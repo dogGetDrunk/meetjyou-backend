@@ -8,7 +8,8 @@ import java.sql.DriverManager
 import java.sql.SQLException
 
 /**
- * Empties the shared in-memory H2 database whenever a different test class starts, but only in a
+ * Empties the shared in-memory H2 database, and the in-memory state of the cached Spring contexts
+ * (MeasurementContextRegistry), whenever a different test class starts, but only in a
  * measurement run (PIT, Kover) that sets [RESET_URL_PROPERTY]; a regular test run leaves it unset.
  *
  * Every H2 context shares one database, and only a context start-up recreates its tables. PIT runs
@@ -24,12 +25,18 @@ class MeasurementH2ResetListener : TestExecutionListener {
     private val resetUrl: String? = System.getProperty(RESET_URL_PROPERTY)
     private var lastClassName: String? = null
     private var reportedTables = false
+    private var reportedState = false
 
     override fun executionStarted(testIdentifier: TestIdentifier) {
         val url = resetUrl ?: return
         val className = newClassName(testIdentifier) ?: return
         if (lastClassName == null) println(ACTIVE_MARKER)
         lastClassName = className
+        val counts = MeasurementContextRegistry.resetInMemoryState()
+        if (!reportedState && counts.contexts > 0) {
+            reportedState = true
+            println("$STATE_MARKER $counts")
+        }
         try {
             DriverManager.getConnection(url, H2_USER, "").use { connection -> truncateAllTables(connection) }
         } catch (e: SQLException) {
@@ -79,6 +86,9 @@ class MeasurementH2ResetListener : TestExecutionListener {
 
         // Printed once per JVM with the table count, so a run's log shows the reset reached the shared tables.
         private const val TABLES_MARKER = "MEASUREMENT_H2_RESET_TABLES"
+
+        // Printed once per launcher with what the in-memory reset cleared (MeasurementContextRegistry).
+        private const val STATE_MARKER = "MEASUREMENT_STATE_RESET"
         private const val H2_USER = "sa"
 
         // Filled from the region seed migration at schema creation (hbm2ddl import_files), never by a test.
