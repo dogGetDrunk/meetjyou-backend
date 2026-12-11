@@ -17,6 +17,21 @@ engine="${2:-gregor}"
 base="build/reports/pitest"
 timings="${base}/${source_set}-${engine}-timings.tsv"
 mkdir -p "${base}"
+repo="$(pwd)"
+daemon_mark="$(mktemp)"
+
+# --no-daemon with the project's org.gradle.jvmargs forks a single-use daemon per run, and that daemon
+# copies PIT's verbose output into ~/.gradle/daemon/<version>/daemon-<pid>.out.log (up to ~2 GB each).
+# The package log below already holds the same output, so each finished run's daemon log is removed:
+# only logs created during the run, whose daemon has exited and whose head names this checkout.
+remove_daemon_logs() {
+  local log pid
+  while IFS= read -r log; do
+    pid="${log##*daemon-}"; pid="${pid%.out.log}"
+    kill -0 "${pid}" 2>/dev/null && continue
+    head -c 5000000 "${log}" | grep -qF "${repo}" && rm -f "${log}"
+  done < <(find "${HOME}/.gradle/daemon" -name 'daemon-*.out.log' -newer "${daemon_mark}" 2>/dev/null)
+}
 
 if [ "${source_set}" = "gatlingTest" ]; then
   packages=("loadtest")
@@ -43,6 +58,7 @@ for pkg in "${packages[@]}"; do
     target="com.dogGetDrunk.meetjyou.${pkg}.*"
   fi
   started=$(date +%s)
+  touch "${daemon_mark}"
   # --no-build-cache: the pitest task is cacheable, and a cache hit restores an older report without running.
   ./gradlew pitest --no-daemon -q --no-build-cache \
     -PpitestSourceSet="${source_set}" -PpitestEngine="${engine}" \
@@ -50,6 +66,7 @@ for pkg in "${packages[@]}"; do
     ${extra_args[@]+"${extra_args[@]}"} \
     > "${base}/${source_set}-${engine}-${pkg}.log" 2>&1
   status=$?
+  remove_daemon_logs
   python3 -I "${here}/check_skipped.py" "${base}/${source_set}-${engine}-${pkg}.log" \
     > "${base}/${source_set}-${engine}-${pkg}-skipped.json"
   skip_status=$?
