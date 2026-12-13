@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.post
 
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
+import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
 import com.dogGetDrunk.meetjyou.plan.Plan
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
@@ -26,9 +27,23 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueri
 
     // Bulk on purpose: an UPDATE reads the latest committed row, so a post re-linked to another
     // plan after the caller's snapshot is skipped instead of being overwritten (#201).
+    // A completed party's post keeps isPlanPublic: its plan view is the completion snapshot, which
+    // outsiders see only through that flag, so deleting the source plan must not hide the record.
+    // The check sits inside the UPDATE (not a prior SELECT) so it also sees a completion committed
+    // after the caller's snapshot; the subquery reads one party row by primary key per post.
     @Modifying
-    @Query("UPDATE Post p SET p.plan = null, p.isPlanPublic = null WHERE p.plan = :plan")
-    fun detachPlan(@Param("plan") plan: Plan): Int
+    @Query(
+        """
+        UPDATE Post p SET p.plan = null,
+            p.isPlanPublic = CASE
+                WHEN EXISTS (SELECT pa.id FROM Party pa WHERE pa.id = p.party.id AND pa.progressStatus = :completed)
+                THEN p.isPlanPublic
+                ELSE null
+            END
+        WHERE p.plan = :plan
+        """,
+    )
+    fun detachPlan(@Param("plan") plan: Plan, @Param("completed") completed: PartyProgressStatus): Int
 
     @Query("SELECT p.uuid FROM Post p WHERE p.party.uuid = :partyUuid")
     fun findUuidByPartyUuid(@Param("partyUuid") partyUuid: UUID): UUID?

@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessD
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
 import com.dogGetDrunk.meetjyou.place.TravelDestinationResolver
@@ -217,7 +218,7 @@ class PlanService(
         // An edit that switches plans can still deadlock here on the party plan_id index entry;
         // that rare overlap is accepted and surfaces as a 409 (see party rules).
         partyRepository.detachPlan(plan)
-        postRepository.detachPlan(plan)
+        postRepository.detachPlan(plan, PartyProgressStatus.COMPLETED)
 
         markerRepository.deleteAllByPlan(plan)
         planRepository.delete(plan)

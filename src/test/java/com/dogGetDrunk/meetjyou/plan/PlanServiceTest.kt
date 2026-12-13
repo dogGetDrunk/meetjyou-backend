@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDen
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
@@ -287,19 +288,19 @@ class PlanServiceTest : BehaviorSpec() {
                 then("AT-007-1 파티 → 게시글 순으로 FK 참조를 해제한 뒤 Plan을 삭제한다") {
                     every { planRepository.findByUuid(plan.uuid) } returns plan
                     every { currentUserProvider.uuid } returns owner.uuid
-                    every { postRepository.detachPlan(plan) } returns 1
+                    every { postRepository.detachPlan(plan, PartyProgressStatus.COMPLETED) } returns 1
                     every { partyRepository.detachPlan(plan) } returns 1
 
                     sut.deletePlan(plan.uuid)
 
                     verifyOrder {
                         partyRepository.detachPlan(plan)
-                        postRepository.detachPlan(plan)
+                        postRepository.detachPlan(plan, PartyProgressStatus.COMPLETED)
                         markerRepository.deleteAllByPlan(plan)
                         planRepository.delete(plan)
                     }
                     verify(exactly = 1) { partyRepository.detachPlan(plan) }
-                    verify(exactly = 1) { postRepository.detachPlan(plan) }
+                    verify(exactly = 1) { postRepository.detachPlan(plan, PartyProgressStatus.COMPLETED) }
                     verify(exactly = 1) { markerRepository.deleteAllByPlan(plan) }
                     verify(exactly = 1) { planRepository.delete(plan) }
                 }
