@@ -280,12 +280,7 @@ class PartyService(
     fun cancelJoinRequest(partyUuid: UUID) {
         val userUuid = currentUserProvider.uuid
         log.info("Party join cancellation requested. partyUuid={}, userUuid={}", partyUuid, userUuid)
-        // Party lock first, in approve's order (party → application): a completion that committed while
-        // we waited is seen here, before its auto-rejection would surface as "cannot cancel". A missing
-        // party took its applications with it, so it still answers "no request".
-        val party = partyRepository.lockByUuid(partyUuid)
-            ?: throw PartyJoinRequestNotFoundException(partyUuid, userUuid)
-        party.requireNotCompleted()
+        lockNotCompletedPartyForCancel(partyUuid, userUuid)
         // Locked read: a concurrent approve must either finish first (we then see ACCEPTED) or wait
         // for this delete (it then finds no row), never approve a request we are deleting.
         val application = lockLatestApplication(partyUuid, userUuid)
@@ -295,6 +290,15 @@ class PartyService(
         }
         partyApplicationRepository.deleteAllByIdIn(listOf(application.id))
         log.info("Party join cancelled. partyUuid={}, userUuid={}", partyUuid, userUuid)
+    }
+
+    // Party lock first, in approve's order (party → application): a completion that committed while
+    // we waited is seen here, before its auto-rejection would surface as "cannot cancel". A missing
+    // party took its applications with it, so it still answers "no request".
+    private fun lockNotCompletedPartyForCancel(partyUuid: UUID, userUuid: UUID) {
+        val party = partyRepository.lockByUuid(partyUuid)
+            ?: throw PartyJoinRequestNotFoundException(partyUuid, userUuid)
+        party.requireNotCompleted()
     }
 
     @Transactional

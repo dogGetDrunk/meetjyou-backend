@@ -90,7 +90,8 @@ class CancelJoinRequestTest : BehaviorSpec() {
 
                     verifyOrder {
                         partyRepository.lockByUuid(partyUuid)
-                        partyApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
+                        partyApplicationRepository
+                            .findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
                         partyApplicationRepository.lockById(APPLICATION_ID)
                     }
                 }

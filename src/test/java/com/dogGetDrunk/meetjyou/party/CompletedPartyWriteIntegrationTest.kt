@@ -68,10 +68,16 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
 
     private class Blocked(val caller: Caller, val body: (Fixture) -> Any? = { null })
 
+    private class Cast(val host: User, val member: User, val applicant: User, val stranger: User)
+
     private class Fixture(
-        val host: User, val member: User, val applicant: User, val stranger: User,
-        val party: String, val post: String, val postKey: String, val postBody: Map<String, Any?>,
-    )
+        val cast: Cast, val party: String, val post: String, val postKey: String, val postBody: Map<String, Any?>,
+    ) {
+        val host get() = cast.host
+        val member get() = cast.member
+        val applicant get() = cast.applicant
+        val stranger get() = cast.stranger
+    }
 
     // A future year: parties must start after now.
     private fun kst(date: String): Instant =
@@ -129,8 +135,13 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
     private fun postBody(party: String): Map<String, Any?> =
         mapOf("partyUuid" to party, "title" to "모집", "content" to "같이 가요", "isInstant" to false)
 
-    private fun apply(user: User, party: String) =
-        ok(call(HttpMethod.POST, "/parties/$party/join-requests", user, emptyMap<String, Any>()))
+    private fun joinRequest(user: User, party: String) =
+        call(HttpMethod.POST, "/parties/$party/join-requests", user, emptyMap<String, Any>())
+
+    private fun apply(user: User, party: String) = ok(joinRequest(user, party))
+
+    private fun approve(f: Fixture, target: User) =
+        call(HttpMethod.POST, "/parties/${f.party}/join-requests/${target.uuid}/approve", f.host)
 
     // Host, a JOINED member, an applicant whose PENDING request the completion auto-rejects, and a stranger.
     private fun fixture(complete: Boolean = true): Fixture {
@@ -145,7 +156,7 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
         ok(call(HttpMethod.POST, "/parties/$party/join-requests/${member.uuid}/approve", host))
         apply(applicant, party)
         if (complete) ok(call(HttpMethod.POST, "/parties/$party/complete", host))
-        return Fixture(host, member, applicant, user(), party, post, postKey, postBody)
+        return Fixture(Cast(host, member, applicant, user()), party, post, postKey, postBody)
     }
 
     private fun path(template: String, f: Fixture): String = template.removePrefix(API_PREFIX)
@@ -177,15 +188,18 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
                 val routes = partyWriteRoutes()
 
                 (BLOCKED.keys intersect ALLOWED.keys).shouldBeEmpty()
-                withClue("분류 없는 API: ${routes - BLOCKED.keys - ALLOWED.keys}, 사라진 API: ${BLOCKED.keys + ALLOWED.keys - routes}") {
-                    routes shouldBe BLOCKED.keys + ALLOWED.keys
+                val classified = BLOCKED.keys + ALLOWED.keys
+                withClue("분류 없는 API: ${routes - classified}, 사라진 API: ${classified - routes}") {
+                    routes shouldBe classified
                 }
             }
             then("막힘 API는 원래 부를 수 있는 사람이 종료된 파티에 부르면 409 PARTY_COMPLETED") {
                 val f = fixture()
 
                 assertSoftly {
-                    BLOCKED.forEach { (route, rule) -> withClue(route) { shouldBeCompleted(callBlocked(route, rule, f)) } }
+                    BLOCKED.forEach { (route, rule) ->
+                        withClue(route) { shouldBeCompleted(callBlocked(route, rule, f)) }
+                    }
                 }
             }
         }
@@ -194,8 +208,8 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
             then("신청 이력이 없는 사용자와 자동 거절된 신청자 모두 409 PARTY_COMPLETED") {
                 val f = fixture()
 
-                shouldBeCompleted(call(HttpMethod.POST, "/parties/${f.party}/join-requests", f.stranger, emptyMap<String, Any>()))
-                shouldBeCompleted(call(HttpMethod.POST, "/parties/${f.party}/join-requests", f.applicant, emptyMap<String, Any>()))
+                shouldBeCompleted(joinRequest(f.stranger, f.party))
+                shouldBeCompleted(joinRequest(f.applicant, f.party))
             }
         }
 
@@ -212,17 +226,15 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
         given("AT-003 종료된 파티의 수락") {
             then("자동 거절된 신청자와 신청 없는 사용자는 409 PARTY_COMPLETED, JOINED 멤버 재시도는 204") {
                 val f = fixture()
-                val approve = { target: User -> call(HttpMethod.POST, "/parties/${f.party}/join-requests/${target.uuid}/approve", f.host) }
-
-                shouldBeCompleted(approve(f.applicant))
-                shouldBeCompleted(approve(f.stranger))
-                approve(f.member).statusCode shouldBe HttpStatus.NO_CONTENT
+                shouldBeCompleted(approve(f, f.applicant))
+                shouldBeCompleted(approve(f, f.stranger))
+                approve(f, f.member).statusCode shouldBe HttpStatus.NO_CONTENT
             }
             then("수락된 뒤 종료된 파티를 나간 멤버의 수락은 409 PARTY_COMPLETED") {
                 val f = fixture()
                 ok(call(HttpMethod.POST, "/parties/${f.party}/leave", f.member))
 
-                shouldBeCompleted(call(HttpMethod.POST, "/parties/${f.party}/join-requests/${f.member.uuid}/approve", f.host))
+                shouldBeCompleted(approve(f, f.member))
             }
             then("파티장이 아닌 사용자의 수락은 403") {
                 val f = fixture()
@@ -250,9 +262,9 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
         given("AT-003 종료되지 않은 경우") {
             then("진행 중이고 모집이 마감된 파티의 가입 신청은 지금처럼 409 PARTY_RECRUITMENT_CLOSED") {
                 val f = fixture(complete = false)
-                ok(call(HttpMethod.PATCH, "/posts/${f.post}/status", f.host, mapOf("status" to "RECRUITMENT_COMPLETED")))
+                ok(call(HttpMethod.PATCH, "/posts/${f.post}/status", f.host, mapOf("status" to CLOSED_STATUS)))
 
-                val response = call(HttpMethod.POST, "/parties/${f.party}/join-requests", f.stranger, emptyMap<String, Any>())
+                val response = joinRequest(f.stranger, f.party)
 
                 response.statusCode shouldBe HttpStatus.CONFLICT
                 errorCode(response) shouldBe ErrorCode.PARTY_RECRUITMENT_CLOSED.name
@@ -272,13 +284,14 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
         const val IDEMPOTENCY_HEADER = "Idempotency-Key"
         const val API_PREFIX = "/api/v1"
         const val CREATE_POST = "POST /api/v1/posts"
+        const val CLOSED_STATUS = "RECRUITMENT_COMPLETED"
 
         val BLOCKED: Map<String, Blocked> = mapOf(
             "PATCH /api/v1/parties/{partyUuid}" to Blocked(Caller.HOST) { mapOf("name" to "새 이름") },
             "PUT /api/v1/parties/{partyUuid}" to Blocked(Caller.HOST) {
                 mapOf(
-                    "capacity" to CAPACITY, "itinStart" to "2027-11-14T15:00:00Z", "itinFinish" to "2027-11-16T15:00:00Z",
-                    "location" to "제주",
+                    "capacity" to CAPACITY, "itinStart" to "2027-11-14T15:00:00Z",
+                    "itinFinish" to "2027-11-16T15:00:00Z", "location" to "제주",
                 )
             },
             "PUT /api/v1/parties/{partyUuid}/notice" to Blocked(Caller.HOST) { mapOf("content" to "공지") },
@@ -289,7 +302,9 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
             "POST /api/v1/parties/{partyUuid}/join-requests/{applicantUuid}/approve" to Blocked(Caller.HOST),
             "POST /api/v1/parties/{partyUuid}/join-requests" to Blocked(Caller.APPLICANT) { emptyMap<String, Any>() },
             "DELETE /api/v1/parties/{partyUuid}/join-requests/me" to Blocked(Caller.APPLICANT),
-            CREATE_POST to Blocked(Caller.HOST) { mapOf("partyUuid" to it.party, "title" to "새 모집", "content" to "내용", "isInstant" to false) },
+            CREATE_POST to Blocked(Caller.HOST) {
+                mapOf("partyUuid" to it.party, "title" to "새 모집", "content" to "내용", "isInstant" to false)
+            },
             "PUT /api/v1/posts/{postUuid}" to Blocked(Caller.HOST) {
                 mapOf("title" to "수정", "content" to "수정 내용", "isInstant" to false)
             },
