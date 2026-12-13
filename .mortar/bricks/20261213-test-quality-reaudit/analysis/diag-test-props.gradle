@@ -1,0 +1,24 @@
+// Diagnostic runs only: adds system properties (and optionally a heap) to the test tasks of one Gradle
+// invocation, so the audit can rerun the regular suite under a changed setting without editing the build.
+//   ./gradlew test --init-script .mortar/bricks/20261210-test-quality-audit/analysis/diag-test-props.gradle \
+//     -Pdiag.sys='spring.test.context.cache.maxSize=8;logging.level.org.springframework.test.context.cache=DEBUG' \
+//     [-Pdiag.heap=3g]
+allprojects {
+    afterEvaluate { project ->
+        def raw = project.findProperty('diag.sys')
+        def heap = project.findProperty('diag.heap')
+        project.tasks.withType(Test).configureEach { task ->
+            if (raw) {
+                raw.toString().split(';').findAll { it.contains('=') }.each { pair ->
+                    def (key, value) = pair.split('=', 2)
+                    task.systemProperty(key.trim(), value.trim())
+                }
+            }
+            if (heap) {
+                task.maxHeapSize = heap.toString()
+            }
+            // A diagnostic run must really run: a cached or up-to-date result says nothing about the setting.
+            task.outputs.upToDateWhen { false }
+        }
+    }
+}

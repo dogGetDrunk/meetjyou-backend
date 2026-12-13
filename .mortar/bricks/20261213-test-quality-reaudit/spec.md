@@ -20,7 +20,7 @@
 - 변이, 검출, leaf 테스트, 테스트 식별자, 변이 식별자, 측정 범위 밖 테스트: 이전 spec과 같음(이전 용어 절)
 - 대조군 변이: `Intrinsics::checkNotNull*` 호출 제거 변이(컴파일러가 넣은 null 검사라 지워도 동작이 같음). 검출되면 측정 오염의 신호
 - 측정 정의: 측정용 빌드 설정, 측정용 지원 코드, 테스트 공용 지원 코드, 시간 한도, 작업 JVM 수, 힙, 변이 연산자(intent SC13). 이 브릭에서 이 값들을 담은 파일은 `build.gradle.kts` 의 측정 블록, `src/measurement` 전체, `src/test/.../support/Measurement*`, `src/dockerTest/.../support/` 와 dockerTest 측정 지원 코드, `analysis/measurement.env`(실행 스크립트가 읽는 값)
-- 측정 정의 지문: `build.gradle.kts` 전체, `src/measurement` 전체, `src/test` 의 지원 코드(`support/`)와 리소스 전체, `src/dockerTest` 전체, `analysis/` 의 측정 스크립트(`*.sh`, `stream_filter.py`, `fingerprint.sh`), `analysis/measurement.env`, `analysis/gate-thresholds.md` 의 내용 해시(`analysis/fingerprint.sh`). 실행 스크립트는 `-P`, `-D` 값을 `measurement.env` 에서만 만들고 실제 넘긴 값을 실행 기록에 남김. 관문 통과 뒤 추가 인자는 거부(C-r1-05)
+- 측정 정의 지문: `build.gradle.kts` 전체, `src/measurement` 전체, `src/test` 의 지원 코드(`support/`)와 리소스 전체, `src/dockerTest` 전체, `analysis/` 의 측정 스크립트(`*.sh`, `stream_filter.py`, `pit_summary.py`, `gate_rules.py`), `analysis/measurement.env`, `analysis/gate-thresholds.md` 의 내용 해시(`analysis/fingerprint.sh`). 실행 스크립트는 `-P`, `-D` 값을 `measurement.env` 에서만 만들고 실제 넘긴 값을 실행 기록에 남김. 관문 통과 뒤 추가 인자는 거부(C-r1-05)
 - 진단 실행: 기준 위반이 예상되는 측정 실행(`auth` 되돌림 끔, 캐시 상한 8, 측정 설정 없는 기준 실행). 조기 중단, 관문 판정, 허용 목록 중단에서 빠지고 실패와 건너뜀은 자료로 기록(C-r1-04)
 - 파일럿: 관문의 마지막 단계. 본 측정 정의로 패키지 2개(`test` 의 `auth`, `dockerTest` 의 `place`)를 끝까지 돌려 "일어나면 안 되는 일"이 없는지 확인(decisions.md 사람 결정)
 - 측정 관련 디스크 사용량: `build/` 아래 측정 산출물(`reports/pitest`, `reports/measure`, `kover`, `test-results`, PIT 임시 파일), 이 브릭 실행이 만든 Gradle 데몬 로그, Docker 디스크 사용 중 측정 시작 시점 대비 증가분(`docker system df` 의 합)
@@ -201,7 +201,7 @@
 
 ### 측정 스크립트
 
-- `analysis/rehearse.sh`(관문), `analysis/run_pitest.sh <소스 세트> [gregor|descartes] [--diagnostic]`(본 측정, 진단 실행), `analysis/disk_watch.sh`, `analysis/fingerprint.sh`, `analysis/stream_filter.py`, `analysis/measurement.env`
+- `analysis/rehearse.sh <env|control|repeat|resetoff|calibrate|pilot>`(관문 단계별, `resetoff` 가 진단 실행), `analysis/run_pitest.sh <소스 세트> [gregor|descartes]`(본 측정), `analysis/run_kover.sh <테스트 태스크>`, 공통 함수 `analysis/measure_lib.sh`, `analysis/disk_watch.sh`, `analysis/fingerprint.sh`, `analysis/stream_filter.py`(실행 중 집계와 조기 중단), `analysis/pit_summary.py`(패키지 요약과 판정), `analysis/gate_rules.py`(기준 계산, `measurement.env` 를 읽음), `analysis/measurement.env`. 캐시 상한 8과 측정 설정 없는 기준 실행 진단은 이전 `analysis/diag_runs.sh`
 
 ### DB 스키마
 

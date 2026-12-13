@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Shared pieces of the measurement scripts (rehearse.sh, run_pitest.sh). Source it from the repository root.
+# Every Gradle -P value comes from measurement.env or from the caller's fixed arguments, and the exact argument
+# list of each run goes into data/runs.tsv (spec 용어 "측정 정의 지문").
+
+MEASURE_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MEASURE_DATA="${MEASURE_HERE}/data"
+MEASURE_LOGS="build/reports/measure"
+PIT_REPORTS="build/reports/pitest"
+EXIT_EARLY_STOP=4
+EXIT_BREACH=5
+# shellcheck source=measurement.env
+source "${MEASURE_HERE}/measurement.env"
+mkdir -p "${MEASURE_DATA}/matrix" "${MEASURE_DATA}/summary" "${MEASURE_DATA}/done" "${MEASURE_LOGS}"
+MEASURE_REPO="$(pwd)"
+MEASURE_DAEMON_MARK="$(mktemp)"
+MEASURE_MYSQL_STARTED=""
+MEASURE_STARTED_EPOCH="$(date +%s)"
+
+measure_fingerprint() { bash "${MEASURE_HERE}/fingerprint.sh"; }
+
+# --no-daemon forks a single-use daemon when the client JVM's options differ from org.gradle.jvmargs, and that
+# daemon copies all of PIT's output into ~/.gradle/daemon/*/daemon-*.out.log (up to 2 GB each in the previous
+# brick). Giving the client the same options lets Gradle run the build in the client process instead.
+measure_gradle_opts() {
+  local jvmargs
+  jvmargs="$(sed -n 's/^org\.gradle\.jvmargs=//p' gradle.properties)"
+  export GRADLE_OPTS="${jvmargs}"
+}
+
+# Fallback for a daemon that was forked anyway: removes logs created since this script started whose daemon
+# has exited and whose head names this checkout, so other projects' daemon logs stay.
+measure_remove_daemon_logs() {
+  local log pid
+  while IFS= read -r log; do
+    pid="${log##*daemon-}"; pid="${pid%.out.log}"
+    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "${pid}" 2>/dev/null || break; sleep 3; done
+    kill -0 "${pid}" 2>/dev/null && continue
+    head -c 5000000 "${log}" | grep -qF "${MEASURE_REPO}" && rm -f "${log}"
+  done < <(find "${HOME}/.gradle/daemon" -name 'daemon-*.out.log' -newer "${MEASURE_DAEMON_MARK}" 2>/dev/null)
+}
+
+# One MySQL server for every PIT worker of a dockerTest run (SharedMySql's external mode). --rm removes the
+# container and its anonymous volume when it stops; measure_cleanup stops it on every exit path.
+measure_start_mysql() {
+  local password port
+  password="measure-$(date +%s)"
+  docker rm -f "${MYSQL_CONTAINER}" >/dev/null 2>&1
+  # shellcheck disable=SC2086
+  docker run --rm -d --name "${MYSQL_CONTAINER}" -e MYSQL_ROOT_PASSWORD="${password}" \
+    -p 127.0.0.1::3306 "${MYSQL_IMAGE}" ${MYSQL_FLAGS} >/dev/null || return 1
+  MEASURE_MYSQL_STARTED=1
+  port="$(docker port "${MYSQL_CONTAINER}" 3306/tcp | head -1 | sed 's/.*://')"
+  for _ in $(seq 1 90); do
+    docker exec "${MYSQL_CONTAINER}" mysql -uroot -p"${password}" -e 'SELECT 1' >/dev/null 2>&1 && break
+    sleep 2
+  done
+  MEASURE_MYSQL_ARGS=(
+    "-PmeasurementMysqlUrl=jdbc:mysql://127.0.0.1:${port}/?useSSL=false&allowPublicKeyRetrieval=true"
+    "-PmeasurementMysqlUser=root"
+    "-PmeasurementMysqlPassword=${password}"
+  )
+}
+
+# LoadtestSeedDockerTest keeps its own small-buffer container (its assertion needs that server setting); with
+# Ryuk off nothing removes it when PIT kills a worker mid-test, so containers of that kind started during this
+# run are removed here.
+measure_remove_test_containers() {
+  local id created
+  while IFS= read -r id; do
+    [ -n "${id}" ] || continue
+    created="$(docker inspect -f '{{.Created}}' "${id}" 2>/dev/null | cut -c1-19)"
+    created="$(date -j -u -f '%Y-%m-%dT%H:%M:%S' "${created}" +%s 2>/dev/null || echo 0)"
+    [ "${created}" -ge "${MEASURE_STARTED_EPOCH}" ] && docker rm -f -v "${id}" >/dev/null
+  done < <(docker ps -aq --filter label=org.testcontainers=true --filter "ancestor=${MYSQL_IMAGE}" 2>/dev/null)
+}
+
+measure_cleanup() {
+  [ -n "${MEASURE_GRADLE_PGID:-}" ] && kill -TERM -- "-${MEASURE_GRADLE_PGID}" 2>/dev/null
+  [ -n "${MEASURE_MYSQL_STARTED}" ] && docker stop "${MYSQL_CONTAINER}" >/dev/null 2>&1
+  MEASURE_MYSQL_STARTED=""
+  measure_remove_test_containers
+  measure_remove_daemon_logs
+  [ -n "${MEASURE_WATCH_PID:-}" ] && kill "${MEASURE_WATCH_PID}" 2>/dev/null
+  rm -f "${MEASURE_DAEMON_MARK}"
+}
+
+measure_start_disk_watch() {
+  bash "${MEASURE_HERE}/disk_watch.sh" "$$" &
+  MEASURE_WATCH_PID=$!
+}
+
+measure_target() {
+  if [ "$1" = "_root" ]; then echo "com.dogGetDrunk.meetjyou.MeetjyouApplication*"
+  elif [ "$1" = "loadtest" ]; then echo "com.dogGetDrunk.meetjyou.loadtest.*"
+  else echo "com.dogGetDrunk.meetjyou.$1.*"; fi
+}
+
+measure_packages() {
+  local d
+  if [ "$1" = "gatlingTest" ]; then echo loadtest; return; fi
+  for d in src/main/java/com/dogGetDrunk/meetjyou/*/; do basename "${d}"; done
+  echo _root
+  [ "$1" = "dockerTest" ] && echo loadtestdata
+}
+
+# measure_run_package <label> <source set> <engine> <package> <timeout pct> <mode> [gradle -P args ...]
+#   mode: main | rehearsal | diagnostic. Diagnostic runs never stop early and never fail on limits or skips.
+# Streams PIT through stream_filter.py, summarizes the report, deletes it, writes the .done file and a runs.tsv
+# row. Returns 0, EXIT_EARLY_STOP, EXIT_BREACH, 3 (skipped test off the allowlist) or Gradle's failure code.
+measure_run_package() {
+  local label="$1" source_set="$2" engine="$3" pkg="$4" timeout_pct="$5" mode="$6"
+  shift 6
+  local fingerprint report kept state fifo started status filter_status summary_status skip_status diag_flag=()
+  fingerprint="$(measure_fingerprint)"
+  report="${PIT_REPORTS}/${source_set}-${engine}-${label}"
+  kept="${MEASURE_LOGS}/${label}.log"
+  state="${MEASURE_LOGS}/${label}.state.json"
+  [ "${mode}" = "diagnostic" ] && diag_flag=(--diagnostic)
+  local args=(pitest --no-daemon -q --no-build-cache
+    "-PpitestSourceSet=${source_set}" "-PpitestEngine=${engine}" "-PpitestTargets=$(measure_target "${pkg}")"
+    "-PpitestReportSuffix=-${label}" -PpitestVerbose
+    "-PpitestThreads=${PIT_THREADS}" "-PpitestHeap=${PIT_HEAP}" "-PtestContextCacheMax=${TEST_CONTEXT_CACHE_MAX}"
+    "$@")
+  [ "${source_set}" = "dockerTest" ] && args+=("${MEASURE_MYSQL_ARGS[@]}")
+  rm -rf "${report}"
+  fifo="$(mktemp -u)"; mkfifo "${fifo}"
+  started="$(date -u +%FT%TZ)"
+  set -m
+  TESTCONTAINERS_RYUK_DISABLED=true ./gradlew "${args[@]}" > "${fifo}" 2>&1 &
+  MEASURE_GRADLE_PGID=$!
+  set +m
+  echo "${MEASURE_GRADLE_PGID}" > "${MEASURE_LOGS}/gradle.pgid"
+  python3 -I "${MEASURE_HERE}/stream_filter.py" "${kept}" "${state}" "${timeout_pct}" "${diag_flag[@]}" < "${fifo}"
+  filter_status=$?
+  if [ "${filter_status}" -eq "${EXIT_EARLY_STOP}" ]; then
+    kill -TERM -- "-${MEASURE_GRADLE_PGID}" 2>/dev/null
+  fi
+  wait "${MEASURE_GRADLE_PGID}"; status=$?
+  MEASURE_GRADLE_PGID=""
+  rm -f "${fifo}" "${MEASURE_LOGS}/gradle.pgid"
+  measure_remove_daemon_logs
+  python3 -I "${MEASURE_HERE}/check_skipped.py" "${kept}" > "${MEASURE_DATA}/summary/${label}-skipped.json"
+  skip_status=$?
+  python3 -I "${MEASURE_HERE}/pit_summary.py" "${report}" "${MEASURE_DATA}/matrix/${label}.json.gz" \
+    "${MEASURE_DATA}/summary/${label}.json" "${timeout_pct}" "${diag_flag[@]}"
+  summary_status=$?
+  rm -rf "${report}"
+  local outcome="ok"
+  [ "${status}" -ne 0 ] && outcome="gradle-exit-${status}"
+  [ "${summary_status}" -ne 0 ] && outcome="summary-exit-${summary_status}"
+  [ "${skip_status}" -ne 0 ] && [ "${mode}" != "diagnostic" ] && outcome="skipped-off-allowlist"
+  [ "${filter_status}" -eq "${EXIT_EARLY_STOP}" ] && outcome="early-stop"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${label}" "${source_set}" "${engine}" "${pkg}" "${mode}" \
+    "${fingerprint}" "${started}" "$(date -u +%FT%TZ)" "${outcome}" "${args[*]}" \
+    | sed 's/measurementMysqlPassword=[^ ]*/measurementMysqlPassword=***/' >> "${MEASURE_DATA}/runs.tsv"
+  if [ "${outcome}" = "ok" ]; then
+    printf '{"fingerprint":"%s","label":"%s","finished":"%s"}\n' "${fingerprint}" "${label}" "$(date -u +%FT%TZ)" \
+      > "${MEASURE_DATA}/done/${label}.done"
+  fi
+  echo "${label} ${outcome}"
+  case "${outcome}" in
+    ok) return 0 ;;
+    early-stop) return "${EXIT_EARLY_STOP}" ;;
+    skipped-off-allowlist) return 3 ;;
+    summary-exit-${EXIT_BREACH}) return "${EXIT_BREACH}" ;;
+    *) return 1 ;;
+  esac
+}
+
+# A package is done when its .done file carries the current fingerprint (spec REQ-007).
+measure_is_done() {
+  local done_file="${MEASURE_DATA}/done/$1.done"
+  [ -f "${done_file}" ] && grep -qF "\"fingerprint\":\"$(measure_fingerprint)\"" "${done_file}"
+}

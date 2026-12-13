@@ -1,0 +1,12 @@
+diff --git a/src/main/java/com/dogGetDrunk/meetjyou/common/idempotency/IdempotencyKey.kt b/src/main/java/com/dogGetDrunk/meetjyou/common/idempotency/IdempotencyKey.kt
+index 465c18b..095b8d9 100644
+--- a/src/main/java/com/dogGetDrunk/meetjyou/common/idempotency/IdempotencyKey.kt
++++ b/src/main/java/com/dogGetDrunk/meetjyou/common/idempotency/IdempotencyKey.kt
+@@ -44,7 +44,6 @@ class IdempotencyKey(
+     @Column(name = "idempotency_key", nullable = false, length = 255)
+     val idempotencyKey: String,
+ 
+-    @JdbcTypeCode(Types.VARCHAR)
+     @Column(name = "resource_uuid", nullable = false)
+     val resourceUuid: UUID,
+ 

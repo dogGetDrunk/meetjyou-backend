@@ -1,0 +1,7 @@
+// Prints the JVM arguments PIT gives its workers, for rehearse.sh env (PIT splits them at commas).
+allprojects {
+    afterEvaluate { p ->
+        def ext = p.extensions.findByName('pitest')
+        if (ext != null) println "PIT_JVM_ARGS ${ext.jvmArgs.get().join(' ')}"
+    }
+}

@@ -333,7 +333,9 @@ val pitestTargets = providers.gradleProperty("pitestTargets").getOrElse("com.dog
 val pitestReportSuffix = providers.gradleProperty("pitestReportSuffix").getOrElse("")
 // The control rehearsal runs VOID_METHOD_CALLS alone: it still makes every Kotlin null-check removal
 // (the control mutants that cannot change behaviour) at about 40% of the full run's mutants.
-val pitestMutators = providers.gradleProperty("pitestMutators").getOrElse("DEFAULTS")
+// Descartes brings its own operators (method body removals), so it gets none unless asked.
+val pitestMutators = providers.gradleProperty("pitestMutators").orNull
+    ?: if (pitestEngine == "descartes") null else "DEFAULTS"
 
 // Spring context start-up inside PIT's minion JVM exceeds PIT's default timeout (factor 1.25,
 // 4 s), and PIT scores a timeout as a kill: on the version package 55 of 98 mutants "timed out"
@@ -424,7 +426,7 @@ pitest {
     mutationEngine.set(pitestEngine)
     // Per-package runs (analysis/run_pitest.sh) may hit a package with nothing to mutate.
     failWhenNoMutations.set(false)
-    mutators.set(listOf(pitestMutators))
+    pitestMutators?.let { mutators.set(listOf(it)) }
     targetClasses.set(listOf(pitestTargets))
     targetTests.set(listOf("com.dogGetDrunk.meetjyou.*"))
     junit5PluginVersion.set("1.2.3")
