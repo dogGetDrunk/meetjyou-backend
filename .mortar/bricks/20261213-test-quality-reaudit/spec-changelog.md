@@ -12,6 +12,6 @@
 | 2026-12-14 | REQ-004 | `LoadtestSeedDockerTest` 자기 컨테이너 유지, 바뀌는 스펙 파일 목록 고정, 서버 전역 상태 조사 결과와 다이제스트 비우기 스펙 직렬화 | 버퍼 풀 단언의 전제 보존(SC9 단언 불변), C-r1-09, C-r1-01 | claude-opus-5-5 |
 | 2026-12-14 | 용어 | 측정 정의와 지문 대상에 `src/measurement` 추가 | 공용 소스 세트로 옮긴 `MeasurementContextRegistry` 가 측정 정의의 일부 | claude-opus-5-5 |
 | 2026-12-14 | 확정 인터페이스, 용어 | 측정 스크립트 구성 확정(`measure_lib.sh`, `pit_summary.py`, `gate_rules.py`, `run_kover.sh`, `rehearse.sh` 단계 인자), 지문 대상에 `pit_summary.py`, `gate_rules.py` | 판정 계산을 한 모듈에 두어 실행 중 조기 중단과 패키지 끝 판정이 같은 기준을 씀. 진단 실행은 관문 단계(`resetoff`)와 이전 `diag_runs.sh` 로 나뉨 | claude-opus-5-5 |
-| 2026-12-14 | REQ-008 | PIT 실행 때 Gradle 클라이언트 JVM 옵션을 `org.gradle.jvmargs` 와 같게(`GRADLE_OPTS`) | `--no-daemon` 이 단일 사용 데몬을 띄우면 PIT 출력 전부가 데몬 로그로 복사됨(이전 브릭 최대 2GB). 같은 옵션이면 클라이언트 프로세스에서 빌드. 데몬 로그 삭제는 대비책으로 유지 | claude-opus-5-5 |
+| 2026-12-14 | REQ-008 | PIT 출력을 Gradle 로깅 대신 측정 스크립트의 파이프로 직접 보냄(`-PpitestOutput`), 스크립트가 파이프를 직접 열어 두고 Gradle이 끝나면 닫음 | `--no-daemon` 은 일회용 데몬을 띄우고 PIT 출력 전부를 데몬 로그로 복사함(이전 브릭 최대 2GB). 클라이언트 옵션을 맞춰도 데몬이 뜸(실측, `analysis/gate-log.md`). 파이프를 스크립트가 쥐지 않으면 Gradle이 PIT 전에 실패할 때 읽는 쪽이 영원히 멈춤(리허설에서 발생). 데몬 로그 삭제는 대비책으로 유지 | claude-opus-5-5 |
 | 2026-12-14 | REQ-009 | 건너뜀 검사 고정 입력을 `fixtures/pit-skip-verbose.txt` 로 다시 만듦 | 이전 브릭의 `.log` 고정 입력은 저장소 무시 규칙(`*.log`)에 걸려 커밋되지 않음. 형식은 리허설의 실제 실행으로 다시 확인 | claude-opus-5-5 |
 | 2026-12-14 | REQ-003 | Descartes 실행은 `-PpitestMutators` 가 없으면 연산자를 지정하지 않음 | Descartes는 자기 연산자(메서드 본문 제거)를 씀, `DEFAULTS` 는 gregor 연산자 묶음 | claude-opus-5-5 |

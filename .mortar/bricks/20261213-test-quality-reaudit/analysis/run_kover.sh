@@ -11,17 +11,16 @@ task="${1:?test task}"
 source "${here}/measure_lib.sh"
 trap 'measure_cleanup' EXIT
 trap 'exit 143' TERM INT
-measure_gradle_opts
 measure_start_disk_watch
 
 others=()
 for t in test dockerTest gatlingTest; do [ "${t}" != "${task}" ] && others+=(-x "${t}"); done
 extra=()
-[ "${task}" = "dockerTest" ] && { measure_start_mysql || exit 1; extra=("${MEASURE_MYSQL_ARGS[@]}"); }
+[ "${task}" = "dockerTest" ] && { measure_start_mysql || exit 1; extra=(${MEASURE_MYSQL_ARGS[@]+"${MEASURE_MYSQL_ARGS[@]}"}); }
 rm -rf build/kover "build/test-results/${task}"
 started="$(date -u +%FT%TZ)"
 TESTCONTAINERS_RYUK_DISABLED=true ./gradlew "${task}" --rerun koverXmlReport --no-daemon -q --no-build-cache \
-  -Pkover "-PpitestHeap=${PIT_HEAP}" "-PtestContextCacheMax=${TEST_CONTEXT_CACHE_MAX}" "${others[@]}" "${extra[@]}" \
+  -Pkover "-PpitestHeap=${PIT_HEAP}" "-PtestContextCacheMax=${TEST_CONTEXT_CACHE_MAX}" ${others[@]+"${others[@]}"} ${extra[@]+"${extra[@]}"} \
   2>&1 | grep -E "MEASUREMENT_TEST_FAILED|MEASUREMENT_.*FAILED|BUILD|FAILURE" > "${MEASURE_LOGS}/kover-${task}.log"
 status="${PIPESTATUS[0]}"
 mkdir -p "${MEASURE_DATA}/kover"

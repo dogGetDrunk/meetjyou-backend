@@ -17,7 +17,6 @@ step="${1:?step}"; shift
 source "${here}/measure_lib.sh"
 trap 'measure_cleanup' EXIT
 trap 'exit 143' TERM INT
-measure_gradle_opts
 
 env_check() {
   local ok=0 free mem
@@ -44,9 +43,9 @@ control() {
   [ "${#pkgs[@]}" -eq 0 ] && read -r -a pkgs <<< "$(measure_packages "${source_set}" | tr '\n' ' ')"
   [ "${source_set}" = "gatlingTest" ] && mutators=(-PpitestMutators=DEFAULTS)
   [ "${source_set}" = "dockerTest" ] && { measure_start_mysql || return 1; }
-  for pkg in "${pkgs[@]}"; do
+  for pkg in ${pkgs[@]+"${pkgs[@]}"}; do
     measure_run_package "rehearsal-${source_set}-${pkg}" "${source_set}" gregor "${pkg}" \
-      "${TIMEOUT_PCT_REHEARSAL}" rehearsal "${mutators[@]}" || failed=1
+      "${TIMEOUT_PCT_REHEARSAL}" rehearsal ${mutators[@]+"${mutators[@]}"} || failed=1
   done
   return "${failed}"
 }
@@ -54,7 +53,7 @@ control() {
 repeat_check() {
   measure_start_mysql || return 1
   TESTCONTAINERS_RYUK_DISABLED=true ./gradlew measurementRepeat --no-daemon -q "-PpitestHeap=${PIT_HEAP}" \
-    "${MEASURE_MYSQL_ARGS[@]}" 2>&1 | grep -E "MEASUREMENT_REPEAT|MEASUREMENT_MYSQL_RESET_FAILED|FAILED|Exception in thread" \
+    ${MEASURE_MYSQL_ARGS[@]+"${MEASURE_MYSQL_ARGS[@]}"} 2>&1 | grep -E "MEASUREMENT_REPEAT|MEASUREMENT_MYSQL_RESET_FAILED|FAILED|Exception in thread" \
     | tee "${MEASURE_LOGS}/rehearsal-repeat.log"
   return "${PIPESTATUS[0]}"
 }

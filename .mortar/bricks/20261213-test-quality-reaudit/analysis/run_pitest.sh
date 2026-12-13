@@ -26,7 +26,6 @@ if [ "${free}" -lt "${DISK_FREE_MIN_KB}" ]; then
   exit 2
 fi
 
-measure_gradle_opts
 measure_start_disk_watch
 [ "${source_set}" = "dockerTest" ] && { measure_start_mysql || { echo "MySQL did not start" >&2; exit 1; }; }
 
@@ -35,7 +34,7 @@ mutators=()
 for pkg in $(measure_packages "${source_set}"); do
   label="${source_set}-${engine}-${pkg}"
   if measure_is_done "${label}"; then echo "skip ${label} (done)"; continue; fi
-  measure_run_package "${label}" "${source_set}" "${engine}" "${pkg}" "${TIMEOUT_PCT_MAIN}" main "${mutators[@]}"
+  measure_run_package "${label}" "${source_set}" "${engine}" "${pkg}" "${TIMEOUT_PCT_MAIN}" main ${mutators[@]+"${mutators[@]}"}
   status=$?
   if [ "${status}" -ne 0 ]; then
     echo "stop: ${label} ended with ${status}; see build/reports/measure/${label}.log and data/summary/${label}.json" >&2

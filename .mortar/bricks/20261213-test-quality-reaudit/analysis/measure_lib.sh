@@ -19,16 +19,8 @@ MEASURE_STARTED_EPOCH="$(date +%s)"
 
 measure_fingerprint() { bash "${MEASURE_HERE}/fingerprint.sh"; }
 
-# --no-daemon forks a single-use daemon when the client JVM's options differ from org.gradle.jvmargs, and that
-# daemon copies all of PIT's output into ~/.gradle/daemon/*/daemon-*.out.log (up to 2 GB each in the previous
-# brick). Giving the client the same options lets Gradle run the build in the client process instead.
-measure_gradle_opts() {
-  local jvmargs
-  jvmargs="$(sed -n 's/^org\.gradle\.jvmargs=//p' gradle.properties)"
-  export GRADLE_OPTS="${jvmargs}"
-}
-
-# Fallback for a daemon that was forked anyway: removes logs created since this script started whose daemon
+# Gradle forks a single-use daemon for each run (its client JVM options never match org.gradle.jvmargs here), and
+# the daemon writes a log. PIT output bypasses it (-PpitestOutput), so the log stays small; this removes logs created since this script started whose daemon
 # has exited and whose head names this checkout, so other projects' daemon logs stay.
 measure_remove_daemon_logs() {
   local log pid
@@ -36,7 +28,8 @@ measure_remove_daemon_logs() {
     pid="${log##*daemon-}"; pid="${pid%.out.log}"
     for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "${pid}" 2>/dev/null || break; sleep 3; done
     kill -0 "${pid}" 2>/dev/null && continue
-    head -c 5000000 "${log}" | grep -qF "${MEASURE_REPO}" && rm -f "${log}"
+    # Not "head | grep -q": grep stops early, head dies of SIGPIPE, and pipefail turns the match into a failure.
+    grep -qF "${MEASURE_REPO}" <(head -c 5000000 "${log}") && rm -f "${log}"
   done < <(find "${HOME}/.gradle/daemon" -name 'daemon-*.out.log' -newer "${MEASURE_DAEMON_MARK}" 2>/dev/null)
 }
 
@@ -75,8 +68,15 @@ measure_remove_test_containers() {
   done < <(docker ps -aq --filter label=org.testcontainers=true --filter "ancestor=${MYSQL_IMAGE}" 2>/dev/null)
 }
 
-measure_cleanup() {
+# Gradle forks a single-use daemon that may leave the script's process group, and PIT's JVMs are its children,
+# so their command lines (this checkout's build paths and PIT's main class) find them too.
+measure_stop_gradle() {
   [ -n "${MEASURE_GRADLE_PGID:-}" ] && kill -TERM -- "-${MEASURE_GRADLE_PGID}" 2>/dev/null
+  pkill -TERM -f "${MEASURE_REPO}/build/.*org\.pitest" 2>/dev/null
+}
+
+measure_cleanup() {
+  measure_stop_gradle
   [ -n "${MEASURE_MYSQL_STARTED}" ] && docker stop "${MYSQL_CONTAINER}" >/dev/null 2>&1
   MEASURE_MYSQL_STARTED=""
   measure_remove_test_containers
@@ -122,20 +122,27 @@ measure_run_package() {
     "-PpitestReportSuffix=-${label}" -PpitestVerbose
     "-PpitestThreads=${PIT_THREADS}" "-PpitestHeap=${PIT_HEAP}" "-PtestContextCacheMax=${TEST_CONTEXT_CACHE_MAX}"
     "$@")
-  [ "${source_set}" = "dockerTest" ] && args+=("${MEASURE_MYSQL_ARGS[@]}")
+  [ "${source_set}" = "dockerTest" ] && args+=(${MEASURE_MYSQL_ARGS[@]+"${MEASURE_MYSQL_ARGS[@]}"})
   rm -rf "${report}"
   fifo="$(mktemp -u)"; mkfifo "${fifo}"
   started="$(date -u +%FT%TZ)"
+  # PIT writes to the pipe itself (-PpitestOutput), so Gradle's daemon log never holds its output; Gradle's own
+  # lines go to a small file.
+  args+=("-PpitestOutput=${fifo}")
+  # This script holds the pipe open itself (fd 7), so neither side blocks on open: when Gradle fails before PIT
+  # opens the pipe, closing fd 7 still gives the filter its end of input instead of leaving it waiting forever.
+  # Both children close their inherited fd 7; a copy left open in either would keep the pipe from ever ending.
+  exec 7<>"${fifo}"
+  python3 -I "${MEASURE_HERE}/stream_filter.py" "${kept}" "${state}" "${timeout_pct}" \
+    ${diag_flag[@]+"${diag_flag[@]}"} < "${fifo}" 7>&- &
+  local filter_pid=$!
   set -m
-  TESTCONTAINERS_RYUK_DISABLED=true ./gradlew "${args[@]}" > "${fifo}" 2>&1 &
+  TESTCONTAINERS_RYUK_DISABLED=true ./gradlew "${args[@]}" > "${MEASURE_LOGS}/${label}.gradle.log" 2>&1 7>&- &
   MEASURE_GRADLE_PGID=$!
   set +m
   echo "${MEASURE_GRADLE_PGID}" > "${MEASURE_LOGS}/gradle.pgid"
-  python3 -I "${MEASURE_HERE}/stream_filter.py" "${kept}" "${state}" "${timeout_pct}" "${diag_flag[@]}" < "${fifo}"
-  filter_status=$?
-  if [ "${filter_status}" -eq "${EXIT_EARLY_STOP}" ]; then
-    kill -TERM -- "-${MEASURE_GRADLE_PGID}" 2>/dev/null
-  fi
+  measure_follow "${filter_pid}"
+  wait "${filter_pid}"; filter_status=$?
   wait "${MEASURE_GRADLE_PGID}"; status=$?
   MEASURE_GRADLE_PGID=""
   rm -f "${fifo}" "${MEASURE_LOGS}/gradle.pgid"
@@ -143,7 +150,7 @@ measure_run_package() {
   python3 -I "${MEASURE_HERE}/check_skipped.py" "${kept}" > "${MEASURE_DATA}/summary/${label}-skipped.json"
   skip_status=$?
   python3 -I "${MEASURE_HERE}/pit_summary.py" "${report}" "${MEASURE_DATA}/matrix/${label}.json.gz" \
-    "${MEASURE_DATA}/summary/${label}.json" "${timeout_pct}" "${diag_flag[@]}"
+    "${MEASURE_DATA}/summary/${label}.json" "${timeout_pct}" ${diag_flag[@]+"${diag_flag[@]}"}
   summary_status=$?
   rm -rf "${report}"
   local outcome="ok"
@@ -166,6 +173,19 @@ measure_run_package() {
     summary-exit-${EXIT_BREACH}) return "${EXIT_BREACH}" ;;
     *) return 1 ;;
   esac
+}
+
+# Waits until Gradle or the filter ends. The filter ending first means an early stop (or a crash): Gradle is
+# stopped. Gradle ending first: fd 7 is closed so the filter reads to the end of the pipe and exits.
+measure_follow() {
+  local filter_pid="$1"
+  while kill -0 "${filter_pid}" 2>/dev/null && kill -0 "${MEASURE_GRADLE_PGID}" 2>/dev/null; do
+    sleep 2
+  done
+  if ! kill -0 "${filter_pid}" 2>/dev/null; then
+    measure_stop_gradle
+  fi
+  exec 7>&-
 }
 
 # A package is done when its .done file carries the current fingerprint (spec REQ-007).

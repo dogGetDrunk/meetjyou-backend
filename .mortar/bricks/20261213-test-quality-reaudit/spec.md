@@ -127,7 +127,7 @@
 
 - 패키지가 끝나면: `mutations.xml` 에서 분석에 쓰는 행렬을 `analysis/data/matrix/<소스 세트>-<엔진>-<패키지>.json.gz`(변이 식별자, 상태, 검출 테스트, 덮은 테스트)로 뽑고, `linecoverage.xml` 요약을 같이 저장한 뒤 그 패키지의 PIT 보고서 폴더(HTML, XML)를 지움
 - 상세 로그: 파일로 저장하지 않음. `stream_filter.py` 가 건너뜀 줄, 실패 이유 줄(`MEASUREMENT_TEST_FAILED`), 결과 줄, 오류 줄, Testcontainers 컨테이너 생성 줄, PIT 작업 JVM 시작과 종료 줄, Spring 컨텍스트 캐시 통계 줄만 `build/reports/measure/<...>.log` 에 남김(패키지당 수 MB 이하 목표, C-r1-07)
-- Gradle 데몬 로그: 실행마다 이 체크아웃 경로가 든 데몬 로그 삭제(이전 `remove_daemon_logs` 유지)
+- Gradle 데몬 로그: PIT 출력은 Gradle을 거치지 않고 측정 스크립트의 파이프로 직접 감(`-PpitestOutput`), 그래서 일회용 데몬의 로그에 쌓이지 않음. 대비책으로 실행마다 이 체크아웃 경로가 든 데몬 로그 삭제
 - Docker: 측정 MySQL은 `docker run --rm`(익명 볼륨까지 지움), 실행 스크립트에 종료와 신호 trap으로 컨테이너 삭제(조기 중단, 디스크 중단에도), 도달 불가 DB 삭제(REQ-004, REQ-005, C-r1-11)
 - 감시: `analysis/disk_watch.sh` 가 측정 동안 60초마다 측정 관련 디스크 사용량과 볼륨 여유를 `analysis/data/disk.tsv` 에 기록, 기준을 넘으면 측정 프로세스를 멈춤
 - 버린 정의의 결과: 관문 단계에서 지문이 바뀌면 이전 지문의 요약 파일만 `analysis/data/attempts/` 에 남기고 나머지 산출물은 지움

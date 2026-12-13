@@ -1,6 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import org.gradle.process.CommandLineArgumentProvider
+import java.io.FileOutputStream
+import java.io.OutputStream
 
 val mysqlVersion: String by project
 
@@ -481,6 +483,23 @@ tasks.register<JavaExec>("measurementRepeat") {
 providers.gradleProperty("pitestUnitSize").orNull?.let { unitSize ->
     tasks.named<JavaExec>("pitest") {
         argumentProviders.add(CommandLineArgumentProvider { listOf("--mutationUnitSize=$unitSize") })
+    }
+}
+
+// -PpitestOutput=<path> sends PIT's own output (verbose: up to 1 GB a package) straight to that file or pipe
+// instead of through Gradle's logging. Gradle forks a single-use daemon for these runs, and that daemon
+// copied everything it logged into ~/.gradle/daemon/*/daemon-*.out.log, which is how the previous run filled
+// the disk; the measurement script reads the pipe and keeps only the lines it needs.
+providers.gradleProperty("pitestOutput").orNull?.let { outputPath ->
+    tasks.named<JavaExec>("pitest") {
+        var output: OutputStream? = null
+        doFirst {
+            val stream = FileOutputStream(outputPath)
+            output = stream
+            standardOutput = stream
+            errorOutput = stream
+        }
+        doLast { output?.close() }
     }
 }
 
