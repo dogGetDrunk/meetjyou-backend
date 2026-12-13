@@ -80,7 +80,8 @@ class Party(
         recruitmentStatus = PartyRecruitmentStatus.CLOSED
     }
 
-    // The one place a write to a completed party is refused (409); leaving is the only write allowed.
+    // The one place a write to a completed party is refused (409). Writes it still allows (leaving,
+    // retries of a state already reached, the caller's own read state) are listed in ApiErrorDocs.
     fun requireNotCompleted() {
         if (progressStatus == PartyProgressStatus.COMPLETED) throw PartyCompletedException(uuid)
     }
