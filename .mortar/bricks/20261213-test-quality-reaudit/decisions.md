@@ -5,6 +5,18 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 공유 서버에서 서버 전역 뷰(`performance_schema` 의 잠금 대기, 문장 요약)를 읽는 dockerTest를 전수 목록화하고 스키마나 연결로 한정됐는지 확인, 안 된 것은 지원 코드에서 한정(`MySqlDatabase.countLockWaits` 는 이미 DB 이름으로 조인). REQ-004에 추가, 목록은 SC6 한계 절에 | claude-opus-5-5 |  |
+| 1 | C-r1-02 | 수용 | 클래스 끝 DB 삭제를 없애고, DB 핸들 도달 불가(약한 참조)일 때만 삭제(컴패니언이 쥔 DB는 남음). 반복 실행 동일성을 요구사항으로 두고 관문에 "모든 dockerTest 클래스를 한 JVM에서 두 번 실행해 결과 동일" 단계 추가. 빈 DB에서 시작한 스펙의 되돌림은 비우기가 아니라 같은 이름으로 지우고 다시 만들기. 구체 메커니즘은 이 동일성 검사를 통과하는 쪽으로 구현에서 정함 | claude-opus-5-5 |  |
+| 1 | C-r1-03 | 수용 | 템플릿 완료 표시(템플릿 안 표시 테이블 한 행)를 Flyway 성공 뒤에만 쓰고, 재사용은 표시가 있을 때만, 없으면 잠금 안에서 지우고 다시 만듦. `SharedMySqlTemplateDockerTest` 에 완료 표시 없는 템플릿 재생성 케이스 | claude-opus-5-5 |  |
+| 1 | C-r1-04 | 수용 | 기준 위반이 예상되는 진단 실행(`auth` 되돌림 끔, 캐시 상한 8, 측정 설정 없는 기준 실행)을 진단 모드로 정의: 조기 중단, 관문 판정, 허용 목록 중단에서 빠지고 실패는 자료로 기록. 되돌림 끄기 속성 `-PmeasurementReset=off`, 진단 실행의 간헐 실패는 PIT `skipFailingTests` 와 Gradle `ignoreFailures` 로 견딤. 인터페이스 절과 unittest에 추가 | claude-opus-5-5 |  |
+| 1 | C-r1-05 | 수용 | 지문 대상을 `build.gradle.kts` 전체, `src/test` 의 지원 코드와 리소스 전체, `src/dockerTest` 전체, `analysis/` 의 측정 스크립트, `measurement.env`, `gate-thresholds.md` 로 넓히고, 실행 스크립트가 `-P`, `-D` 를 `measurement.env` 에서만 만들며 실제 넘긴 값을 실행 기록에 남김. 관문 통과 뒤 추가 인자는 거부 | claude-opus-5-5 |  |
+| 1 | C-r1-06 | 수용 | 조기 중단은 처리된 결과 수를 분모로, 100개 이상 처리된 뒤 비율이 기준의 2배를 넘을 때만 발동. 최종 판정은 패키지 끝에 전체 변이 수로 정확한 기준. 메모리 오류 기준은 max(2, 변이의 1%) | claude-opus-5-5 |  |
+| 1 | C-r1-07 | 수용 | `stream_filter.py` 보존 목록에 Testcontainers 컨테이너 생성 줄, PIT 작업 JVM 시작과 종료 줄, Spring 컨텍스트 캐시 통계 줄을 추가하고 unittest 케이스 | claude-opus-5-5 |  |
+| 1 | C-r1-08 | 수용 | 시간 한도 보정 대상을 `PlaceDb(target)` 나 빈 DB 마이그레이션 검증 스펙이 있는 모든 패키지(코드 조사로 목록화, `partyapplication` 포함)와 가장 느린 패키지로, 표본 대상 클래스는 그 스펙들이 덮는 클래스로 고르고 실제로 돈 스펙을 기록 | claude-opus-5-5 |  |
+| 1 | C-r1-10 | 수용 | `SharedMySqlTemplateDockerTest` 비교를 `AUTO_INCREMENT` 를 뺀 `SHOW CREATE TABLE` 정규화 문자열(CHECK, ngram 파서, 테이블 옵션 포함)과 행 수로 | claude-opus-5-5 |  |
+| 1 | C-r1-11 | 수용 | 측정 MySQL은 `docker run --rm`, 실행 스크립트에 종료와 신호 trap으로 컨테이너 삭제, 측정 뒤 `docker ps -a` 와 `docker volume ls` 확인을 REQ-008 수용 기준에 | claude-opus-5-5 |  |
+| 1 | C-r1-12 | 수용 | 리허설과 시간 한도 보정의 시간 초과 기준을 2.5%(SC13a 상한의 절반)로, 파일럿과 본 측정은 5%. 리허설은 변이 수가 본 측정의 약 40%라 부하가 가벼워 여유를 둠 | claude-opus-5-5 |  |
+| 1 | C-r1-13 | 수용 | "시간이 같음"을 빼고, 측정 프로퍼티가 없으면 리스너가 첫 문장에서 반환해 DB와 빈에 접근하지 않음을 코드로 보장, 평소 `dockerTest` 결과가 같음과 측정 로그 줄이 없음으로 확인 | claude-opus-5-5 |  |
 
 ## 구현 후 검증 결정
 
