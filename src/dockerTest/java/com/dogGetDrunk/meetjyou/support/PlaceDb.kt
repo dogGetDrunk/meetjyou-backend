@@ -33,14 +33,16 @@ import java.util.zip.ZipOutputStream
  * use the app's driver properties, so batches are rewritten the way they are in production.
  */
 class PlaceDb(target: String? = null) {
-    val mysql: MySqlDatabase = SharedMySql.newDatabase()
+    // The full schema comes from the migration template (one Flyway run per server); a target version
+    // still starts empty and migrates, since the template only holds the latest schema.
+    val mysql: MySqlDatabase = if (target == null) SharedMySql.newMigratedDatabase() else SharedMySql.newDatabase()
     val dataSource = DriverManagerDataSource(mysql.jdbcUrl, mysql.username, mysql.password).apply {
         connectionProperties = ApplicationDriverProperties.asProperties()
     }
     val jdbc = JdbcTemplate(dataSource)
 
     init {
-        migrate(target)
+        if (target != null) migrate(target)
     }
 
     fun migrate(target: String? = null) {

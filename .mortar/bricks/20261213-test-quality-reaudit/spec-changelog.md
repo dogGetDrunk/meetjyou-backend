@@ -5,3 +5,9 @@
 | 2026-12-14 | REQ-004, REQ-005 | 서버 전역 상태 스펙 목록화, 템플릿 완료 표시, DB 삭제를 약한 참조 기준으로, 빈 DB 되돌림은 지우고 다시 만들기, 반복 실행 동일성 요구 | C-r1-01, C-r1-02, C-r1-03, C-r1-10, C-r1-13 | claude-opus-5-5 |
 | 2026-12-14 | REQ-006, REQ-007 | 관문 단계 2a(반복 실행 동일성), 진단 실행 정의, 시간 초과 기준 2.5%(리허설)와 5%(본 측정), 메모리 오류 하한 2, 조기 중단 분모와 2배 규칙, 시간 한도 보정 대상 패키지 확대 | C-r1-02, C-r1-04, C-r1-06, C-r1-08, C-r1-12 | claude-opus-5-5 |
 | 2026-12-14 | 용어, REQ-008, REQ-009 | 지문 대상 확대와 인자 기록, 로그 보존 목록 확대, `docker run --rm` 과 trap | C-r1-05, C-r1-07, C-r1-11 | claude-opus-5-5 |
+| 2026-12-14 | REQ-004 | 개별 스펙 파일 diff 규칙(준비 줄과 import만) | C-r1-09 사람 결정 | claude-opus-5-5 |
+| 2026-12-14 | REQ-003 | `-PpitestUnitSize` 를 `JavaExec` 인자 제공자로 전달 | Gradle 플러그인 1.19.0에 `mutationUnitSize` 설정이 없고 실행 때 인자를 `setArgs` 로 바꿈(바이트코드 확인) | claude-opus-5-5 |
+| 2026-12-14 | REQ-005, 확정 인터페이스 | 측정 프로퍼티를 `meetjyou.measurement`(`reset`/`noreset`) 하나로, 반복 실행은 프로퍼티 대신 `measurementRepeat` 태스크, `MeasurementContextRegistry` 를 공용 소스 세트 `measurement` 로 | 되돌림 끔/켬과 측정 실행 여부를 한 값으로 읽어 두 소스 세트가 같은 판단을 함. 반복 실행은 JUnit 런처로 한 JVM에서 두 번 실행하는 편이 Gradle 테스트 태스크 안에서 반복하는 것보다 단순. 복사 대신 공유로 한 코드만 유지 | claude-opus-5-5 |
+| 2026-12-14 | REQ-005 | DB 주인을 정적 초기화로 한정, 되돌림을 Flyway 상태 세 갈래(최신, 일부, 없음)로 | 스펙 인스턴스 DB는 실행마다 새로 생김. `@DataJpaTest` 컴패니언 DB는 Spring Flyway가 최신까지 적용하고, 지우고 다시 만들면 캐시된 컨텍스트가 깨짐 | claude-opus-5-5 |
+| 2026-12-14 | REQ-004 | `LoadtestSeedDockerTest` 자기 컨테이너 유지, 바뀌는 스펙 파일 목록 고정, 서버 전역 상태 조사 결과와 다이제스트 비우기 스펙 직렬화 | 버퍼 풀 단언의 전제 보존(SC9 단언 불변), C-r1-09, C-r1-01 | claude-opus-5-5 |
+| 2026-12-14 | 용어 | 측정 정의와 지문 대상에 `src/measurement` 추가 | 공용 소스 세트로 옮긴 `MeasurementContextRegistry` 가 측정 정의의 일부 | claude-opus-5-5 |

@@ -13,6 +13,7 @@
 | 1 | C-r1-06 | 수용 | 조기 중단은 처리된 결과 수를 분모로, 100개 이상 처리된 뒤 비율이 기준의 2배를 넘을 때만 발동. 최종 판정은 패키지 끝에 전체 변이 수로 정확한 기준. 메모리 오류 기준은 max(2, 변이의 1%) | claude-opus-5-5 |  |
 | 1 | C-r1-07 | 수용 | `stream_filter.py` 보존 목록에 Testcontainers 컨테이너 생성 줄, PIT 작업 JVM 시작과 종료 줄, Spring 컨텍스트 캐시 통계 줄을 추가하고 unittest 케이스 | claude-opus-5-5 |  |
 | 1 | C-r1-08 | 수용 | 시간 한도 보정 대상을 `PlaceDb(target)` 나 빈 DB 마이그레이션 검증 스펙이 있는 모든 패키지(코드 조사로 목록화, `partyapplication` 포함)와 가장 느린 패키지로, 표본 대상 클래스는 그 스펙들이 덮는 클래스로 고르고 실제로 돈 스펙을 기록 | claude-opus-5-5 |  |
+| 1 | C-r1-09 | 수용 | SC9 해석을 사람에게 물음. 개별 dockerTest 스펙 파일의 DB와 컨테이너 준비 줄(`newDatabase()` → `newMigratedDatabase()`, 딸린 Flyway 호출 제거, 자기 컨테이너 3개를 `SharedMySql` 로)만 바꾸는 것을 SC9의 지원 코드 변경으로 봄. 검증 규칙: 바뀐 스펙 파일 목록을 spec에 고정하고 그 파일들의 diff가 DB와 컨테이너 준비 줄과 그에 딸린 import뿐 | claude-opus-5-5 | 민석(damiannlee), "그렇게 해" |
 | 1 | C-r1-10 | 수용 | `SharedMySqlTemplateDockerTest` 비교를 `AUTO_INCREMENT` 를 뺀 `SHOW CREATE TABLE` 정규화 문자열(CHECK, ngram 파서, 테이블 옵션 포함)과 행 수로 | claude-opus-5-5 |  |
 | 1 | C-r1-11 | 수용 | 측정 MySQL은 `docker run --rm`, 실행 스크립트에 종료와 신호 trap으로 컨테이너 삭제, 측정 뒤 `docker ps -a` 와 `docker volume ls` 확인을 REQ-008 수용 기준에 | claude-opus-5-5 |  |
 | 1 | C-r1-12 | 수용 | 리허설과 시간 한도 보정의 시간 초과 기준을 2.5%(SC13a 상한의 절반)로, 파일럿과 본 측정은 5%. 리허설은 변이 수가 본 측정의 약 40%라 부하가 가벼워 여유를 둠 | claude-opus-5-5 |  |

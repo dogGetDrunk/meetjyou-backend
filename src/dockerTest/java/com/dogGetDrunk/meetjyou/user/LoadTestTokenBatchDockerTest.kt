@@ -73,7 +73,7 @@ class LoadTestTokenBatchDockerTest : BehaviorSpec() {
     }
 
     companion object {
-        private val mysql = SharedMySql.newDatabase()
+        private val mysql = SharedMySql.newMigratedDatabase()
         private const val SECRET = "batch-docker-test-secret-0123456789"
         private const val REQUIRED_PREFERENCE_TYPES = 3
         private const val NICKNAMES_SQL = "SELECT nickname FROM user WHERE nickname LIKE 'lt-%' ORDER BY nickname"

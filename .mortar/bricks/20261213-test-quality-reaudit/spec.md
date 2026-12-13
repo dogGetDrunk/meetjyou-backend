@@ -19,8 +19,8 @@
 
 - 변이, 검출, leaf 테스트, 테스트 식별자, 변이 식별자, 측정 범위 밖 테스트: 이전 spec과 같음(이전 용어 절)
 - 대조군 변이: `Intrinsics::checkNotNull*` 호출 제거 변이(컴파일러가 넣은 null 검사라 지워도 동작이 같음). 검출되면 측정 오염의 신호
-- 측정 정의: 측정용 빌드 설정, 측정용 지원 코드, 테스트 공용 지원 코드, 시간 한도, 작업 JVM 수, 힙, 변이 연산자(intent SC13). 이 브릭에서 이 값들을 담은 파일은 `build.gradle.kts` 의 측정 블록, `src/test/.../support/Measurement*`, `src/dockerTest/.../support/` 와 dockerTest 측정 지원 코드, `analysis/measurement.env`(실행 스크립트가 읽는 값)
-- 측정 정의 지문: `build.gradle.kts` 전체, `src/test` 의 지원 코드(`support/`)와 리소스 전체, `src/dockerTest` 전체, `analysis/` 의 측정 스크립트(`*.sh`, `stream_filter.py`, `fingerprint.sh`), `analysis/measurement.env`, `analysis/gate-thresholds.md` 의 내용 해시(`analysis/fingerprint.sh`). 실행 스크립트는 `-P`, `-D` 값을 `measurement.env` 에서만 만들고 실제 넘긴 값을 실행 기록에 남김. 관문 통과 뒤 추가 인자는 거부(C-r1-05)
+- 측정 정의: 측정용 빌드 설정, 측정용 지원 코드, 테스트 공용 지원 코드, 시간 한도, 작업 JVM 수, 힙, 변이 연산자(intent SC13). 이 브릭에서 이 값들을 담은 파일은 `build.gradle.kts` 의 측정 블록, `src/measurement` 전체, `src/test/.../support/Measurement*`, `src/dockerTest/.../support/` 와 dockerTest 측정 지원 코드, `analysis/measurement.env`(실행 스크립트가 읽는 값)
+- 측정 정의 지문: `build.gradle.kts` 전체, `src/measurement` 전체, `src/test` 의 지원 코드(`support/`)와 리소스 전체, `src/dockerTest` 전체, `analysis/` 의 측정 스크립트(`*.sh`, `stream_filter.py`, `fingerprint.sh`), `analysis/measurement.env`, `analysis/gate-thresholds.md` 의 내용 해시(`analysis/fingerprint.sh`). 실행 스크립트는 `-P`, `-D` 값을 `measurement.env` 에서만 만들고 실제 넘긴 값을 실행 기록에 남김. 관문 통과 뒤 추가 인자는 거부(C-r1-05)
 - 진단 실행: 기준 위반이 예상되는 측정 실행(`auth` 되돌림 끔, 캐시 상한 8, 측정 설정 없는 기준 실행). 조기 중단, 관문 판정, 허용 목록 중단에서 빠지고 실패와 건너뜀은 자료로 기록(C-r1-04)
 - 파일럿: 관문의 마지막 단계. 본 측정 정의로 패키지 2개(`test` 의 `auth`, `dockerTest` 의 `place`)를 끝까지 돌려 "일어나면 안 되는 일"이 없는지 확인(decisions.md 사람 결정)
 - 측정 관련 디스크 사용량: `build/` 아래 측정 산출물(`reports/pitest`, `reports/measure`, `kover`, `test-results`, PIT 임시 파일), 이 브릭 실행이 만든 Gradle 데몬 로그, Docker 디스크 사용 중 측정 시작 시점 대비 증가분(`docker system df` 의 합)
@@ -47,7 +47,7 @@
 
 - 요구사항: 이전 브릭 브랜치의 `build.gradle.kts` 측정 블록과 `src/test` 측정용 지원 코드를 최종 정의 그대로 가져옴(intent 포함 범위의 측정 정의 항목: 메모리 H2 DB 전부 비움(`REGION` 유지), 앱 빈 캐시와 맵, `CacheManager`, `TourQuotaPause`, 장소 적재 가드 되돌림, `server.address=127.0.0.1`, 캐시 상한 없음, 작업 JVM 힙 3g, 실패 테스트 이유 출력 `MEASUREMENT_TEST_FAILED`). 바꾸는 점
   - 변이 연산자를 Gradle 속성 `-PpitestMutators`(기본 `DEFAULTS`)로. 리허설은 `VOID_METHOD_CALLS`
-  - 작업 단위 크기를 Gradle 속성 `-PpitestUnitSize`(PIT `mutationUnitSize`, 기본은 PIT 기본값). 시간 한도 보정에 씀(intent 반박 2)
+  - 작업 단위 크기를 Gradle 속성 `-PpitestUnitSize`(PIT `--mutationUnitSize`, 기본은 PIT 기본값). Gradle 플러그인 1.19.0에 설정 칸이 없고 실행 때 인자를 통째로 바꾸므로 `JavaExec` 의 인자 제공자로 덧붙임. 시간 한도 보정에 씀(intent 반박 2)
   - 상세 로그(`-PpitestVerbose`)는 유지하되 파일로 저장하지 않음(REQ-008)
   - `-Pkover` 테스트 태스크는 `ignoreFailures=true`(측정 실행에서만), 실패 테스트를 결과 XML에서 뽑아 허용 목록과 대조(REQ-005)
   - `build`, `check`, `test` 의존 경로에 넣지 않음. 평소 테스트 태스크 설정은 바꾸지 않음
@@ -66,7 +66,10 @@
   - 완료 표시(C-r1-03): Flyway가 성공한 뒤에만 템플릿 안 표시 테이블에 한 행을 씀. 재사용은 표시가 있을 때만, 없으면 잠금 안에서 그 템플릿을 지우고 다시 만듦(작업 JVM이 생성 도중 죽어도 반쯤 만든 템플릿을 복제하지 않음). 표시 테이블은 복제하지 않음
 - 서버 전역 상태(C-r1-01): 공유 서버에서는 다른 작업 JVM의 스펙이 같은 서버를 동시에 씀. `performance_schema`, `information_schema`, `SHOW ENGINE` 등 서버 전역 상태를 읽는 dockerTest를 전수 목록화하고, 스키마나 자기 연결로 한정됐는지 확인(`MySqlDatabase.countLockWaits` 는 DB 이름으로 조인해 한정됨). 한정 안 된 것은 지원 코드에서 한정. 목록은 보고서 한계 절(SC6)
 - 측정 실행의 공유 컨테이너: 시스템 프로퍼티 `meetjyou.measurement.mysql.url`, `.user`, `.password` 가 있으면 `SharedMySql` 은 컨테이너를 띄우지 않고 그 서버를 씀(측정 실행 스크립트가 `docker run` 으로 MySQL 하나를 띄우고 끝나면 지움, 설정은 `SharedMySql` 의 명령 인자와 같게). 측정 실행에서는 Ryuk를 끔(`TESTCONTAINERS_RYUK_DISABLED=true`, 컨테이너 정리는 스크립트가 함). 평소 `dockerTest` 는 지금과 같음
-- 자기 컨테이너를 띄우는 스펙 3개(`BroadcastConcurrencyDockerTest`, `NotificationOutboxDedupIndexDockerTest`, `LoadtestSeedDockerTest`)는 `SharedMySql` 로 옮김(설정 차이가 있으면 `SharedMySql` 에 맞춰 넣음). 단언과 케이스는 그대로
+- SC9 검증 규칙(C-r1-09, 사람 결정): 바뀌는 개별 스펙 파일 목록을 구현 첫 커밋에서 이 절에 고정(`PlaceDb()` 나 Spring Flyway를 쓰는 스펙, 자기 컨테이너 스펙 3개). 그 파일들의 diff는 DB와 컨테이너 준비 줄과 그에 딸린 import만. 단언과 케이스 줄은 0
+- 자기 컨테이너를 띄우는 스펙 3개 중 `BroadcastConcurrencyDockerTest`, `NotificationOutboxDedupIndexDockerTest` 는 `SharedMySql` 로 옮김. `LoadtestSeedDockerTest` 의 첫 Given은 버퍼 풀 8M 서버에서 "데이터가 버퍼 풀보다 크다"를 단언하므로 공유 서버(버퍼 풀은 서버 전역 설정)로 옮기면 단언의 전제가 바뀜 → 자기 컨테이너 유지(파일 변경 없음, 두 번째 Given은 이미 `LoadtestDb.migrated()`). 측정 실행에서는 Ryuk가 꺼지므로 실행 스크립트가 끝날 때 `org.testcontainers` 라벨 컨테이너를 지움(REQ-008)
+- 바뀌는 개별 스펙 파일 목록(SC9 고정): `chat/ChatMessageOrderDockerTest`, `chat/ChatPushOutboxDockerTest`, `chat/ReadCursorMonotonicDockerTest`, `schema/EntityColumnWidthDockerTest`, `terms/TermsPublishConcurrencyDockerTest`, `user/LoadTestTokenBatchDockerTest`(Spring Flyway 스펙, `newDatabase()` → `newMigratedDatabase()` 한 줄), `notification/BroadcastConcurrencyDockerTest`(컨테이너 줄과 import), `notification/NotificationOutboxDedupIndexDockerTest`(컨테이너, `beforeSpec`/`afterSpec`, 이미지 상수, import). 지원 파일(`support/PlaceDb`, `loadtestdata/LoadtestFixture`)은 SC9 diff 규칙 밖. `@DataJpaTest` 로 Flyway가 자동 적용되는 컴패니언 DB 스펙 18개와 자기 Flyway를 부르는 스펙은 바꾸지 않음(컨텍스트 캐시로 JVM당 한 번, 측정 되돌림은 Flyway 상태로 판단)
+- 서버 전역 상태 조사 결과(C-r1-01): 잠금 대기(`countLockWaits`, `BroadcastConcurrencyDockerTest`)와 `information_schema` 조회는 모두 `DATABASE()` 나 DB 이름으로 한정, `PlaceSearchCostDockerTest` 는 자기 스레드로 한정, `PartyAggregateDeadlockDockerTest` 의 `SHOW ENGINE INNODB STATUS` 는 로그 출력만(단언 없음). 한정 안 되는 것은 `events_statements_summary_by_digest` 를 서버 전체로 비우는 `PostListRowsExaminedDockerTest` 와 `JdbcSessionStateRoundTripDockerTest`(읽기는 자기 스키마로 한정하나 다른 작업 JVM의 비우기가 읽기 전에 끼면 값이 사라짐) → 측정 실행에서 두 클래스는 리스너가 서버 잠금(`GET_LOCK`)을 클래스 동안 쥐어 서로 직렬화
 - DB 삭제(C-r1-02): `SharedMySql` 이 내준 DB 핸들을 약한 참조로 기억하고, 측정 실행에서 테스트 클래스가 끝날 때 도달할 수 없게 된 핸들의 DB만 지움(컴패니언이 쥔 DB는 남음, 스펙 인스턴스가 만든 DB는 그 인스턴스가 버려진 뒤 지워짐). 평소 `dockerTest` 는 JVM이 끝나면 컨테이너째 사라지므로 그대로
 - 수용 기준: `./gradlew dockerTest` 통과, 템플릿 복제본과 Flyway로 만든 DB의 스키마가 같음, 측정 실행에서 컨테이너 생성이 소스 세트 실행당 1회(측정 로그의 `Creating container` 0회와 스크립트의 `docker run` 1회), 서버 전역 상태를 읽는 스펙 목록과 각 한정 여부
 - 수용 테스트 ID: AT-004
@@ -78,8 +81,8 @@
 ### REQ-005 측정 전용 상태 되돌림과 실패 대조 (SC5, SC5a, SC13)
 
 - `test`: REQ-003으로 가져온 리스너 그대로
-- dockerTest: 측정 실행(시스템 프로퍼티 `meetjyou.measurement.dockerReset` 이 있을 때)에서만 동작하는 dockerTest 지원 코드를 추가. `test` 의 `MeasurementContextRegistry` 가 dockerTest 소스 세트에 없으므로 같은 원칙의 코드를 dockerTest 쪽에 둠(공유 코드는 한쪽에 두고 다른 쪽 소스 세트가 참조하게 하는 방법을 먼저 시도, 소스 세트 의존 추가가 평소 `dockerTest` 클래스패스를 바꾸면 복사)
-  - 테스트 클래스가 시작할 때: 살아 있는 컨텍스트의 캐시, 맵, `CacheManager`, `TourQuotaPause`, 장소 적재 가드 되돌림, 그 클래스가 앞선 실행에서 만들어 아직 쥐고 있는 DB(컴패니언 DB 등)를 처음 상태로 되돌림. 템플릿 복제본은 템플릿 상태로(행 비우고 시드 행 다시 복사), 빈 DB에서 시작한 것은 같은 이름으로 지우고 다시 만듦(비우기만 하면 Flyway 이력과 스키마가 남아 두 번째 실행이 첫 실행과 달라짐, C-r1-02). DB가 어느 클래스 것인지는 `SharedMySql` 이 DB를 내줄 때 리스너가 기록한 현재 클래스로 정함
+- dockerTest: 측정 실행(시스템 프로퍼티 `meetjyou.measurement=reset`)에서만 동작하는 dockerTest 지원 코드를 추가. `MeasurementContextRegistry` 는 새 소스 세트 `measurement`(`src/measurement/kotlin`)로 옮겨 `test` 와 dockerTest 가 함께 참조(복사 대신). 평소 실행의 클래스패스에는 프로퍼티가 없으면 첫 문장에서 반환하는 초기화 클래스 하나가 더해질 뿐이고, 동작이 같은지는 평소 `dockerTest` 전체 통과와 측정 표시 줄 0개로 확인
+  - 테스트 클래스가 시작할 때: 살아 있는 컨텍스트의 캐시, 맵, `CacheManager`, `TourQuotaPause`, 장소 적재 가드 되돌림, 그 클래스의 정적 필드(컴패니언)가 쥔 DB를 처음 상태로 되돌림. Flyway 최신 버전까지 간 DB(템플릿 복제본, Spring Flyway가 적용한 DB)는 템플릿 상태로(행 비우고 템플릿 행 다시 복사), 스펙이 특정 버전까지만 올린 DB는 같은 이름으로 지우고 다시 만듦(비우기만 하면 Flyway 이력과 스키마가 남아 두 번째 실행이 첫 실행과 달라짐, C-r1-02), Flyway 이력이 없는 DB(Hibernate가 만든 스키마)는 행만 비움. DB의 주인은 `SharedMySql` 이 DB를 만들 때 호출 스택에서 스펙 클래스의 정적 초기화(`<clinit>`)를 찾아 정함. 스펙 인스턴스가 만든 DB는 실행마다 새로 생기므로 되돌리지 않고 삭제 대상
   - 테스트 클래스가 끝날 때: 도달할 수 없게 된 DB 삭제(REQ-004)
   - 요구 성질: 같은 JVM에서 같은 dockerTest 클래스를 두 번 실행한 결과가 첫 실행과 같음. 위 메커니즘이 이것을 못 지키는 스펙이 나오면 그 스펙에 맞춰 되돌림을 고침(관문 REQ-006 단계 2a로 확인)
 - 실패 대조: PIT 기준 실행의 건너뛴 테스트(`check_skipped.py`)와 `-Pkover` 실행의 실패 테스트(Gradle 결과 XML)를 허용 목록(`AppleInvalidClaimsLoginIntegrationTest`, `PostIdempotencyIntegrationTest`)과 대조, 밖이면 실행 스크립트가 실패로 끝남
@@ -188,7 +191,8 @@
 ### 테스트 지원 코드
 
 - `SharedMySql.newDatabase(): MySqlDatabase`(그대로), `SharedMySql.newMigratedDatabase(): MySqlDatabase`(새로)
-- 시스템 프로퍼티(측정 실행에서만): `meetjyou.measurement.h2ResetUrl`(이전과 같음), `meetjyou.measurement.dockerReset`, `meetjyou.measurement.repeatClasses`(관문 2a 반복 실행), `meetjyou.measurement.mysql.url`, `meetjyou.measurement.mysql.user`, `meetjyou.measurement.mysql.password`
+- 시스템 프로퍼티(측정 실행에서만): `meetjyou.measurement`(`reset` 또는 `noreset`, 측정 실행 표시와 되돌림 여부), `meetjyou.measurement.h2ResetUrl`(이전과 같음, 되돌림 켬일 때만), `meetjyou.measurement.mysql.url`, `meetjyou.measurement.mysql.user`, `meetjyou.measurement.mysql.password`
+- 반복 실행(관문 2a): Gradle 태스크 `measurementRepeat`(JavaExec, `MeasurementRepeatRun`)가 모든 dockerTest 스펙을 한 JVM에서 두 번 실행하고 실패 목록이 다르면 종료 코드 1
 
 ### Gradle 태스크와 속성
 

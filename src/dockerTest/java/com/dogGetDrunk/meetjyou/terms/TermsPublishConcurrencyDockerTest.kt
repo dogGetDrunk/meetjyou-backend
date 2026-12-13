@@ -182,7 +182,7 @@ class TermsPublishConcurrencyDockerTest : BehaviorSpec() {
     private fun anyType(): TermsType = any(TermsType::class.java) ?: TYPE
 
     companion object {
-        private val mysql = SharedMySql.newDatabase()
+        private val mysql = SharedMySql.newMigratedDatabase()
         private val TYPE = TermsType.TERMS_OF_SERVICE
         private const val WORKERS = 2
         private const val HASH_LENGTH = 64

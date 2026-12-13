@@ -148,7 +148,7 @@ class ChatMessageOrderDockerTest : BehaviorSpec() {
     }
 
     companion object {
-        private val mysql = SharedMySql.newDatabase()
+        private val mysql = SharedMySql.newMigratedDatabase()
         private const val CAPACITY = 4
         private const val TRIP_SECONDS = 86_400L
         private const val TAG_LENGTH = 8
