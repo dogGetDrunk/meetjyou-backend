@@ -1,0 +1,9 @@
+key: 20261214-marker-place-ref
+title: 여행계획서 마커를 장소 참조로 변경
+size: M
+mode: single
+engine: 0.3.0
+created: '2026-12-14'
+links:
+  notion: https://app.notion.com/p/42e56d9a97d981138fb5df88d7d3e393
+  issue: dogGetDrunk/meetjyou-backend#349

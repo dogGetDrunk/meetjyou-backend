@@ -4,6 +4,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundE
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.place.TravelDestinationResolver
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
 import com.dogGetDrunk.meetjyou.plan.dto.MarkerResponse
 import org.slf4j.LoggerFactory
@@ -16,6 +17,7 @@ class MarkerService(
     private val markerRepository: MarkerRepository,
     private val planRepository: PlanRepository,
     private val currentUserProvider: CurrentUserProvider,
+    private val travelDestinationResolver: TravelDestinationResolver,
 ) {
     private val log = LoggerFactory.getLogger(MarkerService::class.java)
 
@@ -45,21 +47,9 @@ class MarkerService(
             throw PlanUpdateAccessDeniedException(planUuid, currentUserUuid)
         }
 
+        // Built (and validated) before the delete: a rejected list leaves the stored markers as they were.
+        val newMarkers = MarkerFactory.build(plan, markers, travelDestinationResolver)
         markerRepository.deleteAllByPlan(plan)
-
-        val newMarkers = markers.map { req ->
-            Marker(
-                lat = req.lat,
-                lng = req.lng,
-                date = req.date,
-                dayNum = req.dayNum,
-                idx = req.idx,
-                place = req.place,
-                memo = req.memo,
-                plan = plan,
-            )
-        }
-
         markerRepository.saveAll(newMarkers)
         log.info("Markers replaced for plan=$planUuid count=${newMarkers.size}")
 

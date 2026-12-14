@@ -12,6 +12,7 @@ import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
+import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -22,7 +23,7 @@ class MarkerServiceTest : BehaviorSpec() {
     private val markerRepository: MarkerRepository = mockk(relaxed = true)
     private val planRepository: PlanRepository = mockk(relaxed = true)
     private val currentUserProvider: CurrentUserProvider = mockk(relaxed = true)
-    private val sut = MarkerService(markerRepository, planRepository, currentUserProvider)
+    private val sut = MarkerService(markerRepository, planRepository, currentUserProvider, PlaceTestDoubles.resolver())
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 

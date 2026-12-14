@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.plan
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
 import com.dogGetDrunk.meetjyou.plan.dto.MarkerResponse
+import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.support.assertWaitedOnLock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
@@ -50,7 +51,7 @@ class MarkerReplaceLockDockerTest : BehaviorSpec() {
     @Autowired private lateinit var entityManager: EntityManager
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
-    private val service by lazy { MarkerService(markers, plans, provider) }
+    private val service by lazy { MarkerService(markers, plans, provider, PlaceTestDoubles.resolver()) }
 
     private data class Seed(val owner: UUID, val plan: UUID)
     private data class Shape(val place: String, val dayNum: Int, val idx: Int)

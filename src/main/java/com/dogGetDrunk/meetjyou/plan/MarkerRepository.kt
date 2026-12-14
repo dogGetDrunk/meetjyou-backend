@@ -8,8 +8,11 @@ import java.util.UUID
 
 interface MarkerRepository : JpaRepository<Marker, Long> {
     fun findByUuid(uuid: UUID): Marker?
+
+    // Every marker read that builds a response goes through these two. The response carries each
+    // marker's store summary: the lazy Marker.placeRef loads come batched by default_batch_fetch_size
+    // (one IN query per 100 stores), so the store reads never grow with the marker count.
     fun findAllByPlan_UuidOrderByDayNumAscIdxAsc(planUuid: UUID): List<Marker>
-    fun findAllByPlan_UuidIn(planUuids: List<UUID>): List<Marker>
     fun findAllByPlan_UuidInOrderByDayNumAscIdxAsc(planUuids: List<UUID>): List<Marker>
 
     // NOTE: tried a bulk `@Modifying @Query("DELETE ... WHERE m.plan = :plan")` here to avoid the

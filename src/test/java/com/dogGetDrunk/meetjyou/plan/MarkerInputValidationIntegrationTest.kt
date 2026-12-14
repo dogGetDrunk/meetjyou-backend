@@ -91,6 +91,11 @@ class MarkerInputValidationIntegrationTest : BehaviorSpec() {
         Violation("lng -180.000001", mapOf("lng" to -180.000001)),
         Violation("dayNum 0", mapOf("dayNum" to 0)),
         Violation("idx -1", mapOf("idx" to -1)),
+        // Place references: the same rules as a representative destination, minus the region.
+        Violation("store and tour place together", mapOf("placeId" to 1L, "tourContentId" to "126508")),
+        Violation("unknown store", mapOf("placeId" to UNKNOWN_PLACE_ID)),
+        Violation("tour id not digits", mapOf("tourContentId" to "12a")),
+        Violation("tour id 21 digits", mapOf("tourContentId" to "1".repeat(TOUR_ID_MAX + 1))),
     )
 
     private fun createUser(): User {
@@ -201,7 +206,7 @@ class MarkerInputValidationIntegrationTest : BehaviorSpec() {
         afterEach { cleanup() }
 
         given("AT-001-2 plan creation with a violating marker request") {
-            `when`("each of the 8 violations is sent alone to POST /api/v1/plans") {
+            `when`("each of the 12 violations is sent alone to POST /api/v1/plans") {
                 then("every one is 400 INVALID_INPUT_VALUE and no plan or marker row is added") {
                     val user = createUser()
                     val token = jwtProvider.generateAccessToken(user.uuid, Role.USER)
@@ -224,7 +229,7 @@ class MarkerInputValidationIntegrationTest : BehaviorSpec() {
         }
 
         given("AT-001-2 marker replacement with a violating marker request") {
-            `when`("each of the 8 violations is sent alone to PUT /api/v1/plans/{planUuid}/markers") {
+            `when`("each of the 12 violations is sent alone to PUT /api/v1/plans/{planUuid}/markers") {
                 then("every one is 400 INVALID_INPUT_VALUE and the existing plan and markers stay intact") {
                     val owner = createUser()
                     val token = jwtProvider.generateAccessToken(owner.uuid, Role.USER)
@@ -323,7 +328,9 @@ class MarkerInputValidationIntegrationTest : BehaviorSpec() {
         const val MARKERS_MAX = 200
         const val PLACE_MAX = 100
         const val MEMO_MAX = 500
-        const val VIOLATION_COUNT = 8
+        const val VIOLATION_COUNT = 12
+        const val TOUR_ID_MAX = 20
+        const val UNKNOWN_PLACE_ID = 987_654_321L
         const val SEEDED_MARKER_COUNT = 2
         const val NICKNAME_LEN = 10
         const val INVALID_INPUT_VALUE = "INVALID_INPUT_VALUE"
