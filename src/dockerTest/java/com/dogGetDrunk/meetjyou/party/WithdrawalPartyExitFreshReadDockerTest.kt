@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.ConcurrentRequestConflictException
+import com.dogGetDrunk.meetjyou.place.PlaceRepository
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -64,6 +65,7 @@ class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
     @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var partyRepository: PartyRepository
     @Autowired private lateinit var postRepository: PostRepository
+    @Autowired private lateinit var placeRepository: PlaceRepository
     @Autowired private lateinit var planRepository: PlanRepository
     @Autowired private lateinit var markerRepository: MarkerRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
@@ -93,7 +95,7 @@ class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
         )
         val processor = PartyExitProcessor(
             partyApplicationRepository, postRepository, chatRoomRepository, userRepository,
-            PartyPlanHandover(planRepository, markerRepository), deleter,
+            PartyPlanHandover(planRepository, markerRepository, placeRepository), deleter,
         )
         PartyExitService(
             partyRepository, userPartyRepository, partyApplicationRepository, processor,

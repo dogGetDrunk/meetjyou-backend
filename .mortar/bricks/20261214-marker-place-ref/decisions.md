@@ -22,3 +22,4 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| r1 | V-r1-01 | 수용 | 위임 사본이 spec의 `placeRepository::getReferenceById` 대신 읽은 마커로 만든 맵을 기록 없이 씀. 코드를 spec대로 되돌림(`PartyPlanHandover` 에 `PlaceRepository` 주입, dockerTest 두 곳 생성자 맞춤). 같은 종류(spec 문장과 코드가 기록 없이 어긋남)를 찾아 REQ-004, REQ-005의 엔티티 그래프 전제 문장과 직접 대입 문장도 고치고 `spec-changelog.md` 에 기록. 재현 테스트는 기존 그대로: `MarkerPlaceRefIntegrationTest` 의 위임 케이스가 사본의 `placeDetail.id` 와 SQL 문 수 차이(사본 INSERT 2개)로 쿼리 없는 참조를 확인, `PlanCopyTest` 가 사본 참조 확인 | claude-opus-5-5 | |

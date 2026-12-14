@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.place.PlaceRepository
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanCopy
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Component
 class PartyPlanHandover(
     private val planRepository: PlanRepository,
     private val markerRepository: MarkerRepository,
+    private val placeRepository: PlaceRepository,
 ) {
     private val log = LoggerFactory.getLogger(PartyPlanHandover::class.java)
 
@@ -34,10 +36,8 @@ class PartyPlanHandover(
             .filter { it.owner.id == leaver.id }
             .associateBy { it.id }
         if (ownPlans.isEmpty()) return
-        val markers = markerRepository.findAllByPlan_UuidInOrderByDayNumAscIdxAsc(ownPlans.values.map { it.uuid })
-        val markersByPlan = markers.groupBy { it.plan.id }
-        // The cut carries store summaries only; the copy points at the same rows, already loaded with the markers.
-        val placesById = markers.mapNotNull { it.placeRef }.associateBy { it.id }
+        val markersByPlan = markerRepository.findAllByPlan_UuidInOrderByDayNumAscIdxAsc(ownPlans.values.map { it.uuid })
+            .groupBy { it.plan.id }
         val copies = handovers.mapNotNull { handover ->
             val source = handover.party.plan?.let { ownPlans[it.id] } ?: return@mapNotNull null
             val cut = PlanPartyWindow.cut(
@@ -45,7 +45,9 @@ class PartyPlanHandover(
                 handover.party.itinStart,
                 handover.party.itinFinish,
             )
-            handover to PlanCopy.forNewHost(source, cut, handover.newHost, placesById::getValue)
+            // The cut carries store summaries only. A reference needs no query: the stores were already
+            // loaded with the markers, and the persistence context hands back those same entities.
+            handover to PlanCopy.forNewHost(source, cut, handover.newHost, placeRepository::getReferenceById)
         }
         saveAndLink(copies)
     }

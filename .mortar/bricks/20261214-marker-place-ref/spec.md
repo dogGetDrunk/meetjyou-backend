@@ -40,7 +40,7 @@
 
 ### REQ-004 종료 스냅샷과 옛 스냅샷 읽기
 
-- 요구사항: 종료 스냅샷(`PartyService.snapshotPlan` → `buildPlanResponse`)이 REQ-003 응답을 그대로 직렬화하므로 마커 장소 정보가 종료 시점 값으로 굳음(코드 변경 없음, 리포지토리 엔티티 그래프로 N+1만 없음). 옛 모양 스냅샷(마커에 `placeDetail`, `tourContentId` 없음, `place` 문자열)은 REQ-003의 기본값으로 읽힘
+- 요구사항: 종료 스냅샷(`PartyService.snapshotPlan` → `buildPlanResponse`)이 REQ-003 응답을 그대로 직렬화하므로 마커 장소 정보가 종료 시점 값으로 굳음(코드 변경 없음, 가게는 전역 배치 페치로 묶여 읽혀 N+1 없음). 옛 모양 스냅샷(마커에 `placeDetail`, `tourContentId` 없음, `place` 문자열)은 REQ-003의 기본값으로 읽힘
 - 수용 기준: SC7
 - 수용 테스트 ID: AT-004
 - 테스트
@@ -58,7 +58,7 @@
 
 ### REQ-005 파티장 위임 사본의 장소 참조
 
-- 요구사항: `PlanCopy.forNewHost(source, cut, newOwner, placeOf: (Long) -> Place)` 가 마커마다 `placeRef = it.placeDetail?.id?.let(placeOf)`, `tourContentId = it.tourContentId`. `PartyPlanHandover` 는 `placeOf = placeRepository::getReferenceById`(프록시, 쿼리 없음. 같은 영속성 컨텍스트에 엔티티 그래프로 이미 읽힌 가게는 그 엔티티)
+- 요구사항: `PlanCopy.forNewHost(source, cut, newOwner, placeOf: (Long) -> Place)` 가 마커마다 `marker.pointAt(it.placeDetail?.let { placeOf(it.id) }, it.tourContentId)`. `PartyPlanHandover` 는 `placeOf = placeRepository::getReferenceById`(쿼리 없음. 잘린 계획서를 만들 때 마커의 가게가 배치 페치로 이미 같은 영속성 컨텍스트에 읽혀 그 엔티티가 돌아옴)
 - 수용 기준: SC8
 - 수용 테스트 ID: AT-005
 - 테스트: 고침 `src/test/.../party/PlanCopyTest.kt` — 사본 마커 필드를 원본 잘린 목록과 비교하는 기존 단언에 `placeRef?.id`, `tourContentId` 추가(원본 마커 하나는 가게, 하나는 관광지). 위임 경로의 실제 저장은 새 통합 테스트의 SC9 위임 케이스에서 사본 계획서 응답의 `placeDetail.id` 로 함께 확인
