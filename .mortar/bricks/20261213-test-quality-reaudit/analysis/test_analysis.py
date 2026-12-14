@@ -306,6 +306,7 @@ class FlakyCorrectionAndIdentityTest(unittest.TestCase):
 import gzip
 import io
 import json
+import re
 import tempfile
 
 import gate_rules
@@ -391,6 +392,22 @@ class StreamFilterTest(unittest.TestCase):
             self.assertEqual(code, sf.EXIT_EARLY_STOP)
             with open(state, encoding="utf-8") as f:
                 self.assertEqual(json.load(f)["control_killed"], 3)
+
+    def test_cache_statistics_line_is_kept_only_at_a_new_largest_size(self):
+        def stats(size, hits):
+            return ("PIT >> FINE : MINION : DEBUG org.springframework.test.context.cache : Spring test "
+                    f"ApplicationContext cache statistics: [DefaultContextCache@1 size = {size}, maxSize = 32, "
+                    f"parentContextCount = 0, hitCount = {hits}, missCount = 1, failureCount = 0]\n")
+        sizes = [1, 1, 2, 2, 1, 2, 3, 3]
+        with tempfile.TemporaryDirectory() as d:
+            kept, state = os.path.join(d, "k.log"), os.path.join(d, "s.json")
+            sf.run(io.StringIO("".join(stats(s, i) for i, s in enumerate(sizes))), kept, state, sf.Counter(5.0))
+            with open(kept, encoding="utf-8") as f:
+                kept_sizes = [int(re.search(r"size = (\d+)", line)[1]) for line in f]
+            with open(state, encoding="utf-8") as f:
+                saved = json.load(f)
+        self.assertEqual(kept_sizes, [1, 2, 3])
+        self.assertEqual((saved["cache_size_max"], saved["cache_max_size"]), (3, 32))
 
 
 class GateRulesTest(unittest.TestCase):

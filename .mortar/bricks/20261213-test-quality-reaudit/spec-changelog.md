@@ -15,3 +15,5 @@
 | 2026-12-14 | REQ-008 | PIT 출력을 Gradle 로깅 대신 측정 스크립트의 파이프로 직접 보냄(`-PpitestOutput`), 스크립트가 파이프를 직접 열어 두고 Gradle이 끝나면 닫음 | `--no-daemon` 은 일회용 데몬을 띄우고 PIT 출력 전부를 데몬 로그로 복사함(이전 브릭 최대 2GB). 클라이언트 옵션을 맞춰도 데몬이 뜸(실측, `analysis/gate-log.md`). 파이프를 스크립트가 쥐지 않으면 Gradle이 PIT 전에 실패할 때 읽는 쪽이 영원히 멈춤(리허설에서 발생). 데몬 로그 삭제는 대비책으로 유지 | claude-opus-5-5 |
 | 2026-12-14 | REQ-009 | 건너뜀 검사 고정 입력을 `fixtures/pit-skip-verbose.txt` 로 다시 만듦 | 이전 브릭의 `.log` 고정 입력은 저장소 무시 규칙(`*.log`)에 걸려 커밋되지 않음. 형식은 리허설의 실제 실행으로 다시 확인 | claude-opus-5-5 |
 | 2026-12-14 | REQ-003 | Descartes 실행은 `-PpitestMutators` 가 없으면 연산자를 지정하지 않음 | Descartes는 자기 연산자(메서드 본문 제거)를 씀, `DEFAULTS` 는 gregor 연산자 묶음 | claude-opus-5-5 |
+| 2026-12-14 | REQ-003, 측정 정의 | `test` 의 PIT 시간 한도 기본값 30초 → 120초(dockerTest와 같음) | 변이가 테스트가 기다리는 일을 막으면 테스트가 자기 대기 한도까지 기다리다 실패하는데 30초에서는 PIT가 먼저 끊어 TIMED_OUT으로 분류. `chat` 진단에서 30초 TIMED_OUT 27/317, 120초 0이고 27개 모두 KILLED(`analysis/gate-log.md`). 30초 유지 시 SC13a(5%)를 넘음. 비용은 `chat` 56분 → 96분 | claude-opus-5-5 |
+| 2026-12-14 | REQ-008 | 컨텍스트 캐시 통계 줄은 캐시 크기가 새 최댓값일 때만 남김 | 테스트마다 한 줄이라 남긴 로그의 약 90%(`auth` 29만 줄, control test 전체 406MB). 분석에는 패키지별 최대 크기만 필요 | claude-opus-5-5 |

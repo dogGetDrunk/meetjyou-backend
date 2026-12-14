@@ -348,8 +348,13 @@ val pitestMutators = providers.gradleProperty("pitestMutators").orNull
 // test PIT measured at a few milliseconds gets 30 s. With four workers migrating on one MySQL a
 // migration took a median of 10.6 s and up to 28 s (2.7 s in the coverage run), and a test may migrate
 // twice, so 30 s timed out mutants that change nothing (place: 220 of 382 timed out). 120 s is about
-// twice the worst case seen. -PpitestTimeoutConst=<ms> overrides it.
-val defaultPitestTimeoutConstMillis = if (pitestSourceSetName == "dockerTest") 120_000 else 30_000
+// twice the worst case seen.
+// The test source set needs 120 s too, for a different reason: a mutant that stops what a test waits for
+// (a submitted job, a WebSocket connection, an import reaching SUCCEEDED) makes the test wait out its own
+// limits (5 to 10 s each, summed over the tests PIT runs against it) and then fail. At 30 s PIT cut those
+// off first and scored them TIMED_OUT, not KILLED: chat had 27 of 317 at 30 s and none at 120 s, where all
+// 27 became KILLED and nothing else changed. -PpitestTimeoutConst=<ms> overrides it.
+val defaultPitestTimeoutConstMillis = 120_000
 val pitestTimeoutConstMillis =
     providers.gradleProperty("pitestTimeoutConst").map { it.toInt() }.getOrElse(defaultPitestTimeoutConstMillis)
 val pitestTimeoutFactor = "2.0"

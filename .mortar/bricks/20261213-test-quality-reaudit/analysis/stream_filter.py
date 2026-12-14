@@ -36,7 +36,6 @@ KEEP_PATTERNS = (
     "PIT >> SEVERE",
     "PIT >> WARNING",
     "Creating container for image",     # a Testcontainers container start (expected 0 with a shared server)
-    "Spring test ApplicationContext cache statistics",
     "Created ",                         # "Created N mutation test units"
     "Completed in",
     "BUILD ",
@@ -50,6 +49,9 @@ RUNNING = re.compile(r"Running mutation MutationDetails \[id=(?P<id>MutationIden
 DETECTED = re.compile(r"Mutation (?P<id>MutationIdentifier \[.*?mutator=[^\]]+\]) detected = (?P<status>[A-Z_]+)")
 UNFINISHED = re.compile(r"Setting (?P<n>\d+) unfinished runs to (?P<status>[A-Z_]+) state")
 CONTROL_DESCRIPTION = "kotlin/jvm/internal/Intrinsics::checkNotNull"
+# Spring logs these once per test (290,000 lines, about 90% of the kept log, for auth alone). The audit
+# only needs the largest cache size a package reached, so a line is kept only when it sets a new maximum.
+CACHE_STATS = re.compile(r"Spring test ApplicationContext cache statistics: \[[^\]]*?size = (?P<size>\d+), maxSize = (?P<max>\d+)")
 
 
 class Counter:
@@ -63,10 +65,24 @@ class Counter:
         self.control_done = 0
         self.control_killed = 0
         self.stop_reason = None
+        self.cache_size_max = None
+        self.cache_max_size = None
 
     @property
     def processed(self):
         return sum(self.status.values())
+
+    def cache_line_is_new_max(self, line):
+        """Records a context cache statistics line; True when it sets a new largest cache size."""
+        stats = CACHE_STATS.search(line)
+        if not stats:
+            return False
+        size = int(stats["size"])
+        self.cache_max_size = int(stats["max"])
+        if self.cache_size_max is not None and size <= self.cache_size_max:
+            return False
+        self.cache_size_max = size
+        return True
 
     def feed(self, line):
         running = RUNNING.search(line)
@@ -109,6 +125,8 @@ class Counter:
             "control_done": self.control_done,
             "control_killed": self.control_killed,
             "stop_reason": self.stop_reason,
+            "cache_size_max": self.cache_size_max,
+            "cache_max_size": self.cache_max_size,
         }
 
 
@@ -131,7 +149,7 @@ def run(stream, kept_path, state_path, counter):
     seen = 0
     with open(kept_path, "w", encoding="utf-8") as kept:
         for line in stream:
-            if keep(line):
+            if keep(line) or counter.cache_line_is_new_max(line):
                 kept.write(trimmed(line))
             before = counter.processed
             counter.feed(line)
