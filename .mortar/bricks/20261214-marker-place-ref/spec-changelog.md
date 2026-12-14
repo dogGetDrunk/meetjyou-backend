@@ -11,3 +11,4 @@
 | 2026-12-14 | REQ-006 | 고칠 테스트에 `PlanPartyWindowIntegrationTest` 의 목록 SQL 문 수 테스트 추가(목록 마커 단언을 "잘린 기간 + 빈 마커"로) | 목록에서 마커를 빼면 기존 단언이 깨짐. 문 수 비교는 그대로 유지 | claude-opus-5-5 |
 | 2026-12-14 | REQ-003 | 엔티티 그래프는 쿼리 1개를 줄이는 장치이고, N+1 방지는 `default_batch_fetch_size: 100` 도 함께 함을 명시 | 그래프를 빼는 변형으로 시험하니 SC9 문 수 테스트가 통과(가게가 IN 쿼리 하나로 묶임). SC9 기준(마커 수에 따라 늘지 않음)은 그대로 증명됨 | claude-opus-5-5 |
 | 2026-12-14 | REQ-003, REQ-006 | 새 통합 테스트가 `advanced-info` 경로를 위해 가입 필수 선호도(성별, 나이, 성격)를 찾거나 만들어 붙임 | 그 경로는 필수 선호도가 없으면 404(깨진 데이터 취급) | claude-opus-5-5 |
+| 2026-12-14 | REQ-001, REQ-003 | `Marker.placeRef`, `tourContentId` 를 생성자 인자가 아닌 본문 속성(`protected set`, `pointAt(place, tourContentId)`)으로. 마커 읽기 메서드의 `@EntityGraph` 를 빼고 전역 배치 페치에 맡김 | gate의 detekt가 실패: 두 변경 모두 baseline에 얼린 항목(`Marker` 생성자 `LongParameterList`, 밑줄 메서드 이름 `FunctionNaming`)의 서명을 바꿔 새 위반이 됨(baseline 추가 금지). 이름을 바꾸면 호출 29곳(15개 파일)이 바뀌어 기각. 그래프 없이도 SC9 문 수 테스트가 통과함을 앞선 변형 시험으로 확인, 비용은 가게 100개당 쿼리 1개 | claude-opus-5-5 |

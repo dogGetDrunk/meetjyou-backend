@@ -42,16 +42,19 @@ class PlanCopyTest : BehaviorSpec({
     given("계획서보다 먼저 시작하는 파티 기간으로 잘린 계획서") {
         val plan = source()
         val markers = listOf(
-            Marker(33.1, 126.1, start.plusSeconds(DAY), 2, 0, "성산", memo = "장소 메모", plan = plan, placeRef = store),
-            Marker(33.2, 126.2, start.plusSeconds(2 * DAY), 3, 1, "우도", memo = null, plan = plan, tourContentId = "126508"),
+            Marker(33.1, 126.1, start.plusSeconds(DAY), 2, 0, "성산", memo = "장소 메모", plan = plan),
+            Marker(33.2, 126.2, start.plusSeconds(2 * DAY), 3, 1, "우도", memo = null, plan = plan),
         )
+        markers[0].pointAt(store, null)
+        markers[1].pointAt(null, "126508")
         // The party starts two days before the plan, so the markers are days 4 and 5 of the party.
         val partyStart = start.minusSeconds(2 * DAY)
         val partyFinish = start.plusSeconds(2 * DAY)
         val cut = PlanPartyWindow.cut(GetPlanResponse.of(plan, markers, null), partyStart, partyFinish)
 
         `when`("새 파티장 사본을 만들면") {
-            val copy = PlanCopy.forNewHost(plan, cut, newHost, mapOf(store.id to store)::getValue)
+            val storesById = mapOf(store.id to store)
+            val copy = PlanCopy.forNewHost(plan, cut, newHost, storesById::getValue)
 
             then("기간은 잘린 기간, 소유자는 새 파티장, 계획서 메모는 없고 나머지 필드는 원본과 같다") {
                 copy.plan.owner shouldBeSameInstanceAs newHost

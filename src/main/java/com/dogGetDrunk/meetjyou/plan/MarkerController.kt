@@ -41,7 +41,10 @@ class MarkerController(
         return markerService.getMarkersByPlan(planUuid)
     }
 
-    @Operation(summary = "마커 일괄 교체", description = "여행 계획의 마커 전체를 새 목록으로 교체합니다. 마커마다 가게(placeId)나 관광지(tourContentId) 중 하나를 선택해 가리킬 수 있고(동시 불가, 없는 가게나 형식이 틀린 관광지 id는 400), 응답 마커의 placeDetail에 가게의 도로명 주소와 영업 여부가 옵니다.")
+    @Operation(
+        summary = "마커 일괄 교체",
+        description = "여행 계획의 마커 전체를 새 목록으로 교체합니다. 마커는 가게(placeId)나 관광지(tourContentId) 하나만 가리킵니다.",
+    )
     @ApiResponses(
         value = [
             ApiResponse(responseCode = "200", description = "교체 성공"),

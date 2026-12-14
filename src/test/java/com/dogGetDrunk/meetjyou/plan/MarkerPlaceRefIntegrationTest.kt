@@ -289,7 +289,8 @@ class MarkerPlaceRefIntegrationTest : BehaviorSpec() {
 
                 succeeds(call(HttpMethod.POST, "/parties/$partyUuid/complete", owner))
                 val snapshotPaths = mapOf(
-                    "completed party plan" to ok(call(HttpMethod.GET, "/parties/$partyUuid/plan", member)).get("markers"),
+                    "completed party plan" to
+                        ok(call(HttpMethod.GET, "/parties/$partyUuid/plan", member)).get("markers"),
                     "party detail snapshot" to
                         ok(call(HttpMethod.GET, "/parties/$partyUuid", admin)).get("planSnapshot").get("markers"),
                     "completed post detail" to

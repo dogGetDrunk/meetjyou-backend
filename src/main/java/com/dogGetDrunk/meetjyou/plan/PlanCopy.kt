@@ -28,7 +28,7 @@ object PlanCopy {
         )
         plan.applyTravelDestination(source.travelDestination())
         val markers = cut.markers.map {
-            Marker(
+            val marker = Marker(
                 lat = it.lat,
                 lng = it.lng,
                 date = it.date,
@@ -37,9 +37,9 @@ object PlanCopy {
                 place = it.place,
                 memo = null,
                 plan = plan,
-                placeRef = it.placeDetail?.let { place -> placeOf(place.id) },
-                tourContentId = it.tourContentId,
             )
+            marker.pointAt(it.placeDetail?.let { place -> placeOf(place.id) }, it.tourContentId)
+            marker
         }
         return Result(plan, markers)
     }

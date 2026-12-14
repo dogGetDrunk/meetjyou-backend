@@ -1,6 +1,5 @@
 package com.dogGetDrunk.meetjyou.plan
 
-import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -10,14 +9,10 @@ import java.util.UUID
 interface MarkerRepository : JpaRepository<Marker, Long> {
     fun findByUuid(uuid: UUID): Marker?
 
-    // Every marker read that builds a response goes through these two, with the store joined in: the
-    // response carries each marker's store summary. Without the join, default_batch_fetch_size would
-    // still load the stores in batched IN queries, one more query per 100 stores.
-    // Plain (non-locking) reads; the only lock on the marker paths is the plan row (PlanRepository).
-    @EntityGraph(attributePaths = ["placeRef"])
+    // Every marker read that builds a response goes through these two. The response carries each
+    // marker's store summary: the lazy Marker.placeRef loads come batched by default_batch_fetch_size
+    // (one IN query per 100 stores), so the store reads never grow with the marker count.
     fun findAllByPlan_UuidOrderByDayNumAscIdxAsc(planUuid: UUID): List<Marker>
-
-    @EntityGraph(attributePaths = ["placeRef"])
     fun findAllByPlan_UuidInOrderByDayNumAscIdxAsc(planUuids: List<UUID>): List<Marker>
 
     // NOTE: tried a bulk `@Modifying @Query("DELETE ... WHERE m.plan = :plan")` here to avoid the

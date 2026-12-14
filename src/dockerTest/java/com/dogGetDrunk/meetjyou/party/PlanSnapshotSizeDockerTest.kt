@@ -123,10 +123,9 @@ class PlanSnapshotSizeDockerTest : BehaviorSpec() {
         val stores = placeRepository.saveAll(List(STORE_COUNT) { store() })
         markerRepository.saveAll(
             List(MAX_MARKERS) { i ->
-                Marker(
-                    37.5, 127.0, start, 1, i, korean(MAX_PLACE), korean(MAX_MEMO), plan,
-                    placeRef = stores[i % STORE_COUNT],
-                )
+                val marker = Marker(37.5, 127.0, start, 1, i, korean(MAX_PLACE), korean(MAX_MEMO), plan)
+                marker.pointAt(stores[i % STORE_COUNT], null)
+                marker
             },
         )
         val party = Party(

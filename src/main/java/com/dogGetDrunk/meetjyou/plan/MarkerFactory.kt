@@ -10,7 +10,7 @@ object MarkerFactory {
     fun build(plan: Plan, requests: List<CreateMarkerRequest>, resolver: TravelDestinationResolver): List<Marker> {
         val refs = resolver.resolveRefs(requests.map { PlaceRefInput(it.placeId, it.tourContentId) })
         return requests.zip(refs) { req, ref ->
-            Marker(
+            val marker = Marker(
                 lat = req.lat,
                 lng = req.lng,
                 date = req.date,
@@ -19,9 +19,9 @@ object MarkerFactory {
                 place = req.place,
                 memo = req.memo,
                 plan = plan,
-                placeRef = ref.place,
-                tourContentId = ref.tourContentId,
             )
+            marker.pointAt(ref.place, ref.tourContentId)
+            marker
         }
     }
 }

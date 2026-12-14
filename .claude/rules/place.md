@@ -29,7 +29,7 @@ Travel destination = region (required, '00' 미지정 when none) + place (option
 
 ## Plan markers (`Marker.placeRef`, `Marker.tourContentId`)
 - A marker points at a store (`place_id`, entity field `placeRef` since `place` is the free-text name that stays required) or a 관광공사 id, never both (`TravelDestinationResolver.resolveRefs` 400, CHECK `chk_marker_single_place` in `V58`). Same checks as a destination minus the region: a marker may lie outside its plan's region (decided 2026-11-06)
-- The stores of a marker list are read in one query (`resolveRefs`), and every marker read that builds a response uses the `@EntityGraph` reads in `MarkerRepository`, which join the store in (without them `default_batch_fetch_size` still batches the lazy loads, one more query per 100 stores)
+- The stores of a marker list are read in one query (`resolveRefs`), and the lazy `Marker.placeRef` loads of a marker read come batched by `default_batch_fetch_size` (one IN query per 100 stores), so store reads never grow with the marker count. An `@EntityGraph` on the `MarkerRepository` reads would save that query, but it changes their frozen detekt baseline signatures (underscore names)
 - Responses carry `placeDetail` (store summary with `roadAddress` and `active`) and `tourContentId`; a 관광공사 marker has no address (ADR-0004, 2026-12-14 revision; how to show one is a team question)
 
 ## SBIZ import (`place/importer`)

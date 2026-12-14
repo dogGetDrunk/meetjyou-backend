@@ -28,7 +28,7 @@
 ### REQ-003 마커 응답의 장소 정보
 
 - 요구사항: `MarkerResponse` 에 `placeDetail: PlaceSummaryResponse? = null`, `tourContentId: String? = null`(기본값: 이 변경 전 스냅샷 JSON 역직렬화). `MarkerResponse.of` 가 `marker.placeRef?.let { PlaceSummaryResponse.of(it) }`. 기존 `place: String` 은 그대로
-  - 마커를 읽는 리포지토리 메서드 `findAllByPlan_UuidOrderByDayNumAscIdxAsc`, `findAllByPlan_UuidInOrderByDayNumAscIdxAsc` 에 `@EntityGraph(attributePaths = ["placeRef"])`: 마커와 가게를 한 쿼리로(LEFT JOIN). 이 둘이 모든 읽기 경로(주인 조회, 마커 조회, 생성 같은 키 재요청, 관리자 목록, 파티 계획서, 모집글 상세, 종료 스냅샷 만들기, 위임 사본)의 공통 입구
+  - 마커를 읽는 리포지토리 메서드 `findAllByPlan_UuidOrderByDayNumAscIdxAsc`, `findAllByPlan_UuidInOrderByDayNumAscIdxAsc` 는 그대로 두고, 지연 로딩되는 `Marker.placeRef` 를 전역 `default_batch_fetch_size: 100` 이 IN 쿼리로 묶어 읽음(가게 100개당 쿼리 1개, 마커 수와 무관). 이 둘이 모든 읽기 경로(주인 조회, 마커 조회, 생성 같은 키 재요청, 관리자 목록, 파티 계획서, 모집글 상세, 종료 스냅샷 만들기, 위임 사본)의 공통 입구
   - 생성과 교체 응답은 리졸버가 이미 읽은 `Place` 를 엔티티에 넣어 추가 쿼리 없음
   - `PlanPartyWindow.renumber` 는 `copy` 라 새 칸이 따라감(변경 없음)
 - 수용 기준: SC1(포함 범위 "마커 응답" 10개 경로에서 `placeDetail.roadAddress`, `placeDetail.active`, `place` 문자열 그대로), SC2(`tourContentId` 그대로, `placeDetail` null), SC3(참조 없는 요청 성공, 두 칸 null), SC5(`active=false` 와 주소), SC9(마커마다 서로 다른 가게를 가리키는 1개 vs 3개: 읽기 경로(주인 조회, 관리자 목록)는 SQL 문 수가 같음, 관리자 목록은 계획서 2개에 마커를 나눠 둠. 쓰기가 섞인 경로(파티장 위임(파티장 나가기), 파티 종료)는 문 수 차이가 마커 행 쓰기 수 차이와 같음(위임 = 사본 INSERT 2개, 종료 = 0개)), SC11(`uuid`, `dayNum`, `idx` 칸 유지)
