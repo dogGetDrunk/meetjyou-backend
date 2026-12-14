@@ -17,3 +17,4 @@
 | 2026-12-14 | REQ-003 | Descartes 실행은 `-PpitestMutators` 가 없으면 연산자를 지정하지 않음 | Descartes는 자기 연산자(메서드 본문 제거)를 씀, `DEFAULTS` 는 gregor 연산자 묶음 | claude-opus-5-5 |
 | 2026-12-14 | REQ-003, 측정 정의 | `test` 의 PIT 시간 한도 기본값 30초 → 120초(dockerTest와 같음) | 변이가 테스트가 기다리는 일을 막으면 테스트가 자기 대기 한도까지 기다리다 실패하는데 30초에서는 PIT가 먼저 끊어 TIMED_OUT으로 분류. `chat` 진단에서 30초 TIMED_OUT 27/317, 120초 0이고 27개 모두 KILLED(`analysis/gate-log.md`). 30초 유지 시 SC13a(5%)를 넘음. 비용은 `chat` 56분 → 96분 | claude-opus-5-5 |
 | 2026-12-14 | REQ-008 | 컨텍스트 캐시 통계 줄은 캐시 크기가 새 최댓값일 때만 남김 | 테스트마다 한 줄이라 남긴 로그의 약 90%(`auth` 29만 줄, control test 전체 406MB). 분석에는 패키지별 최대 크기만 필요 | claude-opus-5-5 |
+| 2026-12-14 | REQ-004, REQ-008 | 측정용 MySQL: 연결 상한 2000(작업 JVM당 500), 이진 로그 끔, 스크립트가 끝난 작업 JVM의 테스트 DB를 1분마다, 패키지 끝에 전부 지움. 패키지별 연결과 메모리를 `data/mysql.tsv` 에 기록 | control dockerTest가 디스크 상한(5GB)에 걸려 멈춤(남은 테스트 DB가 증가분의 83%), `party` 대조군 검출 3건이 "Too many connections" 때문(`analysis/gate-log.md`) | claude-opus-5-5 |

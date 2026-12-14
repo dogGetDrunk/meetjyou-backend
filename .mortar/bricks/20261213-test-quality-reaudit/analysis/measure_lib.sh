@@ -55,6 +55,40 @@ measure_start_mysql() {
   )
 }
 
+# Root SQL on the measurement server; the password stays inside the container's environment.
+measure_mysql_sql() {
+  docker exec "${MYSQL_CONTAINER}" sh -c 'mysql -uroot -p"${MYSQL_ROOT_PASSWORD}" -N -B -e "$0" 2>/dev/null' "$1"
+}
+
+# Drops the spec databases (spec_<worker pid>_<n>) of worker JVMs that have exited, or all of them with "all".
+# A worker drops only the databases it stops holding while it runs; the ones its cached Spring contexts hold
+# stay until the JVM exits, and nothing dropped them after that: one 9-minute dockerTest package left 41 of
+# them (243 MB of 292 MB growth), and a full control pass grew the server past the 5 GB disk limit.
+# The migrated template (tpl_<hash>) is shared by every worker and kept.
+measure_mysql_sweep() {
+  local which="${1:-dead}" name pid dropped=0
+  [ -n "${MEASURE_MYSQL_STARTED}" ] || return 0
+  while IFS= read -r name; do
+    pid="${name#spec_}"; pid="${pid%%_*}"
+    [ "${which}" = "all" ] || ! kill -0 "${pid}" 2>/dev/null || continue
+    measure_mysql_sql "DROP DATABASE IF EXISTS \`${name}\`" && dropped=$((dropped + 1))
+  done < <(measure_mysql_sql "SELECT schema_name FROM information_schema.schemata WHERE schema_name REGEXP '^spec_[0-9]+_[0-9]+$'")
+  echo "${dropped}"
+}
+
+# After a dockerTest package: the peak connection count and server memory (max_connections is sized from
+# them, measurement.env), then every spec database goes and the counters start again for the next package.
+measure_mysql_after_package() {
+  local label="$1" out="${MEASURE_DATA}/mysql.tsv" used mem dropped
+  [ -f "${out}" ] || printf 'label\ttime\tmax_connections_errors\tmax_used_connections\tmem_usage\tdropped_databases\n' > "${out}"
+  used="$(measure_mysql_sql "SHOW GLOBAL STATUS WHERE Variable_name IN ('Max_used_connections','Connection_errors_max_connections')" \
+    | sort | awk '{ printf "%s\t", $2 }')"
+  mem="$(docker stats --no-stream --format '{{.MemUsage}}' "${MYSQL_CONTAINER}" 2>/dev/null)"
+  dropped="$(measure_mysql_sweep all)"
+  measure_mysql_sql "FLUSH STATUS" >/dev/null
+  printf '%s\t%s\t%s%s\t%s\n' "${label}" "$(date -u +%FT%TZ)" "${used}" "${mem}" "${dropped}" >> "${out}"
+}
+
 # LoadtestSeedDockerTest keeps its own small-buffer container (its assertion needs that server setting); with
 # Ryuk off nothing removes it when PIT kills a worker mid-test, so containers of that kind started during this
 # run are removed here.
@@ -147,6 +181,7 @@ measure_run_package() {
   MEASURE_GRADLE_PGID=""
   rm -f "${fifo}" "${MEASURE_LOGS}/gradle.pgid"
   measure_remove_daemon_logs
+  [ "${source_set}" = "dockerTest" ] && measure_mysql_after_package "${label}"
   python3 -I "${MEASURE_HERE}/check_skipped.py" "${kept}" > "${MEASURE_DATA}/summary/${label}-skipped.json"
   skip_status=$?
   python3 -I "${MEASURE_HERE}/pit_summary.py" "${report}" "${MEASURE_DATA}/matrix/${label}.json.gz" \
@@ -177,10 +212,13 @@ measure_run_package() {
 
 # Waits until Gradle or the filter ends. The filter ending first means an early stop (or a crash): Gradle is
 # stopped. Gradle ending first: fd 7 is closed so the filter reads to the end of the pipe and exits.
+# While it waits, it drops the spec databases of exited workers about once a minute (measure_mysql_sweep).
 measure_follow() {
-  local filter_pid="$1"
+  local filter_pid="$1" ticks=0
   while kill -0 "${filter_pid}" 2>/dev/null && kill -0 "${MEASURE_GRADLE_PGID}" 2>/dev/null; do
     sleep 2
+    ticks=$((ticks + 1))
+    [ $((ticks % MYSQL_SWEEP_TICKS)) -eq 0 ] && measure_mysql_sweep dead >/dev/null
   done
   if ! kill -0 "${filter_pid}" 2>/dev/null; then
     measure_stop_gradle
