@@ -42,6 +42,9 @@
 ## gate 근거
 
 - 최종 gate 통과: 실행 `20261214T062848Z-24bbc478`, 2026-12-14T06:28:48Z 시작, 156.6초, 커밋 `be2824a`(`./gradlew test build`, 테스트 1,307개 실패 0, detekt와 컨벤션 검사 통과). 재사용 아님(테스트 실행)
+- PR CI 1차 실패 뒤 최종 gate 통과: 실행 `20261214T064909Z-275f1716`, 2026-12-14T06:49:09Z 시작, 20.4초, 커밋 `2eeae5c`(바뀐 것은 dockerTest 소스뿐이라 `test`, `build` 작업은 최신 상태로 통과). 검증 상한 뒤 코드 변경은 사람 승인(민석, "승인, 푸시해서 CI로 확인 (추천)")
+- PR CI 1차 실패: 새 스펙 `PlanSnapshotSizeDockerTest` 가 앱 기본 커넥션 풀(유휴 50개)로 Spring 컨텍스트를 하나 더 띄워 공유 MySQL(max_connections 500)이 모자람. 뒤쪽 스펙 19개가 Flyway 연결 단계에서 `SQLNonTransientConnectionException` 으로 실패(단언 실패 없음). 다른 dockerTest 스펙처럼 풀을 2로 제한해 고침. 같은 종류 점검: 이 브릭이 새로 띄운 dockerTest 컨텍스트는 이것 하나
+- 로컬 dockerTest 재실행은 근거로 못 씀: 다른 세션의 측정용 MySQL 컨테이너가 같은 4GB Docker VM에 있어 실행 중간에 공유 MySQL이 내려감(`Connection refused`). PR CI가 확인 수단
 - 중간 실패와 원인(모두 해결)
   - detekt: 기준선에 얼린 항목(`Marker` 생성자 인자 수, 밑줄 메서드 이름)의 서명이 바뀌어 새 위반. 기준선 추가 금지라 설계를 바꿈(아래 핵심 결정)
   - 컴파일: JPA 엔티티 속성은 열려 있어 `private set` 불가 → `protected set`
