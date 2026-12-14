@@ -94,9 +94,15 @@ class PlanSnapshotSizeDockerTest : BehaviorSpec() {
             registry.add("spring.datasource.url") { mysql.jdbcUrl }
             registry.add("spring.datasource.username") { mysql.username }
             registry.add("spring.datasource.password") { mysql.password }
+            registry.add("spring.datasource.hikari.maximum-pool-size") { POOL_SIZE }
+            registry.add("spring.datasource.hikari.minimum-idle") { POOL_SIZE }
         }
 
         private const val BASE_PACKAGE = "com.dogGetDrunk.meetjyou"
+
+        // The app's pool keeps 50 idle connections per cached context, and every dockerTest context
+        // shares one server with max_connections=500; this spec writes in one transaction at a time.
+        private const val POOL_SIZE = 2
         private const val MAX_MARKERS = 200
         private const val MAX_PLACE = 100
         private const val MAX_MEMO = 500
