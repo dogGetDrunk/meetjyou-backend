@@ -19,7 +19,7 @@ extra=()
 [ "${task}" = "dockerTest" ] && { measure_start_mysql || exit 1; extra=(${MEASURE_MYSQL_ARGS[@]+"${MEASURE_MYSQL_ARGS[@]}"}); }
 rm -rf build/kover "build/test-results/${task}"
 started="$(date -u +%FT%TZ)"
-TESTCONTAINERS_RYUK_DISABLED=true ./gradlew "${task}" --rerun koverXmlReport --no-daemon -q --no-build-cache \
+./gradlew "${task}" --rerun koverXmlReport --no-daemon -q --no-build-cache \
   -Pkover "-PpitestHeap=${PIT_HEAP}" "-PtestContextCacheMax=${TEST_CONTEXT_CACHE_MAX}" ${others[@]+"${others[@]}"} ${extra[@]+"${extra[@]}"} \
   2>&1 | grep -E "MEASUREMENT_TEST_FAILED|MEASUREMENT_.*FAILED|BUILD|FAILURE" > "${MEASURE_LOGS}/kover-${task}.log"
 status="${PIPESTATUS[0]}"

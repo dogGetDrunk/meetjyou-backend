@@ -33,17 +33,19 @@ measure_remove_daemon_logs() {
   done < <(find "${HOME}/.gradle/daemon" -name 'daemon-*.out.log' -newer "${MEASURE_DAEMON_MARK}" 2>/dev/null)
 }
 
-# One MySQL server for every PIT worker of a dockerTest run (SharedMySql's external mode). --rm removes the
-# container and its anonymous volume when it stops; measure_cleanup stops it on every exit path.
+# One MySQL server for every PIT worker of a dockerTest run (SharedMySql's external mode). No --rm: a server
+# that dies mid-package keeps its exit state and log for measure_mysql_down to read; measure_cleanup and the
+# next start remove it with its anonymous volume (-v), so the disk still gets the space back.
 measure_start_mysql() {
   local password port
   password="measure-$(date +%s)"
-  docker rm -f "${MYSQL_CONTAINER}" >/dev/null 2>&1
+  docker rm -f -v "${MYSQL_CONTAINER}" >/dev/null 2>&1
   # shellcheck disable=SC2086
-  docker run --rm -d --name "${MYSQL_CONTAINER}" -e MYSQL_ROOT_PASSWORD="${password}" \
+  docker run -d --name "${MYSQL_CONTAINER}" -e MYSQL_ROOT_PASSWORD="${password}" \
     -p 127.0.0.1::3306 "${MYSQL_IMAGE}" ${MYSQL_FLAGS} >/dev/null || return 1
   MEASURE_MYSQL_STARTED=1
   port="$(docker port "${MYSQL_CONTAINER}" 3306/tcp | head -1 | sed 's/.*://')"
+  MEASURE_MYSQL_PORT="${port}"
   for _ in $(seq 1 90); do
     docker exec "${MYSQL_CONTAINER}" mysql -uroot -p"${password}" -e 'SELECT 1' >/dev/null 2>&1 && break
     sleep 2
@@ -74,6 +76,42 @@ measure_mysql_sweep() {
     measure_mysql_sql "DROP DATABASE IF EXISTS \`${name}\`" && dropped=$((dropped + 1))
   done < <(measure_mysql_sql "SELECT schema_name FROM information_schema.schemata WHERE schema_name REGEXP '^spec_[0-9]+_[0-9]+$'")
   echo "${dropped}"
+}
+
+measure_mysql_running() {
+  [ "$(docker inspect -f '{{.State.Running}}' "${MYSQL_CONTAINER}" 2>/dev/null)" = "true" ]
+}
+
+# One row of data/watch.tsv about every MYSQL_WATCH_TICKS checks while a dockerTest package runs: whether the
+# server runs, its connection counters, how many test containers are up, client sockets to it left in
+# TIME_WAIT, and its memory. Read when a package fails on its environment (a dead server, refused connections).
+measure_mysql_watch() {
+  local label="$1" out="${MEASURE_DATA}/watch.tsv" running status containers time_wait mem
+  [ -f "${out}" ] || printf 'label\ttime\trunning\taborted_clients\taborted_connects\tthreads_connected\ttest_containers\ttime_wait\tmem_usage\n' > "${out}"
+  running="$(docker inspect -f '{{.State.Running}}' "${MYSQL_CONTAINER}" 2>/dev/null || echo missing)"
+  status="$(measure_mysql_sql "SHOW GLOBAL STATUS WHERE Variable_name IN ('Aborted_clients','Aborted_connects','Threads_connected')" \
+    | sort | awk '{ printf "%s\t", $2 }')"
+  [ -n "${status}" ] || status="\t\t\t"
+  containers="$(docker ps -q --filter label=org.testcontainers=true --filter "ancestor=${MYSQL_IMAGE}" 2>/dev/null | wc -l | tr -d ' ')"
+  time_wait="$(netstat -an -p tcp 2>/dev/null | grep -c "127\.0\.0\.1\.${MEASURE_MYSQL_PORT:-x} .*TIME_WAIT")"
+  mem="$(docker stats --no-stream --format '{{.MemUsage}}' "${MYSQL_CONTAINER}" 2>/dev/null)"
+  printf '%s\t%s\t%s\t%s%s\t%s\t%s\n' "${label}" "$(date -u +%FT%TZ)" "${running}" "${status}" "${containers}" \
+    "${time_wait}" "${mem}" >> "${out}"
+}
+
+# The shared server stopped while a package ran: every later test run of the package would fail on the lost
+# connection and count as a kill (loadtestdata rehearsal, 2026-12-14: 16 of 25 control mutants). Keeps why it
+# stopped (OOM kill, exit code, the server's last log lines) next to the package log.
+measure_mysql_down() {
+  local label="$1" out="${MEASURE_LOGS}/$1.mysql-down.txt"
+  {
+    echo "label=${label} detected=$(date -u +%FT%TZ)"
+    docker inspect -f 'oom_killed={{.State.OOMKilled}} exit_code={{.State.ExitCode}} finished={{.State.FinishedAt}} error={{.State.Error}}' \
+      "${MYSQL_CONTAINER}" 2>&1
+    echo "test_containers=$(docker ps -q --filter label=org.testcontainers=true 2>/dev/null | wc -l | tr -d ' ')"
+    docker logs --tail 40 "${MYSQL_CONTAINER}" 2>&1
+  } > "${out}"
+  head -3 "${out}"
 }
 
 # After a dockerTest package: the peak connection count and server memory (max_connections is sized from
@@ -107,11 +145,22 @@ measure_remove_test_containers() {
 measure_stop_gradle() {
   [ -n "${MEASURE_GRADLE_PGID:-}" ] && kill -TERM -- "-${MEASURE_GRADLE_PGID}" 2>/dev/null
   pkill -TERM -f "${MEASURE_REPO}/build/.*org\.pitest" 2>/dev/null
+  measure_stop_minions
+}
+
+# PIT's worker JVMs take their arguments from a temporary file (java @file), so no command-line match above sees
+# them, and they outlive a stopped package with init as parent: four stopped at 15:07 were still up at 20:20
+# (2026-12-14), and their Ryuk containers with them. Their working directory is this checkout.
+measure_stop_minions() {
+  local pid
+  for pid in $(pgrep -f 'org\.pitest\.mutationtest\.execute\.MutationTestMinion' 2>/dev/null); do
+    lsof -a -p "${pid}" -d cwd -Fn 2>/dev/null | grep -qxF "n${MEASURE_REPO}" && kill -TERM "${pid}" 2>/dev/null
+  done
 }
 
 measure_cleanup() {
   measure_stop_gradle
-  [ -n "${MEASURE_MYSQL_STARTED}" ] && docker stop "${MYSQL_CONTAINER}" >/dev/null 2>&1
+  [ -n "${MEASURE_MYSQL_STARTED}" ] && docker rm -f -v "${MYSQL_CONTAINER}" >/dev/null 2>&1
   MEASURE_MYSQL_STARTED=""
   measure_remove_test_containers
   measure_remove_daemon_logs
@@ -156,6 +205,10 @@ measure_run_package() {
     "-PpitestReportSuffix=-${label}" -PpitestVerbose
     "-PpitestThreads=${PIT_THREADS}" "-PpitestHeap=${PIT_HEAP}" "-PtestContextCacheMax=${TEST_CONTEXT_CACHE_MAX}"
     "$@")
+  # A server that went down in the previous package is started again (new address), not reused.
+  if [ "${source_set}" = "dockerTest" ] && [ -n "${MEASURE_MYSQL_STARTED}" ] && ! measure_mysql_running; then
+    measure_start_mysql || return 1
+  fi
   [ "${source_set}" = "dockerTest" ] && args+=(${MEASURE_MYSQL_ARGS[@]+"${MEASURE_MYSQL_ARGS[@]}"})
   rm -rf "${report}"
   fifo="$(mktemp -u)"; mkfifo "${fifo}"
@@ -171,17 +224,24 @@ measure_run_package() {
     ${diag_flag[@]+"${diag_flag[@]}"} < "${fifo}" 7>&- &
   local filter_pid=$!
   set -m
-  TESTCONTAINERS_RYUK_DISABLED=true ./gradlew "${args[@]}" > "${MEASURE_LOGS}/${label}.gradle.log" 2>&1 7>&- &
+  # Ryuk stays on: a container a measured test starts itself (LoadtestSeedDockerTest's small-buffer server)
+  # must go when PIT kills its worker mid-test. A worker that lives on removes its own after the spec class
+  # (MeasurementTestContainers); with Ryuk off, the killed workers' ones stayed until the package ended.
+  ./gradlew "${args[@]}" > "${MEASURE_LOGS}/${label}.gradle.log" 2>&1 7>&- &
   MEASURE_GRADLE_PGID=$!
   set +m
   echo "${MEASURE_GRADLE_PGID}" > "${MEASURE_LOGS}/gradle.pgid"
-  measure_follow "${filter_pid}"
+  MEASURE_MYSQL_DOWN=""
+  measure_follow "${filter_pid}" "${label}" "${source_set}"
   wait "${filter_pid}"; filter_status=$?
   wait "${MEASURE_GRADLE_PGID}"; status=$?
   MEASURE_GRADLE_PGID=""
+  # Workers and test containers never carry over into the next package.
+  measure_stop_minions
+  measure_remove_test_containers
   rm -f "${fifo}" "${MEASURE_LOGS}/gradle.pgid"
   measure_remove_daemon_logs
-  [ "${source_set}" = "dockerTest" ] && measure_mysql_after_package "${label}"
+  [ "${source_set}" = "dockerTest" ] && [ -z "${MEASURE_MYSQL_DOWN}" ] && measure_mysql_after_package "${label}"
   python3 -I "${MEASURE_HERE}/check_skipped.py" "${kept}" > "${MEASURE_DATA}/summary/${label}-skipped.json"
   skip_status=$?
   python3 -I "${MEASURE_HERE}/pit_summary.py" "${report}" "${MEASURE_DATA}/matrix/${label}.json.gz" \
@@ -193,6 +253,7 @@ measure_run_package() {
   [ "${summary_status}" -ne 0 ] && outcome="summary-exit-${summary_status}"
   [ "${skip_status}" -ne 0 ] && [ "${mode}" != "diagnostic" ] && outcome="skipped-off-allowlist"
   [ "${filter_status}" -eq "${EXIT_EARLY_STOP}" ] && outcome="early-stop"
+  [ -n "${MEASURE_MYSQL_DOWN}" ] && outcome="mysql-down"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${label}" "${source_set}" "${engine}" "${pkg}" "${mode}" \
     "${fingerprint}" "${started}" "$(date -u +%FT%TZ)" "${outcome}" "${args[*]}" \
     | sed 's/measurementMysqlPassword=[^ ]*/measurementMysqlPassword=***/' >> "${MEASURE_DATA}/runs.tsv"
@@ -212,13 +273,23 @@ measure_run_package() {
 
 # Waits until Gradle or the filter ends. The filter ending first means an early stop (or a crash): Gradle is
 # stopped. Gradle ending first: fd 7 is closed so the filter reads to the end of the pipe and exits.
-# While it waits, it drops the spec databases of exited workers about once a minute (measure_mysql_sweep).
+# While a dockerTest package runs, it drops the spec databases of exited workers about once a minute
+# (measure_mysql_sweep), writes a watch row, and stops the package as soon as the shared server is down.
 measure_follow() {
-  local filter_pid="$1" ticks=0
+  local filter_pid="$1" label="$2" source_set="$3" ticks=0
   while kill -0 "${filter_pid}" 2>/dev/null && kill -0 "${MEASURE_GRADLE_PGID}" 2>/dev/null; do
     sleep 2
     ticks=$((ticks + 1))
+    [ "${source_set}" = "dockerTest" ] || continue
     [ $((ticks % MYSQL_SWEEP_TICKS)) -eq 0 ] && measure_mysql_sweep dead >/dev/null
+    [ $((ticks % MYSQL_WATCH_TICKS)) -eq 0 ] || continue
+    measure_mysql_watch "${label}"
+    if ! measure_mysql_running; then
+      MEASURE_MYSQL_DOWN=1
+      measure_mysql_down "${label}"
+      measure_stop_gradle
+      break
+    fi
   done
   if ! kill -0 "${filter_pid}" 2>/dev/null; then
     measure_stop_gradle

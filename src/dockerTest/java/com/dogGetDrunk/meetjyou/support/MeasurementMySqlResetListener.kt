@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.support
 
 import com.dogGetDrunk.meetjyou.measurement.MeasurementContextRegistry
 import org.junit.platform.engine.TestExecutionResult
+import org.junit.platform.engine.UniqueId
 import org.junit.platform.engine.support.descriptor.ClassSource
 import org.junit.platform.launcher.TestExecutionListener
 import org.junit.platform.launcher.TestIdentifier
@@ -39,20 +40,44 @@ class MeasurementMySqlResetListener : TestExecutionListener {
     }
 
     /**
-     * Prints the same failure line as the test suite's listener, so the audit reads why a test failed under
-     * a mutant, and lets go of the global-state lock once its spec class is done.
+     * Closes the place database pools of a spec class once it is done (PlaceDbPools), and in a measurement
+     * run also prints the same failure line as the test suite's listener, so the audit reads why a test
+     * failed under a mutant, lets go of the global-state lock once its spec class is done, and removes the
+     * containers a spec that starts its own server left behind (MeasurementTestContainers).
      */
     override fun executionFinished(testIdentifier: TestIdentifier, testExecutionResult: TestExecutionResult) {
+        val specClass = specClassOf(testIdentifier)
+        if (specClass != null) PlaceDbPools.closeAll()
         if (!MeasurementContextRegistry.MEASUREMENT_RUN) return
-        val source = testIdentifier.source.orElse(null) as? ClassSource
-        if (testIdentifier.isContainer && source?.className in GLOBAL_STATE_SPECS) {
+        if (specClass in GLOBAL_STATE_SPECS) {
             globalStateLock?.close()
             globalStateLock = null
         }
+        if (specClass in OWN_CONTAINER_SPECS) {
+            val removed = MeasurementTestContainers.removeOwn()
+            if (removed > 0) println("$CONTAINER_MARKER $specClass removed=$removed")
+        }
         if (!testIdentifier.isTest) return
         if (testExecutionResult.status != TestExecutionResult.Status.FAILED) return
-        val cause = testExecutionResult.throwable.map { it.toString().lineSequence().first() }.orElse("")
+        val cause = testExecutionResult.throwable.map(::describe).orElse("")
         System.err.println("$TEST_FAILED_MARKER ${testIdentifier.uniqueId} :: ${cause.take(FAILURE_MESSAGE_MAX)}")
+    }
+
+    // The spec class itself, right under the engine: nested containers can carry the same class source, and
+    // ending a spec's resources when one of its contexts finishes would break the tests after it.
+    private fun specClassOf(testIdentifier: TestIdentifier): String? {
+        if (!testIdentifier.isContainer) return null
+        if (UniqueId.parse(testIdentifier.uniqueId).segments.size != SPEC_DEPTH) return null
+        return (testIdentifier.source.orElse(null) as? ClassSource)?.className
+    }
+
+    // A wrapped driver error says only "Communications link failure"; the innermost cause tells a dead
+    // server, a refused connection and a local port shortage apart.
+    private fun describe(failure: Throwable): String {
+        val first = failure.toString().lineSequence().first()
+        val root = generateSequence(failure) { it.cause }.last()
+        if (root === failure) return first
+        return "$first <- ${root.toString().lineSequence().first()}"
     }
 
     // Measurement workers share one server, and these specs empty the server-wide statement digest table
@@ -72,6 +97,11 @@ class MeasurementMySqlResetListener : TestExecutionListener {
             "com.dogGetDrunk.meetjyou.post.PostListRowsExaminedDockerTest",
             "com.dogGetDrunk.meetjyou.config.JdbcSessionStateRoundTripDockerTest",
         )
+        // Specs that start a container of their own besides the shared server.
+        val OWN_CONTAINER_SPECS = setOf("com.dogGetDrunk.meetjyou.loadtestdata.LoadtestSeedDockerTest")
+        // Engine segment, then the spec class segment.
+        const val SPEC_DEPTH = 2
+        const val CONTAINER_MARKER = "MEASUREMENT_TEST_CONTAINERS"
         const val GLOBAL_STATE_LOCK = "meetjyou_measurement_statement_digests"
         const val GLOBAL_STATE_LOCK_SECONDS = 600
         const val ACTIVE_MARKER = "MEASUREMENT_MYSQL_RESET_ACTIVE"

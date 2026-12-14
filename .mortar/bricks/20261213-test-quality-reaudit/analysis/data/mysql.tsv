@@ -1,0 +1,23 @@
+label	time	max_connections_errors	max_used_connections	mem_usage	dropped_databases
+rehearsal-dockerTest-auth	2026-12-14T07:14:09Z	0	470	1.266GiB / 3.813GiB	2
+rehearsal-dockerTest-chat	2026-12-14T07:21:02Z	0	470	1.385GiB / 3.813GiB	5
+rehearsal-dockerTest-cloud	2026-12-14T07:26:41Z	0	470	1.495GiB / 3.813GiB	7
+rehearsal-dockerTest-common	2026-12-14T07:33:47Z	0	470	1.593GiB / 3.813GiB	17
+rehearsal-dockerTest-config	2026-12-14T07:46:58Z	0	471	1.603GiB / 3.813GiB	0
+rehearsal-dockerTest-image	2026-12-14T07:51:50Z	0	471	1.592GiB / 3.813GiB	7
+rehearsal-dockerTest-notice	2026-12-14T07:56:51Z	0	470	1.638GiB / 3.813GiB	1
+rehearsal-dockerTest-notification	2026-12-14T08:11:40Z	0	485	1.606GiB / 3.813GiB	27
+rehearsal-dockerTest-notificationcenter	2026-12-14T08:15:38Z	0	471	1.714GiB / 3.813GiB	25
+rehearsal-dockerTest-party	2026-12-14T08:25:04Z	0	648	1.842GiB / 3.813GiB	15
+rehearsal-dockerTest-partyapplication	2026-12-14T08:29:24Z	0	470	1.877GiB / 3.813GiB	11
+rehearsal-dockerTest-place	2026-12-14T09:28:27Z	0	470	2.019GiB / 3.813GiB	56
+rehearsal-dockerTest-plan	2026-12-14T09:33:38Z	0	470	1.95GiB / 3.813GiB	6
+rehearsal-dockerTest-post	2026-12-14T09:40:37Z	0	470	2.006GiB / 3.813GiB	8
+rehearsal-dockerTest-preference	2026-12-14T09:44:52Z	0	470	1.96GiB / 3.813GiB	25
+rehearsal-dockerTest-terms	2026-12-14T09:53:46Z	0	470	1.949GiB / 3.813GiB	7
+rehearsal-dockerTest-user	2026-12-14T10:09:06Z	0	470	1.919GiB / 3.813GiB	2
+rehearsal-dockerTest-userparty	2026-12-14T10:13:04Z	0	470	2.01GiB / 3.813GiB	28
+rehearsal-dockerTest-version	2026-12-14T10:17:31Z	0	470	2.122GiB / 3.813GiB	3
+rehearsal-dockerTest-_root	2026-12-14T10:21:42Z	0	470	2.09GiB / 3.813GiB	25
+rehearsal-dockerTest-loadtestdata	2026-12-14T10:57:50Z		0
+diag-dockerTest-loadtestdata-r3	2026-12-14T15:27:10Z	0	470	1.363GiB / 3.813GiB	44

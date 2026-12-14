@@ -52,7 +52,7 @@ control() {
 
 repeat_check() {
   measure_start_mysql || return 1
-  TESTCONTAINERS_RYUK_DISABLED=true ./gradlew measurementRepeat --no-daemon -q "-PpitestHeap=${PIT_HEAP}" \
+  ./gradlew measurementRepeat --no-daemon -q "-PpitestHeap=${PIT_HEAP}" \
     ${MEASURE_MYSQL_ARGS[@]+"${MEASURE_MYSQL_ARGS[@]}"} 2>&1 | grep -E "MEASUREMENT_REPEAT|MEASUREMENT_MYSQL_RESET_FAILED|FAILED|Exception in thread" \
     | tee "${MEASURE_LOGS}/rehearsal-repeat.log"
   return "${PIPESTATUS[0]}"
