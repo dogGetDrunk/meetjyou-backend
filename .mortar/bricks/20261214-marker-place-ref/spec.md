@@ -13,17 +13,17 @@
 
 ### REQ-002 마커 쓰기 요청의 장소 참조와 검증
 
-- 요구사항: `CreateMarkerRequest` 에 `placeId: Long? = null`, `tourContentId: String? = null`(기본값 null로 지금 요청 그대로 통과). 계획서 생성(`PlanService.createPlan`)과 마커 교체(`MarkerService.replaceMarkers`)가 새 `plan/MarkerPlaceResolver` 로 요청 목록 전체를 한 번에 풀어 마커를 만듦
-  - `MarkerPlaceResolver.resolve(requests: List<CreateMarkerRequest>): List<MarkerPlace>`(`MarkerPlace(place: Place?, tourContentId: String?)`, 요청 순서와 같은 길이)
+- 요구사항: `CreateMarkerRequest` 에 `placeId: Long? = null`, `tourContentId: String? = null`(기본값 null로 지금 요청 그대로 통과). 계획서 생성(`PlanService.createPlan`)과 마커 교체(`MarkerService.replaceMarkers`)가 `plan/MarkerFactory.build(plan, requests, travelDestinationResolver)` 로 요청 목록 전체를 한 번에 풀어 마커를 만듦
+  - 장소 풀기는 `TravelDestinationResolver.resolveRefs(inputs: List<PlaceRefInput>): List<PlaceRef>`(`PlaceRefInput(placeId, tourContentId)`, `PlaceRef(place: Place?, tourContentId: String?)`, 요청 순서와 같은 길이). `MarkerFactory` 는 상태 없는 `object` 라 두 서비스 생성자가 바뀌지 않음
   - 검증 규칙은 `TravelDestinationResolver` 와 같음: 둘 다 → `InvalidInputException`("Choose either a store place or a tour place, not both"), 관광지 id가 `TOUR_CONTENT_ID_PATTERN`(`^[0-9]{1,20}$`) 위반 → `InvalidInputException`, 없는 가게 id → `InvalidInputException`("Unknown place"). 비활성 가게 허용. 지역 검사 없음
-  - 가게는 요청의 서로 다른 `placeId` 를 모아 `placeRepository.findAllById(ids)` 한 번(반복문 안 조회 금지). `TOUR_CONTENT_ID_PATTERN` 은 `TravelDestinationResolver` 에서 공유하도록 `internal` 최상위 상수로 옮김(규칙 한 곳)
+  - 가게는 요청의 서로 다른 `placeId` 를 모아 `placeRepository.findAllById(ids)` 한 번(반복문 안 조회 금지). 검증 함수(`validateSinglePlace`, `validateTourContentId`, 없는 가게 예외)는 같은 클래스 안이라 그대로 재사용(규칙 한 곳)
   - `replaceMarkers` 는 plan 행 잠금과 소유자 검사 뒤, `deleteAllByPlan` 전에 검증(400이면 기존 마커가 그대로 남음. 트랜잭션 롤백에만 기대지 않음)
 - 수용 기준: SC4(400 `INVALID_INPUT_VALUE`, 저장된 마커 불변), SC5(비활성 가게 저장), SC12(서로 다른 가게를 가리키는 마커 1개 vs 5개 저장: 두 경우의 SQL 문 수 차이가 마커 행 쓰기 수 차이(INSERT 4개)와 같음, 즉 가게 읽기가 마커 수에 따라 늘지 않음. 생성과 교체 각각, 교체는 기존 마커 0개에서 시작)
 - 수용 테스트 ID: AT-002
 - 테스트
   - 고침 `src/test/.../plan/MarkerInputValidationIntegrationTest.kt` — 이미 마커 입력 400을 HTTP로 검사하는 곳. 셋(둘 다, 없는 가게, 관광지 형식) × 둘(생성, 교체) 추가, 교체 거절 뒤 `GET /plans/{uuid}/markers` 가 이전 목록 그대로
   - 새 `src/test/.../plan/MarkerPlaceRefIntegrationTest.kt` 의 SC5, SC12 케이스 — 장소 행(`Place`)과 SQL 문 수를 쓰는 기존 테스트는 대표 여행지 대상이라 마커 참조를 증명할 수 없음
-  - 고침 `MarkerServiceTest`, `PlanServiceTest`(단위, 생성자에 `MarkerPlaceResolver` 추가로 컴파일만 맞춤. 동작 검사는 위 통합 테스트)
+  - 고침 `MarkerServiceTest` 와 dockerTest `MarkerReplaceLockDockerTest`(생성자에 `TravelDestinationResolver` 추가로 컴파일만 맞춤, `PlaceTestDoubles.resolver()`). `PlanService` 생성자는 그대로라 `PlanServiceTest` 는 바꾸지 않음
 
 ### REQ-003 마커 응답의 장소 정보
 

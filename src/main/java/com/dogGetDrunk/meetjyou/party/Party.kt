@@ -55,7 +55,8 @@ class Party(
     @Enumerated(EnumType.STRING)
     @Column(length = 10, nullable = false)
     var imageState: PartyImageState = PartyImageState.INHERITED
-    @Column(columnDefinition = "TEXT")
+    // MEDIUMTEXT (V59): 200 markers with their store summaries outgrow TEXT's 64 KB.
+    @Column(columnDefinition = "MEDIUMTEXT")
     var planSnapshot: String? = null
     // Representative travel destination (region + optional place). '00' (미지정) until one is chosen.
     @Column(name = "region_code", nullable = false, length = Region.CODE_MAX_LENGTH)

@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.plan
 
+import com.dogGetDrunk.meetjyou.place.Place
+import com.dogGetDrunk.meetjyou.place.TravelDestination
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
@@ -30,6 +32,16 @@ class Marker(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "plan_id")
     var plan: Plan,
+
+    // The store this marker points at. Named placeRef because `place` is the free-text name, which stays
+    // required while the app still sends it.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "place_id")
+    var placeRef: Place? = null,
+
+    // 관광공사 place (ADR-0004: only its id is kept). Never set together with [placeRef] (DB CHECK).
+    @Column(name = "tour_content_id", length = TravelDestination.TOUR_CONTENT_ID_MAX_LENGTH)
+    var tourContentId: String? = null,
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

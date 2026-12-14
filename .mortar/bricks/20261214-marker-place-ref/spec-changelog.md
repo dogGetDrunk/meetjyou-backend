@@ -7,3 +7,7 @@
 | 2026-12-14 | REQ-004a | `party.plan_snapshot` 을 MEDIUMTEXT로 넓히는 V59와 200개 마커 종료 dockerTest 추가 | 비평 C-r1-03 수용, 사람 결정(민석 "그렇게 진행해") | claude-opus-5-5 |
 | 2026-12-14 | REQ-007 | ADR-0004 테이블 목록 등 바꿀 문장 체크리스트 | 비평 C-r1-06 수용 | claude-opus-5-5 |
 | 2026-12-14 | REQ-008 | 알림 3건(iOS 이슈 1, 노션 안건 2) 요구사항 추가 | 비평 C-r1-05 수용 | claude-opus-5-5 |
+| 2026-12-14 | REQ-002 | 새 `MarkerPlaceResolver` 대신 `TravelDestinationResolver.resolveRefs` + `MarkerFactory`(object) | `PlanService` 생성자에 의존성을 더하면 detekt baseline의 `LongParameterList` 항목 서명이 바뀌어 새 위반이 됨(baseline 추가 금지). 검증 규칙이 이미 `TravelDestinationResolver` 안에 있어 상수 공유도 필요 없음 | claude-opus-5-5 |
+| 2026-12-14 | REQ-006 | 고칠 테스트에 `PlanPartyWindowIntegrationTest` 의 목록 SQL 문 수 테스트 추가(목록 마커 단언을 "잘린 기간 + 빈 마커"로) | 목록에서 마커를 빼면 기존 단언이 깨짐. 문 수 비교는 그대로 유지 | claude-opus-5-5 |
+| 2026-12-14 | REQ-003 | 엔티티 그래프는 쿼리 1개를 줄이는 장치이고, N+1 방지는 `default_batch_fetch_size: 100` 도 함께 함을 명시 | 그래프를 빼는 변형으로 시험하니 SC9 문 수 테스트가 통과(가게가 IN 쿼리 하나로 묶임). SC9 기준(마커 수에 따라 늘지 않음)은 그대로 증명됨 | claude-opus-5-5 |
+| 2026-12-14 | REQ-003, REQ-006 | 새 통합 테스트가 `advanced-info` 경로를 위해 가입 필수 선호도(성별, 나이, 성격)를 찾거나 만들어 붙임 | 그 경로는 필수 선호도가 없으면 404(깨진 데이터 취급) | claude-opus-5-5 |

@@ -82,7 +82,7 @@ class UserController(
         return ResponseEntity.ok(userService.getPublicUserProfile(uuid))
     }
 
-    @Operation(summary = "유저의 모든 정보 조회", description = "유저의 기본 정보, 라이프스타일 및 작성한 모집글을 조회합니다.")
+    @Operation(summary = "유저의 모든 정보 조회", description = "유저의 기본 정보, 라이프스타일 및 작성한 모집글을 조회합니다. 목록의 plan.markers는 항상 빈 배열입니다(마커는 모집글 단건 조회와 파티 계획서 조회에서).")
     @ApiResponses(
         value = [ApiResponse(
             responseCode = "200",
@@ -241,7 +241,7 @@ class UserController(
         return partyService.getMyApplications(pageable)
     }
 
-    @Operation(summary = "내 모집글 목록 조회", description = "현재 로그인한 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다.")
+    @Operation(summary = "내 모집글 목록 조회", description = "현재 로그인한 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다. 목록의 plan.markers는 항상 빈 배열입니다(마커는 모집글 단건 조회와 파티 계획서 조회에서).")
     @ApiResponses(value = [ApiResponse(responseCode = "200", description = "조회 성공")])
     @GetMapping("/me/posts")
     fun getMyPosts(

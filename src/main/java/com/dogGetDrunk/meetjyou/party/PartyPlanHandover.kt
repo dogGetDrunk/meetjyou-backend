@@ -34,8 +34,10 @@ class PartyPlanHandover(
             .filter { it.owner.id == leaver.id }
             .associateBy { it.id }
         if (ownPlans.isEmpty()) return
-        val markersByPlan = markerRepository.findAllByPlan_UuidInOrderByDayNumAscIdxAsc(ownPlans.values.map { it.uuid })
-            .groupBy { it.plan.id }
+        val markers = markerRepository.findAllByPlan_UuidInOrderByDayNumAscIdxAsc(ownPlans.values.map { it.uuid })
+        val markersByPlan = markers.groupBy { it.plan.id }
+        // The cut carries store summaries only; the copy points at the same rows, already loaded with the markers.
+        val placesById = markers.mapNotNull { it.placeRef }.associateBy { it.id }
         val copies = handovers.mapNotNull { handover ->
             val source = handover.party.plan?.let { ownPlans[it.id] } ?: return@mapNotNull null
             val cut = PlanPartyWindow.cut(
@@ -43,7 +45,7 @@ class PartyPlanHandover(
                 handover.party.itinStart,
                 handover.party.itinFinish,
             )
-            handover to PlanCopy.forNewHost(source, cut, handover.newHost)
+            handover to PlanCopy.forNewHost(source, cut, handover.newHost, placesById::getValue)
         }
         saveAndLink(copies)
     }

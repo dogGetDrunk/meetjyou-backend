@@ -20,9 +20,10 @@ private val DROPPED_POST_COLUMNS = listOf(
  * place source. MySQL only: H2 builds its schema from the entities and has no CHECK.
  * AT-003-6 of task 20261202-party-first-creation: V51 drops post's copy of the destination (the party
  * holds it) and allows one post per party.
+ * V58 gives plan markers the same two columns, CHECK and place FK.
  */
 class TourContentRefSchemaDockerTest : BehaviorSpec() {
-    private val tables = listOf("party", "plan")
+    private val tables = listOf("party", "plan", "marker")
 
     init {
         given("AT-003-6 V51을 적용하면") {
@@ -61,7 +62,7 @@ class TourContentRefSchemaDockerTest : BehaviorSpec() {
             val rows = Rows(db)
             val storeId = rows.insertPlace()
 
-            then("세 테이블에 nullable VARCHAR(20) 컬럼이 생긴다") {
+            then("party, plan, marker에 nullable VARCHAR(20) 컬럼이 생긴다") {
                 tables.forEach { table ->
                     val column = db.jdbc.queryForMap(
                         """SELECT data_type, character_maximum_length, is_nullable FROM information_schema.columns
@@ -110,6 +111,9 @@ class TourContentRefSchemaDockerTest : BehaviorSpec() {
     private class Rows(private val db: PlaceDb) {
         private val userId: Long by lazy { insertUser() }
 
+        // Markers need a plan; one without a place keeps the plan's own CHECK out of the marker cases.
+        private val markerPlanId: Long by lazy { insert("plan", null, null) }
+
         fun insertPost(partyId: Long) {
             db.jdbc.update(
                 "INSERT INTO post (uuid, title, content, author_id, party_id) VALUES (?, '제목', '내용', ?, ?)",
@@ -135,6 +139,11 @@ class TourContentRefSchemaDockerTest : BehaviorSpec() {
                                           place_id, tour_content_id)
                        VALUES (?, NOW(), NOW(), '자유', 1, 4, '파티', ?, ?)""",
                     uuid, placeId, tourContentId,
+                )
+                "marker" -> db.jdbc.update(
+                    """INSERT INTO marker (uuid, lat, lng, date, day_num, idx, place, plan_id, place_id, tour_content_id)
+                       VALUES (?, 37.0, 127.0, NOW(), 1, 0, '자유', ?, ?, ?)""",
+                    uuid, markerPlanId, placeId, tourContentId,
                 )
                 else -> db.jdbc.update(
                     """INSERT INTO plan (uuid, itin_start, itin_finish, destination, center_lat, center_lng, owner_id,

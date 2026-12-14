@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.place.Place
+import com.dogGetDrunk.meetjyou.place.PlaceSource
 import com.dogGetDrunk.meetjyou.place.TravelDestination
 import com.dogGetDrunk.meetjyou.plan.Marker
 import com.dogGetDrunk.meetjyou.plan.Plan
@@ -25,6 +27,12 @@ class PlanCopyTest : BehaviorSpec({
     val start = Instant.parse("2027-11-01T00:00:00Z")
     val finish = Instant.parse("2027-11-30T00:00:00Z")
 
+    val store = Place(
+        source = PlaceSource.SBIZ, sourceKey = "K7", name = "카페", branchName = null, searchName = "카페",
+        categoryCode = "I21201", categoryName = "카페", regionCode = "39", roadAddress = "제주특별자치도 제주시 1",
+        lat = 33.5, lng = 126.5, active = true,
+    ).also { Place::class.java.getDeclaredField("id").apply { isAccessible = true }.set(it, 7L) }
+
     fun source(): Plan {
         val plan = Plan("제주 계획", start, finish, "제주", 33.4, 126.5, memo = "내 메모", owner = leaver)
         plan.applyTravelDestination(TravelDestination("39", null, "tour-1"))
@@ -34,8 +42,8 @@ class PlanCopyTest : BehaviorSpec({
     given("계획서보다 먼저 시작하는 파티 기간으로 잘린 계획서") {
         val plan = source()
         val markers = listOf(
-            Marker(33.1, 126.1, start.plusSeconds(DAY), 2, 0, "성산", memo = "장소 메모", plan = plan),
-            Marker(33.2, 126.2, start.plusSeconds(2 * DAY), 3, 1, "우도", memo = null, plan = plan),
+            Marker(33.1, 126.1, start.plusSeconds(DAY), 2, 0, "성산", memo = "장소 메모", plan = plan, placeRef = store),
+            Marker(33.2, 126.2, start.plusSeconds(2 * DAY), 3, 1, "우도", memo = null, plan = plan, tourContentId = "126508"),
         )
         // The party starts two days before the plan, so the markers are days 4 and 5 of the party.
         val partyStart = start.minusSeconds(2 * DAY)
@@ -43,7 +51,7 @@ class PlanCopyTest : BehaviorSpec({
         val cut = PlanPartyWindow.cut(GetPlanResponse.of(plan, markers, null), partyStart, partyFinish)
 
         `when`("새 파티장 사본을 만들면") {
-            val copy = PlanCopy.forNewHost(plan, cut, newHost)
+            val copy = PlanCopy.forNewHost(plan, cut, newHost, mapOf(store.id to store)::getValue)
 
             then("기간은 잘린 기간, 소유자는 새 파티장, 계획서 메모는 없고 나머지 필드는 원본과 같다") {
                 copy.plan.owner shouldBeSameInstanceAs newHost
@@ -64,6 +72,12 @@ class PlanCopyTest : BehaviorSpec({
                 copy.markers.map { it.date } shouldContainExactly cut.markers.map { it.date }
                 copy.markers.map { it.memo } shouldContainExactly listOf(null, null)
                 copy.markers.forEach { it.plan shouldBeSameInstanceAs copy.plan }
+            }
+            then("마커가 가리키던 가게와 관광지를 그대로 가리킨다") {
+                copy.markers[0].placeRef shouldBeSameInstanceAs store
+                copy.markers[0].tourContentId shouldBe null
+                copy.markers[1].placeRef shouldBe null
+                copy.markers[1].tourContentId shouldBe "126508"
             }
             then("사본 시작일 + 일차 - 1 = 장소 날짜이고, 사본을 같은 파티로 다시 잘라도 일차가 같다") {
                 copy.markers.map { it.dayNum } shouldContainExactly listOf(4, 5)

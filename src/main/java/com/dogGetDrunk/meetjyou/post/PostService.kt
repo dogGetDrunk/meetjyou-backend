@@ -19,7 +19,6 @@ import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
-import com.dogGetDrunk.meetjyou.plan.Marker
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
@@ -295,7 +294,6 @@ class PostService(
 
     private data class PostContextMaps(
         val compPrefsMap: Map<Long, List<CompPreference>>,
-        val markersMap: Map<UUID, List<Marker>>,
         val myStatusMap: Map<UUID, PostApplicationStatus>,
         val viewCountMap: Map<Long, Long>,
         val hostMap: Map<UUID, User>,
@@ -303,12 +301,9 @@ class PostService(
     )
 
     private fun loadPostContextMaps(posts: List<Post>, currentUserUuid: UUID): PostContextMaps {
-        val planUuids = posts.mapNotNull { if (it.isPlanPublic == true) it.plan?.uuid else null }
         val partyUuids = posts.map { it.party.uuid }
         return PostContextMaps(
             compPrefsMap = compPreferenceRepository.findAllByPostIn(posts).groupBy { it.post.id },
-            markersMap = if (planUuids.isEmpty()) emptyMap()
-                else markerRepository.findAllByPlan_UuidIn(planUuids).groupBy { it.plan.uuid },
             myStatusMap = partyService.viewerApplicationStatuses(partyUuids, currentUserUuid),
             viewCountMap = postViewService.getViewCounts(posts.map { it.id }),
             hostMap = findCurrentHosts(partyUuids),
@@ -354,7 +349,9 @@ class PostService(
 
     private fun buildGetPostResponse(post: Post, ctx: PostContextMaps): GetPostResponse {
         val companionSpec = (ctx.compPrefsMap[post.id] ?: emptyList()).toCompanionSpec()
-        val plan = resolvePlanView(post, ctx.viewerUuid) { resolvePlanResponse(it, ctx.markersMap) }
+        // Lists carry no markers (each one would add its store summary); the plan screen reads them through
+        // the party. A completed party's snapshot has them stored, so they are dropped after the view too.
+        val plan = resolvePlanView(post, ctx.viewerUuid) { listedPlanResponse(it) }?.copy(markers = emptyList())
         val myApplicationStatus = ctx.myStatusMap[post.party.uuid]
         val views = ctx.viewCountMap[post.id] ?: 0L
         val region = regionCatalog.response(post.party.regionCode)
@@ -387,9 +384,8 @@ class PostService(
         return GetPlanResponse.of(plan, markers, regionCatalog.response(plan.regionCode))
     }
 
-    private fun resolvePlanResponse(plan: Plan, markersMap: Map<UUID, List<Marker>>): GetPlanResponse {
-        return GetPlanResponse.of(plan, markersMap[plan.uuid] ?: emptyList(), regionCatalog.response(plan.regionCode))
-    }
+    private fun listedPlanResponse(plan: Plan): GetPlanResponse =
+        GetPlanResponse.of(plan, emptyList(), regionCatalog.response(plan.regionCode))
 
     // The plan is the party's; the post records its writer and whether that plan is shown.
     private fun buildPost(author: User, party: Party, request: CreatePostRequest): Post {

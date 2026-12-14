@@ -134,6 +134,14 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
     private fun memo(plan: JsonNode): String? = plan.get("memo")?.takeUnless { it.isNull }?.asText()
     private fun instant(node: JsonNode, field: String): Instant = Instant.parse(node.get(field).asText())
 
+    // Post lists carry the cut plan without markers (human decision 2026-12-14): the plan screen
+    // reads markers through the party.
+    private fun listedPlanIsCut(plan: JsonNode) {
+        instant(plan, "itinStart") shouldBe kst("11-15")
+        instant(plan, "itinFinish") shouldBe kst("11-17")
+        plan.get("markers").size() shouldBe 0
+    }
+
     // Statistics are global: NotificationDispatcher's 2 s outbox poll (scheduler thread) is counted
     // when it lands in the window. Noise only adds and a per-row query repeats every run, so the
     // smaller of two runs is the request's own count. The block must be safe to run twice.
@@ -207,7 +215,7 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
                 val manyCount = statementCount {
                     val content = ok(call(HttpMethod.GET, "/posts/author/${many.uuid}?size=20", reader)).get("content")
                     content.size() shouldBe 6
-                    content.forEach { places(it.get("plan")) shouldContainExactly listOf("day-15", "day-16") }
+                    content.forEach { listedPlanIsCut(it.get("plan")) }
                 }
                 manyCount shouldBe fewCount
 
@@ -216,7 +224,7 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
                     statementCount {
                         val content = ok(call(HttpMethod.GET, "/posts?size=$size", reader)).get("content")
                         content.size() shouldBe size
-                        content.forEach { places(it.get("plan")) shouldContainExactly listOf("day-15", "day-16") }
+                        content.forEach { listedPlanIsCut(it.get("plan")) }
                     }
                 }
                 allCount(6) shouldBe allCount(2)
@@ -248,6 +256,9 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
 
                 places(plan) shouldContainExactly listOf("snap-16")
                 dayNums(plan) shouldContainExactly listOf(2)
+                // Markers stored before they referenced places read back without one.
+                plan.get("markers").single().get("placeDetail").isNull shouldBe true
+                plan.get("markers").single().get("tourContentId").isNull shouldBe true
                 instant(plan, "itinStart") shouldBe kst("11-15")
                 memo(plan).shouldBeNull()
                 val stored = parties.findByUuid(UUID.fromString(partyUuid))?.planSnapshot ?: error("snapshot missing")

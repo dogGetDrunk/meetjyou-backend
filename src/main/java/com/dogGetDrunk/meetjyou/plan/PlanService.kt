@@ -68,18 +68,7 @@ class PlanService(
 
         planRepository.save(plan)
 
-        val markers = request.markers.map { req ->
-            Marker(
-                lat = req.lat,
-                lng = req.lng,
-                date = req.date,
-                dayNum = req.dayNum,
-                idx = req.idx,
-                place = req.place,
-                memo = req.memo,
-                plan = plan,
-            )
-        }
+        val markers = MarkerFactory.build(plan, request.markers, travelDestinationResolver)
 
         markerRepository.saveAll(markers)
 

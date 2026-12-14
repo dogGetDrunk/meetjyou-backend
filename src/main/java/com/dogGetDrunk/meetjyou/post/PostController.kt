@@ -72,7 +72,7 @@ class PostController(
             postService.resolveAfterConflict(createPostRequest, key) ?: throw e
         }
 
-    @Operation(summary = "모든 모집글 조회하기", description = "등록된 모든 모집글을 페이지네이션하여 조회합니다.")
+    @Operation(summary = "모든 모집글 조회하기", description = "등록된 모든 모집글을 페이지네이션하여 조회합니다. 목록의 plan.markers는 항상 빈 배열입니다(마커는 모집글 단건 조회와 파티 계획서 조회에서).")
     @ApiResponses(
         value = [
             ApiResponse(
@@ -91,7 +91,7 @@ class PostController(
         return postService.getAllPosts(pageable)
     }
 
-    @Operation(summary = "파티장 기준 모집글 조회", description = "특정 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다.")
+    @Operation(summary = "파티장 기준 모집글 조회", description = "특정 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다. 목록의 plan.markers는 항상 빈 배열입니다(마커는 모집글 단건 조회와 파티 계획서 조회에서).")
     @ApiResponses(
         value = [
             ApiResponse(
