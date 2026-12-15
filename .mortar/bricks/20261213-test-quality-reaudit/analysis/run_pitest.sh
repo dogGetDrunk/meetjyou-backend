@@ -2,7 +2,7 @@
 # Main measurement: PIT one top-level package at a time (spec REQ-007). Run from the repository root:
 #   bash .mortar/bricks/20261213-test-quality-reaudit/analysis/run_pitest.sh <test|dockerTest|gatlingTest> [gregor|descartes]
 # Refuses to start unless the measurement fingerprint equals the one the gate fixed in gate-log.md, skips a
-# package whose .done file carries that fingerprint, and stops at the first package that stops early, breaks
+# package pass whose .done file carries that fingerprint, and stops at the first package that stops early, breaks
 # a gate limit, skips a test off the allowlist or fails: each of those is analysed before anything reruns.
 set -uo pipefail
 
@@ -33,8 +33,8 @@ mutators=()
 [ "${engine}" = "gregor" ] && mutators=(-PpitestMutators=DEFAULTS)
 for pkg in $(measure_packages "${source_set}"); do
   label="${source_set}-${engine}-${pkg}"
-  if measure_is_done "${label}"; then echo "skip ${label} (done)"; continue; fi
-  measure_run_package "${label}" "${source_set}" "${engine}" "${pkg}" "${TIMEOUT_PCT_MAIN}" main ${mutators[@]+"${mutators[@]}"}
+  # Skips each pass whose .done file carries the fingerprint (dockerTest has a second pass, <label>.solo).
+  measure_run_passes "${label}" "${source_set}" "${engine}" "${pkg}" "${TIMEOUT_PCT_MAIN}" main ${mutators[@]+"${mutators[@]}"}
   status=$?
   if [ "${status}" -ne 0 ]; then
     echo "stop: ${label} ended with ${status}; see build/reports/measure/${label}.log and data/summary/${label}.json" >&2

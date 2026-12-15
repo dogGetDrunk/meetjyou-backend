@@ -145,14 +145,18 @@ measure_mysql_after_package() {
 
 # LoadtestSeedDockerTest keeps its own small-buffer container (its assertion needs that server setting); with
 # Ryuk off nothing removes it when PIT kills a worker mid-test, so containers of that kind started during this
-# run are removed here.
+# run are removed here: all of them after a package, or with [min age in s] only those older than that while
+# the package runs.
 measure_remove_test_containers() {
-  local id created
+  local min_age="${1:-}" id created now
+  now="$(date +%s)"
   while IFS= read -r id; do
     [ -n "${id}" ] || continue
     created="$(docker inspect -f '{{.Created}}' "${id}" 2>/dev/null | cut -c1-19)"
     created="$(date -j -u -f '%Y-%m-%dT%H:%M:%S' "${created}" +%s 2>/dev/null || echo 0)"
-    [ "${created}" -ge "${MEASURE_STARTED_EPOCH}" ] && docker rm -f -v "${id}" >/dev/null
+    [ "${created}" -ge "${MEASURE_STARTED_EPOCH}" ] || continue
+    [ -z "${min_age}" ] || [ $((now - created)) -ge "${min_age}" ] || continue
+    docker rm -f -v "${id}" >/dev/null
   done < <(docker ps -aq --filter label=org.testcontainers=true --filter "ancestor=${MYSQL_IMAGE}" 2>/dev/null)
 }
 
@@ -240,10 +244,11 @@ measure_run_package() {
     ${diag_flag[@]+"${diag_flag[@]}"} < "${fifo}" 7>&- &
   local filter_pid=$!
   set -m
-  # Ryuk stays on: a container a measured test starts itself (LoadtestSeedDockerTest's small-buffer server)
-  # must go when PIT kills its worker mid-test. A worker that lives on removes its own after the spec class
-  # (MeasurementTestContainers); with Ryuk off, the killed workers' ones stayed until the package ended.
-  ./gradlew "${args[@]}" > "${MEASURE_LOGS}/${label}.gradle.log" 2>&1 7>&- &
+  # Ryuk is off: its connection failed now and then at the start of a package (plan and _root control
+  # rehearsal, 2026-12-15: "Could not connect to Ryuk"), which fails LoadtestSeedDockerTest without any
+  # mutant and rejects the package. A worker that lives on removes its own container after the spec class
+  # (MeasurementTestContainers); measure_follow removes the ones a killed worker left (ORPHAN_CONTAINER_AGE_S).
+  TESTCONTAINERS_RYUK_DISABLED=true ./gradlew "${args[@]}" > "${MEASURE_LOGS}/${label}.gradle.log" 2>&1 7>&- &
   MEASURE_GRADLE_PGID=$!
   set +m
   echo "${MEASURE_GRADLE_PGID}" > "${MEASURE_LOGS}/gradle.pgid"
@@ -287,6 +292,33 @@ measure_run_package() {
   esac
 }
 
+# measure_run_passes: same arguments as measure_run_package. A dockerTest package runs in two passes: the shared
+# pass without PIT_SOLO_SPECS, then those specs alone on one worker, labelled <label>.solo. The analysis merges
+# the two matrices by mutant (pit_matrix.py merge_mutants), so the packages' results are the same mutants with
+# every test. In main mode a pass whose .done file holds the fingerprint is skipped, and a failed shared pass
+# stops there; rehearsal and diagnostic modes run both passes. Returns the first non-zero status.
+measure_run_passes() {
+  local label="$1" source_set="$2" engine="$3" pkg="$4" timeout_pct="$5" mode="$6"
+  shift 6
+  local status=0 solo_status=0
+  if [ "${source_set}" != "dockerTest" ] || [ -z "${PIT_SOLO_SPECS:-}" ]; then
+    measure_run_one_pass "${label}" "${source_set}" "${engine}" "${pkg}" "${timeout_pct}" "${mode}" "$@"
+    return
+  fi
+  measure_run_one_pass "${label}" "${source_set}" "${engine}" "${pkg}" "${timeout_pct}" "${mode}" "$@" \
+    "-PpitestExcludedTests=${PIT_SOLO_SPECS}" || status=$?
+  [ "${status}" -ne 0 ] && [ "${mode}" = "main" ] && return "${status}"
+  measure_run_one_pass "${label}.solo" "${source_set}" "${engine}" "${pkg}" "${timeout_pct}" "${mode}" "$@" \
+    "-PpitestTests=${PIT_SOLO_SPECS}" -PpitestThreads=1 || solo_status=$?
+  [ "${status}" -ne 0 ] && return "${status}"
+  return "${solo_status}"
+}
+
+measure_run_one_pass() {
+  if [ "$6" = "main" ] && measure_is_done "$1"; then echo "skip $1 (done)"; return 0; fi
+  measure_run_package "$@"
+}
+
 # Waits until Gradle or the filter ends. The filter ending first means an early stop (or a crash): Gradle is
 # stopped. Gradle ending first: fd 7 is closed so the filter reads to the end of the pipe and exits.
 # While a dockerTest package runs, it drops the spec databases of exited workers about once a minute
@@ -298,7 +330,10 @@ measure_follow() {
     ticks=$((ticks + 1))
     [ $((ticks % HEAP_WATCH_TICKS)) -eq 0 ] && measure_heap_watch "${label}"
     [ "${source_set}" = "dockerTest" ] || continue
-    [ $((ticks % MYSQL_SWEEP_TICKS)) -eq 0 ] && measure_mysql_sweep dead >/dev/null
+    if [ $((ticks % MYSQL_SWEEP_TICKS)) -eq 0 ]; then
+      measure_mysql_sweep dead >/dev/null
+      measure_remove_test_containers "${ORPHAN_CONTAINER_AGE_S}"
+    fi
     [ $((ticks % MYSQL_WATCH_TICKS)) -eq 0 ] || continue
     measure_mysql_watch "${label}"
     if ! measure_mysql_running; then

@@ -44,7 +44,7 @@ control() {
   [ "${source_set}" = "gatlingTest" ] && mutators=(-PpitestMutators=DEFAULTS)
   [ "${source_set}" = "dockerTest" ] && { measure_start_mysql || return 1; }
   for pkg in ${pkgs[@]+"${pkgs[@]}"}; do
-    measure_run_package "rehearsal-${source_set}-${pkg}" "${source_set}" gregor "${pkg}" \
+    measure_run_passes "rehearsal-${source_set}-${pkg}" "${source_set}" gregor "${pkg}" \
       "${TIMEOUT_PCT_REHEARSAL}" rehearsal ${mutators[@]+"${mutators[@]}"} || failed=1
   done
   return "${failed}"
@@ -64,7 +64,7 @@ calibrate() {
   for spec in "$@"; do
     pkg="${spec%%=*}"; target="${spec#*=}"
     # measure_target builds the glob from the package; a narrower sample goes in through -PpitestTargets last.
-    measure_run_package "calibrate-dockerTest-${pkg}" dockerTest gregor "${pkg}" "${TIMEOUT_PCT_REHEARSAL}" rehearsal \
+    measure_run_passes "calibrate-dockerTest-${pkg}" dockerTest gregor "${pkg}" "${TIMEOUT_PCT_REHEARSAL}" rehearsal \
       -PpitestMutators=DEFAULTS -PpitestUnitSize=1 "-PpitestTargets=${target}"
   done
 }
@@ -72,7 +72,7 @@ calibrate() {
 pilot() {
   local source_set="$1" pkg="$2"
   [ "${source_set}" = "dockerTest" ] && { measure_start_mysql || return 1; }
-  measure_run_package "${source_set}-gregor-${pkg}" "${source_set}" gregor "${pkg}" "${TIMEOUT_PCT_MAIN}" main \
+  measure_run_passes "${source_set}-gregor-${pkg}" "${source_set}" gregor "${pkg}" "${TIMEOUT_PCT_MAIN}" main \
     -PpitestMutators=DEFAULTS
 }
 

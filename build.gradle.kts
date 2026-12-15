@@ -376,6 +376,13 @@ val testContextCacheMax = providers.gradleProperty("testContextCacheMax").getOrE
 val measurementHeap = providers.gradleProperty("pitestHeap").getOrElse(defaultMeasurementHeap)
 val pitestThreadCount = providers.gradleProperty("pitestThreads").getOrElse(defaultPitestThreads).toInt()
 
+// A spec that reads a server-wide counter cannot share the measurement server with other workers. The run
+// script measures it in a pass of its own (one worker, -PpitestTests) and leaves it out of the shared pass
+// (-PpitestExcludedTests); both take comma-separated class names or globs.
+val defaultPitestTests = "com.dogGetDrunk.meetjyou.*"
+val pitestTests = providers.gradleProperty("pitestTests").getOrElse(defaultPitestTests).split(",")
+val pitestExcludedTests = providers.gradleProperty("pitestExcludedTests").orNull?.split(",").orEmpty()
+
 val measurementProperty = "meetjyou.measurement"
 
 // -PmeasurementReset=off turns the per-class state reset below off, for the diagnostic run that shows
@@ -435,7 +442,8 @@ pitest {
     failWhenNoMutations.set(false)
     pitestMutators?.let { mutators.set(listOf(it)) }
     targetClasses.set(listOf(pitestTargets))
-    targetTests.set(listOf("com.dogGetDrunk.meetjyou.*"))
+    targetTests.set(pitestTests)
+    excludedTestClasses.set(pitestExcludedTests)
     junit5PluginVersion.set("1.2.3")
     // The plugin would add its own junit-platform-launcher (1.13.x via kotest's junit-bom) next to
     // Spring Boot's 1.11 engine, and the regular test task then dies with NoClassDefFoundError.
