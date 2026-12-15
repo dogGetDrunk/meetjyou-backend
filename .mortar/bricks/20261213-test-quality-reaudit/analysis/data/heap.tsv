@@ -4399,3 +4399,39 @@ rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	6	21106	675392	java.u
 rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	7	9798	655376	[Ljava.lang.Object;
 rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	8	4020	353760	java.lang.reflect.Method
 rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	total	270996	31718488	
+rehearsal-test-image	2026-12-15T17:45:59Z	51438	1	276343	35126624	[B
+rehearsal-test-image	2026-12-15T17:45:59Z	51438	2	105530	6652392	[Ljava.lang.Object;
+rehearsal-test-image	2026-12-15T17:45:59Z	51438	3	257256	6174144	java.lang.String
+rehearsal-test-image	2026-12-15T17:45:59Z	51438	4	65564	5769632	java.lang.reflect.Method
+rehearsal-test-image	2026-12-15T17:45:59Z	51438	5	138619	4435808	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-test-image	2026-12-15T17:45:59Z	51438	6	108803	4352120	java.util.LinkedHashMap$Entry
+rehearsal-test-image	2026-12-15T17:45:59Z	51438	7	32035	3780768	java.lang.Class
+rehearsal-test-image	2026-12-15T17:45:59Z	51438	8	111083	3554656	org.antlr.v4.runtime.atn.ATNConfig
+rehearsal-test-image	2026-12-15T17:45:59Z	51438	total	3007573	142684128	
+rehearsal-test-image	2026-12-15T17:51:02Z	51438	1	276677	35167504	[B
+rehearsal-test-image	2026-12-15T17:51:02Z	51438	2	105539	6652792	[Ljava.lang.Object;
+rehearsal-test-image	2026-12-15T17:51:02Z	51438	3	257588	6182112	java.lang.String
+rehearsal-test-image	2026-12-15T17:51:02Z	51438	4	65564	5769632	java.lang.reflect.Method
+rehearsal-test-image	2026-12-15T17:51:02Z	51438	5	138536	4433152	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-test-image	2026-12-15T17:51:02Z	51438	6	108803	4352120	java.util.LinkedHashMap$Entry
+rehearsal-test-image	2026-12-15T17:51:02Z	51438	7	32052	3782752	java.lang.Class
+rehearsal-test-image	2026-12-15T17:51:02Z	51438	8	111083	3554656	org.antlr.v4.runtime.atn.ATNConfig
+rehearsal-test-image	2026-12-15T17:51:02Z	51438	total	3009187	142895000	
+rehearsal-test-image	2026-12-15T17:56:05Z	51438	1	276899	35194048	[B
+rehearsal-test-image	2026-12-15T17:56:05Z	51438	2	105550	6653112	[Ljava.lang.Object;
+rehearsal-test-image	2026-12-15T17:56:05Z	51438	3	257809	6187416	java.lang.String
+rehearsal-test-image	2026-12-15T17:56:05Z	51438	4	65564	5769632	java.lang.reflect.Method
+rehearsal-test-image	2026-12-15T17:56:05Z	51438	5	138557	4433824	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-test-image	2026-12-15T17:56:05Z	51438	6	108803	4352120	java.util.LinkedHashMap$Entry
+rehearsal-test-image	2026-12-15T17:56:05Z	51438	7	32067	3784536	java.lang.Class
+rehearsal-test-image	2026-12-15T17:56:05Z	51438	8	111083	3554656	org.antlr.v4.runtime.atn.ATNConfig
+rehearsal-test-image	2026-12-15T17:56:05Z	51438	total	3010440	142962136	
+rehearsal-test-image	2026-12-15T18:01:08Z	51438	1	277143	35212440	[B
+rehearsal-test-image	2026-12-15T18:01:08Z	51438	2	105569	6653480	[Ljava.lang.Object;
+rehearsal-test-image	2026-12-15T18:01:08Z	51438	3	258053	6193272	java.lang.String
+rehearsal-test-image	2026-12-15T18:01:08Z	51438	4	65564	5769632	java.lang.reflect.Method
+rehearsal-test-image	2026-12-15T18:01:08Z	51438	5	138583	4434656	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-test-image	2026-12-15T18:01:08Z	51438	6	108802	4352080	java.util.LinkedHashMap$Entry
+rehearsal-test-image	2026-12-15T18:01:08Z	51438	7	32098	3788248	java.lang.Class
+rehearsal-test-image	2026-12-15T18:01:08Z	51438	8	111083	3554656	org.antlr.v4.runtime.atn.ATNConfig
+rehearsal-test-image	2026-12-15T18:01:08Z	51438	total	3011539	143011488	

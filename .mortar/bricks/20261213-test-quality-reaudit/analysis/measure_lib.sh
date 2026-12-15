@@ -225,6 +225,9 @@ measure_run_package() {
     "-PpitestReportSuffix=-${label}" -PpitestVerbose
     "-PpitestThreads=${PIT_THREADS}" "-PpitestHeap=${PIT_HEAP}" "-PtestContextCacheMax=${TEST_CONTEXT_CACHE_MAX}"
     "$@")
+  # A package whose real detections outlast the default time limit gets its own (PIT_TIMEOUT_CONST_MS_<pkg>).
+  local timeout_var="PIT_TIMEOUT_CONST_MS_${pkg}"
+  [ -n "${!timeout_var:-}" ] && args+=("-PpitestTimeoutConst=${!timeout_var}")
   # A server that went down in the previous package is started again (new address), not reused.
   if [ "${source_set}" = "dockerTest" ] && [ -n "${MEASURE_MYSQL_STARTED}" ] && ! measure_mysql_running; then
     measure_start_mysql || return 1
