@@ -531,6 +531,8 @@ if (providers.gradleProperty("kover").isPresent) {
 }
 
 dependencies {
-    "pitest"("io.kotest:kotest-extensions-pitest:6.0.3")
+    // src/gatlingTest has JUnit 5 tests only and no Kotest on its classpath; with the Kotest plugin there
+    // PIT's coverage worker dies on NoClassDefFoundError io/kotest/core/spec/Spec before any test runs.
+    if (pitestSourceSetName != "gatlingTest") "pitest"("io.kotest:kotest-extensions-pitest:6.0.3")
     "pitest"("eu.stamp-project:descartes:1.3.4")
 }

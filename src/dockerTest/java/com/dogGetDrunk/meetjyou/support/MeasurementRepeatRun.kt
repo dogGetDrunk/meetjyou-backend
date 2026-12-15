@@ -2,12 +2,13 @@ package com.dogGetDrunk.meetjyou.support
 
 import org.junit.platform.engine.TestExecutionResult
 import org.junit.platform.engine.discovery.DiscoverySelectors
-import org.junit.platform.engine.discovery.PackageNameFilter
 import org.junit.platform.launcher.TestExecutionListener
 import org.junit.platform.launcher.TestIdentifier
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder
 import org.junit.platform.launcher.core.LauncherFactory
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.system.exitProcess
 
 /**
@@ -21,27 +22,44 @@ object MeasurementRepeatRun {
     private const val ROOT_PACKAGE = "com.dogGetDrunk.meetjyou"
     private const val RUNS = 2
     private const val MARKER = "MEASUREMENT_REPEAT"
+    private const val CLASS_SUFFIX = ".class"
 
     @JvmStatic
     fun main(args: Array<String>) {
-        val roots = args.map(::File).map { it.toPath() }.toSet()
+        // Kotest's engine finds nothing from a classpath-root selector (the run reported tests=0 and passed),
+        // so every top-level class under the roots is selected by name; the engines keep the specs among them.
+        // Gradle also lists output directories of languages with no sources (build/classes/java/dockerTest).
+        val classes = args.map(::File).map { it.toPath() }.filter(Files::isDirectory).flatMap(::topLevelClassNames).sorted()
         val request = LauncherDiscoveryRequestBuilder.request()
-            .selectors(DiscoverySelectors.selectClasspathRoots(roots))
-            .filters(PackageNameFilter.includePackageNames(ROOT_PACKAGE))
+            .selectors(classes.map(DiscoverySelectors::selectClass))
             .build()
         val launcher = LauncherFactory.create()
-        val failures = (1..RUNS).map { run ->
+        val runs = (1..RUNS).map { run ->
             val listener = FailureCollector()
             launcher.execute(request, listener)
             println("$MARKER run=$run tests=${listener.tests} failed=${listener.failed.size}")
             listener.failed.forEach { println("$MARKER run=$run failed ${it.key} :: ${it.value}") }
-            listener.failed.keys
+            listener
         }
-        val onlySecond = failures[1] - failures[0]
-        val onlyFirst = failures[0] - failures[1]
+        exitProcess(if (compare(runs[0], runs[1])) 0 else 1)
+    }
+
+    /** Same failures in both runs, and a first run that ran tests at all (an empty run proves nothing). */
+    private fun compare(first: FailureCollector, second: FailureCollector): Boolean {
+        val onlySecond = second.failed.keys - first.failed.keys
+        val onlyFirst = first.failed.keys - second.failed.keys
         onlySecond.forEach { println("$MARKER differs second-only $it") }
         onlyFirst.forEach { println("$MARKER differs first-only $it") }
-        exitProcess(if (onlySecond.isEmpty() && onlyFirst.isEmpty()) 0 else 1)
+        if (first.tests == 0) println("$MARKER no tests ran")
+        if (first.tests != second.tests) println("$MARKER test count differs ${first.tests} ${second.tests}")
+        return onlySecond.isEmpty() && onlyFirst.isEmpty() && first.tests > 0 && first.tests == second.tests
+    }
+
+    private fun topLevelClassNames(root: Path): List<String> = Files.walk(root).use { paths ->
+        paths.filter { it.toString().endsWith(CLASS_SUFFIX) && '$' !in it.fileName.toString() }
+            .map { root.relativize(it).toString().removeSuffix(CLASS_SUFFIX).replace(File.separatorChar, '.') }
+            .filter { it.startsWith(ROOT_PACKAGE) }
+            .toList()
     }
 
     private class FailureCollector : TestExecutionListener {
