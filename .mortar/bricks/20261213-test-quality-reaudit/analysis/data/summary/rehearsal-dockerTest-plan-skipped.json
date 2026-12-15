@@ -1,14 +1,4 @@
 {
- "skipped": [
-  {
-   "class": "com.dogGetDrunk.meetjyou.loadtestdata.LoadtestSeedDockerTest",
-   "name": "[engine:kotest]/[spec:com.dogGetDrunk.meetjyou.loadtestdata.LoadtestSeedDockerTest]/[test:버퍼 풀을 8M 로 띄운 MySQL에]"
-  }
- ],
- "disallowed": [
-  {
-   "class": "com.dogGetDrunk.meetjyou.loadtestdata.LoadtestSeedDockerTest",
-   "name": "[engine:kotest]/[spec:com.dogGetDrunk.meetjyou.loadtestdata.LoadtestSeedDockerTest]/[test:버퍼 풀을 8M 로 띄운 MySQL에]"
-  }
- ]
+ "skipped": [],
+ "disallowed": []
 }

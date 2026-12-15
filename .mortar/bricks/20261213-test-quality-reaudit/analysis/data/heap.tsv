@@ -3634,3 +3634,768 @@ rehearsal-dockerTest-loadtestdata	2026-12-15T14:20:01Z	35205	6	34962	1118784	jav
 rehearsal-dockerTest-loadtestdata	2026-12-15T14:20:01Z	35205	7	11819	812800	[Ljava.lang.Object;
 rehearsal-dockerTest-loadtestdata	2026-12-15T14:20:01Z	35205	8	5454	471736	[Ljava.util.HashMap$Node;
 rehearsal-dockerTest-loadtestdata	2026-12-15T14:20:01Z	35205	total	406813	37984664	
+rehearsal-dockerTest-notification	2026-12-15T14:51:04Z	73308	1	335607	41005256	[B
+rehearsal-dockerTest-notification	2026-12-15T14:51:04Z	73308	2	324107	7778568	java.lang.String
+rehearsal-dockerTest-notification	2026-12-15T14:51:04Z	73308	3	107318	4292720	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-notification	2026-12-15T14:51:04Z	73308	4	70437	4270872	[Ljava.lang.Object;
+rehearsal-dockerTest-notification	2026-12-15T14:51:04Z	73308	5	42483	3801152	[I
+rehearsal-dockerTest-notification	2026-12-15T14:51:04Z	73308	6	111041	3553312	org.antlr.v4.runtime.atn.ATNConfig
+rehearsal-dockerTest-notification	2026-12-15T14:51:04Z	73308	7	100733	3223456	java.util.HashMap$Node
+rehearsal-dockerTest-notification	2026-12-15T14:51:04Z	73308	8	39973	3188400	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-notification	2026-12-15T14:51:04Z	73308	total	2454048	121665456	
+rehearsal-dockerTest-notification	2026-12-15T14:56:50Z	73308	1	1520251	127558936	[B
+rehearsal-dockerTest-notification	2026-12-15T14:56:50Z	73308	2	1490589	35774136	java.lang.String
+rehearsal-dockerTest-notification	2026-12-15T14:56:50Z	73308	3	665440	26617600	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-notification	2026-12-15T14:56:50Z	73308	4	435104	23886496	[Ljava.lang.Object;
+rehearsal-dockerTest-notification	2026-12-15T14:56:50Z	73308	5	348495	22303680	java.util.LinkedHashMap
+rehearsal-dockerTest-notification	2026-12-15T14:56:50Z	73308	6	276394	19811816	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-notification	2026-12-15T14:56:50Z	73308	7	483350	15467200	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-notification	2026-12-15T14:56:50Z	73308	8	450741	14423712	java.util.HashMap$Node
+rehearsal-dockerTest-notification	2026-12-15T14:56:50Z	73308	total	12601170	541233864	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:08Z	80296	1	71981	25187920	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:08Z	80296	2	4816	2246176	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:08Z	80296	3	68076	1633824	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:08Z	80296	4	11278	1366888	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:08Z	80296	5	34937	1117984	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:08Z	80296	6	695	954584	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:08Z	80296	7	12846	842824	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:08Z	80296	8	6290	553520	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:08Z	80296	total	414311	41555304	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:09Z	80297	1	71644	21272560	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:09Z	80297	2	4781	2249032	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:09Z	80297	3	67807	1627368	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:09Z	80297	4	11294	1368656	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:09Z	80297	5	34782	1113024	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:09Z	80297	6	12806	841128	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:09Z	80297	7	950	747120	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:09Z	80297	8	6295	553960	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:09Z	80297	total	408729	37335512	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80298	1	71274	22780952	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80298	2	4769	2247848	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80298	3	67430	1618320	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80298	4	11272	1366104	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80298	5	34888	1116416	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80298	6	1142	850808	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80298	7	12796	840328	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80298	8	6366	560208	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80298	total	409680	38923640	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80299	1	71115	21259272	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80299	2	4727	2247440	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80299	3	67324	1615776	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80299	4	11210	1358808	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80299	5	34596	1107072	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80299	6	1096	900400	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80299	7	12733	836096	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80299	8	6290	553520	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:07:10Z	80299	total	404016	37311416	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80296	1	72711	24190472	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80296	2	4790	2250336	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80296	3	68725	1649400	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80296	4	11304	1369888	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80296	5	34949	1118368	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80296	6	717	1018592	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80296	7	12840	842200	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80296	8	6302	554576	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80296	total	415672	40679656	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80297	1	72408	22529200	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80297	2	4815	2254656	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80297	3	68360	1640640	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80297	4	11312	1370752	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80297	5	34906	1116992	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80297	6	972	853264	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80297	7	12841	842624	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80297	8	6378	561264	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:00Z	80297	total	412649	38787320	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80298	1	72372	25679640	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80298	2	4779	2244992	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80298	3	68392	1641408	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80298	4	11288	1368000	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80298	5	35031	1120992	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80298	6	1165	936136	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80298	7	12809	840664	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80298	8	6378	561264	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80298	total	416773	42077864	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80299	1	72762	21726088	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80299	2	4869	2252576	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80299	3	68823	1651752	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80299	4	11272	1365960	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80299	5	34714	1110848	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80299	6	1117	939200	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80299	7	12931	847408	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80299	8	6302	554576	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:13:01Z	80299	total	414418	38069728	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80298	1	73247	25685288	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80298	2	4827	2252320	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80298	3	69018	1656432	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80298	4	11293	1368568	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80298	5	35064	1122048	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80298	6	1169	936464	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80298	7	12853	842784	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80298	8	6378	561264	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80298	total	422130	42249472	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80299	1	72547	21713392	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80299	2	4829	2257304	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80299	3	68420	1642080	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80299	4	11278	1366648	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80299	5	34711	1110752	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80299	6	1118	939280	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80299	7	12807	841112	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80299	8	6302	554576	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:27Z	80299	total	408502	37880792	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	84279	1	72350	23617528	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	84279	2	4757	2242472	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	84279	3	68594	1646256	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	84279	4	11308	1370304	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	84279	5	34955	1118560	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	84279	6	890	908672	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	84279	7	12808	839536	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	84279	8	6307	555016	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	84279	total	414451	39975456	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	85333	1	70974	21593368	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	85333	2	4739	2248080	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	85333	3	67201	1612824	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	85333	4	11204	1358112	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	85333	5	34509	1104288	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	85333	6	12702	836768	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	85333	7	1579	832408	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	85333	8	6290	553520	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:19:28Z	85333	total	402999	37498656	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80298	1	72824	21524112	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80298	2	4854	2255888	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80298	3	68715	1649160	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80298	4	11294	1368648	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80298	5	34804	1113728	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80298	6	1169	936560	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80298	7	12832	842328	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80298	8	6378	561264	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80298	total	412871	37819504	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80299	1	72863	21814952	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80299	2	4866	2261160	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80299	3	68570	1645680	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80299	4	11291	1368152	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80299	5	34717	1110944	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80299	6	1120	981480	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80299	7	12808	841368	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80299	8	6302	554576	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:20Z	80299	total	409772	38058448	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	84279	1	72621	21272448	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	84279	2	4857	2250120	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	84279	3	68792	1651008	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	84279	4	11314	1370984	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	84279	5	34755	1112160	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	84279	6	890	908672	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	84279	7	12859	843336	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	84279	8	6307	555016	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	84279	total	410636	37509072	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	85333	1	71817	21554416	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	85333	2	4765	2248904	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	85333	3	67974	1631376	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	85333	4	11217	1359632	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	85333	5	34516	1104512	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	85333	6	1583	843696	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	85333	7	12743	838744	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	85333	8	6302	554576	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:25:21Z	85333	total	405724	37532792	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80298	1	73078	22507704	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80298	2	4887	2258720	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80298	3	68777	1650648	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80298	4	11295	1368784	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80298	5	34844	1115008	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80298	6	1170	936832	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80298	7	12831	842104	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80298	8	6378	561264	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80298	total	414946	38856576	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80299	1	73505	21921160	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80299	2	4902	2265000	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80299	3	69047	1657128	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80299	4	11297	1368824	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80299	5	34720	1111040	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80299	6	1120	981480	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80299	7	12808	841368	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80299	8	6302	554576	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:21Z	80299	total	411621	38203648	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	84279	1	73083	21322040	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	84279	2	4828	2252760	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	84279	3	69059	1657416	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	84279	4	11315	1371088	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	84279	5	34770	1112640	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	84279	6	890	908672	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	84279	7	12833	842760	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	84279	8	6307	555016	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	84279	total	412771	37638096	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	90853	1	70817	21114272	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	90853	2	4716	2245744	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	90853	3	67041	1608984	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	90853	4	11192	1356736	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	90853	5	34597	1107104	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	90853	6	12698	835896	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	90853	7	864	735624	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	90853	8	6290	553520	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:31:22Z	90853	total	403348	36984000	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:23Z	80298	1	73974	21384992	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:23Z	80298	2	4920	2262928	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:23Z	80298	3	69515	1668360	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:23Z	80298	4	11301	1369480	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:23Z	80298	5	34769	1112608	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:23Z	80298	6	1171	936880	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:23Z	80298	7	12872	845224	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:23Z	80298	8	6378	561264	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:23Z	80298	total	417614	37828600	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	80299	1	74194	21452240	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	80299	2	4977	2266616	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	80299	3	69636	1671264	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	80299	4	11307	1369976	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	80299	5	34692	1110144	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	80299	6	1120	981480	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	80299	7	12869	843776	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	80299	8	6302	554576	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	80299	total	414529	37804800	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	90853	1	71780	21740552	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	90853	2	4757	2249704	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	90853	3	67866	1628784	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	90853	4	11219	1359872	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	90853	5	34628	1108096	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	90853	6	12718	836336	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	90853	7	867	738576	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	90853	8	6302	554576	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:24Z	90853	total	405261	37616224	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:25Z	92725	1	71588	22156496	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:25Z	92725	2	4769	2247264	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:25Z	92725	3	67783	1626792	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:25Z	92725	4	11254	1364032	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:25Z	92725	5	34744	1111808	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:25Z	92725	6	1037	928576	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:25Z	92725	7	12752	837792	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:25Z	92725	8	6295	553960	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:37:25Z	92725	total	407944	38300328	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	80298	1	74611	22116744	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	80298	2	5041	2265960	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	80298	3	70134	1683216	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	80298	4	11306	1370072	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	80298	5	34796	1113472	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	80298	6	1171	936880	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	80298	7	12996	852192	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	80298	8	6378	561264	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	80298	total	424138	38717728	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	92725	1	72073	21344752	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	92725	2	4794	2249840	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	92725	3	68214	1637136	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	92725	4	11260	1364712	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	92725	5	34691	1110112	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	92725	6	1042	942688	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	92725	7	12764	839104	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	92725	8	6295	553960	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:30Z	92725	total	407905	37492816	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	95166	1	71850	25378160	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	95166	2	4764	2244352	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	95166	3	68022	1632528	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	95166	4	11294	1368656	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	95166	5	34995	1119840	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	95166	6	12800	841136	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	95166	7	1326	828480	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	95166	8	6295	553960	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	95166	total	413687	41611792	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	96566	1	55864	20043848	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	96566	2	3215	2162080	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	96566	3	52784	1266816	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	96566	4	7710	918104	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	96566	5	27821	890272	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	96566	6	677	768320	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	96566	7	8899	654712	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	96566	8	5499	483912	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:43:31Z	96566	total	320219	33210784	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	80298	1	75580	23668256	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	80298	2	5041	2266648	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	80298	3	70911	1701864	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	80298	4	11323	1372032	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	80298	5	35034	1121088	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	80298	6	12866	842920	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	80298	7	1074	799392	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	80298	8	6652	585376	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	80298	total	427472	40274976	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	92725	1	73390	21957840	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	92725	2	4929	2256496	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	92725	3	69338	1664112	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	92725	4	11268	1365664	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	92725	5	34712	1110784	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	92725	6	1059	1041584	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	92725	7	12930	848832	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	92725	8	6307	555016	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	92725	total	417842	38487936	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	96566	1	72262	21993032	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	96566	2	4823	2251240	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	96566	3	68357	1640568	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	96566	4	11247	1363392	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	96566	5	34706	1110592	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	96566	6	12850	844200	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	96566	7	885	686864	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	96566	8	6302	554576	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:48Z	96566	total	410977	37993184	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:49Z	98615	1	70685	21131984	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:49Z	98615	2	4724	2246432	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:49Z	98615	3	66938	1606512	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:49Z	98615	4	11198	1357416	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:49Z	98615	5	34614	1107648	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:49Z	98615	6	1249	842528	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:49Z	98615	7	12656	833232	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:49Z	98615	8	6290	553520	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:49:49Z	98615	total	401770	37024216	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:04Z	80298	1	73627	21318408	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:04Z	80298	2	5076	2271672	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:04Z	80298	3	69130	1659120	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:04Z	80298	4	11185	1355560	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:04Z	80298	5	34843	1114976	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:04Z	80298	6	914	870552	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:04Z	80298	7	12026	820032	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:04Z	80298	8	5371	472648	java.lang.reflect.Method
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:04Z	80298	total	402552	37114720	
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:05Z	92725	1	78187	22665360	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:05Z	92725	2	34851	4253880	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:05Z	92725	3	50005	4000400	com.mysql.cj.NativeQueryBindValue
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:05Z	92725	4	61228	2937824	[Ljava.lang.String;
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:05Z	92725	5	74112	1778688	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:05Z	92725	6	10009	1441296	java.text.DecimalFormat
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:05Z	92725	7	11272	1366136	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:05Z	92725	8	10008	1120896	java.util.GregorianCalendar
+rehearsal-dockerTest-loadtestdata	2026-12-15T15:56:05Z	92725	total	761727	59457232	
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:01:53Z	80298	1	73742	21754224	[B
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:01:53Z	80298	2	5139	2279496	[I
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:01:53Z	80298	3	68918	1654032	java.lang.String
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:01:53Z	80298	4	11149	1351248	java.lang.Class
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:01:53Z	80298	5	34844	1115008	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:01:53Z	80298	6	981	869232	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:01:53Z	80298	7	11791	813336	[Ljava.lang.Object;
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:01:53Z	80298	8	5418	466656	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:01:53Z	80298	total	402520	37521984	
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9026	1	79952	22109480	[B
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9026	2	3456	2139352	[I
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9026	3	76968	1847232	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9026	4	9938	1199176	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9026	5	214	893848	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9026	6	12022	800976	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9026	7	24936	797952	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9026	8	11062	442480	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9026	total	429651	37897264	
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9027	1	79899	22184104	[B
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9027	2	3455	2139336	[I
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9027	3	76909	1845816	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9027	4	9942	1199616	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9027	5	11986	799264	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9027	6	24936	797952	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9027	7	182	669792	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9027	8	11064	442560	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:13:26Z	9027	total	429402	37742744	
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9028	1	471749	49148728	[B
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9028	2	209831	11248032	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9028	3	449534	10788816	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9028	4	166225	10638400	java.util.LinkedHashMap
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9028	5	289447	9262304	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9028	6	231358	9254320	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9028	7	109400	8091024	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9028	8	83158	7317904	java.lang.reflect.Method
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9028	total	5455324	241068016	
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9029	1	64549	22169632	[B
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9029	2	3413	2136416	[I
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9029	3	61577	1477848	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9029	4	9848	1164992	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9029	5	22778	911120	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9029	6	28065	898080	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9029	7	13060	849176	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9029	8	321	844464	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:13:27Z	9029	total	474516	39919656	
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9026	1	141726	23304680	[B
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9026	2	138774	3330576	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9026	3	4177	2225528	[I
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9026	4	10139	1223120	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9026	5	15423	1120720	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9026	6	1220	1115216	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9026	7	27546	1101840	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9026	8	29420	941440	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9026	total	686242	45751144	
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9027	1	63529	22066296	[B
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9027	2	3441	2134832	[I
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9027	3	60532	1452768	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9027	4	10112	1219568	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9027	5	25580	1023200	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9027	6	29832	954624	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9027	7	13851	873152	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9027	8	8958	767568	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:19:13Z	9027	total	509842	40949976	
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9028	1	486055	53061872	[B
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9028	2	212271	11371896	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9028	3	463619	11126856	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9028	4	168346	10774144	java.util.LinkedHashMap
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9028	5	241622	9664880	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9028	6	293488	9391616	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9028	7	113086	8395680	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9028	8	83171	7319048	java.lang.reflect.Method
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9028	total	5598410	249299576	
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9029	1	78547	22862912	[B
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9029	2	65622	2624880	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9029	3	3388	2133400	[I
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9029	4	75619	1814856	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9029	5	21346	1754352	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9029	6	41804	1337728	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9029	7	51293	1231032	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9029	8	24804	1190592	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:19:14Z	9029	total	860524	52744552	
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9026	1	90095	22574752	[B
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9026	2	3564	2143008	[I
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9026	3	87093	2090232	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9026	4	35686	1427440	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9026	5	10141	1223432	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9026	6	1910	1209344	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9026	7	33556	1073792	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9026	8	12510	1070272	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9026	total	668007	46164312	
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9029	1	91075	22116000	[B
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9029	2	112912	4516480	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9029	3	36406	2959168	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9029	4	3391	2133472	[I
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9029	5	88161	2115864	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9029	6	87271	2094504	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9029	7	42794	2054112	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9029	8	83609	2006616	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:25:08Z	9029	total	1272492	65264400	
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	13722	1	145584	23836040	[B
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	13722	2	142656	3423744	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	13722	3	4532	2286984	[I
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	13722	4	38962	1558480	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	13722	5	17245	1274160	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	13722	6	9936	1175192	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	13722	7	32431	1037792	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	13722	8	11674	1010800	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	13722	total	788600	49509848	
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	15079	1	48953	19919496	[B
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	15079	2	3255	2130328	[I
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	15079	3	46088	1106112	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	15079	4	8944	1059720	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	15079	5	494	770824	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	15079	6	20108	643456	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	15079	7	9151	633744	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	15079	8	3823	336424	java.lang.reflect.Method
+rehearsal-dockerTest-place	2026-12-15T16:25:09Z	15079	total	259628	31041472	
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9026	1	91938	22631864	[B
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9026	2	3559	2142160	[I
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9026	3	88937	2134488	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9026	4	50794	2031760	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9026	5	17665	1480624	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9026	6	38766	1240512	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9026	7	10146	1223904	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9026	8	2194	1222608	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9026	total	801782	50542872	
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9029	1	185077	24677640	[B
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9029	2	168428	6737120	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9029	3	182145	4371480	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9029	4	52981	4315360	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9029	5	127454	3058896	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9029	6	62570	3003360	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9029	7	123089	2954136	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9029	8	82493	2639776	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T16:31:32Z	9029	total	1925883	86251368	
+rehearsal-dockerTest-place	2026-12-15T16:31:33Z	13722	1	88969	23565080	[B
+rehearsal-dockerTest-place	2026-12-15T16:31:33Z	13722	2	89704	3588160	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:31:33Z	13722	3	28933	2361312	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:31:33Z	13722	4	3494	2137000	[I
+rehearsal-dockerTest-place	2026-12-15T16:31:33Z	13722	5	86042	2065008	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:31:33Z	13722	6	69194	1660656	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:31:33Z	13722	7	33764	1620672	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:31:33Z	13722	8	49510	1584320	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:31:33Z	13722	total	1082002	60380512	
+rehearsal-dockerTest-place	2026-12-15T16:31:34Z	15079	1	494985	51185992	[B
+rehearsal-dockerTest-place	2026-12-15T16:31:34Z	15079	2	212127	11380576	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:31:34Z	15079	3	472655	11343720	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:31:34Z	15079	4	167971	10750144	java.util.LinkedHashMap
+rehearsal-dockerTest-place	2026-12-15T16:31:34Z	15079	5	240445	9617800	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:31:34Z	15079	6	293359	9387488	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:31:34Z	15079	7	112452	8357440	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:31:34Z	15079	8	83305	7330840	java.lang.reflect.Method
+rehearsal-dockerTest-place	2026-12-15T16:31:34Z	15079	total	5603930	247457632	
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9026	1	84111	23032960	[B
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9026	2	64622	2584880	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9026	3	3541	2139440	[I
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9026	4	81078	1945872	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9026	5	22193	1834544	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9026	6	43437	1389984	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9026	7	2205	1293320	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9026	8	52985	1271640	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9026	total	899778	54476504	
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9029	1	199228	25885504	[B
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9029	2	211981	8479240	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9029	3	67234	5445232	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9029	4	196310	4711440	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9029	5	161436	3874464	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9029	6	79604	3820992	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9029	7	157181	3772344	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9029	8	105278	3368896	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T16:37:33Z	9029	total	2324945	100263096	
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	13722	1	174170	24869048	[B
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	13722	2	138051	5522040	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	13722	3	171221	4109304	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	13722	4	43612	3555472	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	13722	5	104782	2514768	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	13722	6	51282	2461536	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	13722	7	100537	2412888	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	13722	8	4100	2221152	[I
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	13722	total	1659836	77958592	
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	19248	1	70370	21778144	[B
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	19248	2	3445	2137512	[I
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	19248	3	67394	1617456	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	19248	4	9941	1199520	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	19248	5	275	789392	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	19248	6	24655	788960	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	19248	7	11801	777600	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	19248	8	10524	420960	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:37:34Z	19248	total	400102	36838352	
+rehearsal-dockerTest-place	2026-12-15T16:43:20Z	9026	1	88931	21785112	[B
+rehearsal-dockerTest-place	2026-12-15T16:43:20Z	9026	2	79028	3161120	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:43:20Z	9026	3	27089	2226224	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:43:20Z	9026	4	3537	2139376	[I
+rehearsal-dockerTest-place	2026-12-15T16:43:20Z	9026	5	85982	2063568	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:43:20Z	9026	6	64529	1548696	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:43:20Z	9026	7	48237	1543584	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:43:20Z	9026	8	31393	1506864	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:43:20Z	9026	total	1033315	57624216	
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	9029	1	215824	25514504	[B
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	9029	2	260024	10400960	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	9029	3	81965	6638256	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	9029	4	212900	5109600	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	9029	5	196720	4721280	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	9029	6	97191	4665168	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	9029	7	192321	4615704	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	9029	8	128783	4121056	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	9029	total	2741339	113014200	
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	13722	1	196260	26194304	[B
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	13722	2	186518	7460720	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	13722	3	58657	4769440	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	13722	4	193332	4639968	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	13722	5	140791	3378984	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	13722	6	69248	3323904	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	13722	7	136445	3274680	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	13722	8	91424	2925568	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T16:43:21Z	13722	total	2097841	92868768	
+rehearsal-dockerTest-place	2026-12-15T16:43:22Z	19248	1	63025	21408048	[B
+rehearsal-dockerTest-place	2026-12-15T16:43:22Z	19248	2	3426	2134416	[I
+rehearsal-dockerTest-place	2026-12-15T16:43:22Z	19248	3	60068	1441632	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:43:22Z	19248	4	10035	1210744	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:43:22Z	19248	5	25039	1001560	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:43:22Z	19248	6	511	957768	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:43:22Z	19248	7	29514	944448	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:43:22Z	19248	8	13744	867336	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:43:22Z	19248	total	503824	40291216	
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9026	1	90588	21518992	[B
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9026	2	91672	3666880	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9026	3	31178	2551808	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9026	4	3555	2141000	[I
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9026	5	87659	2103816	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9026	6	74267	1782408	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9026	7	36224	1738752	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9026	8	70441	1690584	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9026	total	1140504	60938800	
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9029	1	235487	27065248	[B
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9029	2	303767	12150680	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9029	3	95892	7752360	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9029	4	232559	5581416	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9029	5	230018	5520432	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9029	6	113821	5463408	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9029	7	225585	5414040	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9029	8	151021	4832672	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T16:49:14Z	9029	total	3152140	127504856	
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	19248	1	66829	22013848	[B
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	19248	2	3437	2134768	[I
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	19248	3	63842	1532208	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	19248	4	34645	1385800	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	19248	5	10077	1215584	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	19248	6	32992	1055744	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	19248	7	12121	1020592	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	19248	8	15056	941768	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	19248	total	597949	43807432	
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	25021	1	471612	48961120	[B
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	25021	2	208338	11171904	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	25021	3	448395	10761480	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	25021	4	166077	10628928	java.util.LinkedHashMap
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	25021	5	287235	9191520	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	25021	6	228897	9155880	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	25021	7	108228	7996440	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	25021	8	84949	7475512	java.lang.reflect.Method
+rehearsal-dockerTest-place	2026-12-15T16:49:15Z	25021	total	5403706	239695504	
+rehearsal-dockerTest-place	2026-12-15T16:55:22Z	9026	1	91580	22055088	[B
+rehearsal-dockerTest-place	2026-12-15T16:55:22Z	9026	2	102946	4117840	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:55:22Z	9026	3	35288	2873968	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:55:22Z	9026	4	3528	2137952	[I
+rehearsal-dockerTest-place	2026-12-15T16:55:22Z	9026	5	88625	2127000	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:55:22Z	9026	6	83967	2015208	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:55:22Z	9026	7	41092	1972416	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:55:22Z	9026	8	80201	1924824	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:55:22Z	9026	total	1245381	64904648	
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	9029	1	244461	26804664	[B
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	9029	2	346782	13871280	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	9029	3	109774	8858800	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	9029	4	263138	6315312	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	9029	5	130414	6259872	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	9029	6	258777	6210648	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	9029	7	241541	5796984	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	9029	8	173208	5542656	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	9029	total	3525714	139051904	
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	26707	1	386724	43662696	[B
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	26707	2	378721	9089304	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	26707	3	104475	6314488	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	26707	4	140933	5637320	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	26707	5	48413	4098928	[I
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	26707	6	51551	3898952	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	26707	7	111182	3557824	org.antlr.v4.runtime.atn.ATNConfig
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	26707	8	53439	3420096	java.util.LinkedHashMap
+rehearsal-dockerTest-place	2026-12-15T16:55:23Z	26707	total	3080916	143889520	
+rehearsal-dockerTest-place	2026-12-15T16:55:24Z	27205	1	70045	22429304	[B
+rehearsal-dockerTest-place	2026-12-15T16:55:24Z	27205	2	3459	2141000	[I
+rehearsal-dockerTest-place	2026-12-15T16:55:24Z	27205	3	67071	1609704	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T16:55:24Z	27205	4	9851	1165368	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T16:55:24Z	27205	5	26315	1052600	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T16:55:24Z	27205	6	194	989880	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T16:55:24Z	27205	7	28829	922528	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T16:55:24Z	27205	8	13529	888120	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T16:55:24Z	27205	total	507950	41251264	
+rehearsal-dockerTest-place	2026-12-15T17:01:09Z	9026	1	97539	22448264	[B
+rehearsal-dockerTest-place	2026-12-15T17:01:09Z	9026	2	116651	4666040	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:01:09Z	9026	3	39931	3249488	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:01:09Z	9026	4	94934	2278416	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:01:09Z	9026	5	94567	2269608	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T17:01:09Z	9026	6	46583	2235984	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:01:09Z	9026	7	91137	2187288	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:01:09Z	9026	8	3531	2138256	[I
+rehearsal-dockerTest-place	2026-12-15T17:01:09Z	9026	total	1378279	69447024	
+rehearsal-dockerTest-place	2026-12-15T17:01:10Z	9029	1	179528	26149424	[B
+rehearsal-dockerTest-place	2026-12-15T17:01:10Z	9029	2	383790	15351600	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:01:10Z	9029	3	122793	9858960	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:01:10Z	9029	4	293844	7052256	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:01:10Z	9029	5	146052	7010496	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:01:10Z	9029	6	290249	6965976	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:01:10Z	9029	7	194216	6214912	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T17:01:10Z	9029	8	72562	5804960	io.mockk.impl.stub.MockKStub
+rehearsal-dockerTest-place	2026-12-15T17:01:10Z	9029	total	3689033	145504776	
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	26707	1	394264	44169352	[B
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	26707	2	386332	9271968	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	26707	3	181263	7250520	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	26707	4	109656	6593232	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	26707	5	64978	4958120	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	26707	6	48331	4090000	[I
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	26707	7	61442	3932288	java.util.LinkedHashMap
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	26707	8	119856	3835392	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	26707	total	3438939	155766248	
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	27205	1	156771	24906576	[B
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	27205	2	153847	3692328	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	27205	3	69136	2765440	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	27205	4	4037	2220976	[I
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	27205	5	21361	1785760	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	27205	6	20302	1422296	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	27205	7	42005	1344160	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	27205	8	51888	1245312	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:01:11Z	27205	total	1050894	58588216	
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9026	1	144540	23262376	[B
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9026	2	129655	5186200	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9026	3	43820	3562944	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9026	4	142154	3411696	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9026	5	104684	2512416	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9026	6	51238	2459424	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9026	7	100589	2414136	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9026	8	3909	2190656	[I
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9026	total	1576159	74964808	
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9029	1	265400	27283216	[B
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9029	2	430906	17236240	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9029	3	137083	11021872	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9029	4	328502	7884048	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9029	5	163106	7829088	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9029	6	324313	7783512	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9029	7	217003	6944096	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9029	8	81078	6486240	io.mockk.impl.stub.MockKStub
+rehearsal-dockerTest-place	2026-12-15T17:06:56Z	9029	total	4264087	162982232	
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	26707	1	452844	44936048	[B
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	26707	2	444889	10677336	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	26707	3	209449	8377960	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	26707	4	114397	6942464	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	26707	5	73503	5657400	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	26707	6	66574	4260736	java.util.LinkedHashMap
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	26707	7	48953	4155080	[I
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	26707	8	128580	4114560	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	26707	total	3799876	166627496	
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	32959	1	54064	20311760	[B
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	32959	2	3328	2133088	[I
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	32959	3	51150	1227600	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	32959	4	9359	1107640	java.lang.Class
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	32959	5	542	882456	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	32959	6	21178	677696	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	32959	7	9878	668232	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	32959	8	3728	328064	java.lang.reflect.Method
+rehearsal-dockerTest-place	2026-12-15T17:06:57Z	32959	total	284900	32214336	
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9026	1	118956	23160536	[B
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9026	2	139966	5598640	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9026	3	48128	3904656	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9026	4	116529	2796696	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9026	5	114541	2748984	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9026	6	56351	2704848	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9026	7	110677	2656248	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9026	8	75067	2402144	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9026	total	1625291	77333648	
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9029	1	239873	27544624	[B
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9029	2	474884	18995360	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9029	3	151162	12144056	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9029	4	361887	8685288	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9029	5	179920	8636160	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9029	6	357961	8591064	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9029	7	239495	7663840	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9029	8	89490	7159200	io.mockk.impl.stub.MockKStub
+rehearsal-dockerTest-place	2026-12-15T17:13:09Z	9029	total	4564230	173788856	
+rehearsal-dockerTest-place	2026-12-15T17:13:10Z	26707	1	416645	44327288	[B
+rehearsal-dockerTest-place	2026-12-15T17:13:10Z	26707	2	250226	10009040	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:13:10Z	26707	3	408728	9809472	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T17:13:10Z	26707	4	118769	7091152	[Ljava.lang.Object;
+rehearsal-dockerTest-place	2026-12-15T17:13:10Z	26707	5	87191	6734968	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:13:10Z	26707	6	74696	4780544	java.util.LinkedHashMap
+rehearsal-dockerTest-place	2026-12-15T17:13:10Z	26707	7	190921	4582104	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:13:10Z	26707	8	142107	4547424	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place	2026-12-15T17:13:10Z	26707	total	4063589	175993384	
+rehearsal-dockerTest-place	2026-12-15T17:18:58Z	9026	1	124362	23376200	[B
+rehearsal-dockerTest-place	2026-12-15T17:18:58Z	9026	2	155506	6220240	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:18:58Z	9026	3	53456	4330896	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:18:58Z	9026	4	127141	3051384	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:18:58Z	9026	5	62651	3007248	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:18:58Z	9026	6	123277	2958648	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:18:58Z	9026	7	121931	2926344	java.lang.String
+rehearsal-dockerTest-place	2026-12-15T17:18:58Z	9026	8	83593	2674976	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T17:18:58Z	9026	total	1772165	82134992	
+rehearsal-dockerTest-place	2026-12-15T17:18:59Z	9029	1	225514	26108352	[B
+rehearsal-dockerTest-place	2026-12-15T17:18:59Z	9029	2	526303	21052120	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:18:59Z	9029	3	167969	13479440	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:18:59Z	9029	4	401820	9643680	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:18:59Z	9029	5	200008	9600384	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:18:59Z	9029	6	398145	9555480	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:18:59Z	9029	7	266358	8523456	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T17:18:59Z	9029	8	99536	7962880	io.mockk.impl.stub.MockKStub
+rehearsal-dockerTest-place	2026-12-15T17:18:59Z	9029	total	4966158	187567400	
+rehearsal-dockerTest-place	2026-12-15T17:24:45Z	9029	1	336646	29534256	[B
+rehearsal-dockerTest-place	2026-12-15T17:24:45Z	9029	2	647610	25904400	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:24:45Z	9029	3	205884	16530256	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:24:45Z	9029	4	492922	11830128	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:24:45Z	9029	5	245288	11773824	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:24:45Z	9029	6	488673	11728152	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:24:45Z	9029	7	326889	10460448	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T17:24:45Z	9029	8	122168	9773440	io.mockk.impl.stub.MockKStub
+rehearsal-dockerTest-place	2026-12-15T17:24:45Z	9029	total	6199867	227807816	
+rehearsal-dockerTest-place	2026-12-15T17:30:27Z	9029	1	783982	31359280	java.util.LinkedHashMap$Entry
+rehearsal-dockerTest-place	2026-12-15T17:30:27Z	9029	2	302841	27938312	[B
+rehearsal-dockerTest-place	2026-12-15T17:30:27Z	9029	3	250215	20052592	[Ljava.util.HashMap$Node;
+rehearsal-dockerTest-place	2026-12-15T17:30:27Z	9029	4	598282	14358768	java.util.ArrayList
+rehearsal-dockerTest-place	2026-12-15T17:30:27Z	9029	5	298272	14317056	java.util.HashMap
+rehearsal-dockerTest-place	2026-12-15T17:30:27Z	9029	6	594693	14272632	java.util.Collections$SynchronizedRandomAccessList
+rehearsal-dockerTest-place	2026-12-15T17:30:27Z	9029	7	397752	12728064	java.lang.ref.WeakReference
+rehearsal-dockerTest-place	2026-12-15T17:30:27Z	9029	8	148673	11893840	io.mockk.impl.stub.MockKStub
+rehearsal-dockerTest-place	2026-12-15T17:30:27Z	9029	total	7255873	263477720	
+rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	1	49995	20150528	[B
+rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	2	3281	2131184	[I
+rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	3	47127	1131048	java.lang.String
+rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	4	9476	1121944	java.lang.Class
+rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	5	587	850776	[Ljdk.internal.vm.FillerElement;
+rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	6	21106	675392	java.util.concurrent.ConcurrentHashMap$Node
+rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	7	9798	655376	[Ljava.lang.Object;
+rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	8	4020	353760	java.lang.reflect.Method
+rehearsal-dockerTest-place.solo	2026-12-15T17:38:02Z	48983	total	270996	31718488	

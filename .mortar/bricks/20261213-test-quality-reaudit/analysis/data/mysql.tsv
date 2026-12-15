@@ -44,3 +44,13 @@ rehearsal-dockerTest-userparty	2026-12-15T13:07:39Z	0	471	1.67GiB / 3.813GiB	29
 rehearsal-dockerTest-version	2026-12-15T13:11:47Z	0	471	1.718GiB / 3.813GiB	28
 rehearsal-dockerTest-_root	2026-12-15T13:19:19Z	0	471	1.732GiB / 3.813GiB	25
 rehearsal-dockerTest-loadtestdata	2026-12-15T14:23:10Z	0	473	1.373GiB / 3.813GiB	11
+rehearsal-dockerTest-plan	2026-12-15T14:38:57Z	0	473	1.214GiB / 3.813GiB	3
+rehearsal-dockerTest-plan.solo	2026-12-15T14:39:48Z	0	5	1.242GiB / 3.813GiB	2
+rehearsal-dockerTest-_root	2026-12-15T14:44:06Z	0	473	1.392GiB / 3.813GiB	26
+rehearsal-dockerTest-_root.solo	2026-12-15T14:44:57Z	0	5	1.413GiB / 3.813GiB	2
+rehearsal-dockerTest-notification	2026-12-15T15:00:17Z	0	491	1.605GiB / 3.813GiB	35
+rehearsal-dockerTest-notification.solo	2026-12-15T15:01:07Z	0	5	1.605GiB / 3.813GiB	2
+rehearsal-dockerTest-loadtestdata	2026-12-15T16:06:35Z	0	473	1.415GiB / 3.813GiB	11
+rehearsal-dockerTest-loadtestdata.solo	2026-12-15T16:07:26Z	0	5	1.427GiB / 3.813GiB	2
+rehearsal-dockerTest-place	2026-12-15T17:32:21Z	0	472	1.81GiB / 3.813GiB	6
+rehearsal-dockerTest-place.solo	2026-12-15T17:40:03Z	0	14	2.039GiB / 3.813GiB	8
