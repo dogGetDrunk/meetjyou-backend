@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.support
 
 import com.dogGetDrunk.meetjyou.measurement.MeasurementContextRegistry
+import io.mockk.clearAllMocks
 import org.junit.platform.engine.TestExecutionResult
 import org.junit.platform.engine.UniqueId
 import org.junit.platform.engine.support.descriptor.ClassSource
@@ -13,15 +14,19 @@ import java.sql.SQLException
  * The dockerTest side of the measurement reset: whenever a different spec class starts in a measurement
  * run (PIT, Kover), puts back the in-memory state of cached Spring contexts (rate-limit counters, caches,
  * the place import guard), the databases that class made in an earlier run, and drops databases nothing
- * holds any more (MeasurementDatabases). A regular `dockerTest` run returns at the first statement.
+ * holds any more (MeasurementDatabases), and keeps a spec that reads a server-wide counter alone on the
+ * shared server (MeasurementServerGate). A regular `dockerTest` run returns at the first statement.
  */
 class MeasurementMySqlResetListener : TestExecutionListener {
 
     private var lastClassName: String? = null
     private var globalStateLock: Connection? = null
+    private val serverGate = MeasurementServerGate()
 
     override fun executionStarted(testIdentifier: TestIdentifier) {
         if (!MeasurementContextRegistry.MEASUREMENT_RUN) return
+        val specClass = specClassOf(testIdentifier)
+        if (specClass != null && SHARED_SERVER) serverGate.enter(specClass)
         val source = testIdentifier.source.orElse(null) as? ClassSource ?: return
         if (source.className in GLOBAL_STATE_SPECS && globalStateLock == null) globalStateLock = lockGlobalState()
         if (!MeasurementContextRegistry.RESET_ENABLED) return
@@ -40,15 +45,23 @@ class MeasurementMySqlResetListener : TestExecutionListener {
     }
 
     /**
-     * Closes the place database pools of a spec class once it is done (PlaceDbPools), and in a measurement
+     * Closes the place database pools of a spec class once it is done (PlaceDbPools) and clears every MockK
+     * mock: MockK keeps each mock with its answers and recorded calls until clearAllMocks(), and PIT runs the
+     * specs again for every mutant in one JVM, so a spec's mocks (PlaceDb's region list among them) piled up
+     * until the minion ran out of heap. No MockK mock outlives its spec here; Spring context mocks are
+     * Mockito. In a measurement
      * run also prints the same failure line as the test suite's listener, so the audit reads why a test
      * failed under a mutant, lets go of the global-state lock once its spec class is done, and removes the
      * containers a spec that starts its own server left behind (MeasurementTestContainers).
      */
     override fun executionFinished(testIdentifier: TestIdentifier, testExecutionResult: TestExecutionResult) {
         val specClass = specClassOf(testIdentifier)
-        if (specClass != null) PlaceDbPools.closeAll()
+        if (specClass != null) {
+            PlaceDbPools.closeAll()
+            clearAllMocks()
+        }
         if (!MeasurementContextRegistry.MEASUREMENT_RUN) return
+        if (specClass != null) serverGate.leave()
         if (specClass in GLOBAL_STATE_SPECS) {
             globalStateLock?.close()
             globalStateLock = null
@@ -93,6 +106,8 @@ class MeasurementMySqlResetListener : TestExecutionListener {
     }
 
     private companion object {
+        // Worker JVMs share one server only when the measurement script started an external one.
+        val SHARED_SERVER = System.getProperty(SharedMySql.EXTERNAL_URL_PROPERTY) != null
         val GLOBAL_STATE_SPECS = setOf(
             "com.dogGetDrunk.meetjyou.post.PostListRowsExaminedDockerTest",
             "com.dogGetDrunk.meetjyou.config.JdbcSessionStateRoundTripDockerTest",

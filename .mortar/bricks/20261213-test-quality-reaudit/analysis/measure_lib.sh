@@ -99,6 +99,22 @@ measure_mysql_watch() {
     "${time_wait}" "${mem}" >> "${out}"
 }
 
+# The live-heap histogram of each PIT worker of this checkout: its total and largest classes, rows in
+# data/heap.tsv. A worker that dies with MEMORY_ERROR leaves no trace of what filled it; these rows show which
+# class kept growing (place diagnosis r4 and r5, 2026-12-15: MockK mocks holding the region list).
+measure_heap_watch() {
+  local label="$1" out="${MEASURE_DATA}/heap.tsv" pid java histogram
+  [ -f "${out}" ] || printf 'label\ttime\tpid\trank\tinstances\tbytes\tclass\n' > "${out}"
+  for pid in $(pgrep -f 'org\.pitest\.mutationtest\.execute\.MutationTestMinion' 2>/dev/null); do
+    lsof -a -p "${pid}" -d cwd -Fn 2>/dev/null | grep -qxF "n${MEASURE_REPO}" || continue
+    java="$(ps -o command= -p "${pid}" | awk '{ print $1 }')"
+    histogram="$("$(dirname "${java}")/jcmd" "${pid}" GC.class_histogram 2>/dev/null)" || continue
+    printf '%s\n' "${histogram}" | awk -v l="${label}" -v t="$(date -u +%FT%TZ)" -v p="${pid}" -v n="${HEAP_WATCH_TOP:-8}" '
+      NF >= 4 && $1 ~ /^[0-9]+:$/ && ++rows <= n { sub(":", "", $1); printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", l, t, p, $1, $2, $3, $4 }
+      $1 == "Total" { printf "%s\t%s\t%s\ttotal\t%s\t%s\t\n", l, t, p, $2, $3 }' >> "${out}"
+  done
+}
+
 # The shared server stopped while a package ran: every later test run of the package would fail on the lost
 # connection and count as a kill (loadtestdata rehearsal, 2026-12-14: 16 of 25 control mutants). Keeps why it
 # stopped (OOM kill, exit code, the server's last log lines) next to the package log.
@@ -280,6 +296,7 @@ measure_follow() {
   while kill -0 "${filter_pid}" 2>/dev/null && kill -0 "${MEASURE_GRADLE_PGID}" 2>/dev/null; do
     sleep 2
     ticks=$((ticks + 1))
+    [ $((ticks % HEAP_WATCH_TICKS)) -eq 0 ] && measure_heap_watch "${label}"
     [ "${source_set}" = "dockerTest" ] || continue
     [ $((ticks % MYSQL_SWEEP_TICKS)) -eq 0 ] && measure_mysql_sweep dead >/dev/null
     [ $((ticks % MYSQL_WATCH_TICKS)) -eq 0 ] || continue
