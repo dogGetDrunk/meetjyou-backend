@@ -14,7 +14,7 @@
  "breaches": [],
  "diagnostic": false,
  "lineCoverage": {
-  "blocks": 6226,
+  "blocks": 6228,
   "tests": 74
  }
 }

@@ -3,7 +3,8 @@
   "total": 39,
   "status": {
    "NO_COVERAGE": 13,
-   "SURVIVED": 26
+   "SURVIVED": 25,
+   "KILLED": 1
   },
   "control": 16,
   "control_killed": 0,

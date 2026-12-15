@@ -2,21 +2,16 @@
  "counts": {
   "total": 72,
   "status": {
-   "KILLED": 44,
-   "NO_COVERAGE": 6,
-   "TIMED_OUT": 10,
-   "SURVIVED": 3,
-   "RUN_ERROR": 9
+   "SURVIVED": 42,
+   "KILLED": 24,
+   "NO_COVERAGE": 6
   },
   "control": 25,
-  "control_killed": 16,
-  "timed_out": 10,
+  "control_killed": 0,
+  "timed_out": 0,
   "memory_error": 0
  },
- "breaches": [
-  "control KILLED 16 > 1",
-  "TIMED_OUT 10 > 1.8"
- ],
+ "breaches": [],
  "diagnostic": false,
  "lineCoverage": {
   "blocks": 3565,
