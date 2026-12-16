@@ -72,3 +72,5 @@ calibrate-dockerTest-terms	2026-12-15T22:33:18Z	0	473	1.955GiB / 3.813GiB	2
 calibrate-dockerTest-terms.solo	2026-12-15T22:33:39Z	0	5	1.955GiB / 3.813GiB	2
 calibrate-dockerTest-user	2026-12-15T22:46:55Z	0	472	1.96GiB / 3.813GiB	3
 calibrate-dockerTest-user.solo	2026-12-15T22:47:15Z	0	5	1.979GiB / 3.813GiB	2
+dockerTest-gregor-place	2026-12-16T05:53:53Z	0	472	1.842GiB / 3.813GiB	7
+dockerTest-gregor-place.solo	2026-12-16T06:40:01Z	0	12	1.81GiB / 3.813GiB	10

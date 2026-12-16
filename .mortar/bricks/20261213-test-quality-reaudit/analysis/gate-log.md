@@ -30,3 +30,10 @@
 | 12-16 03:27 | control gatlingTest 1차 | 커버리지 단계에서 `NoClassDefFoundError io/kotest/core/spec/Spec` 로 실패 | gatlingTest 소스 세트에는 Kotest가 없는데 PIT 플러그인 목록에 Kotest 플러그인이 항상 들어감. gatlingTest 실행에서는 빼도록 고침(`build.gradle.kts` 의 pitest 의존성) |
 | 12-16 07:47 | 시간 한도 보정(dockerTest 9개 패키지, 대표 클래스 1개씩, `DEFAULTS`, 변이마다 작업 JVM, 03:28~07:47) | 9개 모두 공유 실행과 단독 실행 통과, 시간 초과 0, 메모리 오류 0, 대조군 검출 `terms` 1/12(기준 1 이하) 외 0. 표본: `place` PlaceSearchService 27개(공유 76분, 단독 17분), `chat` ChatService 47, `common` GlobalExceptionHandler 53, `loadtestdata` Seeder 39, `notification` NotificationDispatcher 54, `party` PartyService 183, `partyapplication` PartyApplicationRowLockImpl 12, `terms` TermsService 60, `user` LoadTestTokenService 36 | 표본 클래스는 리허설에서 dockerTest가 가장 많이 덮은 클래스(빈 DB 마이그레이션 스펙과 `PlaceDb` 스펙이 있는 패키지). 힙 감시 기록에서 같은 분에 서로 다른 작업 JVM 4개 확인. `preference` 는 dockerTest가 덮는 변이가 없어 제외 |
 | 12-16 07:54 | 반복 실행 동일성 2차와 control gatlingTest 2차(07:48~07:54) | 반복: 두 실행 모두 248개, 실패 0, 차이 없음. gatlingTest: 578개(KILLED 191, SURVIVED 26, NO_COVERAGE 361), 시간 초과 0, 메모리 오류 0 | 두 수정은 각각 반복 실행 도구와 gatlingTest 실행에만 닿아 앞선 리허설 결과는 그대로 유효 |
+| 12-16 15:40 | 파일럿(본 측정 정의, 지문 `d3195ed7ed3c273e`, test `auth` 07:55~08:54, dockerTest `place` 공유 08:54~14:53과 단독 14:53~15:40) | 통과. test `auth`: 293개(KILLED 189, SURVIVED 85, NO_COVERAGE 18), 대조군 검출 1/47(기준 1 이하), 메모리 오류 1(기준 2 이하), 시간 초과 0. dockerTest `place`: 382개, 두 실행 합치면 KILLED 136, SURVIVED 101, NO_COVERAGE 141, 시간 초과 4(1.0%, 기준 5%), 대조군 검출 0/64, 메모리 오류 0. 측정 디스크 최대 약 1.0GB(기준 5GB), 여유 30GB, 작업 JVM 힙 최대 616MB | `place` 시간 초과 4개는 모두 가져오기 쪽 실제 멈춤(실행기 호출 제거 2, 실행기 null 반환 1, 범위 반복의 덧셈을 뺄셈으로 1)이고 6차 진단의 4개와 같음. 합친 결과도 6차(KILLED 137, SURVIVED 100)와 거의 같음. 걸린 시간 6시간 46분(6차 7시간 12분). "일어나면 안 되는 일"(관문 기준 위반, 측정 정의 문제로 인한 재실행, 디스크 기준 위반) 없음. 두 파일럿 결과는 본 측정 결과로 그대로 씀 |
+
+## 관문 통과
+
+- 고정 지문: `d3195ed7ed3c273e` (2026-12-16 15:40, 파일럿 통과 시점)
+- 통과 근거: 대조군 리허설 test(12-14 06:08, 12-16 03:05), dockerTest(12-15 23:23, 12-16 02:40), gatlingTest(12-16 07:54), 반복 실행 동일성(12-16 07:54), 시간 한도 보정(12-16 07:47), 파일럿(12-16 15:40). 되돌림 비교(12-16 03:26)는 진단 실행
+- 지문이 바뀐 수정 가운데 통과한 리허설을 다시 돌리지 않은 것은 각 행에 영향 범위와 근거를 적음
