@@ -224,7 +224,7 @@ class ReportRenderTest(unittest.TestCase):
     def test_table_converts_to_html_with_escaped_pipes(self):
         md = br.md_table(["h1", "h2"], [["a|b", "`c`"]])
         html_out = br.md_to_html(md)
-        self.assertIn("<td>a|b</td>", html_out)
+        self.assertIn('data-label="h1">a|b</td>', html_out)
         self.assertIn("<code>c</code>", html_out)
         # Each cell names its column, so the narrow-screen layout can show a row as "column: value" lines.
         self.assertIn('data-label="h2"><code>c</code>', html_out)
