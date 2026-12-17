@@ -14,9 +14,9 @@
 
 ## 변경 내용
 
-- 테스트 수(base와 비교, 없으면 0): 추가 2(`SharedMySqlTemplateDockerTest`: 템플릿 DB가 Flyway 결과와 같은지, 완료 표시 없는 템플릿을 다시 만드는지), 고침 0, 합침 0, 삭제 0(줄 번호 참조 검사의 브릭 폴더 면제는 base에 같은 변경이 먼저 들어가 병합 때 base 쪽을 따름)
+- 테스트 수(base와 비교, 없으면 0): 추가 3(`SharedMySqlTemplateDockerTest`: 템플릿 DB가 Flyway 결과와 같은지, 완료 표시 없는 템플릿을 다시 만드는지. `MeasurementListenersRegularRunDockerTest`: 평소 dockerTest에서 측정 리스너가 MockK 목을 지우지 않고 스펙이 끝나면 장소 DB 연결 풀이 닫히는지), 고침 0, 합침 0, 삭제 0(줄 번호 참조 검사의 브릭 폴더 면제는 base에 같은 변경이 먼저 들어가 병합 때 base 쪽을 따름)
 - 기존 dockerTest 스펙 8개는 DB와 컨테이너 준비 줄만 공용 지원 코드 호출로 바꿈(단언과 케이스 그대로, 사람 결정 C-r1-09)
-- 측정 전용 공용 지원 코드: H2 행 비우기와 캐시된 컨텍스트 메모리 되돌리기(`MeasurementH2ResetListener`, `MeasurementContextRegistry`), dockerTest 공유 MySQL 서버와 스펙별 DB 정리, 서버 카운터 스펙 배타 잠금, 컨테이너 정리(`MeasurementMySqlResetListener` 등). 측정 속성이 없는 평소 실행에서는 첫 문장에서 반환
+- 측정 전용 공용 지원 코드: H2 행 비우기와 캐시된 컨텍스트 메모리 되돌리기(`MeasurementH2ResetListener`, `MeasurementContextRegistry`), dockerTest 공유 MySQL 서버와 스펙별 DB 정리, 서버 카운터 스펙 배타 잠금, 컨테이너 정리(`MeasurementMySqlResetListener` 등). 측정 속성이 없는 평소 실행에서는 첫 문장에서 반환. 스펙이 끝날 때 장소 DB 연결 풀을 닫는 일만 평소 실행에서도 함(`PlaceDbPoolsListener`)
 - `build.gradle.kts`: PIT와 Kover 측정 설정(기본 꺼짐, `-Ppitest`, `-Pkover`), 측정용 설정 스위치
 - 브릭 폴더 `analysis/`: 측정 실행 스크립트(관문, 디스크 감시, 재개), 요약과 보고서 생성기, 분석 규칙 단위 테스트 60개
 
@@ -26,7 +26,13 @@
 
 ## 구현 후 검증
 
-<!--VERIFY-->
+- 1라운드(Claude Opus 5.5, 같은 회사 모델): 지적 4개 모두 수용
+  - 측정 리스너가 평소 dockerTest에서도 스펙이 끝날 때 MockK 목을 지워, 측정과 무관한 실행의 동작을 바꿈: 측정 실행에서만 동작하게 고치고 연결 풀 닫기는 별도 리스너로 분리, 재현 테스트 추가(고치기 전 실패, 고친 뒤 통과)
+  - Kover 본 측정 3회가 관문 뒤 바뀐 측정 정의 지문으로 돌았고 Kover 스크립트에 지문 검사가 없었음: 사람 결정(민석, "관문 커밋에서 재측정")으로 관문 커밋에서 다시 잼(결과 앞선 측정과 같음), 지문 검사를 변이 측정과 Kover가 함께 쓰게 함
+  - 한계 절에 서버 전역 상태를 읽는 dockerTest 목록이 빠짐: 보고서에 추가
+  - HTML 레이아웃 검사를 돌리지 않음: 사람 결정(민석, "이번만 헤드리스로 검사")으로 헤드리스 Chromium에서 돌려 넓은 표 잘림을 찾아 고침(다섯 폭 0건)
+- 2라운드: 네 지적 모두 닫힘, 새 결함 없음
+- 근거: `logs/impl-verify-r1.md`, `logs/impl-verify-r2.md`, `decisions.md` 구현 후 검증 표
 
 ## gate 근거
 
@@ -44,3 +50,6 @@
 - 보고서는 진단만 담음(SC8). 무엇을 고칠지는 사람이 정함
 - HTML 레이아웃 검사는 ego-browser가 페이지 이동을 거부해, 사람 결정으로 이번만 헤드리스 Chromium에서 같은 판정 코드로 돌림(다섯 폭 0건). ego-browser가 막힌 원인은 별도 분석
 - 이전 보고의 "22개 중 20개"는 "21개 중 19개"가 맞음
+- 검증에서 나온 후속 확인(결함 아님)
+  - 측정 실행에서 스펙별 DB 삭제는 그 클래스가 끝날 때가 아니라 다음 클래스가 시작할 때 일어남. 마지막 클래스의 DB는 컨테이너 종료로 사라짐(검증 1라운드)
+  - 측정 실행에서는 `MeasurementListenersRegularRunDockerTest` 가 실행되는 도중에 리스너가 `clearAllMocks()` 를 부름. 지금은 그 스펙에 다른 MockK 스텁이 없어 영향이 없지만, 나중에 스텁을 추가하면 측정 실행에서만 중간에 지워짐(검증 2라운드)
