@@ -1,0 +1,8 @@
+{
+  "approved_by": "민석",
+  "approved_at": "2026-12-17T11:38:15.686471+00:00",
+  "evidence": "2026-12-17 대화에서 intent 승인 요청에 '승인'",
+  "intent_sha256": "715a9fbcc12b15a98268f507f48ec5d011f73e6d944a7e9ce9c79f80b67d7b81",
+  "size": "M",
+  "request_sha256": "ae2bf1c12b5e8e30c20b1109672f4ce1dab608a80629627c8771154454fe859b"
+}
