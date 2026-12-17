@@ -488,7 +488,7 @@
 | test gregor | 20 | 2811 | 438 | 3 | 0 | 0.0% | 2 | 0 |
 
 - 대조군 검출은 `test` gregor에서 대조군 438개 중 3개, dockerTest에서 0개. 이 3개는 측정 잡음으로 남아 있음
-- 시간 초과는 패키지별 최대 1.4%로 판정 기준 5% 안. 재실행 0회
+- 시간 초과는 패키지별 최대 gregor 1.4%, Descartes 2.2%로 모두 판정 기준 5% 안. 재실행 0회
 - gatlingTest와 Descartes는 대조군을 두지 않았음: gatlingTest의 운영 코드에는 대조군 변이 대상이 없고, Descartes는 메서드 단위 변이라 같은 방식의 대조군을 만들 수 없음(6절 한계)
 
 ### 5.2 패키지별 커버리지와 변이 검출(test와 dockerTest 합침)
@@ -656,7 +656,13 @@ gatlingTest:
 - 남은 대조군 잡음: `test` gregor에서 대조군 438개 중 3개가 검출됨(측정이 남긴 상태로 인한 거짓 검출 가능성). dockerTest는 0
 - 대조군이 없어 오염을 검사하지 못한 측정: `gatlingTest`(운영 코드에 대조군 변이 대상 없음)와 Descartes(메서드 단위 변이라 같은 대조군을 만들 수 없음)
 - 측정에서 뺀 테스트와 건너뛴 테스트: 이번 측정에서 PIT 기준 실행이 건너뛴 테스트는 0개. 이전 측정에서 공유 JVM 실행 순서로 실패해 뺐던 `PostIdempotencyIntegrationTest` 는 패키지별 작업 JVM과 측정 전용 되돌림을 넣은 뒤 통과해 측정에 들어감. 간헐 실패 테스트 `AppleInvalidClaimsLoginIntegrationTest` 는 허용 목록에 두었으나 이번에 실패하지 않았고 이것만 잡은 변이도 없음
-- 측정을 위해 바꾼 테스트 공용 지원 코드: 평소 실행에서는 아무것도 하지 않는 측정 전용 리스너(H2 행 비우기, 캐시된 컨텍스트의 메모리 상태 되돌리기, dockerTest의 공유 MySQL 서버 사용과 스펙별 데이터베이스 정리, 서버 전체 카운터를 읽는 스펙의 배타 잠금)를 더함. 측정용 설정을 켠 실행과 끈 실행의 통과 테스트 수와 덮인 줄 수 비교는 3.3절 표. 개별 테스트의 단언과 케이스는 바꾸지 않음
+- 측정을 위해 바꾼 테스트 공용 지원 코드: 평소 실행에서도 동작이 바뀐 것은 dockerTest의 마이그레이션 템플릿 복제(Flyway 전체 적용을 서버당 한 번만 하고 스펙마다 복제, 기존 스펙 8개의 DB 준비 줄을 이 공용 함수 호출로 바꿈)와 장소 검사용 DB 연결의 연결 풀 사용(스펙 클래스가 끝나면 닫음)이고, 나머지는 평소 실행에서는 첫 문장에서 반환하는 측정 전용 리스너(H2 행 비우기, 캐시된 컨텍스트의 메모리 상태 되돌리기, 작업 JVM들이 서버 하나를 같이 쓸 때의 스펙별 데이터베이스 정리, 서버 전체 상태를 읽는 스펙의 배타 잠금, 스펙이 끝날 때 MockK 목 해제)를 더함. 측정용 설정을 켠 실행과 끈 실행의 통과 테스트 수와 덮인 줄 수 비교는 3.3절 표. 개별 테스트의 단언과 케이스는 바꾸지 않음
+- dockerTest는 측정에서 작업 JVM 4개가 MySQL 서버 하나를 같이 씀. 서버 전체에서 보이는 상태를 읽는 스펙과 그 값이 다른 작업 JVM의 영향을 받는지(코드 조사, 테스트 지원 코드 `SharedMySql` 과 각 스펙):
+  - 잠금 대기 수(`performance_schema.data_lock_waits`, 지원 함수 `countLockWaits`): `AppVersionLostUpdateDockerTest`, `BroadcastConcurrencyDockerTest`, `ChatMessageOrderDockerTest`, `CompletionJoinRaceDockerTest`, `JoinRequestRaceDockerTest`, `MarkerReplaceLockDockerTest`, `PartyAggregateDeadlockDockerTest`, `PostLockFreshReadDockerTest`, `PostUpdatePartyCompleteDeadlockDockerTest`, `ReadCursorMonotonicDockerTest`, `RefreshTokenRotationConcurrencyDockerTest`, `SocialAccountConcurrencyDockerTest`, `UserUniqueRaceDockerTest`, `WithdrawalApproveRaceDockerTest`. 조회가 자기 DB 이름으로 한정되어 영향 없음
+  - 스키마 정보(`information_schema` 의 칼럼, 인덱스, 테이블): `EntityColumnWidthDockerTest`, `NotificationOutboxDedupIndexDockerTest`, `PartyApplicationMigrationDockerTest`, `PlanSnapshotSizeDockerTest`, `RefreshTokenSessionIdMigrationDockerTest`, `RegionSchemaDockerTest`, `TourContentRefSchemaDockerTest`. 자기 DB 이름으로 한정되어 영향 없음
+  - InnoDB 상태 출력(`SHOW ENGINE INNODB STATUS`): `PartyAggregateDeadlockDockerTest` 가 실패 진단용 로그로만 찍고 단언에는 쓰지 않음
+  - 서버 전체 문장 통계(`performance_schema.events_statements_summary_by_digest`): `PostListRowsExaminedDockerTest`, `JdbcSessionStateRoundTripDockerTest`. 읽기는 자기 스키마로 한정하지만 표를 서버 전체로 비우므로, 다른 작업 JVM의 비우기가 끼면 값이 사라짐. 측정에서는 두 클래스가 실행되는 동안 서버 잠금(`GET_LOCK`)을 쥐어 서로 겹치지 않게 함
+  - 서버 전체 읽기 카운터(`SHOW GLOBAL STATUS` 의 `Innodb_buffer_pool_read_requests`): `PlaceSearchCostDockerTest`. 다른 작업 JVM의 쿼리가 같은 카운터를 올리므로 측정에서는 이 스펙만 작업 JVM 1개로 따로 돌림(2.2절)
 - 동등 변이(equivalent mutant): 바꿔도 동작이 같은 변이가 생존 수에 섞여 있음. 경계와 분기 표본에서 20개 중 12개가 이런 변이이거나 도달할 수 없는 방어 코드였음
 - 커버리지 실행 1회 기준: PIT는 변이 전 테스트 실행에서 어떤 테스트가 어떤 코드를 지나는지 기록하고 그 테스트만 다시 돌림. 실행마다 경로가 달라지는 테스트(시간, 동시성 의존)는 결과가 흔들릴 수 있음
 - 시간 한도: 상수 120초(image 패키지 300초), 배수 2.0. 시간 초과는 엄격 검출률에서 빼고 따로 셈

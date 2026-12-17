@@ -111,7 +111,7 @@ class PlaceDb(target: String? = null) {
 }
 
 /**
- * Pooled connections for [PlaceDb], closed when their spec class ends (MeasurementMySqlResetListener).
+ * Pooled connections for [PlaceDb], closed when their spec class ends (PlaceDbPoolsListener).
  *
  * A connection per statement opened several hundred connections a second once PIT ran four workers on
  * the place specs. Docker Desktop's port forwarding then dropped new connections before the server saw

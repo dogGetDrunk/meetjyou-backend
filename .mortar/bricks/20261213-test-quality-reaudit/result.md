@@ -15,7 +15,7 @@
 ## 변경 내용
 
 - 테스트 수(base와 비교, 없으면 0): 추가 2(`SharedMySqlTemplateDockerTest`: 템플릿 DB가 Flyway 결과와 같은지, 완료 표시 없는 템플릿을 다시 만드는지), 고침 0, 합침 0, 삭제 0(줄 번호 참조 검사의 브릭 폴더 면제는 base에 같은 변경이 먼저 들어가 병합 때 base 쪽을 따름)
-- 기존 dockerTest 스펙 9개는 DB와 컨테이너 준비 줄만 공용 지원 코드 호출로 바꿈(단언과 케이스 그대로, 사람 결정 C-r1-09)
+- 기존 dockerTest 스펙 8개는 DB와 컨테이너 준비 줄만 공용 지원 코드 호출로 바꿈(단언과 케이스 그대로, 사람 결정 C-r1-09)
 - 측정 전용 공용 지원 코드: H2 행 비우기와 캐시된 컨텍스트 메모리 되돌리기(`MeasurementH2ResetListener`, `MeasurementContextRegistry`), dockerTest 공유 MySQL 서버와 스펙별 DB 정리, 서버 카운터 스펙 배타 잠금, 컨테이너 정리(`MeasurementMySqlResetListener` 등). 측정 속성이 없는 평소 실행에서는 첫 문장에서 반환
 - `build.gradle.kts`: PIT와 Kover 측정 설정(기본 꺼짐, `-Ppitest`, `-Pkover`), 측정용 설정 스위치
 - 브릭 폴더 `analysis/`: 측정 실행 스크립트(관문, 디스크 감시, 재개), 요약과 보고서 생성기, 분석 규칙 단위 테스트 60개
