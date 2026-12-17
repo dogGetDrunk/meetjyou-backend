@@ -36,7 +36,9 @@
 
 ## gate 근거
 
-<!--GATE-->
+- 최종 `mortar gate`(`./gradlew test build`): 실행 `20261217T065102Z-9dd0e6a9`, 2026-12-17 06:51:02 UTC, 5.1초, 커밋 `c22edfe`, exit 0. 그 앞 커밋 이후 바뀐 것이 브릭 폴더 문서뿐이라 Gradle 태스크가 모두 이미 최신으로 처리돼 짧게 끝남. 그 앞 gate 실행 `20261217T055315Z-ea04c8b6` 은 코드가 달라 재사용 안 됨
+- `dockerTest` 는 gate 명령에 없어 따로 실행: 커밋 `c22edfe` 에서 253개 통과, 실패 0, 건너뜀 0
+- 분석 생성기 단위 테스트(`python3 -m unittest test_analysis`): 60개 통과
 
 ## 핵심 결정과 기각한 대안
 
