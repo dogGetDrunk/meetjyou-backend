@@ -1,0 +1,138 @@
+package com.dogGetDrunk.meetjyou.party.dto
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
+import jakarta.validation.Validation
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+
+class OracleExpA2CodeR2Test : BehaviorSpec() {
+    private val mapper: ObjectMapper = jacksonObjectMapper().registerModule(JavaTimeModule())
+    private val validator = Validation.buildDefaultValidatorFactory().validator
+
+    private fun sha256(request: Any): String =
+        MessageDigest.getInstance("SHA-256").digest(mapper.writeValueAsBytes(request))
+            .joinToString("") { "%02x".format(it) }
+
+    private fun request(
+        start: Instant = Instant.now().plus(1, ChronoUnit.HOURS),
+        finish: Instant = start.plus(2, ChronoUnit.HOURS),
+        name: String = "Jeju trip",
+        capacity: Int = 4,
+        location: String = "Jeju",
+        regionCode: String? = null,
+    ) = CreatePartyRequest(
+        name = name,
+        capacity = capacity,
+        itinStart = start,
+        itinFinish = finish,
+        location = location,
+        regionCode = regionCode,
+    )
+
+    init {
+        given("a request serialized for the idempotency hash") {
+            then("only the declared constructor fields appear in the JSON") {
+                val json = mapper.readTree(mapper.writeValueAsString(request()))
+                json.fieldNames().asSequence().toList() shouldContainExactlyInAnyOrder listOf(
+                    "name", "capacity", "itinStart", "itinFinish", "location",
+                    "regionCode", "placeId", "tourContentId", "planUuid",
+                )
+            }
+            then("no clock-derived validation flag leaks into the JSON") {
+                mapper.writeValueAsString(request()) shouldNotContain "itinStartAfterNow"
+                mapper.writeValueAsString(request()) shouldNotContain "itinFinishAfterItinStart"
+            }
+            then("the hash does not depend on whether the start is currently in the past") {
+                val pastStart = Instant.parse("2020-01-01T00:00:00Z")
+                val futureStart = Instant.parse("2099-01-01T00:00:00Z")
+                val pastJson = mapper.readTree(mapper.writeValueAsString(request(start = pastStart)))
+                val futureJson = mapper.readTree(mapper.writeValueAsString(request(start = futureStart)))
+                pastJson.fieldNames().asSequence().toSet() shouldBe futureJson.fieldNames().asSequence().toSet()
+            }
+            then("identical requests hash identically") {
+                val start = Instant.parse("2099-01-01T00:00:00Z")
+                sha256(request(start = start)) shouldBe sha256(request(start = start))
+            }
+            then("a different body hashes differently") {
+                val start = Instant.parse("2099-01-01T00:00:00Z")
+                (sha256(request(start = start)) == sha256(request(start = start, name = "Busan trip"))) shouldBe false
+            }
+        }
+
+        given("a JSON body from a client") {
+            then("it round-trips with the optional fields absent") {
+                val start = Instant.parse("2099-01-01T00:00:00Z")
+                val original = request(start = start)
+                val back = mapper.readValue(mapper.writeValueAsString(original), CreatePartyRequest::class.java)
+                back shouldBe original
+            }
+            then("it round-trips with optional fields present") {
+                val start = Instant.parse("2099-01-01T00:00:00Z")
+                val original = CreatePartyRequest(
+                    name = "n", capacity = 2, itinStart = start,
+                    itinFinish = start.plus(1, ChronoUnit.DAYS), location = "Seoul",
+                    regionCode = "11", placeId = 7L, tourContentId = "12345", planUuid = UUID.randomUUID(),
+                )
+                mapper.readValue(mapper.writeValueAsString(original), CreatePartyRequest::class.java) shouldBe original
+            }
+        }
+
+        given("bean validation") {
+            then("a valid request has no violations") {
+                validator.validate(request()).size shouldBe 0
+            }
+            then("a blank name is rejected") {
+                validator.validate(request(name = "  ")).any { it.propertyPath.toString() == "name" } shouldBe true
+            }
+            then("capacity 0 and 11 are rejected, 1 and 10 accepted") {
+                validator.validate(request(capacity = 0)).any { it.propertyPath.toString() == "capacity" } shouldBe true
+                validator.validate(request(capacity = 11)).any { it.propertyPath.toString() == "capacity" } shouldBe true
+                validator.validate(request(capacity = 1)).size shouldBe 0
+                validator.validate(request(capacity = 10)).size shouldBe 0
+            }
+            then("a blank location is rejected") {
+                validator.validate(request(location = "")).any { it.propertyPath.toString() == "location" } shouldBe true
+            }
+            then("a finish equal to the start is rejected") {
+                val start = Instant.now().plus(1, ChronoUnit.HOURS)
+                validator.validate(request(start = start, finish = start)).size shouldBe 1
+            }
+            then("a finish before the start is rejected") {
+                val start = Instant.now().plus(1, ChronoUnit.HOURS)
+                validator.validate(request(start = start, finish = start.minus(1, ChronoUnit.HOURS))).size shouldBe 1
+            }
+            then("a start well in the past is rejected") {
+                val start = Instant.now().minus(1, ChronoUnit.HOURS)
+                validator.validate(request(start = start, finish = start.plus(2, ChronoUnit.HOURS))).size shouldBe 1
+            }
+            then("a start 1 minute ago is within the buffer") {
+                val start = Instant.now().minus(1, ChronoUnit.MINUTES)
+                validator.validate(request(start = start, finish = start.plus(2, ChronoUnit.HOURS))).size shouldBe 0
+            }
+            then("a start 10 minutes ago is outside the buffer") {
+                val start = Instant.now().minus(10, ChronoUnit.MINUTES)
+                validator.validate(request(start = start, finish = start.plus(2, ChronoUnit.HOURS))).size shouldBe 1
+            }
+        }
+
+        given("PartyInfoLimits.isStartInPast") {
+            then("the capacity limit constant is 10") {
+                PartyInfoLimits.MAX_CAPACITY shouldBe 10L
+            }
+            then("now is not in the past") {
+                PartyInfoLimits.isStartInPast(Instant.now()) shouldBe false
+            }
+            then("an hour ago is in the past") {
+                PartyInfoLimits.isStartInPast(Instant.now().minus(1, ChronoUnit.HOURS)) shouldBe true
+            }
+        }
+    }
+}

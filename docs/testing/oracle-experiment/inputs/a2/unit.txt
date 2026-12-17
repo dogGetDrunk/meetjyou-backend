@@ -1,0 +1,2 @@
+CreatePartyRequest
+com.dogGetDrunk.meetjyou.party.dto

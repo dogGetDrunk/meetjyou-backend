@@ -1,0 +1,213 @@
+package com.dogGetDrunk.meetjyou.common.idempotency
+
+import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
+import com.dogGetDrunk.meetjyou.support.SharedMySql
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldMatch
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.SpringBootConfiguration
+import org.springframework.boot.autoconfigure.domain.EntityScan
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import java.time.Instant
+import java.util.UUID
+
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+class OracleExpBCodeR2Test : BehaviorSpec() {
+    @SpringBootConfiguration
+    @EntityScan(basePackages = ["com.dogGetDrunk.meetjyou"])
+    @EnableJpaRepositories(basePackages = ["com.dogGetDrunk.meetjyou"])
+    class Config
+
+    @Autowired private lateinit var keys: IdempotencyKeyRepository
+    @Autowired private lateinit var users: UserRepository
+    @Autowired private lateinit var jdbc: JdbcTemplate
+
+    private val mapper: ObjectMapper = jacksonObjectMapper().registerModule(JavaTimeModule())
+    private val hash = "a".repeat(HASH_LENGTH)
+
+    private fun newUser(): User =
+        users.saveAndFlush(User("${UUID.randomUUID()}@example.com", "nick", AuthProvider.KAKAO, UUID.randomUUID().toString()))
+
+    private fun service() = IdempotencyKeyService(keys, mapper)
+
+    init {
+        extensions(SpringExtension())
+        afterEach {
+            jdbc.update("DELETE FROM idempotency_key")
+            jdbc.update("DELETE FROM user")
+        }
+
+        given("a recorded key") {
+            then("resource uuid round-trips and is stored as a 36-char string in the CHAR(36) column") {
+                val user = newUser()
+                val uuid = UUID.randomUUID()
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_POST, user, "k1", uuid, hash))
+
+                val found = keys.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_POST, user.id, "k1")
+                found shouldNotBe null
+                found?.resourceUuid shouldBe uuid
+                found?.requestHash shouldBe hash
+                found?.createdAt shouldNotBe null
+                val raw = jdbc.queryForObject("SELECT resource_uuid FROM idempotency_key WHERE id = ?", String::class.java, found?.id)
+                raw shouldBe uuid.toString()
+            }
+
+            then("scope is persisted as its enum name") {
+                val user = newUser()
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_PARTY, user, "k2", UUID.randomUUID(), hash))
+                val raw = jdbc.queryForObject("SELECT scope FROM idempotency_key WHERE user_id = ?", String::class.java, user.id)
+                raw shouldBe "CREATE_PARTY"
+            }
+
+            then("created_at is filled by the database or Hibernate and close to now") {
+                val user = newUser()
+                val before = Instant.now().minusSeconds(MARGIN_SECONDS)
+                val saved = keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_PLAN, user, "k3", UUID.randomUUID(), hash))
+                (saved.createdAt.isAfter(before)) shouldBe true
+            }
+        }
+
+        given("the unique constraint on scope, user and key") {
+            then("the same triple twice is rejected") {
+                val user = newUser()
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_POST, user, "dup", UUID.randomUUID(), hash))
+                shouldThrow<DataIntegrityViolationException> {
+                    keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_POST, user, "dup", UUID.randomUUID(), hash))
+                }
+            }
+
+            then("same key under another scope or another user is allowed") {
+                val a = newUser()
+                val b = newUser()
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_POST, a, "same", UUID.randomUUID(), hash))
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_PLAN, a, "same", UUID.randomUUID(), hash))
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_POST, b, "same", UUID.randomUUID(), hash))
+                keys.count() shouldBe 3L
+            }
+        }
+
+        given("key length boundaries") {
+            then("a 255-char key is stored and found, 256 is rejected by validation") {
+                val user = newUser()
+                val key255 = "k".repeat(IdempotencyKeyService.MAX_KEY_LENGTH)
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_POST, user, key255, UUID.randomUUID(), hash))
+                keys.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_POST, user.id, key255) shouldNotBe null
+                service().validateKeyLength(key255)
+                service().validateKeyLength(null)
+                shouldThrow<InvalidInputException> { service().validateKeyLength(key255 + "k") }
+            }
+
+            then("a 256-char key reaching the database is rejected, not truncated") {
+                val user = newUser()
+                shouldThrow<DataIntegrityViolationException> {
+                    keys.saveAndFlush(
+                        IdempotencyKey(IdempotencyScope.CREATE_POST, user, "k".repeat(MAX_PLUS_ONE), UUID.randomUUID(), hash)
+                    )
+                }
+            }
+        }
+
+        given("resolveExisting") {
+            then("unknown key returns null") {
+                val user = newUser()
+                service().resolveExisting(IdempotencyScope.CREATE_POST, user, "nope", hash) shouldBe null
+            }
+
+            then("same hash returns the stored uuid, different hash conflicts") {
+                val user = newUser()
+                val uuid = UUID.randomUUID()
+                service().record(IdempotencyScope.CREATE_POST, user, "r1", uuid, hash)
+                keys.flush()
+                service().resolveExisting(IdempotencyScope.CREATE_POST, user, "r1", hash) shouldBe uuid
+                shouldThrow<IdempotencyKeyConflictException> {
+                    service().resolveExisting(IdempotencyScope.CREATE_POST, user, "r1", "b".repeat(HASH_LENGTH))
+                }
+            }
+
+            then("lookup is isolated by scope and user") {
+                val a = newUser()
+                val b = newUser()
+                service().record(IdempotencyScope.CREATE_POST, a, "iso", UUID.randomUUID(), hash)
+                keys.flush()
+                service().resolveExisting(IdempotencyScope.CREATE_PLAN, a, "iso", hash) shouldBe null
+                service().resolveExisting(IdempotencyScope.CREATE_POST, b, "iso", hash) shouldBe null
+            }
+        }
+
+        given("hashRequest") {
+            then("is 64 lowercase hex chars, deterministic, and sensitive to content") {
+                val h1 = service().hashRequest(mapOf("title" to "a", "n" to 1))
+                val h2 = service().hashRequest(mapOf("title" to "a", "n" to 1))
+                val h3 = service().hashRequest(mapOf("title" to "b", "n" to 1))
+                h1 shouldMatch Regex("^[0-9a-f]{64}$")
+                h1 shouldBe h2
+                (h1 == h3) shouldBe false
+            }
+
+            then("a hash fits the CHAR(64) column") {
+                val user = newUser()
+                service().record(IdempotencyScope.CREATE_PARTY, user, "h", UUID.randomUUID(), service().hashRequest(listOf(1, 2, 3)))
+                keys.flush()
+                keys.count() shouldBe 1L
+            }
+
+            then("requests carrying java.time values can be hashed") {
+                val h = service().hashRequest(mapOf("at" to Instant.parse("2026-01-01T00:00:00Z")))
+                h.length shouldBe HASH_LENGTH
+            }
+        }
+
+        given("deleteAllByUserIdIn") {
+            then("removes only rows of the given users and returns the count") {
+                val a = newUser()
+                val b = newUser()
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_POST, a, "d1", UUID.randomUUID(), hash))
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_PLAN, a, "d2", UUID.randomUUID(), hash))
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_POST, b, "d3", UUID.randomUUID(), hash))
+                keys.deleteAllByUserIdIn(listOf(a.id)) shouldBe 2
+                jdbc.queryForObject("SELECT COUNT(*) FROM idempotency_key", Long::class.java) shouldBe 1L
+            }
+        }
+
+        given("the foreign key to user") {
+            then("deleting a user that still has keys is blocked") {
+                val user = newUser()
+                keys.saveAndFlush(IdempotencyKey(IdempotencyScope.CREATE_POST, user, "fk", UUID.randomUUID(), hash))
+                shouldThrow<Exception> { jdbc.update("DELETE FROM user WHERE id = ?", user.id) }
+            }
+        }
+    }
+
+    companion object {
+        private const val HASH_LENGTH = 64
+        private const val MAX_PLUS_ONE = 256
+        private const val MARGIN_SECONDS = 60L
+        private val mysql = SharedMySql.newDatabase()
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun mysqlProperties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url") { mysql.jdbcUrl }
+            registry.add("spring.datasource.username") { mysql.username }
+            registry.add("spring.datasource.password") { mysql.password }
+        }
+    }
+}

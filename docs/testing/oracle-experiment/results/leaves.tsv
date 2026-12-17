@@ -1,0 +1,686 @@
+defect	condition	class	test	fixed	buggy	verdict	fixed_message	buggy_message
+a1	both	OracleExpA1BothR1Test	Then: 20 characters is valid and 21 is not	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: 500 characters valid, 501 invalid	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: NaN and infinities are not accepted as coordinates	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: a body without the derived finish-after-start property is accepted by a strict mapper	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: blank is rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: blank, empty and whitespace-only titles are rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: changing any single field changes the hash	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: each missing required field is rejected, not defaulted	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.fasterxml.jackson.databind.JsonMappingException but no exception was thrown.	org.opentest4j.AssertionFailedError: Expected exception com.fasterxml.jackson.databind.JsonMappingException but no exception was thrown.
+a1	both	OracleExpA1BothR1Test	Then: equal instants are rejected with the Korean message	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: equal request is produced including nulls, empty markers and sub-second instants	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: equal requests hash identically	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: finish after start is valid	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: finish before start is rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: hash is 64 lowercase hex characters	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: hash survives a serialize/deserialize round trip	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: it has no violations	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: latitude limits are inclusive	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: longitude limits are inclusive	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: max length is valid and one beyond is not	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: null allowed, max length allowed, one beyond rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: null and empty are allowed	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: omitted markers and an explicit empty list hash identically	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: omitted optionals default: markers empty, others null	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: one nanosecond after start is valid	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: round trip also works with a strict (fail on unknown) mapper	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinFinishAfterItinStart" (class com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest), not marked as ignorable (
+a1	both	OracleExpA1BothR1Test	Then: the derived validation check is not serialized as a property	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: they are reported together	pass	pass	neutral		
+a1	both	OracleExpA1BothR1Test	Then: wrong JSON type is rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: 20 characters is accepted, 21 is rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: 500 characters is accepted, 501 is rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: NaN and infinities are not valid coordinates	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: a hash survives a JSON round trip of the request	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: a minimal body deserializes with defaults	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: a request with optionals set survives with sub-second instants	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: a strict mapper can read back what the same mapper wrote	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinFinishAfterItinStart" (class com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest), not marked as ignorable (
+a1	both	OracleExpA1BothR2Test	Then: an empty memo differs from a null memo	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: an explicit null for a required field is rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: an explicit null memo equals an omitted memo	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: blank location is rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: blank titles are rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: changing any single field changes the hash	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: each missing required field is rejected, not defaulted	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected a throwable, but nothing was thrown.	org.opentest4j.AssertionFailedError: Expected a throwable, but nothing was thrown.
+a1	both	OracleExpA1BothR2Test	Then: equal requests hash identically	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: finish after start is valid	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: finish before start is rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: finish equal to start is rejected with the specified message	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: finish one nanosecond after start is valid	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: instants differing only in nanoseconds hash differently	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: it has no violations	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: latitude limits are inclusive	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: longitude limits are inclusive	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: markers default to an empty list	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: max length is accepted, one more is rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: null and empty memo are accepted	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: null is accepted	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: null optionals and empty markers survive	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: omitted markers hash like an explicit empty list	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: the derived finish-after-start check is not part of the serialized body	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<true> but was:<false>
+a1	both	OracleExpA1BothR2Test	Then: the hash is 64 lowercase hex characters	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: they are reported together	pass	pass	neutral		
+a1	both	OracleExpA1BothR2Test	Then: wrong JSON types are rejected	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: 20 characters is valid, 21 is invalid	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: a client-sent derived flag does not break parsing	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: beyond limits are invalid	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: blank and whitespace-only titles are invalid	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: blank is invalid	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: changing any field changes the hash	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: equal or earlier finish is rejected with the message	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: hash is 64 lowercase hex characters and deterministic	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: hash survives a serialize/deserialize round trip	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: inclusive limits are valid	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: max length is valid, one more is invalid	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: memo boundaries	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: missing required fields are rejected, not defaulted	fail	fail	wrong	org.opentest4j.AssertionFailedError: expected:<true> but was:<false>	org.opentest4j.AssertionFailedError: expected:<true> but was:<false>
+a1	both	OracleExpA1BothR3Test	Then: omitted markers, explicit empty list, omitted optionals and explicit nulls hash the same	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: omitted optionals default	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: one nanosecond after start is valid	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: populated optionals and empty markers survive	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: region code boundaries	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: same instant written with different JSON precision hashes the same	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: sub-second instants and null optionals survive	pass	pass	neutral		
+a1	both	OracleExpA1BothR3Test	Then: wrong JSON types are rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a 21 character title is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a 501 character memo is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a blank location is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a blank title is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a body missing a required timestamp fails to parse	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a body with a malformed timestamp fails to parse	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a body with a null title fails to parse	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a body without optional members falls back to defaults	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a client-sent derived property is ignored by the lenient mapper	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a lenient round trip preserves every field including optional ones	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a memo of exactly 500 characters is accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a null memo is accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a request round-tripped through JSON hashes like the original	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a serialized request can be read back by a default (strict) mapper	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinFinishAfterItinStart" (class com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest), not marked as ignorable (
+a1	code	OracleExpA1CodeR1Test	Then: a title of exactly 20 characters is accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: a whitespace-only title is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: an absurdly long location is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: an absurdly long region code is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: an empty memo and a null memo hash differently	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: changing any single field changes the hash	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: equal requests built separately hash equally	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: finish before start is rejected with the Korean message	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: finish one nanosecond after start is accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: instants are written as ISO-8601 strings	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: it has no violations	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: latitude bounds are inclusive	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: latitude just outside the bounds is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: longitude bounds are inclusive	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: longitude just outside the bounds is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: positive infinity is rejected for both coordinates	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: the hash is a 64 character lowercase hex SHA-256	pass	pass	neutral		
+a1	code	OracleExpA1CodeR1Test	Then: the serialized body contains exactly the declared fields and no derived validation property	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<["title", "itinStart", "itinFinish", "location", "centerLat", "centerLng", "memo", "markers", "regionCode", "placeId", "tourContentId"]> but was:<["title
+a1	code	OracleExpA1CodeR2Test	Then: ISO-8601 instants with an offset are normalised to the same instant	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: a fully valid request has no violations	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: a missing required field is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: an explicit null for a non-null field is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: an unparseable date is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: blank location is rejected and location at the max length is accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: blank or whitespace-only title is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: differs when any single business field changes	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: distinguishes an empty memo from a null memo	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: explicit null markers never yields a null list	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: finish before start is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: finish one nanosecond after start is accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: instants are written as ISO-8601 strings	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: is a 64 character lowercase hex SHA-256	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: is identical for a request rebuilt from its own JSON	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: is identical for equal requests	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: is identical when memo is omitted versus explicit null	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: is identical when the same instant arrives with a different offset notation	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: latitude boundaries are inclusive at +-90	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: longitude boundaries are inclusive at +-180	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: memo of 500 characters is accepted, 501 rejected, null accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: optional fields default when absent	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: regionCode longer than the column limit is rejected, null accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: serialized output also round-trips with a strict mapper that fails on unknown properties	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinFinishAfterItinStart" (class com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest), not marked as ignorable (
+a1	code	OracleExpA1CodeR2Test	Then: serialized output deserializes back to an equal request	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: several invalid fields are all reported together	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: the date violation carries the Korean message	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: the validation-only getter is not exposed as a JSON property	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: title of exactly 20 characters is accepted and 21 is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR2Test	Then: unknown client properties do not break deserialization with the Spring-style mapper	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: 20 characters is accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: 21 characters is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: a changed field changes the hash	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: a retried body that is re-parsed from JSON hashes like the first one	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: blank location is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: blank title is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: defaults and explicit empty markers are the same request	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: empty title is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: finish before start is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: finish one nanosecond after start is accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: instants are written as ISO strings, not numeric timestamps	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: it has no violations	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: just outside the bounds is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: latitude and longitude bounds are inclusive	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: max length is accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: max length plus one is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: memo of 500 characters and null are accepted	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: memo of 501 characters is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: optional fields may be absent and markers default to empty	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: region code over the column length is rejected	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: serialization emits only constructor properties, not the validation helper	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<["title", "itinStart", "itinFinish", "location", "centerLat", "centerLng", "memo", "markers", "regionCode", "placeId", "tourContentId"]> but was:<["title
+a1	code	OracleExpA1CodeR3Test	Then: serialize then deserialize gives an equal request	pass	pass	neutral		
+a1	code	OracleExpA1CodeR3Test	Then: the same request hashes identically and as 64 hex characters	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: 20 characters is valid and 21 is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: 500 characters is valid and 501 is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: NaN coordinates are not accepted as valid	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: a client that does not send the derived property is accepted	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: a missing required field is rejected, not defaulted	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: a request hashes identically after a JSON round trip	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: a request with sub-second instants and all optionals survives unchanged	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: a serialized request is readable by a strict mapper that rejects unknown properties	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinFinishAfterItinStart" (class com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest), not marked as ignorable (
+a1	spec	OracleExpA1SpecR1Test	Then: a wrong JSON type is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: an empty memo and a null memo are different requests	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: an excessively long location is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: an excessively long region code is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: blank location is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: blank, empty and whitespace-only titles are rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: changing any single field changes the hash	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: equal requests hash identically	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: finish before start is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: finish equal to start is rejected with the spec message	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: finish one nanosecond after start is valid	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: instants with different sub-second precision hash differently	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: it has no violations	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: latitude limits are inclusive	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: longitude limits are inclusive	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: null and empty memo are valid	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: null is valid	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: null optionals and an empty markers list survive	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: omitted markers default to empty and omitted optionals are null	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: omitted markers, explicit empty markers, and explicit nulls hash identically	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: the derived check reflects the ordering	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: the hash does not depend on the order of JSON properties in the incoming body	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR1Test	Then: the hash is 64 lowercase hex characters	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: a 20-character title is valid and 21 is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: a 20-character title of multi-byte characters is valid	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: a fully populated request round-trips with sub-second instants	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: a longitude valid as longitude is not accepted as latitude	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: a minimal body deserializes with documented defaults	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: a request parsed from JSON hashes like the equal request built in code	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: an absurdly long location is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: an absurdly long regionCode is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: an empty string memo differs from a null memo	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: an instant differing only in nanoseconds changes the hash	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: any placeId, including negative and zero, is accepted at this level	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: blank location is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: changing any single field changes the hash	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: each missing required field is rejected, not defaulted	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.fasterxml.jackson.databind.JsonMappingException but no exception was thrown.	org.opentest4j.AssertionFailedError: Expected exception com.fasterxml.jackson.databind.JsonMappingException but no exception was thrown.
+a1	spec	OracleExpA1SpecR2Test	Then: empty and whitespace-only titles are rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: equal requests built separately hash identically	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: equal start and finish is rejected with the documented message	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: explicit null for a required field is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: finish before start is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: finish strictly after start is valid	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: latitude limits are inclusive	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: longitude limits are inclusive	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: null optionals and an empty markers list round-trip	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: null, empty and 500 characters are valid, 501 is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: omitted markers and explicit empty list hash identically	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: omitted optionals and explicit nulls hash identically	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: regionCode, placeId and tourContentId may be null	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: the derived check does not leak into the serialized body	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<true> but was:<false>
+a1	spec	OracleExpA1SpecR2Test	Then: the derived finish-after-start flag is not required in the body	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: the hash is 64 lowercase hex characters and deterministic	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: the hash survives a serialize and deserialize round trip	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: the serialized form can be read by a mapper that rejects unknown properties	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinFinishAfterItinStart" (class com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest), not marked as ignorable (
+a1	spec	OracleExpA1SpecR2Test	Then: they are reported together	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR2Test	Then: wrong JSON types are rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: 20 characters is accepted and 21 is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: 500 characters is accepted and 501 is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: a blank location is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: a blank title is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: a client that sends the derived finish-after-start flag does not change the meaning	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: a request re-read from its own JSON hashes identically	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: a request with every optional filled survives intact	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: a request with nulls, empty markers and sub-second instants survives intact	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: changing any single field changes the hash	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: equal requests hash identically	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: every missing required field is rejected, not defaulted	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.fasterxml.jackson.core.JsonProcessingException but no exception was thrown.	org.opentest4j.AssertionFailedError: Expected exception com.fasterxml.jackson.core.JsonProcessingException but no exception was thrown.
+a1	spec	OracleExpA1SpecR3Test	Then: finish before start is rejected	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: finish equal to start is rejected with the specified message	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: finish one nanosecond after start is accepted	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: instants are written in ISO-8601 form, not numeric timestamps	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: latitude limits are inclusive	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: longitude limits are inclusive	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: null and empty are allowed	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: omitted optionals and explicit nulls are the same request	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: omitted optionals and explicit nulls hash identically	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: omitted optionals take their defaults	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: serialization does not leak the derived validation flag	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<true> but was:<false>
+a1	spec	OracleExpA1SpecR3Test	Then: the derived check reflects ordering	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: the hash is 64 lowercase hex characters	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: they are reported together	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: validation reports nothing	pass	pass	neutral		
+a1	spec	OracleExpA1SpecR3Test	Then: wrong JSON types are rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a blank location is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a blank name is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a finish before the start is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a finish equal to the start is rejected with the Korean finish message	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a finish one second after the start is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a location of exactly the maximum length is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a location one over the maximum length is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a malformed UUID fails to deserialize	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a malformed instant fails to deserialize	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a missing required field fails to deserialize	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a name of exactly the maximum length is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a name one over the maximum length is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a negative capacity is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a null regionCode is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a past-tolerance request differs from a valid one only in the raw field values	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a regionCode of exactly the maximum length is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a regionCode one over the maximum length is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a retry whose start has drifted beyond the tolerance keeps the original hash	pass	fail	detecting		org.opentest4j.AssertionFailedError: Collection should contain ["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"] in any order, but was [
+a2	both	OracleExpA2BothR1Test	Then: a round trip preserves the hash	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a round trip with all optionals absent is equal	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a start 1 minute ago is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a start 3 minutes ago is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a start exactly now minus 2 minutes is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a start far in the past is rejected with the Korean start message	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a start in the future is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a start that is valid and one that is past tolerance serialize with the same property set	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: a wrong-typed capacity fails to deserialize	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: an empty name is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: capacity 0 is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: capacity 1 is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: capacity 10 is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: capacity 11 is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: derived validation checks never appear in the JSON	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<false> but was:<true>
+a2	both	OracleExpA2BothR1Test	Then: deserializing the serialized form gives back an equal request	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: explicit nulls and omitted optionals are the same request	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: it contains exactly the nine declared fields and nothing else	pass	fail	detecting		org.opentest4j.AssertionFailedError: Collection should contain ["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"] in any order, but was [
+a2	both	OracleExpA2BothR1Test	Then: it has no violations	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: now is not in the past	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: one day ago is in the past	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: optional fields are serialized as nulls when absent	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: optional fields may be omitted from the incoming body and mean null	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: requests differing in any single field hash differently	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: requests equal in all fields hash equally	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: serializing the same request twice gives identical bytes	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: the party-wide maximum is 10	pass	pass	neutral		
+a2	both	OracleExpA2BothR1Test	Then: three minutes ago is in the past	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: an expired start time does not change the property set (hash is independent of now)	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<9> but was:<10>
+a2	both	OracleExpA2BothR2Test	Then: bad instant fails	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: bad uuid fails	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: blank location rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: blank name rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: capacity -1 valid=false	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: capacity 0 valid=false	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: capacity 1 valid=true	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: capacity 10 valid=true	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: capacity 11 valid=false	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: derived validation checks never appear in JSON	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: each differing field changes the hash	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: empty name rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: finish before start rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: finish equal to start rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: finish one second after start accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: fully valid request has no violations	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: future start accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: location at max accepted, over max rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: missing required field fails	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: name at max length accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: name over max length rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: omitted optionals and explicit nulls deserialize the same	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: regionCode at max accepted, over max rejected, null accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: round trip gives an equal request	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinStartAfterNow" (class com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest), not marked as ignorable (9 kno
+a2	both	OracleExpA2BothR2Test	Then: same values hash equally, even across instances	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: serialized JSON has exactly the nine data fields	pass	fail	detecting		org.opentest4j.AssertionFailedError: Collection should contain ["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"] in any order, but was [
+a2	both	OracleExpA2BothR2Test	Then: serializing twice yields identical bytes	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: start 1 minute ago accepted (within tolerance)	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: start 10 minutes ago rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: start a day ago rejected with Korean message	pass	pass	neutral		
+a2	both	OracleExpA2BothR2Test	Then: wrong type for capacity fails	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: a bad UUID is rejected by deserialization	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: a bad instant is rejected by deserialization	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: a change in any single field changes the hash	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: a fully valid request has no violations	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: a missing required field is rejected by deserialization	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: a start that became expired still serializes without any time-derived property	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: a wrong-typed capacity is rejected by deserialization	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: blank location is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: blank name is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: capacity boundaries 0, 1, 10, 11	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: contains exactly the nine data fields	pass	fail	detecting		org.opentest4j.AssertionFailedError: Collection should contain ["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"] in any order, but was [
+a2	both	OracleExpA2BothR3Test	Then: deserializing the serialized form gives an equal request	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinStartAfterNow" (class com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest), not marked as ignorable (9 kno
+a2	both	OracleExpA2BothR3Test	Then: does not leak the derived time-rule checks	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: equal requests hash equally and are equal by value	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: finish before start is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: finish one second after start passes	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: has the same field set even when the start is far in the past	pass	fail	detecting		org.opentest4j.AssertionFailedError: Collection should contain ["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"] in any order, but was [
+a2	both	OracleExpA2BothR3Test	Then: is identical for a request whose start is valid and one that is expired, apart from data fields	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: location at the maximum length passes and one over fails	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: name at the maximum length passes and one over fails	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: optional fields may be omitted or null with the same meaning	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: regionCode at the maximum length passes and one over fails	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: start 1 minute ago is within tolerance	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: start 5 minutes ago is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: start exactly now minus 2 minutes after truncation is accepted	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: start is truncated to the minute before comparing	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: start well in the past is rejected	pass	pass	neutral		
+a2	both	OracleExpA2BothR3Test	Then: the hash input is unchanged when start crosses the tolerance boundary	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: JSON round trip restores an equal request	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinStartAfterNow" (class com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest), not marked as ignorable (9 kno
+a2	code	OracleExpA2CodeR1Test	Then: a start 1 minute in the past is accepted (2 minute buffer)	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: a start 10 minutes in the past is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: blank location is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: blank name is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: capacity 0 and 11 are rejected, 1 and 10 accepted	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: different bodies still hash differently	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: finish before start is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: finish one second after start is accepted	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: it passes bean validation	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: serialized JSON contains only the declared constructor properties	pass	pass	neutral		
+a2	code	OracleExpA2CodeR1Test	Then: the hash stays stable when the start time slips into the past between retries	fail	fail	wrong	java.lang.reflect.InaccessibleObjectException: Unable to make private static java.time.Instant java.time.Instant.create(long,int) accessible: module java.base does not "opens java.time" to unnamed mod	java.lang.reflect.InaccessibleObjectException: Unable to make private static java.time.Instant java.time.Instant.create(long,int) accessible: module java.base does not "opens java.time" to unnamed mod
+a2	code	OracleExpA2CodeR2Test	Then: a blank location is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: a blank name is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: a different body hashes differently	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: a finish before the start is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: a finish equal to the start is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: a start 1 minute ago is within the buffer	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: a start 10 minutes ago is outside the buffer	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: a start well in the past is rejected	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: a valid request has no violations	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: an hour ago is in the past	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: capacity 0 and 11 are rejected, 1 and 10 accepted	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: identical requests hash identically	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: it round-trips with optional fields present	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinStartAfterNow" (class com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest), not marked as ignorable (9 kno
+a2	code	OracleExpA2CodeR2Test	Then: it round-trips with the optional fields absent	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinStartAfterNow" (class com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest), not marked as ignorable (9 kno
+a2	code	OracleExpA2CodeR2Test	Then: no clock-derived validation flag leaks into the JSON	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: now is not in the past	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: only the declared constructor fields appear in the JSON	pass	fail	detecting		org.opentest4j.AssertionFailedError: Collection should contain ["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"] in any order, but was [
+a2	code	OracleExpA2CodeR2Test	Then: the capacity limit constant is 10	pass	pass	neutral		
+a2	code	OracleExpA2CodeR2Test	Then: the hash does not depend on whether the start is currently in the past	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: 0, 11 and negative are rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: 1 and 10 are accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: a difference in any single field changes the hash	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: a one character name is accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: a request that was valid once keeps its hash after its start passes	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinStartAfterNow" (class com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest), not marked as ignorable (9 kno
+a2	spec	OracleExpA2SpecR1Test	Then: a serialized instant is ISO-8601 text	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: a start 5 minutes ago is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: a start one day ahead is valid and a start long ago is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: a start within the 2 minute tolerance is accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: a very long location is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: a very long name is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: a very long regionCode is rejected, null and short accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: blank location is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: blank name is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: derived time checks never appear, even for a request whose start is in the past	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<9> but was:<10>
+a2	spec	OracleExpA2SpecR1Test	Then: empty string and null optional fields hash differently	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: equal requests hash equally	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: finish equal to start or before start is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: finish one nanosecond or second after start is accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: isStartInPast agrees with the request check	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: it contains exactly the nine fields and no derived checks	pass	fail	detecting		org.opentest4j.AssertionFailedError: Collection should contain ["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"] in any order, but was [
+a2	spec	OracleExpA2SpecR1Test	Then: it has no violations	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: limit constant is 10	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: missing required fields is malformed input	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.fasterxml.jackson.core.JacksonException but no exception was thrown.	org.opentest4j.AssertionFailedError: Expected exception com.fasterxml.jackson.core.JacksonException but no exception was thrown.
+a2	spec	OracleExpA2SpecR1Test	Then: optional fields may be filled and still be valid	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: optional fields may be omitted or null with the same meaning	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: round trip gives an equal request	pass	fail	detecting		com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "isItinStartAfterNow" (class com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest), not marked as ignorable (9 kno
+a2	spec	OracleExpA2SpecR1Test	Then: serialization is stable over time and independent of validity	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR1Test	Then: wrong types, bad instants and bad UUIDs are malformed input	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: 0, 11 and negatives are rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: 1 and 10 are accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: a malformed instant fails to deserialize	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: a malformed uuid fails to deserialize	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: a missing required field fails to deserialize	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: a start 1 minute ago is within tolerance	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: a start 10 minutes ago is outside tolerance	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: a start one day ahead is accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: a start well in the past is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: absurdly long values are rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: any single field change changes the hash	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: blank values are rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: derived validation checks never appear in the JSON	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<false> but was:<true>
+a2	spec	OracleExpA2SpecR2Test	Then: deserializing the serialized form gives an equal request	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: equal requests are equal and hash equally	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: exactly the nine data fields are serialized	pass	fail	detecting		org.opentest4j.AssertionFailedError: Collection should contain ["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"] in any order, but was [
+a2	spec	OracleExpA2SpecR2Test	Then: finish after start is accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: finish before start is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: it has no violations	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: optional fields may all be present and still valid	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: optional fields may be omitted or null with the same meaning	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: serializing twice gives identical bytes	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: the hash is unchanged	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: the helper agrees with PartyInfoLimits	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR2Test	Then: the same request value hashes the same regardless of validity state	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a bad UUID is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a bad instant is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a blank location is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a blank name is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a fully valid request has no violations	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a missing required field is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a request with a start in the past serializes the same field set	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"]> but was:<["name", "capacity", "itinSta
+a2	spec	OracleExpA2SpecR3Test	Then: a start 1 minute ago is within tolerance	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a start 3 minutes ago at minute precision is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a start 5 minutes ago is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a start exactly at the truncated tolerance edge is accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a start well in the past is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: a wrong typed capacity is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: an absurdly long location is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: an absurdly long name is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: an absurdly long region code is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: an expired start time does not change the hash	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: capacity 0, 11 and negative are rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: capacity 1 and 10 are accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: equal requests hash equally	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: finish before start is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: finish one second after start is accepted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: isStartInPast follows the tolerance rule	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: it contains exactly the nine data fields and no derived checks	pass	fail	detecting		org.opentest4j.AssertionFailedError: expected:<["name", "capacity", "itinStart", "itinFinish", "location", "regionCode", "placeId", "tourContentId", "planUuid"]> but was:<["name", "capacity", "itinSta
+a2	spec	OracleExpA2SpecR3Test	Then: it deserializes back to an equal request	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: it is stable for the same request	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: max capacity is 10	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: omitted and null optional fields mean the same	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: optional fields are present as null when omitted	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: requests differing in any field hash differently	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: serialization does not depend on the current time	pass	pass	neutral		
+a2	spec	OracleExpA2SpecR3Test	Then: the ISO instant is written as text, not a numeric timestamp	fail	fail	wrong	org.opentest4j.AssertionFailedError: expected:<true> but was:<false>	org.opentest4j.AssertionFailedError: expected:<true> but was:<false>
+a2	spec	OracleExpA2SpecR3Test	Then: timestamps are not written as numbers	fail	fail	wrong	org.opentest4j.AssertionFailedError: expected:<false> but was:<true>	org.opentest4j.AssertionFailedError: expected:<false> but was:<true>
+b	both	OracleExpBBothR1Test	Then: - recording a duplicate triple surfaces a uniqueness violation	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x87\x1FWN=d...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	both	OracleExpBBothR1Test	Then: 256 and longer keys are rejected naming the 255 maximum	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: a 255-char key is stored verbatim	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x9A\x84\xEC\x15\x1EN...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	both	OracleExpBBothR1Test	Then: a 256-char key is rejected by the database	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: a 65-char hash is rejected by the database	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: a different hash raises a conflict naming the key	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF8S\x1BaE\x0B...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	both	OracleExpBBothR1Test	Then: a duplicate triple fails at the database	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xA8\xF2\xFFon' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,idem
+b	both	OracleExpBBothR1Test	Then: a missing triple returns null	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x98\x17\xB4Da\xBD...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR1Test	Then: a record for a missing user is rejected by the foreign key	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: an empty collection deletes nothing	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xB7\xDA\xAE.\xE0+...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR1Test	Then: an empty key is stored and found	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x98\xAE\xBE;\xFB\xBA...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	both	OracleExpBBothR1Test	Then: any differing field changes the hash	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: it does not write	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: it is 64 lowercase hex chars and deterministic	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: it matches the known SHA-256 of the JSON bytes	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: keys differing only by letter case are distinct, no normalization	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'CREATE_POST-8-ABC' for key 'idempotency_key.uk_idempotency_scope_user_key'] [insert into idempote	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xE7)\xB4\xB9\xE8\x09...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	both	OracleExpBBothR1Test	Then: keys differing only by trailing space are distinct	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x8E\xE9X7o\xE9...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	both	OracleExpBBothR1Test	Then: no record returns null	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: null, empty and 255-char keys pass	pass	pass	neutral		
+b	both	OracleExpBBothR1Test	Then: only the given users' records are removed across scopes and the count is returned	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	both	OracleExpBBothR1Test	Then: record stores a row that resolves back	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xBF\xA7\xD4n&E...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	both	OracleExpBBothR1Test	Then: resource_uuid is canonical 36-char text, scope is the enum name	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xD0\x01\xFD\x9C\x04&...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	both	OracleExpBBothR1Test	Then: same hash returns the stored UUID	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xCE0\xD13\x98\xA1...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR1Test	Then: same key under another scope or user is allowed	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	both	OracleExpBBothR1Test	Then: the UUID reads back equal and createdAt is set	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xE6\xAE'\xCF\xFA\xA2...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	both	OracleExpBBothR2Test	Then: 256 chars is rejected with the maximum in the message	pass	pass	neutral		
+b	both	OracleExpBBothR2Test	Then: a 255-char key and an empty key are stored without trimming	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x9Dq\x18\xE8\xDFN...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR2Test	Then: a duplicate triple fails at the database level	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x9DG\x80\xB3\xB0N...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR2Test	Then: a hash with a leading zero byte keeps its two-digit padding	pass	pass	neutral		
+b	both	OracleExpBBothR2Test	Then: a record for a missing user is rejected by the database	pass	pass	neutral		
+b	both	OracleExpBBothR2Test	Then: an empty collection deletes nothing	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xA3H\x9F\xC3Zx...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	both	OracleExpBBothR2Test	Then: hash is 64 lowercase hex chars, deterministic and field sensitive	pass	pass	neutral		
+b	both	OracleExpBBothR2Test	Then: known SHA-256 of the JSON serialization	pass	pass	neutral		
+b	both	OracleExpBBothR2Test	Then: lookup returns nothing for an unknown key	pass	pass	neutral		
+b	both	OracleExpBBothR2Test	Then: null, empty, 1 and 255 chars pass	pass	pass	neutral		
+b	both	OracleExpBBothR2Test	Then: record then resolve returns the stored uuid for the same hash	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x8F\xBEv*\xCF#...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	both	OracleExpBBothR2Test	Then: recording a duplicate triple surfaces a uniqueness violation	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xEEr\xDDM-\x07...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	both	OracleExpBBothR2Test	Then: removes all scopes of the given users only and returns the count	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xBC\xEA\x99\xE7\xD4\x06...' for column 'resource_uuid' at row 1] [insert into idempotency_key (cr
+b	both	OracleExpBBothR2Test	Then: request hash is stored as exactly 64 chars	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xBC(\x92\x95\x1EC...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR2Test	Then: resolve returns null when nothing is recorded	pass	pass	neutral		
+b	both	OracleExpBBothR2Test	Then: resolve with a different hash raises a conflict naming the key	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xBC\xFD\x04}q\x9D...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR2Test	Then: resource uuid is stored as canonical 36-char text and reads back equal	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xAD\ \x92\x9Df...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	both	OracleExpBBothR2Test	Then: same key under another scope or another user does not conflict	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xD2\xEB\xE98\xFES...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR2Test	Then: scope is stored as enum name text and created_at is set	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xB0\xB9\x87\xED\x89\x96...' for column 'resource_uuid' at row 1] [insert into idempotency_key (cr
+b	both	OracleExpBBothR3Test	Then: 255 characters is valid	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: 256 characters is rejected and the message states the maximum	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: a conflict naming the key is raised	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x8A\x1EP\xE72\xCE...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR3Test	Then: a much longer key is rejected	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: created_at is set automatically	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xEC3\xFDO\x97\xBF...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR3Test	Then: empty is valid	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: equal requests hash equally and repeatedly	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: it is stored and found	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xC6`-\xA8O\x98...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	both	OracleExpBBothR3Test	Then: it is stored and read back unchanged	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x87\xB5qR<A...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	both	OracleExpBBothR3Test	Then: it is stored as canonical 36-char lowercase text and reads back equal	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xEC'\x86'E8...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	both	OracleExpBBothR3Test	Then: it is stored as the enum name text	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xA5\xD7#\xDD\xECG...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR3Test	Then: it never writes	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: no conflict occurs and each lookup returns its own record	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	both	OracleExpBBothR3Test	Then: nothing is deleted	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xAA\xEEu\xD7\xF7\xA7...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	both	OracleExpBBothR3Test	Then: null is returned	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	both	OracleExpBBothR3Test	Then: null is valid	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: only the given users' records are removed and the count is returned	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	both	OracleExpBBothR3Test	Then: requests differing in any field hash differently	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: the database rejects an oversized hash	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: the database rejects it	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: the hash is 64 lowercase hex characters	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: the hash matches the known SHA-256 of the JSON bytes	pass	pass	neutral		
+b	both	OracleExpBBothR3Test	Then: the second insert fails with a uniqueness violation	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF1\xE4(\H...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	both	OracleExpBBothR3Test	Then: the stored uuid is returned	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xD6z\xF8\x0AN\xB9...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	both	OracleExpBBothR3Test	Then: they are distinct keys with no trimming or normalization	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'CREATE_POST-8-key' for key 'idempotency_key.uk_idempotency_scope_user_key'] [insert into idempote	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xAEC*\x8F\x85v...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	code	OracleExpBCodeR1Test	Given: deleteAllByUserIdIn	-	fail	absent		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x94'\x9D\x02w\xE9...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR1Test	Given: lookup by scope, user and key	-	fail	absent		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xD9\x0B\xA3\x91\x99a...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	code	OracleExpBCodeR1Test	Given: the service record and resolveExisting flow	-	fail	absent		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xB7S7)\xFF^...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	code	OracleExpBCodeR1Test	Then: a different key does not match	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: a different scope does not match	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: a different user does not match	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: a key of exactly 255 characters is accepted by the service and persisted	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x9A\x99\xFCdH\xD4...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR1Test	Then: a null key passes validation	pass	pass	neutral		
+b	code	OracleExpBCodeR1Test	Then: a payload with java time values hashes without error	pass	pass	neutral		
+b	code	OracleExpBCodeR1Test	Then: a retry with the same hash returns the stored resource uuid	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: an unknown key returns null	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: created_at is populated by the database layer	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: equal payloads hash equally and different payloads differ	pass	pass	neutral		
+b	code	OracleExpBCodeR1Test	Then: it can be recorded without violating the unique constraint	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xD9\xC4\xAF\x1BI5...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR1Test	Then: it is 64 lowercase hex characters	pass	pass	neutral		
+b	code	OracleExpBCodeR1Test	Then: it removes only the given users' rows and reports the count	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: the exact triple matches	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: the hash fits the CHAR(64) column	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xC9*\xE5\xC0(F...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	code	OracleExpBCodeR1Test	Then: the resource uuid is stored as the 36-character text form of the CHAR(36) column	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: the resource uuid round-trips unchanged	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: the same key with a different request hash is a conflict	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: the scope is stored as its enum name	pass	-	absent		
+b	code	OracleExpBCodeR1Test	Then: the service rejects it before the database does	pass	pass	neutral		
+b	code	OracleExpBCodeR1Test	Then: the unique constraint rejects the second insert	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x9A6\x1CJ'\x92...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	code	OracleExpBCodeR1Test	When: it is saved and read back from MySQL	-	fail	absent		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x93\xA6&ADS...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	code	OracleExpBCodeR2Test	Then: a 255-char key is stored and found, 256 is rejected by validation	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF3!\xF8\xF7\xD6c...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR2Test	Then: a 256-char key reaching the database is rejected, not truncated	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 
+b	code	OracleExpBCodeR2Test	Then: a hash fits the CHAR(64) column	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xA0\x9C/\xAC*L...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	code	OracleExpBCodeR2Test	Then: created_at is filled by the database or Hibernate and close to now	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xBB\xAD\x0C\x14z\x0F...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	code	OracleExpBCodeR2Test	Then: deleting a user that still has keys is blocked	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF8\x0E\xF3c\xA3>...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR2Test	Then: is 64 lowercase hex chars, deterministic, and sensitive to content	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 
+b	code	OracleExpBCodeR2Test	Then: lookup is isolated by scope and user	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	code	OracleExpBCodeR2Test	Then: removes only rows of the given users and returns the count	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	code	OracleExpBCodeR2Test	Then: requests carrying java time values can be hashed	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 
+b	code	OracleExpBCodeR2Test	Then: resource uuid round-trips and is stored as a 36-char string in the CHAR(36) column	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xEF]}\xC9,M...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	code	OracleExpBCodeR2Test	Then: same hash returns the stored uuid, different hash conflicts	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xE1\xE0\xBAE\xCA\x9E...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	code	OracleExpBCodeR2Test	Then: same key under another scope or another user is allowed	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	code	OracleExpBCodeR2Test	Then: scope is persisted as its enum name	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xA7RD\x81\x12\xB9...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR2Test	Then: the same triple twice is rejected	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x8FL\x81M(A...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	code	OracleExpBCodeR2Test	Then: unknown key returns null	fail	fail	wrong	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 	io.kotest.engine.extensions.ExtensionException$AfterEachException: org.springframework.dao.DataIntegrityViolationException: StatementCallback; SQL [DELETE FROM user]; Cannot delete or update a parent 
+b	code	OracleExpBCodeR3Test	Then: IdempotencyKeyConflictException is thrown	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xE1;\x8C\xF0\xF0L...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR3Test	Then: MySQL collation must not make them collide silently	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xC1\xEEM\xF9\x9CC...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR3Test	Then: each (scope, user, key) triple is isolated	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x9A\xBFOX)J...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	code	OracleExpBCodeR3Test	Then: hashes differ	pass	pass	neutral		
+b	code	OracleExpBCodeR3Test	Then: it is a deterministic 64 char lowercase hex SHA-256	pass	pass	neutral		
+b	code	OracleExpBCodeR3Test	Then: it is stored and found again, and validateKeyLength accepts it	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x86@h\x86\x8E0...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	code	OracleExpBCodeR3Test	Then: it round trips unchanged	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x88i7_\xD1C...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	code	OracleExpBCodeR3Test	Then: nothing is deleted and no SQL error occurs	pass	pass	neutral		
+b	code	OracleExpBCodeR3Test	Then: null is returned	pass	pass	neutral		
+b	code	OracleExpBCodeR3Test	Then: only their rows are removed and the count is returned	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xB4p'\x90\x8F\x88...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR3Test	Then: resource_uuid is stored as the 36 char canonical string, scope as the enum name	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF3t\xB4v`N...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	code	OracleExpBCodeR3Test	Then: scope, key, resource uuid, hash and created_at survive the MySQL round trip	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF8\xDB\x1Cp\xECE...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR3Test	Then: the database rejects it	pass	pass	neutral		
+b	code	OracleExpBCodeR3Test	Then: the database rejects it instead of truncating	pass	pass	neutral		
+b	code	OracleExpBCodeR3Test	Then: the database rejects the second row	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xA0\xA0\x0F\x17\x13v...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	code	OracleExpBCodeR3Test	Then: the original resource uuid is returned	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xE5\xB1\x13\xD2Iu...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	code	OracleExpBCodeR3Test	Then: the result still fits the CHAR(64) column	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xAEh\xD5uK&...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	code	OracleExpBCodeR3Test	Then: validateKeyLength accepts both	pass	pass	neutral		
+b	code	OracleExpBCodeR3Test	Then: validateKeyLength rejects it with InvalidInputException	pass	pass	neutral		
+b	spec	OracleExpBSpecR1Test	Then: 256 chars is rejected and the message states 255	pass	pass	neutral		
+b	spec	OracleExpBSpecR1Test	Then: a 255 character key is stored without trimming	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xA4#\x0D-\x8E\x11...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	spec	OracleExpBSpecR1Test	Then: a duplicate triple surfaces as a uniqueness violation	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xEBT\xA4\xCFE\xE6...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	spec	OracleExpBSpecR1Test	Then: a record for a missing user is rejected by MySQL	pass	pass	neutral		
+b	spec	OracleExpBSpecR1Test	Then: an empty collection deletes nothing	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xB3f\x0D\x9B\xE0K...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	spec	OracleExpBSpecR1Test	Then: is 64 lowercase hex chars, deterministic and field sensitive	pass	pass	neutral		
+b	spec	OracleExpBSpecR1Test	Then: it round-trips and stores scope and uuid as text	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xBDV+\xA5\x84@...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	spec	OracleExpBSpecR1Test	Then: lookup of a missing triple returns null	pass	pass	neutral		
+b	spec	OracleExpBSpecR1Test	Then: never writes	pass	pass	neutral		
+b	spec	OracleExpBSpecR1Test	Then: null, empty and 255 chars are valid	pass	pass	neutral		
+b	spec	OracleExpBSpecR1Test	Then: persists a row readable by lookup	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xEAe\xDC)\x8AA...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	spec	OracleExpBSpecR1Test	Then: raises a conflict naming the key on a different hash	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x8A\xC8\xBFA0\x89...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	spec	OracleExpBSpecR1Test	Then: removes only the given users' records across scopes and returns the count	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xEE\x86S;5B...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	spec	OracleExpBSpecR1Test	Then: returns null when no record exists	pass	pass	neutral		
+b	spec	OracleExpBSpecR1Test	Then: returns the stored uuid on the same hash	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xD2\xF6\xBE\xB8e\xB5...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	spec	OracleExpBSpecR1Test	Then: same key under another scope or user is allowed	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x8C\xB2\xE1\xB1\xB9\xD4...' for column 'resource_uuid' at row 1] [insert into idempotency_key (cr
+b	spec	OracleExpBSpecR1Test	Then: same triple twice violates the unique index	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xAD\xE6\xC8 \xE3\x07...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	spec	OracleExpBSpecR1Test	Then: the constant is 255	pass	pass	neutral		
+b	spec	OracleExpBSpecR2Test	Given: a persisted record	-	fail	absent		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xE9W\xFC4\x0E\xB1...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	spec	OracleExpBSpecR2Test	Given: bulk deletion by user ids	-	fail	absent		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xA6\xAD\xAD\xE8MS...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	spec	OracleExpBSpecR2Test	Given: resolving a retry	-	fail	absent		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xBA\x05\x06\xF1$\x0C...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	spec	OracleExpBSpecR2Test	Given: uniqueness on (scope, user, key)	-	fail	absent		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xD4%QG\xAF\x96...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	spec	OracleExpBSpecR2Test	Then: - recording a duplicate triple surfaces a database error	pass	pass	neutral		
+b	spec	OracleExpBSpecR2Test	Then: 256 and longer keys are rejected with a message naming 255	pass	pass	neutral		
+b	spec	OracleExpBSpecR2Test	Then: a 255-character key is stored verbatim	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xBA\xE3ic&\...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,ide
+b	spec	OracleExpBSpecR2Test	Then: a record for a missing user cannot exist	pass	pass	neutral		
+b	spec	OracleExpBSpecR2Test	Then: an empty collection deletes nothing	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: any differing serialized field changes the hash	pass	pass	neutral		
+b	spec	OracleExpBSpecR2Test	Then: different hash raises a conflict naming the key	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: equal requests hash equally and repeatedly	pass	pass	neutral		
+b	spec	OracleExpBSpecR2Test	Then: it is stored with canonical text types and reads back equal	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: it is the lowercase hex SHA-256 of the JSON serialization	pass	pass	neutral		
+b	spec	OracleExpBSpecR2Test	Then: it never writes	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: it removes every scope of the given users and returns the count	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: it round-trips through the repository with a creation timestamp	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: leading and trailing whitespace is preserved	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF2\x8F vI\xCD...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	spec	OracleExpBSpecR2Test	Then: lookup of a missing triple returns null	fail	-	absent	org.opentest4j.AssertionFailedError: Expected null but actual was com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKey@65329d57	
+b	spec	OracleExpBSpecR2Test	Then: multibyte keys round-trip	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF9\xB8>\xAA;r...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	spec	OracleExpBSpecR2Test	Then: no record returns null	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: null, empty and 255-character keys are valid	pass	pass	neutral		
+b	spec	OracleExpBSpecR2Test	Then: other users' records are untouched	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: record persists a row that resolves back	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xB0\xCC\xAE\xEF\xAFA...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	spec	OracleExpBSpecR2Test	Then: same hash returns the stored uuid	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: same key under another scope or another user is accepted	pass	-	absent		
+b	spec	OracleExpBSpecR2Test	Then: same triple is rejected by the database	pass	-	absent		
+b	spec	OracleExpBSpecR3Test	Then: 256 or more characters are rejected with a message stating the maximum	pass	pass	neutral		
+b	spec	OracleExpBSpecR3Test	Then: a 255-character key round-trips intact	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x84\x17\xAD\xBEp\xE9...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	spec	OracleExpBSpecR3Test	Then: a 256-character key is rejected by the database	pass	pass	neutral		
+b	spec	OracleExpBSpecR3Test	Then: a difference in any serialized field changes the hash	pass	pass	neutral		
+b	spec	OracleExpBSpecR3Test	Then: a duplicate triple surfaces as a database uniqueness violation	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x8E\x1E\x05\xE3\xE9O...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	spec	OracleExpBSpecR3Test	Then: a key is stored without trimming or normalization	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x83*\xCB\xA0Ey...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	spec	OracleExpBSpecR3Test	Then: a record for a missing user cannot be inserted	pass	pass	neutral		
+b	spec	OracleExpBSpecR3Test	Then: a record is stored and resolvable afterwards	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xAFF\xC0\x0B\x19\xE5...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	spec	OracleExpBSpecR3Test	Then: a record with a different hash raises a conflict naming the key and not the uuid	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xBC\x8B[4_\xBB...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	spec	OracleExpBSpecR3Test	Then: a record with the same hash yields the stored uuid	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xFB\xCF\x13\x9A\xF3O...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	spec	OracleExpBSpecR3Test	Then: an empty collection deletes nothing	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x84J\xEB$\x02/...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	spec	OracleExpBSpecR3Test	Then: equal requests hash equally and are deterministic	pass	pass	neutral		
+b	spec	OracleExpBSpecR3Test	Then: lookup returns the single match or null	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	spec	OracleExpBSpecR3Test	Then: no record yields null	pass	pass	neutral		
+b	spec	OracleExpBSpecR3Test	Then: null, empty and exactly 255 characters are valid	pass	pass	neutral		
+b	spec	OracleExpBSpecR3Test	Then: removes all scopes of the given users, returns the count, and leaves others untouched	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	spec	OracleExpBSpecR3Test	Then: resolving never writes	pass	pass	neutral		
+b	spec	OracleExpBSpecR3Test	Then: scope is stored as its enum name and createdAt is set automatically	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xE7\xF8q\xC9+D...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	spec	OracleExpBSpecR3Test	Then: the hash is lowercase hex SHA-256 of the JSON serialization, 64 chars	pass	pass	neutral		
+b	spec	OracleExpBSpecR3Test	Then: the resource uuid is stored as canonical lowercase 36-char text and reads back equal	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xB9E\xD8'\x07\x91...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	spec	OracleExpBSpecR3Test	Then: the same key under another scope or by another user does not conflict	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Duplicate entry 'nick' for key 'user.uk_user_nickname'] [insert into user (auth_provider,bio,created_at,email,exte
+b	spec	OracleExpBSpecR3Test	Then: the same triple fails on the second insert	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF0\xE7\xB7\xCA\x8F\xB2...' for column 'resource_uuid' at row 1] [insert into idempotency_key (cr
