@@ -555,8 +555,10 @@ def main(argv):
         merged, corrected, category, stats, groups, identity = analyze(
             runs_by_set[source_set], gradle_by_set[source_set], options)
         summary = {k: v for k, v in summarize_categories(category, stats, groups).items() if k != "tests"}
+        # gatlingTest has its own main code, so its pseudo-tested methods are judged on their own (spec REQ-010).
         report["perSourceSet"][source_set] = dict(scores(merged, corrected), identity=identity,
-                                                  mutants=len(merged), categories=summary)
+                                                  mutants=len(merged), categories=summary,
+                                                  pseudoTested=pseudo_tested_methods(merged))
     combined = [s for s in COMBINED_SOURCE_SETS if s in runs_by_set]
     runs = [r for s in combined for r in runs_by_set[s]]
     gradle = [n for s in combined for n in gradle_by_set[s]]

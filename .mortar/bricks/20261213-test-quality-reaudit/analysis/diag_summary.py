@@ -1,9 +1,8 @@
 """Summarizes the test-run health diagnostics (spec REQ-007) into one JSON file.
 
-Inputs, all under build/reports/diag/ (made by diag_runs.sh and the PIT baseline runs):
-  pit-<name>.log            verbose PIT baselines (`./gradlew pitest -PpitestVerbose -PtestContextCacheMax=<n>`)
-  <step>-<n>/*.xml          Gradle JUnit XML of each diagnostic test run, <step>-<n>/kover/report.xml for Kover runs
-Run: python3 diag_summary.py <repo root> <out.json>  (not -I: it imports check_skipped from this folder)
+Inputs: build/reports/diag/<step>/results/*.xml (Gradle JUnit XML of each run diag_runs.sh kept) and
+<step>/kover-report.xml, plus the main Kover XML of each test task under data/kover/.
+Run (from this folder): python3 -I diag_summary.py <repo root> <out.json>
 """
 import glob
 import json
@@ -12,41 +11,24 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-import check_skipped
+HERE = os.path.dirname(os.path.abspath(__file__))
+
 
 CACHE_STATS = re.compile(r"ApplicationContext cache statistics: \[[^\]]*?size = (\d+), maxSize = (\d+), "
                          r"parentContextCount = \d+, hitCount = (\d+), missCount = (\d+), failureCount = (\d+)\]")
-PIT_LINES = {
-    "testsExamined": re.compile(r">> (\d+) tests examined"),
-    "coverageSeconds": re.compile(r"Calculated coverage in (\d+) seconds"),
-    "lineCoverage": re.compile(r">> Line Coverage \(for mutated classes only\): (\d+/\d+)"),
-    "mutations": re.compile(r">> Generated (\d+) mutations Killed (\d+)"),
-}
 # What the RestTemplate debug log says about a response: its status and the content type it is read as.
 CLIENT_RESPONSE = re.compile(r"Response (\d{3}[ A-Z_]*)")
 CLIENT_READING = re.compile(r'Reading to \[[^\]]*\](?: as "([^"]+)")?')
-APPLE_SPEC = "AppleInvalidClaimsLoginIntegrationTest"
 
 
 def last_cache_stats(text):
-    """The final statistics line: size is the number of contexts alive at the end, missCount how many were built."""
+    """The statistics line with the most misses: the test task forks several JVMs, each with its own cache
+    and its own log lines, and the busiest one shows how many contexts one suite run builds."""
     found = CACHE_STATS.findall(text)
     if not found:
         return None
-    size, max_size, hits, misses, failures = (int(v) for v in found[-1])
+    size, max_size, hits, misses, failures = max((tuple(int(v) for v in row) for row in found), key=lambda r: r[3])
     return {"size": size, "maxSize": max_size, "hitCount": hits, "missCount": misses, "failureCount": failures}
-
-
-def pit_baseline(path):
-    with open(path, encoding="utf-8", errors="replace") as f:
-        text = f.read()
-    out = {"cacheStats": last_cache_stats(text)}
-    for key, pattern in PIT_LINES.items():
-        match = pattern.search(text)
-        out[key] = match.groups() if match and len(match.groups()) > 1 else (match.group(1) if match else None)
-    skipped = check_skipped.skipped_tests(text.splitlines())
-    out["skipped"] = [{"class": c, "name": n} for c, n in skipped]
-    return out
 
 
 def junit_run(directory):
@@ -90,8 +72,7 @@ def client_responses(text):
     return pairs
 
 
-def kover_totals(directory):
-    path = os.path.join(directory, "kover", "report.xml")
+def kover_totals(path):
     if not os.path.exists(path):
         return None
     root = ET.parse(path).getroot()
@@ -102,26 +83,32 @@ def kover_totals(directory):
     return out
 
 
-def flaky_rate(runs, prefixes):
-    """prefixes: one run-name prefix or a tuple of them."""
-    chosen = {k: v for k, v in runs.items() if k.startswith(prefixes)}
-    failed = [k for k, v in chosen.items() if any(APPLE_SPEC in (f["class"] or "") for f in v["failing"])]
-    return {"runs": len(chosen), "runsWithAppleFailure": len(failed), "failedRuns": sorted(failed)}
+def past_defects(directory):
+    """Per revived defect (run_past_defects.sh): each test task's totals and the leaves that failed."""
+    out = {}
+    for defect_dir in sorted(glob.glob(os.path.join(directory, "defect-*/"))):
+        tasks = {}
+        for task in ("test", "dockerTest"):
+            results = os.path.join(defect_dir, task)
+            if os.path.isdir(results):
+                run = junit_run(results)
+                tasks[task] = {"totals": run["totals"], "failing": run["failing"]}
+        out[os.path.basename(os.path.normpath(defect_dir))] = tasks
+    return out
 
 
 def main(root, out_path):
+    """Every diagnostic run diag_runs.sh kept, and the main Kover XML of each test task beside them."""
     diag = os.path.join(root, "build", "reports", "diag")
-    report = {"pitBaselines": {}, "runs": {}}
-    for path in sorted(glob.glob(os.path.join(diag, "pit-*.log"))):
-        report["pitBaselines"][os.path.basename(path)[4:-4]] = pit_baseline(path)
-    for directory in sorted(glob.glob(os.path.join(diag, "*-*/"))):
-        name = os.path.basename(os.path.normpath(directory))
+    report = {"runs": {}, "mainKover": {}}
+    for directory in sorted(glob.glob(os.path.join(diag, "*", "results"))):
+        step = os.path.basename(os.path.dirname(directory))
         run = junit_run(directory)
-        run["kover"] = kover_totals(directory)
-        report["runs"][name] = run
-    report["appleFlaky"] = {"alone": flaky_rate(report["runs"], "apple1-"),
-                            "authPackage": flaky_rate(report["runs"], "apple2-"),
-                            "fullRuns": flaky_rate(report["runs"], ("caponly-", "kover0-", "kover8-"))}
+        run["kover"] = kover_totals(os.path.join(os.path.dirname(directory), "kover-report.xml"))
+        report["runs"][step] = run
+    report["pastDefects"] = past_defects(os.path.join(root, "build", "reports", "past-defects"))
+    for task in ("test", "dockerTest", "gatlingTest"):
+        report["mainKover"][task] = kover_totals(os.path.join(HERE, "data", "kover", f"{task}-report.xml"))
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
 

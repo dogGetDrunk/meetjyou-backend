@@ -45,3 +45,11 @@
 | 12-17 08:06 | gregor 본 측정(지문 `d3195ed7ed3c273e`, test 12-16 15:40~21:22, dockerTest 21:22~08:06, gatlingTest 08:06~08:06, 파일럿 두 패키지 포함) | 62개 실행 모두 통과, 재실행 0. test 20개: 2,811개, 대조군 검출 3/438, 메모리 오류 2, 시간 초과 0. dockerTest 21개(공유와 단독): 3,102개, 대조군 검출 0/463, 시간 초과 9, 메모리 오류 1. gatlingTest: 578개, 시간 초과 0. 가장 오래 걸린 패키지 dockerTest `place` 6시간 46분, `loadtestdata` 3시간 32분. 측정 원자료 20MB, 여유 디스크 30GB |
 | 12-17 13:35 | Descartes 본 측정(같은 지문, test 08:07~10:04, dockerTest 10:04~13:35, gatlingTest 13:35) | 63개 실행 모두 통과, 재실행 0. test 952개(KILLED 718, SURVIVED 126, NO_COVERAGE 108), dockerTest 1,080개(공유 KILLED 340, SURVIVED 149, 시간 초과 3, 단독 KILLED 20, SURVIVED 13), gatlingTest 381개(KILLED 97, SURVIVED 4) |
 | 12-17 13:44 | Kover 본 측정(test 13:36~13:39, dockerTest 13:39~13:43, gatlingTest 13:43) | 세 태스크 모두 실패한 테스트 0, 재실행 0 |
+| 12-17 13:44 | Kover 지문 `7af5a7d7dddffcaa` 사유 | gregor와 Descartes 뒤, Kover 직전에 두 변경이 들어가 지문이 바뀜: `build.gradle.kts` 의 측정용 설정 스위치(`-PmeasurementSettings`, 기본값 on이라 본 측정 동작은 그대로)와 진단 스크립트 `diag_runs.sh` 재작성(측정 실행 경로 밖). Kover는 이 지문으로 처음이자 1회 실행이라 관문 뒤 정의를 바꿔 다시 잰 것이 아님 |
+| 12-17 14:00~14:14 | 과거 결함 재현(`run_past_defects.sh`, 임시 워크트리 3개) | 결함마다 test 1,284개와 dockerTest 248개 실행. A1 실패 0, A2 test 2개 실패, B 실패 0. 끝난 뒤 남은 워크트리 0 |
+| 12-17 13:46~14:38 | 진단 실행(`diag_runs.sh`: caponly, uncapped, plain-*, measured-*) | caponly 96/1,284 실패(컨텍스트 40, 상한 8), uncapped 실패 0(컨텍스트 31). plain과 measured는 통과 수 같음(1,284, 248, 47). 덮인 줄 비교는 Kover 결과가 앞 실행 값까지 합쳐져(`build/kover` 를 지우지 않음) 무효, 아래 재실행으로 대체 |
+
+## 디스크(SC14)
+
+- 본 측정 구간(12-16 07:55~12-17 13:43 KST, `runs.tsv` main 행의 처음과 끝) `disk.tsv` 의 측정 산출물 합계 최댓값 1.65GB(한도 5GB), 남은 디스크 최솟값 28.0GB. 계산은 `build_report.py` 의 `process_summary`
+- 리허설 중 12-14 06:07 한도 초과로 멈춘 기록 1건(`data/disk-stop.txt`, 5.05GB). 본 측정 전이며 그 뒤 끝난 패키지는 요약만 남기도록 바꾼 상태에서 본 측정이 돎

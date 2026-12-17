@@ -1,0 +1,126 @@
+{
+ "perSourceSet": {
+  "test": {
+   "line": 0.4789,
+   "branch": 0.4876
+  },
+  "dockerTest": {
+   "line": 0.5686,
+   "branch": 0.318
+  },
+  "gatlingTest": {
+   "line": 0.042,
+   "branch": 0.0451
+  }
+ },
+ "total": {
+  "line": 0.8521,
+  "branch": 0.692
+ },
+ "packages": {
+  "auth": {
+   "line": 0.9297,
+   "branch": 0.8462
+  },
+  "chat": {
+   "line": 0.8676,
+   "branch": 0.6731
+  },
+  "cloud": {
+   "line": 0.9304,
+   "branch": 0.8
+  },
+  "com": {
+   "line": 0.5,
+   "branch": null
+  },
+  "common": {
+   "line": 0.9315,
+   "branch": 0.7273
+  },
+  "config": {
+   "line": 0.9379,
+   "branch": 0.575
+  },
+  "deploy": {
+   "line": 1.0,
+   "branch": 0.5
+  },
+  "image": {
+   "line": 0.9221,
+   "branch": 0.8889
+  },
+  "loadtest": {
+   "line": 0.317,
+   "branch": 0.3731
+  },
+  "loadtestdata": {
+   "line": 0.92,
+   "branch": 0.7947
+  },
+  "measurement": {
+   "line": 0.1045,
+   "branch": 0.0769
+  },
+  "notice": {
+   "line": 0.9583,
+   "branch": 0.9
+  },
+  "notification": {
+   "line": 0.9421,
+   "branch": 0.7824
+  },
+  "notificationcenter": {
+   "line": 0.9655,
+   "branch": 1.0
+  },
+  "party": {
+   "line": 0.9786,
+   "branch": 0.7309
+  },
+  "partyapplication": {
+   "line": 1.0,
+   "branch": 0.8421
+  },
+  "place": {
+   "line": 0.9901,
+   "branch": 0.8794
+  },
+  "plan": {
+   "line": 0.9809,
+   "branch": 0.7432
+  },
+  "post": {
+   "line": 0.9626,
+   "branch": 0.7353
+  },
+  "preference": {
+   "line": 0.9821,
+   "branch": 1.0
+  },
+  "schema": {
+   "line": 0.9091,
+   "branch": 0.8333
+  },
+  "support": {
+   "line": 0.6949,
+   "branch": 0.288
+  },
+  "terms": {
+   "line": 0.9462,
+   "branch": 0.8704
+  },
+  "user": {
+   "line": 0.9624,
+   "branch": 0.7675
+  },
+  "userparty": {
+   "line": 0.9512,
+   "branch": 1.0
+  },
+  "version": {
+   "line": 0.8649,
+   "branch": 0.8276
+  }
+ }
+}

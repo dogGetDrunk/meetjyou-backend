@@ -235,6 +235,23 @@ class ReportRenderTest(unittest.TestCase):
             self.assertIn(name, br.TABLES)
         self.assertIsNone(re.search(r"\.(kt|kts|md|yml|py):\d", text))
 
+    def test_precision_counts_only_the_confirming_verdict_and_flags_low_rules(self):
+        ctx = {
+            "pit": {"merged": {"categories": {"counts": {"no_kill": 9}}}}, "summary": {"edge": 0},
+            "smells": {"counts": {"sleepy_test": 4}},
+            "samples": {"groups": {"no_kill": [{"id": "a"}, {"id": "b"}],
+                                   "smell:sleepy_test": [{"id": "c"}, {"id": "d"}]}},
+            "judgments": {"no_kill": {"a": {"verdict": "useless"}, "b": {"verdict": "operator_gap"}},
+                          "smell:sleepy_test": {"c": {"verdict": "smell"}, "d": {"verdict": "smell"}}},
+        }
+        rows = {r[0]: r for r in br.precision_rows(ctx)}
+        self.assertEqual(rows["no_kill"][2:6], (9, 2, 1, 0.5))
+        self.assertEqual(rows["smell:sleepy_test"][2:6], (4, 2, 2, 1.0))
+        table = br.table_precision(ctx)
+        self.assertIn("신뢰 낮음", br.table_precision(dict(ctx, judgments=dict(
+            ctx["judgments"], no_kill={"a": {"verdict": "operator_gap"}, "b": {"verdict": "operator_gap"}}))))
+        self.assertNotIn("신뢰 낮음", table)
+
 
 class EncodingTest(unittest.TestCase):
     def test_percent_encoded_names_are_decoded(self):

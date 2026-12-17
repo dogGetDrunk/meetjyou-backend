@@ -29,6 +29,7 @@ FAILURES = {
     47624864170: ("flaky", "ChatStompFrameGuardIntegrationTest"),
     47692064968: ("flaky", "ChatStompFrameGuardIntegrationTest"),
     47834084016: ("real", "compileDockerTestKotlin"),
+    49227775540: ("real", "RefreshTokenRotationConcurrencyDockerTest"),
 }
 
 
@@ -51,10 +52,13 @@ def main(argv):
     for path in argv[2:]:
         with open(path, encoding="utf-8") as f:
             runs.extend(json.load(f))
-    flaky = [i for i, (c, _) in FAILURES.items() if c == "flaky"]
+    # Only failures inside the fetched window count; an older run drops out once 200 newer ones exist.
+    ids = {r["id"] for r in runs}
+    failures = {i: v for i, v in FAILURES.items() if i in ids}
+    flaky = [i for i, (c, _) in failures.items() if c == "flaky"]
     by_test = {}
     for i in flaky:
-        by_test[FAILURES[i][1]] = by_test.get(FAILURES[i][1], 0) + 1
+        by_test[failures[i][1]] = by_test.get(failures[i][1], 0) + 1
     data = {
         "runs": len(runs),
         "from": min(r["created_at"] for r in runs)[:10],
@@ -65,8 +69,8 @@ def main(argv):
         "flakyRuns": len(flaky),
         "flakyRatio": round(len(flaky) / len(runs), 4),
         "flakyByTest": dict(sorted(by_test.items(), key=lambda kv: -kv[1])),
-        "realFailures": sum(1 for c, _ in FAILURES.values() if c == "real"),
-        "unknownFailures": sum(1 for c, _ in FAILURES.values() if c in ("unknown", "flaky_suspected")),
+        "realFailures": sum(1 for c, _ in failures.values() if c == "real"),
+        "unknownFailures": sum(1 for c, _ in failures.values() if c in ("unknown", "flaky_suspected")),
     }
     with open(argv[1], "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
