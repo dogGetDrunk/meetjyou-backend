@@ -49,10 +49,9 @@ class LoadtestDb(
     companion object {
         private val KEY_COLUMNS: Map<String, List<String>> = CleanupTables.ALL.associate { it.name to it.keyColumns }
 
-        fun migrated(): LoadtestDb = from(SharedMySql.newDatabase())
+        fun migrated(): LoadtestDb = from(SharedMySql.newMigratedDatabase())
 
         private fun from(database: MySqlDatabase): LoadtestDb {
-            migrate(database.jdbcUrl, database.username, database.password)
             return LoadtestDb(database.jdbcUrl, database.username, database.password, database.name, database)
         }
 

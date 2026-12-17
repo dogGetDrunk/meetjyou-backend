@@ -1,0 +1,508 @@
+{
+ "no_kill": {
+  "com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxDedupKeyLengthTest::AT-002-1: H2 테스트 스키마의 notification_outbox › dedup_key가 100자를 넘으면 › 운영 MySQL처럼 저장이 거절된다": {
+   "verdict": "outside_mutation",
+   "why": "H2 칼럼 길이 제약(DB 제약)을 검사, 변이 대상 아님"
+  },
+  "com.dogGetDrunk.meetjyou.chat.ChatReadServiceQueryOptimizationTest::markLatestMessageAsReadOnEntry 호출 시 › 멤버십 행이 사라졌으면 › AT-001-1 ChatRoomAccessDeniedException을 던진다": {
+   "verdict": "operator_gap",
+   "why": "멤버십이 BANNED일 때 예외를 던지는 오류 분기: DEFAULTS는 조건을 한쪽(else)으로만 비틀어 이 분기를 깨는 변이가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.chat.event.ChatBroadcastListenerTest::채팅 메시지 이벤트 › 전송이 실패하면 › 예외를 전파하지 않는다": {
+   "verdict": "operator_gap",
+   "why": "전송 실패 예외를 삼키는 catch 블록: try/catch 제거 변이가 DEFAULTS에 없음"
+  },
+  "com.dogGetDrunk.meetjyou.common.exception.GlobalExceptionHandlerTest::@PreAuthorize에 의해 AuthorizationDeniedException이 발생하면 › handleSpringAuthorizationDeniedException을 호출하면 › 500이 아닌 403과 ACCESS_DENIED 에러코드를 반환한다": {
+   "verdict": "operator_gap",
+   "why": "403 상태 코드 상수 검사: 상수 변이와 Kotlin non-null 반환의 null 변이가 생성되지 않음"
+  },
+  "com.dogGetDrunk.meetjyou.userparty.UserPartyTest::수락된 신청으로 멤버를 만들 때 › acceptedMember()를 호출하면 › 수락 시각이 합류 시각과 상태 변경 시각인 JOINED MEMBER가 된다": {
+   "verdict": "operator_gap",
+   "why": "팩토리의 필드 대입 검사: 대입 제거 변이가 DEFAULTS에 없음"
+  },
+  "com.dogGetDrunk.meetjyou.common.idempotency.NonConflictIntegrityControllerTest::AT-003-1 PlanController with a service that throws DIVE and finds no key row › createPlan is called › recovery was invoked with the same request and key": {
+   "verdict": "operator_gap",
+   "why": "값을 돌려주는 복구 호출 여부 검사: 반환값 있는 호출 제거 변이가 DEFAULTS에 없음"
+  },
+  "com.dogGetDrunk.meetjyou.auth.social.apple.AppleJwksCacheTest::키 셋을 한 번도 받지 못한 상태에서 › Apple JWKS 조회가 실패하면 › 토큰 오류로 위장하지 않고 공급자 장애(503)로 실패한다": {
+   "verdict": "operator_gap",
+   "why": "JWKS 조회 실패 시 503 오류 분기"
+  },
+  "com.dogGetDrunk.meetjyou.notice.NoticeServiceTest::존재하지 않는 공지사항 uuid로 조회하면 › getNoticeByUuid를 호출하면 › NoticeNotFoundException을 던진다": {
+   "verdict": "operator_gap",
+   "why": "없는 uuid면 예외를 던지는 오류 분기(같은 줄의 변이는 정상 경로만 깨거나 동작이 같음)"
+  },
+  "com.dogGetDrunk.meetjyou.party.GetPartyMembersTest::getPartyMembers 호출 시 › 요청자가 파티 멤버가 아닌 경우 › PartyMemberAccessDeniedException을 던진다": {
+   "verdict": "operator_gap",
+   "why": "파티원이 아니면 예외를 던지는 오류 분기"
+  },
+  "com.dogGetDrunk.meetjyou.notificationcenter.NotificationCenterServiceTest::getNotices 호출 시 › lastNoticesViewedAt가 현재 시각 이후로 설정된 경우 › 모든 공지가 read 처리되어 unreadCount=0이 된다": {
+   "verdict": "operator_gap",
+   "why": "공지를 본 뒤면 unreadCount 0: 비교 조건의 반대 방향 변이가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.common.exception.GlobalExceptionHandlerTest::기반 클래스마다 다른 도메인 예외가 발생하면 › handleBusinessException을 호출하면 › 기반 클래스와 무관하게 ErrorCode의 상태·본문으로 응답한다": {
+   "verdict": "operator_gap",
+   "why": "ErrorCode에 따른 상태와 본문: non-null 반환이라 null 변이 없음, 상수 변이 없음"
+  },
+  "com.dogGetDrunk.meetjyou.common.exception.GlobalExceptionHandlerTest::클라이언트가 응답을 다 받기 전에 연결을 끊으면 › 예외 핸들러를 조회하면 › 클라이언트 이탈 전용 핸들러가 선택된다": {
+   "verdict": "outside_mutation",
+   "why": "@ExceptionHandler 애너테이션으로 핸들러가 골라지는지 검사"
+  },
+  "com.dogGetDrunk.meetjyou.plan.MarkerRequestValidationTest::AT-001-1 ReplaceMarkersRequest with valid boundary input › exactly 200 markers › no violation": {
+   "verdict": "outside_mutation",
+   "why": "마커 200개 경계의 Bean Validation 애너테이션 검사"
+  },
+  "com.dogGetDrunk.meetjyou.terms.TermsServiceTest::createContentUploadPar 호출 시 › 타입과 버전이 주어지면 › 생성기가 반환한 업로드 PAR를 그대로 반환한다": {
+   "verdict": "operator_gap",
+   "why": "생성기 결과를 그대로 반환: non-null 반환이라 null 변이 없음"
+  },
+  "com.dogGetDrunk.meetjyou.place.PlaceSearchTourApiIntegrationTest::open-in-view 인터셉터 › 검색 경로만 빠지고 다른 경로에는 그대로 걸린다": {
+   "verdict": "outside_mutation",
+   "why": "open-in-view 인터셉터 경로 설정 검사"
+  },
+  "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyServiceTest::record 호출 시 › 정상적으로 호출되면 › IdempotencyKeyRepository save가 1회 호출된다": {
+   "verdict": "operator_gap",
+   "why": "save 호출 1회 검사: save는 값을 돌려주는 호출이라 호출 제거 변이 없음"
+  },
+  "com.dogGetDrunk.meetjyou.auth.social.kakao.KakaoJwkSourceTest::키 셋을 한 번도 받지 못한 상태에서 › Kakao JWKS 조회가 실패하면 › 토큰 오류로 위장하지 않고 키 소스 오류로 실패한다": {
+   "verdict": "operator_gap",
+   "why": "JWKS 조회 실패 시 키 소스 오류 분기"
+  },
+  "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyServiceTest::hashRequest 호출 시 › 직렬화 결과를 들여다보면 › @AssertTrue 검증 메서드 유래 프로퍼티가 섞여있지 않다 (@JsonIgnore 회귀 방지)": {
+   "verdict": "outside_mutation",
+   "why": "@JsonIgnore 애너테이션으로 JSON 키가 빠지는지 검사(과거 결함 A의 파티 쪽을 실제로 잡은 테스트)"
+  },
+  "com.dogGetDrunk.meetjyou.plan.MarkerRequestValidationTest::AT-001-1 CreatePlanRequest with an invalid marker › blank place › a violation is reported on markers[1] place": {
+   "verdict": "outside_mutation",
+   "why": "빈 place의 Bean Validation 위반 경로 검사"
+  },
+  "com.dogGetDrunk.meetjyou.chat.ChatReadServiceQueryOptimizationTest::getChatRooms 호출 시 › 본인이 가입한 파티가 있으면 › 본인 멤버십을 한 번만 조회하고 unread count 계산에 그대로 재사용한다": {
+   "verdict": "operator_gap",
+   "why": "멤버십 조회 횟수 검사: 값을 돌려주는 저장소 호출의 제거 변이 없음"
+  }
+ },
+ "redundant": {
+  "com.dogGetDrunk.meetjyou.image.cleanup.OrphanImageSweepSchedulerTest::존재 확인 쿼리가 실패하면 › 정리를 돌리면 › 예외를 밖으로 던지지 않고 알림 1건을 보내며 그 페이지는 지우지 않는다": {
+   "verdict": "distinct_value",
+   "why": "목록 조회가 아니라 존재 확인 쿼리가 실패하는 다른 지점과 페이지를 지우지 않는 것을 검사"
+  },
+  "com.dogGetDrunk.meetjyou.plan.MarkerInputValidationIntegrationTest::AT-001-2 plan creation with a violating marker request › each of the 8 violations is sent alone to POST /api/v1/plans › every one is 400 INVALID_INPUT_VALUE and no plan or marker row is added": {
+   "verdict": "distinct_value",
+   "why": "마커 입력 8가지 위반이 각각 400인지(검증 애너테이션), 포함하는 쪽은 무관한 이미지 삭제 테스트"
+  },
+  "com.dogGetDrunk.meetjyou.place.PlaceSearchPathDockerTest::AT-004 같은 검색어·지역 › 지역 11 '50%': 두 경로의 결과가 같고 기존 구문 검색과도 같다": {
+   "verdict": "distinct_value",
+   "why": "검색 경로 두 개의 결과가 같은지(경로 일치)"
+  },
+  "com.dogGetDrunk.meetjyou.plan.MarkerRequestValidationTest::AT-001-1 CreatePlanRequest with valid boundary input › memo null › no violation": {
+   "verdict": "distinct_value",
+   "why": "memo null 허용 경계(검증 애너테이션), 포함하는 쪽은 무관한 멱등 키 테스트"
+  },
+  "com.dogGetDrunk.meetjyou.partyapplication.PostApplicationStatusTest::멤버십이 있으면 › 멤버십 LEFT, 최근 신청 REJECTED이면 › 멤버십 상태를 그대로 보여준다": {
+   "verdict": "redundant",
+   "why": "멤버십이 있으면 그 상태를 보여 주는 규칙을 여러 경우를 묶은 테스트가 같은 함수로 이미 검사"
+  },
+  "com.dogGetDrunk.meetjyou.notification.BroadcastAlreadySentTest::deleted notice is skipped without writing outbox or alert()": {
+   "verdict": "redundant",
+   "why": "삭제된 공지 건너뛰기를 API 통합 테스트가 같은 경로로 검사"
+  },
+  "com.dogGetDrunk.meetjyou.cloud.oracle.ImageParConnectionIntegrationTest::완료된 파티의 모집글 이미지 쓰기 › 파티장이 아니면 완료 여부보다 먼저 403이고 OCI를 부르지 않는다": {
+   "verdict": "distinct_value",
+   "why": "완료 여부보다 권한 검사가 먼저인 순서 검사"
+  },
+  "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyServiceTest::resolveExisting 호출 시 › 매치되는 row가 있는데 해시가 다르면 › IdempotencyKeyConflictException을 던진다": {
+   "verdict": "redundant",
+   "why": "해시가 다르면 충돌 예외를 실제 키 서비스를 쓰는 상위 테스트가 같은 경로로 검사"
+  },
+  "com.dogGetDrunk.meetjyou.chat.connection.ChatStompInterceptorFrameGuardTest::AT-004-2: 세션이 이미 방 A에 묶인 상태에서 › CONNECT 프레임이 다시 오면 › 토큰과 DB 검사 없이 거절되고 세션의 방은 A 그대로다": {
+   "verdict": "distinct_value",
+   "why": "토큰과 DB 검사를 하지 않고 거절하는지(호출 순서) 검사"
+  },
+  "com.dogGetDrunk.meetjyou.place.TravelDestinationApiIntegrationTest::작성자별 모집글 목록 › 서로 다른 지역·장소를 가진 글이 2건이든 10건이든 SQL 문 수가 같다": {
+   "verdict": "distinct_value",
+   "why": "글 수와 무관하게 SQL 문 수가 같은지(N+1)"
+  },
+  "com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageCleanupIntegrationTest::AT-002 OCI 삭제가 막혀 있을 때 › 나가기 API(혼자인 파티장)는 기다리지 않고 성공하며, 막힌 동안 커넥션 풀에 쥔 커넥션이 없다": {
+   "verdict": "distinct_value",
+   "why": "OCI 삭제가 막혀도 커넥션을 쥐지 않는지(자원과 동시성)"
+  },
+  "com.dogGetDrunk.meetjyou.place.tour.TourPlaceSearchTest::관광공사가 실패할 때 › TourApiException이면 FAILED와 빈 목록": {
+   "verdict": "redundant",
+   "why": "관광공사 실패 시 FAILED를 통합 테스트가 같은 동작으로 검사"
+  },
+  "com.dogGetDrunk.meetjyou.common.exception.UniqueConstraintConflictsTest::#247 경합 경로의 유니크 제약 위반이면 › comp_preference uq_comp_preference 이면 › AT-2-1 AT-3-1 AT-4-2 409 CONCURRENT_REQUEST_CONFLICT로 매핑한다": {
+   "verdict": "distinct_value",
+   "why": "제약 이름별 매핑 표의 다른 항목(문자열 표는 변이 대상 아님)"
+  },
+  "com.dogGetDrunk.meetjyou.user.SocialAccountIntegrationTest::카카오로 가입하고 구글을 연결한 유저가 › 가입에 쓴 카카오를 해제하고 같은 카카오 계정으로 다시 가입하면 › 새 유저가 생겨 카카오는 새 유저로, 구글은 기존 유저로 로그인된다": {
+   "verdict": "distinct_value",
+   "why": "해제 후 같은 카카오 계정 재가입이라는 다른 시나리오"
+  },
+  "com.dogGetDrunk.meetjyou.auth.social.kakao.KakaoJwksIntegrationTest::unavailable initial JWKS is a provider error": {
+   "verdict": "distinct_value",
+   "why": "초기 JWKS 실패를 공급자 오류로 분류하는 오류 분기"
+  },
+  "com.dogGetDrunk.meetjyou.plan.PlanServiceTest::getPlanByUuid 호출 시 › 소유자가 아니면 계획 공개 모집글이 있거나 파티원이어도 › PlanReadAccessDeniedException을 던지고 마커를 읽지 않는다": {
+   "verdict": "redundant",
+   "why": "소유자가 아니면 거부를 통합 테스트가 같은 규칙으로 검사"
+  },
+  "com.dogGetDrunk.meetjyou.user.UserServiceTest::saveUserPreference 호출 시 › DB에 매칭되는 preference row가 있으면 › 정상 저장된다": {
+   "verdict": "distinct_value",
+   "why": "createUser가 아닌 saveUserPreference의 저장을 검사"
+  },
+  "com.dogGetDrunk.meetjyou.terms.TermsContentUrlGeneratorImplTest::본문 게시 › 해시가 다르면 › null을 돌려주고 아무것도 저장하지 않는다": {
+   "verdict": "distinct_value",
+   "why": "스테이징 본문 없음과 다른 해시 불일치 분기"
+  },
+  "com.dogGetDrunk.meetjyou.auth.social.google.GoogleOidcPropertiesTest::Spring 바인딩으로 기동할 때 › ios 값의 env가 정의되지 않았으면 › 컨텍스트 기동이 실패한다": {
+   "verdict": "redundant",
+   "why": "placeholder 미해석 예외를 Spring 바인딩으로 한 번 더 확인할 뿐 같은 검사"
+  },
+  "com.dogGetDrunk.meetjyou.common.exception.SortParameterIntegrationTest::메서드 이름 쿼리 목록(GET /notices), 없는 필드 로 정렬을 요청하면 › 목록을 조회할 때 › 500이 아니라 400 INVALID_INPUT_VALUE를 받는다": {
+   "verdict": "distinct_value",
+   "why": "메서드 이름 쿼리 경로의 정렬 오류(JPQL 경로와 다른 처리)"
+  }
+ },
+ "edge": {
+  "com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess$Companion#from:36:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "membershipId가 null이면 userId 검사와 무관하게 거부되어 변이와 원래 동작이 같음"
+  },
+  "com.dogGetDrunk.meetjyou.post.PostService#saveCompPreference:414:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "선호 조건이 비어도 저장할 것이 없어 결과가 같음(로그만 다름)"
+  },
+  "com.dogGetDrunk.meetjyou.party.PartyService#resolveApplication:243:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "인증된 현재 사용자라 사용자 없음은 사실상 도달 불가인 방어 코드"
+  },
+  "com.dogGetDrunk.meetjyou.user.SocialAccountService#link:44:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "transactionTemplate.execute가 null을 돌려주지 않는 방어 코드"
+  },
+  "com.dogGetDrunk.meetjyou.image.cleanup.OrphanImageSweepScheduler#alert:93:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "운영 알림의 예외 이름 칸만 바뀌고 응답과 상태는 같음"
+  },
+  "com.dogGetDrunk.meetjyou.auth.social.google.GoogleVerifier#verifyIdToken-Ra6h4Rk:79:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "missing",
+   "why": "subject가 없는 구글 id_token을 넣는 테스트가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.user.dto.LoginRequest#isValidAuthentication:13:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "missing",
+   "why": "idToken과 accessToken이 둘 다 비어 있는 로그인 요청 테스트가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.auth.jwt.JwtAuthFilter#doFilterInternal:51:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "이미 인증된 요청을 다시 인증해도 결과가 같음"
+  },
+  "com.dogGetDrunk.meetjyou.chat.connection.ChatSessionTracker#disconnectUser$lambda$2:44:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "missing",
+   "why": "마지막 세션이 끊길 때 사용자 맵에서 지워지는지 검사하는 테스트가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.party.dto.CreatePartyResponse$Companion#of:38:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "missing",
+   "why": "장소 없이(직접 입력) 만든 파티의 생성 응답을 검사하는 테스트가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.loadtestdata.SqlCatalog$Companion#read:29:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "부하 데이터 도구의 SQL 리소스 누락 방어 코드"
+  },
+  "com.dogGetDrunk.meetjyou.party.PartyService#approveJoinRequest:297:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "파티장 멤버십 검사 뒤라 파티 없음은 사실상 도달 불가"
+  },
+  "com.dogGetDrunk.meetjyou.chat.connection.ChatSessionTracker#disconnectUser$lambda$2:43:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "missing",
+   "why": "세션이 비면 사용자 항목을 지우는지 검사하는 테스트가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.place.RegionCatalog#search$lambda$6:60:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "missing",
+   "why": "이름이 검색어와 정확히 같은 지역이 먼저 오는지 검사하는 테스트가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.common.exception.GlobalExceptionHandler#handleExceptionInternal:311:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "운영 알림의 요약 문구만 바뀜"
+  },
+  "com.dogGetDrunk.meetjyou.user.SocialRegistrationService#inTransaction:94:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "transactionTemplate.execute가 null을 돌려주지 않는 방어 코드"
+  },
+  "com.dogGetDrunk.meetjyou.party.PartyController#requestJoinParty:138:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "missing",
+   "why": "본문 없이 보낸 가입 신청 요청 테스트가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.cloud.oracle.OracleObjectStorageService#requestPar:217:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "OCI SDK가 PAR 없이 성공을 돌려주는 경우에 대한 방어 코드"
+  },
+  "com.dogGetDrunk.meetjyou.post.dto.UpdatePostResponse$Companion#of:55:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "missing",
+   "why": "계획서 없는 모집글의 수정 응답을 검사하는 테스트가 없음"
+  },
+  "com.dogGetDrunk.meetjyou.auth.social.kakao.KakaoVerifier#verifyAccessToken-D0iU4Hc:100:RemoveConditionalMutator_EQUAL_ELSE": {
+   "verdict": "not_missing",
+   "why": "카카오 사용자 정보가 빈 응답인 경우의 방어 코드"
+  }
+ },
+ "smell:assertion_free": {
+  "src/dockerTest/java/com/dogGetDrunk/meetjyou/place/TourContentRefSchemaDockerTest.kt:82": {
+   "verdict": "smell",
+   "why": "삽입이 예외 없이 끝나는 것만 보고 저장 상태를 확인하지 않음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/party/ApproveJoinRequestTest.kt:183": {
+   "verdict": "smell",
+   "why": "예외가 나지 않는 것만 보고 승인 결과 상태를 확인하지 않음"
+  }
+ },
+ "smell:conditional_logic": {
+  "src/test/java/com/dogGetDrunk/meetjyou/party/ReapplicationTimeIntegrationTest.kt:155": {
+   "verdict": "not_smell",
+   "why": "고정 목록 두 개를 도는 for, 단언은 매번 실행"
+  },
+  "src/dockerTest/java/com/dogGetDrunk/meetjyou/loadtestdata/LoadtestCleanupDockerTest.kt:64": {
+   "verdict": "smell",
+   "why": "기대값을 if로 계산해 테스트 안에 판단 로직이 있음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/user/WithdrawnUserVisibilityIntegrationTest.kt:172": {
+   "verdict": "not_smell",
+   "why": "고정 경로 목록 for"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/post/PostAuthorSummaryIntegrationTest.kt:301": {
+   "verdict": "not_smell",
+   "why": "고정 응답 목록 for"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/post/PostAuthorSummaryIntegrationTest.kt:239": {
+   "verdict": "not_smell",
+   "why": "고정 응답 목록 for"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/chat/ChatIntegrationTest.kt:80": {
+   "verdict": "smell",
+   "why": "연결 오류가 있을 때만 던지는 if로 실행 경로가 갈림"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/user/WithdrawnUserVisibilityIntegrationTest.kt:158": {
+   "verdict": "not_smell",
+   "why": "고정 경로 목록 for"
+  },
+  "src/dockerTest/java/com/dogGetDrunk/meetjyou/loadtestdata/LoadtestCleanupDockerTest.kt:37": {
+   "verdict": "not_smell",
+   "why": "고정 표 목록 for"
+  },
+  "src/dockerTest/java/com/dogGetDrunk/meetjyou/loadtestdata/LoadtestCleanupDockerTest.kt:82": {
+   "verdict": "not_smell",
+   "why": "고정 인자 목록 for"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/user/WithdrawnUserVisibilityIntegrationTest.kt:213": {
+   "verdict": "not_smell",
+   "why": "고정 사용자 목록 for(준비 단계)"
+  }
+ },
+ "smell:duplicate_assert": {
+  "src/test/java/com/dogGetDrunk/meetjyou/party/PartyNoticeIntegrationTest.kt:147": {
+   "verdict": "smell",
+   "why": "1000자, 1001자, 빈 값 세 시나리오를 한 테스트에서 검사"
+  },
+  "src/gatlingTest/java/com/dogGetDrunk/meetjyou/loadtest/realistic/model/ParBudgetTest.java:11": {
+   "verdict": "not_smell",
+   "why": "한 상태 기계의 순차 단계라 같은 단언이 반복됨"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/post/PostDetailConnectionIntegrationTest.kt:147": {
+   "verdict": "not_smell",
+   "why": "요청마다 불변 조건을 다시 확인"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/party/PartyNoticeIntegrationTest.kt:119": {
+   "verdict": "smell",
+   "why": "공개 범위, 덮어쓰기, 권한 거부 여러 시나리오를 한 테스트에서 검사"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/place/importer/PlaceImportApiIntegrationTest.kt:161": {
+   "verdict": "not_smell",
+   "why": "실패 뒤 재시작이라는 한 시나리오의 두 단계"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/place/tour/TourPlaceSearchTest.kt:157": {
+   "verdict": "not_smell",
+   "why": "같은 시각 두 번 호출이 시나리오 자체"
+  },
+  "src/dockerTest/java/com/dogGetDrunk/meetjyou/support/SharedMySqlDockerTest.kt:55": {
+   "verdict": "not_smell",
+   "why": "대기 상태를 단계마다 다시 확인"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/place/importer/PlaceImportApiIntegrationTest.kt:126": {
+   "verdict": "smell",
+   "why": "중복 요청 409, 완료, 재시작 세 시나리오를 한 테스트에서 검사"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/post/CreatePostIdempotencyTest.kt:118": {
+   "verdict": "smell",
+   "why": "같은 verify 줄이 그대로 두 번 있음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/party/PartyExitIntegrationTest.kt:344": {
+   "verdict": "smell",
+   "why": "나가기, 재시도, 외부인 403, 대기자 409 여러 시나리오를 한 테스트에서 검사"
+  }
+ },
+ "smell:mystery_guest(files)": {
+  "src/dockerTest/java/com/dogGetDrunk/meetjyou/deploy/WriteDotenvDockerTest.kt": {
+   "verdict": "not_smell",
+   "why": "검사 대상인 배포 스크립트를 명시적으로 실행"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/config/ManagementPortBindingTest.kt": {
+   "verdict": "not_smell",
+   "why": "검사 대상인 application.yml과 compose 파일을 명시적으로 읽음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/convention/ConventionTest.kt": {
+   "verdict": "not_smell",
+   "why": "컨벤션 검사 대상인 마이그레이션 폴더를 읽음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/convention/LineReferenceConventionTest.kt": {
+   "verdict": "not_smell",
+   "why": "줄 번호 참조 검사 대상인 저장소 파일을 읽음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/convention/LoadtestDataSqlLocationTest.kt": {
+   "verdict": "not_smell",
+   "why": "SQL 위치 규칙 검사 대상인 소스를 읽음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/convention/MigrationVersionTest.kt": {
+   "verdict": "not_smell",
+   "why": "마이그레이션 버전 검사 대상 폴더를 읽음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/deploy/DeployWorkflowSecretsTest.kt": {
+   "verdict": "not_smell",
+   "why": "검사 대상인 배포 워크플로를 읽음"
+  }
+ },
+ "smell:real_clock": {
+  "src/test/java/com/dogGetDrunk/meetjyou/post/view/PostViewServiceTest.kt:56": {
+   "verdict": "smell",
+   "why": "조회수 중복 창 판정이 현재 시각 기준"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/terms/TermsEffectiveVersionIntegrationTest.kt:190": {
+   "verdict": "smell",
+   "why": "현재 유효 약관 판정이 현재 시각 기준(1시간 여유)"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/image/cloud/oracle/service/PartyImgServiceTest.kt:48": {
+   "verdict": "not_smell",
+   "why": "PAR 만료 시각은 채움 값일 뿐 단언과 무관"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/user/UserAuthServiceWithdrawalTest.kt:91": {
+   "verdict": "not_smell",
+   "why": "토큰 만료 시각은 채움 값"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/post/PostAuthorSummaryTest.kt:44": {
+   "verdict": "not_smell",
+   "why": "탈퇴 시각은 채움 값"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/image/cloud/oracle/service/UserImgServiceTest.kt:29": {
+   "verdict": "not_smell",
+   "why": "PAR 만료 시각은 채움 값"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/notification/dispatcher/NotificationDispatcherTest.kt:240": {
+   "verdict": "smell",
+   "why": "backoff 뒤 재시도 시각을 현재 시각과 비교"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/chat/message/ChatMessageResponseTest.kt:41": {
+   "verdict": "not_smell",
+   "why": "탈퇴 시각은 채움 값"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/terms/TermsReconsentBroadcastApiIntegrationTest.kt:118": {
+   "verdict": "smell",
+   "why": "현재 유효 약관 판정이 현재 시각 기준"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/image/cloud/oracle/service/PartyImgServiceTest.kt:64": {
+   "verdict": "not_smell",
+   "why": "PAR 만료 시각은 채움 값"
+  }
+ },
+ "smell:sensitive_equality": {
+  "src/test/java/com/dogGetDrunk/meetjyou/user/UserRequestValidationTest.kt:105": {
+   "verdict": "not_smell",
+   "why": "propertyPath의 문자열 표현은 그 API의 정식 표현이라 깨지기 쉬운 toString 비교가 아님"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/user/UserRequestValidationTest.kt:117": {
+   "verdict": "not_smell",
+   "why": "같은 이유"
+  }
+ },
+ "smell:sleepy_test": {
+  "src/test/java/com/dogGetDrunk/meetjyou/chat/ChatIntegrationTest.kt:80": {
+   "verdict": "smell",
+   "why": "구독이 붙기를 300ms 고정 대기"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/chat/ChatAccessRevocationIntegrationTest.kt:106": {
+   "verdict": "smell",
+   "why": "무언가가 오지 않는 것을 고정 시간 대기로 확인"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/auth/social/kakao/KakaoJwkSourceTest.kt:28": {
+   "verdict": "smell",
+   "why": "TTL 만료를 실제 sleep으로 기다림(시계 주입 없음)"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/chat/ChatAccessRevocationIntegrationTest.kt:129": {
+   "verdict": "smell",
+   "why": "연결 유지를 고정 대기로 확인"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/chat/ChatAccessRevocationIntegrationTest.kt:167": {
+   "verdict": "smell",
+   "why": "세션이 닫히지 않는 것을 고정 대기로 확인"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/auth/social/apple/AppleJwksCacheTest.kt:49": {
+   "verdict": "smell",
+   "why": "장애 허용 시간을 실제 sleep으로 기다림"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/auth/social/kakao/KakaoJwkSourceTest.kt:42": {
+   "verdict": "smell",
+   "why": "장애 허용 시간을 실제 sleep으로 기다림"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/auth/social/apple/AppleJwksCacheTest.kt:35": {
+   "verdict": "smell",
+   "why": "TTL 만료를 실제 sleep으로 기다림"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/party/PartyPostLostUpdateIntegrationTest.kt:249": {
+   "verdict": "smell",
+   "why": "잠금 유지를 sleep 시간으로 만듦"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/chat/ChatIntegrationTest.kt:143": {
+   "verdict": "smell",
+   "why": "오류 메시지 도착을 300ms 고정 대기"
+  }
+ },
+ "smell:string_absence_check": {
+  "src/dockerTest/java/com/dogGetDrunk/meetjyou/support/SharedMySqlTemplateDockerTest.kt:49": {
+   "verdict": "smell",
+   "why": "테이블 이름 문자열 부재만 보고 그 이름이 맞는지 같은 테스트에서 확인하지 않음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/party/CreatePartyRequestValidationTest.kt:102": {
+   "verdict": "not_smell",
+   "why": "같은 파일의 다른 테스트가 같은 필드 이름의 위반을 양성으로 확인"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/place/tour/TourApiClientTest.kt:105": {
+   "verdict": "not_smell",
+   "why": "메시지에 들어갈 호스트를 테스트가 직접 설정해 부재 검사가 헛돌 수 없음"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/place/tour/TourApiClientTest.kt:133": {
+   "verdict": "not_smell",
+   "why": "같은 이유"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/place/tour/TourApiClientTest.kt:53": {
+   "verdict": "not_smell",
+   "why": "옆 테스트가 같은 파라미터를 보내는 경우를 양성으로 확인"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/common/serialization/AssertTrueValidatorJsonIgnoreTest.kt:33": {
+   "verdict": "not_smell",
+   "why": "키 집합을 파싱해 정확한 이름으로 비교(과거 결함 A를 실제로 잡음)"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/common/serialization/AssertTrueValidatorJsonIgnoreTest.kt:45": {
+   "verdict": "not_smell",
+   "why": "같은 이유"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/place/tour/TourApiPropertiesBindingTest.kt:39": {
+   "verdict": "not_smell",
+   "why": "바인딩한 값 자체를 부재 검사"
+  },
+  "src/dockerTest/java/com/dogGetDrunk/meetjyou/notification/outbox/NotificationOutboxClaimDockerTest.kt:45": {
+   "verdict": "not_smell",
+   "why": "테스트가 넣은 상수로 부재 검사"
+  },
+  "src/test/java/com/dogGetDrunk/meetjyou/common/idempotency/IdempotencyKeyServiceTest.kt:54": {
+   "verdict": "not_smell",
+   "why": "키 집합을 파싱해 정확한 이름으로 비교(과거 결함 A를 실제로 잡음)"
+  }
+ }
+}

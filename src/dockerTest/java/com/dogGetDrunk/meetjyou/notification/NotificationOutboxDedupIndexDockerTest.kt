@@ -1,17 +1,13 @@
 package com.dogGetDrunk.meetjyou.notification
 
+import com.dogGetDrunk.meetjyou.support.SharedMySql
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import java.sql.DriverManager
 import org.flywaydb.core.Flyway
-import org.testcontainers.containers.MySQLContainer
-import org.testcontainers.utility.DockerImageName
 
 class NotificationOutboxDedupIndexDockerTest : BehaviorSpec({
-    val mysql = MySQLContainer(DockerImageName.parse(MYSQL_IMAGE))
-
-    beforeSpec { mysql.start() }
-    afterSpec { mysql.stop() }
+    val mysql = SharedMySql.newDatabase()
 
     Given("AT-004-1: an independent MySQL database migrated with Flyway") {
         When("V43 is applied") {
@@ -38,7 +34,6 @@ class NotificationOutboxDedupIndexDockerTest : BehaviorSpec({
     }
 })
 
-private const val MYSQL_IMAGE = "mysql:8.0.41"
 private const val INDEX_NAME = "idx_notification_outbox_dedup_key"
 private const val V43_HISTORY_SQL = "SELECT success FROM flyway_schema_history WHERE version = '43'"
 private const val INDEX_SQL = """

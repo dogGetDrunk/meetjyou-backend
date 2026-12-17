@@ -14,17 +14,19 @@ import com.dogGetDrunk.meetjyou.place.importer.PlaceImportWriter
 import com.dogGetDrunk.meetjyou.place.importer.SbizFileRef
 import com.dogGetDrunk.meetjyou.place.importer.SbizFileSource
 import com.dogGetDrunk.meetjyou.place.importer.SbizZipReader
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
 import io.mockk.every
 import io.mockk.mockk
 import org.flywaydb.core.Flyway
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
-import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.springframework.transaction.support.TransactionTemplate
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -33,14 +35,14 @@ import java.util.zip.ZipOutputStream
  * use the app's driver properties, so batches are rewritten the way they are in production.
  */
 class PlaceDb(target: String? = null) {
-    val mysql: MySqlDatabase = SharedMySql.newDatabase()
-    val dataSource = DriverManagerDataSource(mysql.jdbcUrl, mysql.username, mysql.password).apply {
-        connectionProperties = ApplicationDriverProperties.asProperties()
-    }
+    // The full schema comes from the migration template (one Flyway run per server); a target version
+    // still starts empty and migrates, since the template only holds the latest schema.
+    val mysql: MySqlDatabase = if (target == null) SharedMySql.newMigratedDatabase() else SharedMySql.newDatabase()
+    val dataSource: HikariDataSource = PlaceDbPools.open(mysql)
     val jdbc = JdbcTemplate(dataSource)
 
     init {
-        migrate(target)
+        if (target != null) migrate(target)
     }
 
     fun migrate(target: String? = null) {
@@ -105,6 +107,44 @@ class PlaceDb(target: String? = null) {
         const val DEFAULT_CHUNK = 5_000
         const val WAIT_MILLIS = 30_000L
         const val POLL_MILLIS = 20L
+    }
+}
+
+/**
+ * Pooled connections for [PlaceDb], closed when their spec class ends (PlaceDbPoolsListener).
+ *
+ * A connection per statement opened several hundred connections a second once PIT ran four workers on
+ * the place specs. Docker Desktop's port forwarding then dropped new connections before the server saw
+ * them (the client read EOF, the server counted no failed connection), and tests failed under mutants
+ * that change nothing. The registry holds only the pools, so a database still becomes unreachable, and
+ * is dropped, when its PlaceDb is.
+ */
+object PlaceDbPools {
+    private const val MAX_CONNECTIONS = 4
+    private val open = ConcurrentLinkedQueue<HikariDataSource>()
+
+    fun open(mysql: MySqlDatabase): HikariDataSource {
+        val config = HikariConfig()
+        config.jdbcUrl = mysql.jdbcUrl
+        config.username = mysql.username
+        config.password = mysql.password
+        config.dataSourceProperties = ApplicationDriverProperties.asProperties()
+        config.maximumPoolSize = MAX_CONNECTIONS
+        config.minimumIdle = 0
+        config.poolName = "place-db-${mysql.name}"
+        val pool = HikariDataSource(config)
+        open.add(pool)
+        return pool
+    }
+
+    /** Closes every pool opened so far and returns how many. */
+    fun closeAll(): Int {
+        var closed = 0
+        while (true) {
+            val pool = open.poll() ?: return closed
+            pool.close()
+            closed++
+        }
     }
 }
 

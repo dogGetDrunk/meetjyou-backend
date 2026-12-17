@@ -98,7 +98,7 @@ class EntityColumnWidthDockerTest : BehaviorSpec() {
         "${table.trim('`').lowercase()}.${column.trim('`').lowercase()}"
 
     companion object {
-        private val mysql = SharedMySql.newDatabase()
+        private val mysql = SharedMySql.newMigratedDatabase()
 
         private const val HIBERNATE_DEFAULT_LENGTH = 255L
         private const val UNBOUNDED_TYPE_FLOOR = 4000L

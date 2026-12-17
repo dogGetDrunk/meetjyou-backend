@@ -1,0 +1,35 @@
+{
+ "total": 1579,
+ "perTask": {
+  "test": 1284,
+  "dockerTest": 248,
+  "gatlingTest": 47
+ },
+ "layers": {
+  "convention": {
+   "classes": 5,
+   "leaves": 52,
+   "seconds": 1.2
+  },
+  "docker_mysql": {
+   "classes": 48,
+   "leaves": 248,
+   "seconds": 56.3
+  },
+  "gatling_unit": {
+   "classes": 10,
+   "leaves": 47,
+   "seconds": 0.6
+  },
+  "spring_h2": {
+   "classes": 62,
+   "leaves": 299,
+   "seconds": 27.2
+  },
+  "unit": {
+   "classes": 140,
+   "leaves": 933,
+   "seconds": 12.0
+  }
+ }
+}

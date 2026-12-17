@@ -1,0 +1,4 @@
+오후 3:02:11 PIT >> INFO : MINION : 오후 3:02:11 PIT >> FINE : Gathering coverage for test Description [testClass=com.dogGetDrunk.meetjyou.version.ZzProbeFailingTest, name=[engine:kotest]/[spec:com.dogGetDrunk.meetjyou.version.ZzProbeFailingTest]/[test:probe]/[test:always]/[test:fails]]
+오후 3:02:12 PIT >> INFO : MINION : 오후 3:02:12 PIT >> SEVERE : Description [testClass=com.dogGetDrunk.meetjyou.version.ZzProbeFailingTest, name=[engine:kotest]/[spec:com.dogGetDrunk.meetjyou.version.ZzProbeFailingTest]/[test:probe]/[test:always]/[test:fails]]
+오후 3:02:12 PIT >> INFO : MINION : 오후 3:02:12 PIT >> SEVERE : Description [testClass=com.dogGetDrunk.meetjyou.version.ZzProbeFailingTest, name=[engine:kotest]/[spec:com.dogGetDrunk.meetjyou.version.ZzProbeFailingTest]/[test:probe]/[test:always]/[test:fails]]
+오후 3:02:13 PIT >> INFO : Calculated coverage in 4 seconds.

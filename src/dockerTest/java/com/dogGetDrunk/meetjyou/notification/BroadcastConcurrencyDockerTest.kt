@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.notification
 import com.dogGetDrunk.meetjyou.terms.TermsContentKeys
 import com.dogGetDrunk.meetjyou.notice.Notice
 import com.dogGetDrunk.meetjyou.notice.NoticeRepository
+import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.support.SqlPausePoint
 import com.dogGetDrunk.meetjyou.terms.Terms
 import com.dogGetDrunk.meetjyou.terms.TermsContentUrlGenerator
@@ -46,8 +47,6 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
-import org.testcontainers.containers.MySQLContainer
-import org.testcontainers.utility.DockerImageName
 
 @SpringBootTest(properties = ["spring.config.additional-location=file:./src/test/resources/", "spring.main.allow-bean-definition-overriding=true"])
 @AutoConfigureMockMvc(addFilters = false)
@@ -230,7 +229,7 @@ class BroadcastConcurrencyDockerTest : BehaviorSpec() {
     }
 
     companion object {
-        private val mysql = MySQLContainer(DockerImageName.parse("mysql:8.0.41")).apply { start() }
+        private val mysql = SharedMySql.newMigratedDatabase()
         private const val TIMEOUT = 30L
         private const val WAIT_SECONDS = 10L
         private const val POLL_MILLIS = 50L

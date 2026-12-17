@@ -1,0 +1,972 @@
+{
+ "runs": {
+  "caponly": {
+   "totals": {
+    "tests": 1284,
+    "failures": 96,
+    "errors": 0,
+    "skipped": 0
+   },
+   "failing": [
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatPushRecipientIntegrationTest",
+     "name": "Then: 푸시 outbox는 보낸 사람을 뺀 JOINED 멤버에게만 쌓인다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatPushRecipientIntegrationTest",
+     "name": "Then: 메시지와 수신자 조합마다 키가 다른 outbox 행이 저장되고 키는 100자 이하다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatStompFrameGuardIntegrationTest",
+     "name": "Then: 공격자는 ERROR와 연결 종료, 이미 수신 중인 피해자는 그 프레임을 받지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatStompFrameGuardIntegrationTest",
+     "name": "Then: 공격자는 ERROR와 연결 종료, 이미 수신 중인 피해자는 그 프레임을 받지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatStompFrameGuardIntegrationTest",
+     "name": "Then: 공격자는 ERROR와 연결 종료, 이미 수신 중인 피해자는 그 프레임을 받지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatStompFrameGuardIntegrationTest",
+     "name": "Then: ERROR(INVALID_INPUT_VALUE)와 연결 종료",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatStompFrameGuardIntegrationTest",
+     "name": "Then: ERROR(INVALID_INPUT_VALUE)와 연결 종료",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatStompFrameGuardIntegrationTest",
+     "name": "Then: ERROR(INVALID_INPUT_VALUE)와 연결 종료",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatStompFrameGuardIntegrationTest",
+     "name": "Then: ERROR(UNAUTHENTICATED)와 연결 종료",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatStompFrameGuardIntegrationTest",
+     "name": "Then: CONNECTED를 받고 연결이 유지된다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatUnreadAggregationIntegrationTest",
+     "name": "Then: counts and room selection are isolated from other users",
+     "message": "org.hibernate.exception.SQLGrammarException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatUnreadAggregationIntegrationTest",
+     "name": "Then: the unread aggregation executes 0 select statements",
+     "message": "org.hibernate.exception.SQLGrammarException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatUnreadAggregationIntegrationTest",
+     "name": "Then: the unread aggregation executes 1 select statements",
+     "message": "org.hibernate.exception.SQLGrammarException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.chat.ChatUnreadAggregationIntegrationTest",
+     "name": "Then: the unread aggregation executes 1 select statements",
+     "message": "org.hibernate.exception.SQLGrammarException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.exception.SortParameterIntegrationTest",
+     "name": "Then: 500이 아니라 400 INVALID_INPUT_VALUE를 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.exception.SortParameterIntegrationTest",
+     "name": "Then: 500이 아니라 400 INVALID_INPUT_VALUE를 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.exception.SortParameterIntegrationTest",
+     "name": "Then: 500이 아니라 400 INVALID_INPUT_VALUE를 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.exception.SortParameterIntegrationTest",
+     "name": "Then: 200을 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.exception.SortParameterIntegrationTest",
+     "name": "Then: 200을 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.exception.SortParameterIntegrationTest",
+     "name": "Then: 200을 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.exception.SortParameterIntegrationTest",
+     "name": "Then: 200을 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyLengthIntegrationTest",
+     "name": "Then: 400 INVALID_INPUT_VALUE(404 아님)이고 리소스·연관 행·키 행이 하나도 늘지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyLengthIntegrationTest",
+     "name": "Then: 최초는 성공, 재요청은 같은 UUID를 돌려주고 중복 저장이 없다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyLengthIntegrationTest",
+     "name": "Then: 정상 생성되고 멱등 키 행은 만들어지지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyLengthIntegrationTest",
+     "name": "Then: 400 INVALID_INPUT_VALUE(404 아님)이고 리소스·연관 행·키 행이 하나도 늘지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyLengthIntegrationTest",
+     "name": "Then: 최초는 성공, 재요청은 같은 UUID를 돌려주고 중복 저장이 없다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyLengthIntegrationTest",
+     "name": "Then: 정상 생성되고 멱등 키 행은 만들어지지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyLengthIntegrationTest",
+     "name": "Then: 400 INVALID_INPUT_VALUE(404 아님)이고 리소스·연관 행·키 행이 하나도 늘지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyLengthIntegrationTest",
+     "name": "Then: 최초는 성공, 재요청은 같은 UUID를 돌려주고 중복 저장이 없다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyLengthIntegrationTest",
+     "name": "Then: 정상 생성되고 멱등 키 행은 만들어지지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.NonConflictIntegrityIntegrationTest",
+     "name": "AT-003-3 post create with unmapped integrity violation and no key row returns 500 not 404()",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.common.idempotency.NonConflictIntegrityIntegrationTest",
+     "name": "AT-003-3 plan create with unmapped integrity violation and no key row returns 500 not 404()",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.notification.BroadcastPreferenceBatchIntegrationTest",
+     "name": "AT-003-2 notice and terms select preferences once for one and ten candidates()",
+     "message": "org.hibernate.exception.SQLGrammarException: could not prepare statement [Table \"TERMS\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.notification.BroadcastPreferenceBatchIntegrationTest",
+     "name": "AT-003-2 critical notice ignores category preferences but respects global and status()",
+     "message": "org.hibernate.exception.SQLGrammarException: could not prepare statement [Table \"TERMS\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.notification.NoticeBroadcastFailureIntegrationTest",
+     "name": "AT-004-1 API commits notices while second outbox insert failure rolls back all rows",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.notification.TermsReconsentFailureIntegrationTest",
+     "name": "Then: both publications commit while each broadcast rolls back and alerts once",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxDedupKeyLengthTest",
+     "name": "Then: 운영 MySQL처럼 저장이 거절된다",
+     "message": "org.opentest4j.AssertionFailedError: Expected exception org.springframework.dao.DataIntegrityViolationException but a InvalidDataAccessResourceUsageException was thrown instead."
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxDedupKeyLengthTest",
+     "name": "Then: 저장된다",
+     "message": "org.opentest4j.AssertionFailedError: No exception expected, but a InvalidDataAccessResourceUsageException was thrown with message: \"could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.CreatePartyIntegrationTest",
+     "name": "Then: 201, 파티 1행(joined=1), HOST JOINED 멤버십 1행, 채팅방 1행, 모집글 0행",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.CreatePartyIntegrationTest",
+     "name": "Then: 403이고 아무 행도 생기지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.CreatePartyIntegrationTest",
+     "name": "Then: 파티는 1개만 생기고 둘 다 같은 uuid로 201을 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.CreatePartyIntegrationTest",
+     "name": "Then: 400이고 아무 행도 생기지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.PartyPostLostUpdateIntegrationTest",
+     "name": "Then: joined는 덮어써지지 않고 두 변경이 모두 남는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.PartyPostLostUpdateIntegrationTest",
+     "name": "Then: status는 모집 완료로 남는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.PartyPostLostUpdateIntegrationTest",
+     "name": "Then: 잠금이 풀릴 때까지 기다린 뒤 완료된 파티를 보고 409로 거절되고, 게시글은 모집 완료로 남는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.PartyPostLostUpdateIntegrationTest",
+     "name": "Then: 잠금이 풀린 뒤 최신 joined로 검사해 409이고 정원은 그대로다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.ReapplicationTimeIntegrationTest",
+     "name": "Then: 모든 신청 목록이 재신청 시각을 보여주고 받은 신청은 재신청이 맨 위로 온다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.ReapplicationTimeIntegrationTest",
+     "name": "Then: 가입 요청 알림 데이터가 appliedAt과 같은 값의 옛 키 requestedAt을 담는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.ReapplicationTimeIntegrationTest",
+     "name": "Then: 멤버 목록과 내 파티 목록이 수락 시각이 아니라 신청 시각을 appliedAt과 옛 키 joinedAt으로 보여준다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.ReapplicationTimeIntegrationTest",
+     "name": "Then: 먼저 신청했지만 나중에 수락된 대기자는 멤버 목록에서 재신청자 뒤에 온다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.ReapplicationTimeIntegrationTest",
+     "name": "Then: 보낸 신청과 내 신청 목록에서 사라진다(나가기 전과 같은 결과)",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.ReapplicationTimeIntegrationTest",
+     "name": "Then: 내 파티 목록은 합류 순서대로 A가 B보다 위에 오고 각 항목은 신청 시각을 보여준다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.ReapplicationTimeIntegrationTest",
+     "name": "Then: 관리자용 사용자 파티 목록에는 멤버십인 A와 B만 있고 대기, 거절 신청 파티는 없다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UpdatePartyNameIntegrationTest",
+     "name": "Then: AT-003-7 400이고 이름을 포함해 파티는 바뀌지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UpdatePartyNameIntegrationTest",
+     "name": "Then: 200과 새 이름을 반환하고 DB와 채팅방 목록에 반영된다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UpdatePartyNameIntegrationTest",
+     "name": "Then: 403이고 이름은 바뀌지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UpdatePartyNameIntegrationTest",
+     "name": "Then: 400이고 이름은 바뀌지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UpdatePartyNameIntegrationTest",
+     "name": "Then: 200이다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UserPartyLostUpdateIntegrationTest",
+     "name": "Then: 강퇴 상태와 읽음 커서 모두 이전 값으로 덮어써지지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UserPartyLostUpdateIntegrationTest",
+     "name": "Then: 전달된 값으로 설정된다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UserPartyLostUpdateIntegrationTest",
+     "name": "Then: 갱신된다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UserPartyLostUpdateIntegrationTest",
+     "name": "Then: 무시하고 기존 값을 유지한다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UserPartyLostUpdateIntegrationTest",
+     "name": "Then: 두 번째 승인은 재시도로 보고 인원 수를 한 번만 올린다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UserPartyLostUpdateIntegrationTest",
+     "name": "Then: 승인은 신청 없음으로 거절되고 거절 상태와 인원 수가 그대로 남는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.party.UserPartyLostUpdateIntegrationTest",
+     "name": "Then: 승인은 신청 없음으로 거절되고 멤버십이 되살아나지 않는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.plan.MarkerInputValidationIntegrationTest",
+     "name": "Then: every one is 400 INVALID_INPUT_VALUE and no plan or marker row is added",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.plan.MarkerInputValidationIntegrationTest",
+     "name": "Then: every one is 400 INVALID_INPUT_VALUE and the existing plan and markers stay intact",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.plan.MarkerInputValidationIntegrationTest",
+     "name": "Then: creation succeeds and 200 markers are stored; replacement returns 200 with 200 markers",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.plan.MarkerInputValidationIntegrationTest",
+     "name": "Then: create and replace both succeed and the boundary values are stored",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.plan.MarkerInputValidationIntegrationTest",
+     "name": "Then: both are allowed and the replacement leaves no markers",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostAuthorSummaryIntegrationTest",
+     "name": "Then: 유예 중과 완전 탈퇴 작성자를 가려서 탈퇴로 표시한다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostAuthorSummaryIntegrationTest",
+     "name": "Then: 두 응답 모두 작성자를 가려서 탈퇴로 표시한다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostAuthorSummaryIntegrationTest",
+     "name": "Then: 두 응답 모두 탈퇴 신청부터 작성자를 가려서 탈퇴로 표시한다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostAuthorSummaryIntegrationTest",
+     "name": "Then: 대표자와 사용자별 목록은 B 기준이고, 수정은 B만 성공한다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostAuthorSummaryIntegrationTest",
+     "name": "Then: 대표자는 null이고 작성자를 대신 보여주지 않으며, 작성자별 목록에도 없다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostDetailConnectionIntegrationTest",
+     "name": "AT-002-3 write failure rolls back without breaking response()",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostDetailConnectionIntegrationTest",
+     "name": "AT-002-2 duplicate and missing user preserve count()",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostDetailConnectionIntegrationTest",
+     "name": "AT-002-1 commits view with one connection()",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostIdempotencyIntegrationTest",
+     "name": "Then: Post row는 정확히 1개만 생성되고 둘 다 같은 uuid로 200을 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostIdempotencyIntegrationTest",
+     "name": "Then: 이긴 쪽은 200, 진 쪽은 컨트롤러의 해시 재검증에 의해 409를 받는다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostPartySyncIntegrationTest",
+     "name": "Then: 파티에 반영되고 경계값을 허용한다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostPartySyncIntegrationTest",
+     "name": "Then: 파티의 정원, 일정, 목적지는 그대로다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostPartySyncIntegrationTest",
+     "name": "Then: 신청과 승인이 성공하고 참여 인원이 증가한다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostPartySyncIntegrationTest",
+     "name": "Then: 트랜잭션 전체가 롤백되고 파티와 계획서 연결도 그대로다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostPartySyncIntegrationTest",
+     "name": "Then: 계획서 조회 전에 정원 예외로 거부되고 파티와 모집글은 유지된다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostPartySyncIntegrationTest",
+     "name": "Then: 상태가 멱등이고 신규 신청은 완료 후 거부 재개 후 허용된다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostPartySyncIntegrationTest",
+     "name": "Then: 승인이 성공하고 모집은 닫힌 상태로 유지된다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostPartySyncIntegrationTest",
+     "name": "Then: 두 상태 요청 모두 거부된다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.PostPerPartyUniqueIntegrationTest",
+     "name": "Then: 하나만 저장되고 다른 하나는 409 PARTY_POST_ALREADY_EXISTS다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.post.UpdatePostCompPreferenceIntegrationTest",
+     "name": "Then: AT-4-1 유니크 제약 위반 없이 새 조건으로 교체된다",
+     "message": "org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"USER\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.user.SocialAccountIntegrationTest",
+     "name": "Then: 연결 중에는 카카오 로그인이 같은 계정으로 되고, 해제 후에는 404가 된다",
+     "message": "io.kotest.engine.extensions.ExtensionException$BeforeEachException: org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"PREFERENCE\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.user.SocialAccountIntegrationTest",
+     "name": "Then: 두 번째는 200이고 계정은 하나만 연결된다",
+     "message": "io.kotest.engine.extensions.ExtensionException$BeforeEachException: org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"PREFERENCE\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.user.SocialAccountIntegrationTest",
+     "name": "Then: 409를 받고 두 유저의 연결은 그대로다",
+     "message": "io.kotest.engine.extensions.ExtensionException$BeforeEachException: org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"PREFERENCE\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.user.SocialAccountIntegrationTest",
+     "name": "Then: 409(상태 충돌)를 받고 구글 로그인 수단이 남는다",
+     "message": "io.kotest.engine.extensions.ExtensionException$BeforeEachException: org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"PREFERENCE\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.user.SocialAccountIntegrationTest",
+     "name": "Then: 새 유저가 생겨 카카오는 새 유저로, 구글은 기존 유저로 로그인된다",
+     "message": "io.kotest.engine.extensions.ExtensionException$BeforeEachException: org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"PREFERENCE\" not found (this database is empty); SQL statement:"
+    },
+    {
+     "class": "com.dogGetDrunk.meetjyou.user.SocialAccountIntegrationTest",
+     "name": "Then: 401을 받는다",
+     "message": "io.kotest.engine.extensions.ExtensionException$BeforeEachException: org.springframework.dao.InvalidDataAccessResourceUsageException: could not prepare statement [Table \"PREFERENCE\" not found (this database is empty); SQL statement:"
+    }
+   ],
+   "cacheStats": {
+    "size": 8,
+    "maxSize": 8,
+    "hitCount": 3708,
+    "missCount": 40,
+    "failureCount": 0
+   },
+   "clientResponses": {},
+   "kover": null
+  },
+  "measured-dockerTest": {
+   "totals": {
+    "tests": 248,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "failing": [],
+   "cacheStats": {
+    "size": 25,
+    "maxSize": 32,
+    "hitCount": 863,
+    "missCount": 25,
+    "failureCount": 0
+   },
+   "clientResponses": null,
+   "kover": {
+    "INSTRUCTION": {
+     "covered": 66937,
+     "missed": 38103,
+     "total": 105040
+    },
+    "BRANCH": {
+     "covered": 1051,
+     "missed": 2251,
+     "total": 3302
+    },
+    "LINE": {
+     "covered": 7892,
+     "missed": 5987,
+     "total": 13879
+    },
+    "METHOD": {
+     "covered": 2074,
+     "missed": 1323,
+     "total": 3397
+    },
+    "CLASS": {
+     "covered": 949,
+     "missed": 352,
+     "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 3765,
+     "total": 9529
+    }
+   }
+  },
+  "measured-gatlingTest": {
+   "totals": {
+    "tests": 47,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "failing": [],
+   "cacheStats": null,
+   "clientResponses": null,
+   "kover": {
+    "INSTRUCTION": {
+     "covered": 3927,
+     "missed": 101113,
+     "total": 105040
+    },
+    "BRANCH": {
+     "covered": 149,
+     "missed": 3153,
+     "total": 3302
+    },
+    "LINE": {
+     "covered": 583,
+     "missed": 13296,
+     "total": 13879
+    },
+    "METHOD": {
+     "covered": 169,
+     "missed": 3228,
+     "total": 3397
+    },
+    "CLASS": {
+     "covered": 40,
+     "missed": 1261,
+     "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 595,
+     "total": 9529
+    }
+   }
+  },
+  "measured-test": {
+   "totals": {
+    "tests": 1284,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "failing": [],
+   "cacheStats": {
+    "size": 31,
+    "maxSize": 32,
+    "hitCount": 3726,
+    "missCount": 31,
+    "failureCount": 0
+   },
+   "clientResponses": null,
+   "kover": {
+    "INSTRUCTION": {
+     "covered": 38359,
+     "missed": 66681,
+     "total": 105040
+    },
+    "BRANCH": {
+     "covered": 1609,
+     "missed": 1693,
+     "total": 3302
+    },
+    "LINE": {
+     "covered": 6643,
+     "missed": 7236,
+     "total": 13879
+    },
+    "METHOD": {
+     "covered": 1473,
+     "missed": 1924,
+     "total": 3397
+    },
+    "CLASS": {
+     "covered": 531,
+     "missed": 770,
+     "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 6550,
+     "total": 9529
+    }
+   }
+  },
+  "plain-dockerTest": {
+   "totals": {
+    "tests": 248,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "failing": [],
+   "cacheStats": null,
+   "clientResponses": null,
+   "kover": {
+    "INSTRUCTION": {
+     "covered": 65683,
+     "missed": 39357,
+     "total": 105040
+    },
+    "BRANCH": {
+     "covered": 984,
+     "missed": 2318,
+     "total": 3302
+    },
+    "LINE": {
+     "covered": 7753,
+     "missed": 6126,
+     "total": 13879
+    },
+    "METHOD": {
+     "covered": 2038,
+     "missed": 1359,
+     "total": 3397
+    },
+    "CLASS": {
+     "covered": 944,
+     "missed": 357,
+     "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 3765,
+     "total": 9529
+    }
+   }
+  },
+  "plain-gatlingTest": {
+   "totals": {
+    "tests": 47,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "failing": [],
+   "cacheStats": null,
+   "clientResponses": null,
+   "kover": {
+    "INSTRUCTION": {
+     "covered": 3927,
+     "missed": 101113,
+     "total": 105040
+    },
+    "BRANCH": {
+     "covered": 149,
+     "missed": 3153,
+     "total": 3302
+    },
+    "LINE": {
+     "covered": 583,
+     "missed": 13296,
+     "total": 13879
+    },
+    "METHOD": {
+     "covered": 169,
+     "missed": 3228,
+     "total": 3397
+    },
+    "CLASS": {
+     "covered": 40,
+     "missed": 1261,
+     "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 595,
+     "total": 9529
+    }
+   }
+  },
+  "plain-test": {
+   "totals": {
+    "tests": 1284,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "failing": [],
+   "cacheStats": null,
+   "clientResponses": null,
+   "kover": {
+    "INSTRUCTION": {
+     "covered": 37983,
+     "missed": 67057,
+     "total": 105040
+    },
+    "BRANCH": {
+     "covered": 1595,
+     "missed": 1707,
+     "total": 3302
+    },
+    "LINE": {
+     "covered": 6590,
+     "missed": 7289,
+     "total": 13879
+    },
+    "METHOD": {
+     "covered": 1461,
+     "missed": 1936,
+     "total": 3397
+    },
+    "CLASS": {
+     "covered": 529,
+     "missed": 772,
+     "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 6554,
+     "total": 9529
+    }
+   }
+  },
+  "uncapped": {
+   "totals": {
+    "tests": 1284,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+   },
+   "failing": [],
+   "cacheStats": {
+    "size": 31,
+    "maxSize": 100,
+    "hitCount": 3726,
+    "missCount": 31,
+    "failureCount": 0
+   },
+   "clientResponses": null,
+   "kover": null
+  }
+ },
+ "mainKover": {
+  "test": {
+   "INSTRUCTION": {
+    "covered": 38388,
+    "missed": 66652,
+    "total": 105040
+   },
+   "BRANCH": {
+    "covered": 1610,
+    "missed": 1692,
+    "total": 3302
+   },
+   "LINE": {
+    "covered": 6647,
+    "missed": 7232,
+    "total": 13879
+   },
+   "METHOD": {
+    "covered": 1475,
+    "missed": 1922,
+    "total": 3397
+   },
+   "CLASS": {
+    "covered": 531,
+    "missed": 770,
+    "total": 1301
+   },
+   "APP_LINE": {
+    "covered": 6554,
+    "total": 9529
+   }
+  },
+  "dockerTest": {
+   "INSTRUCTION": {
+    "covered": 66934,
+    "missed": 38106,
+    "total": 105040
+   },
+   "BRANCH": {
+    "covered": 1050,
+    "missed": 2252,
+    "total": 3302
+   },
+   "LINE": {
+    "covered": 7891,
+    "missed": 5988,
+    "total": 13879
+   },
+   "METHOD": {
+    "covered": 2074,
+    "missed": 1323,
+    "total": 3397
+   },
+   "CLASS": {
+    "covered": 949,
+    "missed": 352,
+    "total": 1301
+   },
+   "APP_LINE": {
+    "covered": 3765,
+    "total": 9529
+   }
+  },
+  "gatlingTest": {
+   "INSTRUCTION": {
+    "covered": 3927,
+    "missed": 101113,
+    "total": 105040
+   },
+   "BRANCH": {
+    "covered": 149,
+    "missed": 3153,
+    "total": 3302
+   },
+   "LINE": {
+    "covered": 583,
+    "missed": 13296,
+    "total": 13879
+   },
+   "METHOD": {
+    "covered": 169,
+    "missed": 3228,
+    "total": 3397
+   },
+   "CLASS": {
+    "covered": 40,
+    "missed": 1261,
+    "total": 1301
+   },
+   "APP_LINE": {
+    "covered": 595,
+    "total": 9529
+   }
+  }
+ },
+ "appLineDiff": {
+  "test": {
+   "onlyOn": [],
+   "onlyOff": [
+    "com/dogGetDrunk/meetjyou/notification/target/DefaultNotificationTargetResolver.kt:11",
+    "com/dogGetDrunk/meetjyou/notification/target/DefaultNotificationTargetResolver.kt:12",
+    "com/dogGetDrunk/meetjyou/notification/target/DefaultNotificationTargetResolver.kt:13",
+    "com/dogGetDrunk/meetjyou/place/importer/PlaceImportService.kt:50"
+   ]
+  },
+  "dockerTest": {
+   "onlyOn": [],
+   "onlyOff": []
+  },
+  "gatlingTest": {
+   "onlyOn": [],
+   "onlyOff": []
+  }
+ },
+ "pastDefects": {
+  "defect-a1-plan-json-key-leak": {
+   "test": {
+    "totals": {
+     "tests": 1284,
+     "failures": 0,
+     "errors": 0,
+     "skipped": 0
+    },
+    "failing": []
+   },
+   "dockerTest": {
+    "totals": {
+     "tests": 248,
+     "failures": 0,
+     "errors": 0,
+     "skipped": 0
+    },
+    "failing": []
+   }
+  },
+  "defect-a2-party-time-dependent-hash": {
+   "test": {
+    "totals": {
+     "tests": 1284,
+     "failures": 2,
+     "errors": 0,
+     "skipped": 0
+    },
+    "failing": [
+     {
+      "class": "com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyServiceTest",
+      "name": "Then: @AssertTrue 검증 메서드 유래 프로퍼티가 섞여있지 않다 (@JsonIgnore 회귀 방지)",
+      "message": "org.opentest4j.AssertionFailedError: Collection should not contain element \"isItinStartAfterNow\" based on object equality, but it did at index(es):[9]"
+     },
+     {
+      "class": "com.dogGetDrunk.meetjyou.common.serialization.AssertTrueValidatorJsonIgnoreTest",
+      "name": "Then: isItinStartAfterNow/isItinFinishAfterItinStart 키가 JSON에 없다",
+      "message": "org.opentest4j.AssertionFailedError: Collection should not contain element \"isItinStartAfterNow\" based on object equality, but it did at index(es):[9]"
+     }
+    ]
+   },
+   "dockerTest": {
+    "totals": {
+     "tests": 248,
+     "failures": 0,
+     "errors": 0,
+     "skipped": 0
+    },
+    "failing": []
+   }
+  },
+  "defect-b-uuid-binary": {
+   "test": {
+    "totals": {
+     "tests": 1284,
+     "failures": 0,
+     "errors": 0,
+     "skipped": 0
+    },
+    "failing": []
+   },
+   "dockerTest": {
+    "totals": {
+     "tests": 248,
+     "failures": 0,
+     "errors": 0,
+     "skipped": 0
+    },
+    "failing": []
+   }
+  }
+ }
+}

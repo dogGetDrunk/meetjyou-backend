@@ -114,7 +114,7 @@ class ChatPushOutboxDockerTest : BehaviorSpec() {
     }
 
     companion object {
-        private val mysql = SharedMySql.newDatabase()
+        private val mysql = SharedMySql.newMigratedDatabase()
         private const val MEMBER_COUNT = 3
         private const val MESSAGE_COUNT = 2
 

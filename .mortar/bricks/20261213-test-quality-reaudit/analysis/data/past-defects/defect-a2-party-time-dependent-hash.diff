@@ -1,0 +1,12 @@
+diff --git a/src/main/java/com/dogGetDrunk/meetjyou/party/dto/CreatePartyRequest.kt b/src/main/java/com/dogGetDrunk/meetjyou/party/dto/CreatePartyRequest.kt
+index a938b54..5a5b3e2 100644
+--- a/src/main/java/com/dogGetDrunk/meetjyou/party/dto/CreatePartyRequest.kt
++++ b/src/main/java/com/dogGetDrunk/meetjyou/party/dto/CreatePartyRequest.kt
+@@ -39,7 +39,6 @@ data class CreatePartyRequest(
+     // an Instant.now()-dependent property made byte-identical retries hash differently).
+     @AssertTrue(message = "일정 시작 시각은 현재 시각 이후여야 합니다. (Buffer = 2 min)")
+     @Schema(hidden = true)
+-    @JsonIgnore
+     fun isItinStartAfterNow(): Boolean = !PartyInfoLimits.isStartInPast(itinStart)
+ 
+     @AssertTrue(message = "일정 종료 시각은 일정 시작 시각 이후여야 합니다.")
