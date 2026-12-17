@@ -1,6 +1,6 @@
 // Diagnostic runs only: adds system properties (and optionally a heap) to the test tasks of one Gradle
 // invocation, so the audit can rerun the regular suite under a changed setting without editing the build.
-//   ./gradlew test --init-script .mortar/bricks/20261210-test-quality-audit/analysis/diag-test-props.gradle \
+//   ./gradlew test --init-script .mortar/bricks/20261213-test-quality-reaudit/analysis/diag-test-props.gradle \
 //     -Pdiag.sys='spring.test.context.cache.maxSize=8;logging.level.org.springframework.test.context.cache=DEBUG' \
 //     [-Pdiag.heap=3g]
 allprojects {

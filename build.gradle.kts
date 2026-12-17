@@ -519,10 +519,13 @@ providers.gradleProperty("pitestOutput").orNull?.let { outputPath ->
 // Kover adds koverVerify to check and instruments every test task once applied, so it is applied only
 // on request: ./gradlew test koverXmlReport -Pkover -x dockerTest -x gatlingTest (one test task per run
 // keeps each source set's coverage apart).
+// -PmeasurementSettings=off leaves the measurement settings out, for the diagnostic run that sets the
+// suite's coverage without them beside the coverage with them.
+val measurementSettingsOn = providers.gradleProperty("measurementSettings").getOrElse("on") != "off"
 if (providers.gradleProperty("kover").isPresent) {
     apply(plugin = "org.jetbrains.kotlinx.kover")
     tasks.withType<Test>().configureEach {
-        systemProperties(measurementSystemProperties(name))
+        if (measurementSettingsOn) systemProperties(measurementSystemProperties(name))
         maxHeapSize = measurementHeap
         // One known-flaky failure would otherwise fail the task and force a re-run; the run script
         // checks the failed tests in the result XML against the same allowlist PIT's skipped tests use.

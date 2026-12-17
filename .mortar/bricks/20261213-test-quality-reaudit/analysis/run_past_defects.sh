@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Past real defects brought back (spec REQ-008). Run from the repository root, outside any sandbox
+# Past real defects brought back (spec REQ-012). Run from the repository root, outside any sandbox
 # (git worktree writes .git/worktrees, the tests open sockets and Docker):
-#   bash .mortar/bricks/20261210-test-quality-audit/analysis/run_past_defects.sh [diff name ...]
+#   bash .mortar/bricks/20261213-test-quality-reaudit/analysis/run_past_defects.sh [diff name ...]
 # For each diff under data/past-defects/ it makes a throwaway detached worktree at HEAD, applies the diff,
 # runs `test` and `dockerTest` with --continue, keeps the JUnit XML under build/reports/past-defects/<name>/
 # and removes the worktree. Nothing is committed.

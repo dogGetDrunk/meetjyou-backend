@@ -1,84 +1,69 @@
 #!/usr/bin/env bash
-# Test-run health diagnostics (spec REQ-007). Run from the repository root, outside any sandbox:
-#   bash .mortar/bricks/20261210-test-quality-audit/analysis/diag_runs.sh [step ...]
+# Test-run health diagnostics (spec REQ-011). Run from the repository root, outside any sandbox:
+#   bash .mortar/bricks/20261213-test-quality-reaudit/analysis/diag_runs.sh [step ...]
 # Steps (default: all, in this order):
-#   caponly   regular `test` with only the context cache cap (8), no ddl-auto override: what the cap breaks
-#   kover0    Kover over `test`, no cap (Spring's default 32)        -> line coverage without the settings
-#   kover8    Kover over `test`, cap 8 + ddl-auto=create             -> line coverage with the settings
-#   apple1    AppleInvalidClaimsLoginIntegrationTest alone, 20 runs  -> flaky rate in isolation
-#   apple2    the whole auth package, 10 runs                         -> flaky rate next to its neighbours
-#   concurrent  the auth package, repeated while CONCURRENT_CHECKOUT runs `test dockerTest` (not in the default list)
-# Each run keeps Gradle's JUnit XML under build/reports/diag/<step>-<n>/ and one line in build/reports/diag/runs.tsv.
+#   caponly            regular `test` with only the context cache cap (8), no ddl-auto override and no reset:
+#                      what the cap alone breaks
+#   plain-<task>       Kover over <task> (test, dockerTest, gatlingTest) without the measurement settings
+#                      (-PmeasurementSettings=off): passed tests and line coverage to set beside the main Kover
+#                      run (run_kover.sh), which has them (SC5a)
+# Each run keeps Gradle's JUnit XML and the Kover XML under build/reports/diag/<step>/ and one line in
+# build/reports/diag/runs.tsv. Failed tests do not fail a run: they are what the comparison counts.
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck source=measure_lib.sh
+source "${here}/measure_lib.sh"
+trap 'measure_cleanup' EXIT
+trap 'exit 143' TERM INT
 init="${here}/diag-test-props.gradle"
 out="build/reports/diag"
 mkdir -p "${out}"
 stats="logging.level.org.springframework.test.context.cache=DEBUG"
-# Logs every RestTemplate exchange (status, content type) so a failing nonce request shows what came back.
-client_log="logging.level.org.springframework.web.client.RestTemplate=DEBUG;logging.level.org.springframework.web.servlet.DispatcherServlet=DEBUG"
+tasks_all=(test dockerTest gatlingTest)
 
 keep() {
-  local name="$1" status="$2" seconds="$3"
+  local name="$1" task="$2" status="$3" seconds="$4"
   rm -rf "${out:?}/${name}"
-  mkdir -p "${out}/${name}"
-  cp -R build/test-results/test/. "${out}/${name}/" 2>/dev/null
-  [ -d build/reports/kover ] && cp -R build/reports/kover "${out}/${name}/kover"
+  mkdir -p "${out}/${name}/results"
+  cp -R "build/test-results/${task}/." "${out}/${name}/results/" 2>/dev/null
+  cp build/reports/kover/report.xml "${out}/${name}/kover-report.xml" 2>/dev/null
   printf '%s\t%s\t%s\t%s\n' "${name}" "${status}" "${seconds}" "$(date -u +%FT%TZ)" >> "${out}/runs.tsv"
   echo "${name} exit=${status} seconds=${seconds}"
 }
 
 run() {
-  local name="$1"; shift
+  local name="$1" task="$2"; shift 2
   local started status
   started=$(date +%s)
-  rm -rf build/test-results/test build/reports/kover
+  rm -rf "build/test-results/${task}" build/reports/kover
   ./gradlew --no-daemon -q --no-build-cache --continue "$@" > "${out}/${name}.log" 2>&1
   status=$?
-  keep "${name}" "${status}" "$(( $(date +%s) - started ))"
+  keep "${name}" "${task}" "${status}" "$(( $(date +%s) - started ))"
+}
+
+others_than() {
+  local t
+  for t in "${tasks_all[@]}"; do [ "${t}" != "$1" ] && printf -- '-x\n%s\n' "${t}"; done
 }
 
 step_caponly() {
-  run caponly-1 test --init-script "${init}" -Pdiag.sys="spring.test.context.cache.maxSize=8;${stats}"
+  run caponly test test --init-script "${init}" -Pdiag.sys="spring.test.context.cache.maxSize=8;${stats}"
 }
 
-step_kover0() {
-  run kover0-1 test koverXmlReport -Pkover -PtestContextCacheMax=0 -x dockerTest -x gatlingTest
+step_plain() {
+  local task="$1" others=()
+  while IFS= read -r line; do others+=("${line}"); done < <(others_than "${task}")
+  run "plain-${task}" "${task}" "${task}" --rerun koverXmlReport -Pkover -PmeasurementSettings=off "${others[@]}"
 }
 
-step_kover8() {
-  run kover8-1 test koverXmlReport -Pkover -PtestContextCacheMax=8 -x dockerTest -x gatlingTest
-}
-
-step_apple1() {
-  for i in $(seq 1 20); do
-    run "apple1-${i}" test --tests 'com.dogGetDrunk.meetjyou.auth.social.apple.AppleInvalidClaimsLoginIntegrationTest' \
-      --init-script "${init}" -Pdiag.sys="${client_log}"
-  done
-}
-
-step_apple2() {
-  for i in $(seq 1 10); do
-    run "apple2-${i}" test --tests 'com.dogGetDrunk.meetjyou.auth.*' --init-script "${init}" -Pdiag.sys="${client_log}"
-  done
-}
-
-# Issue #375 saw the failure on a machine running a second test run beside it. This runs the full
-# `test dockerTest` of another checkout (CONCURRENT_CHECKOUT) in the background and repeats the auth
-# package here until it finishes.
-step_concurrent() {
-  local other="${CONCURRENT_CHECKOUT:?set CONCURRENT_CHECKOUT to a second checkout}" i=0 pid
-  local other_log="${PWD}/${out}/concurrent-other.log"
-  (cd "${other}" && ./gradlew --no-daemon -q --no-build-cache --continue test dockerTest \
-    > "${other_log}" 2>&1; echo "other exit=$?" >> "${other_log}") &
-  pid=$!
-  while kill -0 "${pid}" 2>/dev/null; do
-    i=$((i + 1))
-    run "concurrent-${i}" test --tests 'com.dogGetDrunk.meetjyou.auth.*' --init-script "${init}" -Pdiag.sys="${client_log}"
-  done
-}
-
+measure_start_disk_watch
 steps=("$@")
-[ ${#steps[@]} -eq 0 ] && steps=(caponly kover0 kover8 apple1 apple2)
-for s in "${steps[@]}"; do "step_${s}"; done
+[ ${#steps[@]} -eq 0 ] && steps=(caponly plain-test plain-dockerTest plain-gatlingTest)
+for s in "${steps[@]}"; do
+  case "${s}" in
+    caponly) step_caponly ;;
+    plain-*) step_plain "${s#plain-}" ;;
+    *) echo "unknown step ${s}" >&2; exit 2 ;;
+  esac
+done

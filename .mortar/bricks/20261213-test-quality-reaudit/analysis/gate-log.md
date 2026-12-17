@@ -44,3 +44,4 @@
 |---|---|---|
 | 12-17 08:06 | gregor 본 측정(지문 `d3195ed7ed3c273e`, test 12-16 15:40~21:22, dockerTest 21:22~08:06, gatlingTest 08:06~08:06, 파일럿 두 패키지 포함) | 62개 실행 모두 통과, 재실행 0. test 20개: 2,811개, 대조군 검출 3/438, 메모리 오류 2, 시간 초과 0. dockerTest 21개(공유와 단독): 3,102개, 대조군 검출 0/463, 시간 초과 9, 메모리 오류 1. gatlingTest: 578개, 시간 초과 0. 가장 오래 걸린 패키지 dockerTest `place` 6시간 46분, `loadtestdata` 3시간 32분. 측정 원자료 20MB, 여유 디스크 30GB |
 | 12-17 13:35 | Descartes 본 측정(같은 지문, test 08:07~10:04, dockerTest 10:04~13:35, gatlingTest 13:35) | 63개 실행 모두 통과, 재실행 0. test 952개(KILLED 718, SURVIVED 126, NO_COVERAGE 108), dockerTest 1,080개(공유 KILLED 340, SURVIVED 149, 시간 초과 3, 단독 KILLED 20, SURVIVED 13), gatlingTest 381개(KILLED 97, SURVIVED 4) |
+| 12-17 13:44 | Kover 본 측정(test 13:36~13:39, dockerTest 13:39~13:43, gatlingTest 13:43) | 세 태스크 모두 실패한 테스트 0, 재실행 0 |
