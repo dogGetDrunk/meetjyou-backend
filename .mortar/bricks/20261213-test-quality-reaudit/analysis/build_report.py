@@ -410,8 +410,11 @@ def _table_html(lines):
     out = ["<div class=\"table-wrap\"><table><thead><tr>"]
     out += [f"<th>{_inline(c)}</th>" for c in head]
     out.append("</tr></thead><tbody>")
+    # The column name rides on each cell so a narrow screen can show a row as "column: value" lines.
+    labels = [html.escape(re.sub(r"[`*]", "", c), quote=True) for c in head]
     for row in body:
-        out.append("<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in row) + "</tr>")
+        out.append("<tr>" + "".join(f"<td data-label=\"{label}\">{_inline(c)}</td>"
+                                    for label, c in zip(labels, row)) + "</tr>")
     out.append("</tbody></table></div>")
     return "".join(out)
 

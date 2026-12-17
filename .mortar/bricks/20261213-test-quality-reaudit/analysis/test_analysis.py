@@ -226,6 +226,8 @@ class ReportRenderTest(unittest.TestCase):
         html_out = br.md_to_html(md)
         self.assertIn("<td>a|b</td>", html_out)
         self.assertIn("<code>c</code>", html_out)
+        # Each cell names its column, so the narrow-screen layout can show a row as "column: value" lines.
+        self.assertIn('data-label="h2"><code>c</code>', html_out)
 
     def test_template_has_no_unknown_table_or_line_reference(self):
         import re

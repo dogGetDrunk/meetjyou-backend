@@ -64,13 +64,24 @@ a { color: var(--accent); }
 .table-wrap { overflow-x: auto; margin: 12px 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
 table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
 th, td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
-th { background: var(--accent-soft); font-weight: 600; white-space: nowrap; }
+th { background: var(--accent-soft); font-weight: 600; }
+th, td { overflow-wrap: anywhere; }
+td code { word-break: normal; overflow-wrap: anywhere; }
 tbody tr:nth-child(even) td { background: var(--row-alt); }
 tbody tr:last-child td { border-bottom: none; }
+@media (max-width: 760px) {
+  .table-wrap { overflow-x: visible; }
+  table, tbody, tr, td { display: block; width: auto; }
+  thead { display: none; }
+  tbody tr { border-bottom: 1px solid var(--border); padding: 6px 0; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:nth-child(even) td { background: transparent; }
+  td { border-bottom: none; padding: 2px 10px; }
+  td::before { content: attr(data-label); display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted, inherit); }
+}
 @media (max-width: 600px) {
   h1 { font-size: 1.5rem; }
   table { font-size: 0.82rem; }
-  th, td { padding: 6px 8px; }
 }
 </style>
 </head>
