@@ -262,8 +262,19 @@ def table_equivalence(ctx):
 
         def line(cov):
             return f"{cov['LINE']['covered']}/{cov['LINE']['total']}" if cov and cov.get("LINE") else "-"
-        rows.append([task, passed(on), passed(off), line(on.get("kover")), line(off.get("kover")), line(main.get(task))])
-    return md_table(["테스트 태스크", "통과(측정용 설정 켬)", "통과(끔)", "덮인 줄(켬)", "덮인 줄(끔)", "덮인 줄(본 측정 Kover)"], rows)
+        def app(cov):
+            return f"{cov['APP_LINE']['covered']}/{cov['APP_LINE']['total']}" if cov and cov.get("APP_LINE") else "-"
+
+        def differ(diff):
+            if diff is None:
+                return "-"
+            gap = diff["onlyOn"] + diff["onlyOff"]
+            files = sorted({g.rsplit("/", 1)[-1].split(":")[0] for g in gap})
+            return f"{len(gap)}" + (f" ({', '.join(files)})" if files else "")
+        rows.append([task, passed(on), passed(off), line(on.get("kover")), line(off.get("kover")),
+                     app(on.get("kover")), app(off.get("kover")), differ(ctx["diag"]["appLineDiff"].get(task))])
+    return md_table(["테스트 태스크", "통과(측정용 설정 켬)", "통과(끔)", "덮인 줄 전체(켬)", "덮인 줄 전체(끔)",
+                     "운영 코드 덮인 줄(켬)", "운영 코드 덮인 줄(끔)", "켬과 끔이 다른 운영 코드 줄"], rows)
 
 
 def table_caponly(ctx):

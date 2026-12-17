@@ -48,6 +48,7 @@
 | 12-17 13:44 | Kover 지문 `7af5a7d7dddffcaa` 사유 | gregor와 Descartes 뒤, Kover 직전에 두 변경이 들어가 지문이 바뀜: `build.gradle.kts` 의 측정용 설정 스위치(`-PmeasurementSettings`, 기본값 on이라 본 측정 동작은 그대로)와 진단 스크립트 `diag_runs.sh` 재작성(측정 실행 경로 밖). Kover는 이 지문으로 처음이자 1회 실행이라 관문 뒤 정의를 바꿔 다시 잰 것이 아님 |
 | 12-17 14:00~14:14 | 과거 결함 재현(`run_past_defects.sh`, 임시 워크트리 3개) | 결함마다 test 1,284개와 dockerTest 248개 실행. A1 실패 0, A2 test 2개 실패, B 실패 0. 끝난 뒤 남은 워크트리 0 |
 | 12-17 13:46~14:38 | 진단 실행(`diag_runs.sh`: caponly, uncapped, plain-*, measured-*) | caponly 96/1,284 실패(컨텍스트 40, 상한 8), uncapped 실패 0(컨텍스트 31). plain과 measured는 통과 수 같음(1,284, 248, 47). 덮인 줄 비교는 Kover 결과가 앞 실행 값까지 합쳐져(`build/kover` 를 지우지 않음) 무효, 아래 재실행으로 대체 |
+| 12-17 14:38~15:05 | 진단 재실행(plain-*, measured-*, 실행마다 `build/kover` 비움) | 6개 모두 exit 0. 통과 수 켬과 끔 같음(1,284, 248, 47). 운영 코드 덮인 줄 차이 test 4줄(스케줄 작업과 컨텍스트 종료 시점 코드), dockerTest 0, gatlingTest 0. 진단 실행이라 관문과 본 측정 판정과 무관 |
 
 ## 디스크(SC14)
 

@@ -80,7 +80,43 @@ def kover_totals(path):
     for counter in root.findall("counter"):
         covered, missed = int(counter.get("covered")), int(counter.get("missed"))
         out[counter.get("type")] = {"covered": covered, "missed": missed, "total": covered + missed}
+    out["APP_LINE"] = app_lines(root)
     return out
+
+
+# The measurement support code only runs with the measurement settings on, and test sources show up in
+# the dockerTest report, so the on/off comparison counts application lines only.
+NON_APP_PACKAGES = ("com/dogGetDrunk/meetjyou/measurement", "com/dogGetDrunk/meetjyou/support")
+
+
+def app_lines(root):
+    covered, total = [], 0
+    for package in root.iter("package"):
+        if package.get("name").startswith(NON_APP_PACKAGES):
+            continue
+        for source in package.iter("sourcefile"):
+            if source.get("name").endswith("Test.kt"):
+                continue
+            for line in source.iter("line"):
+                total += 1
+                if int(line.get("ci")) > 0:
+                    covered.append(f"{package.get('name')}/{source.get('name')}:{line.get('nr')}")
+    return {"covered": len(covered), "total": total, "lines": covered}
+
+
+def app_line_diff(runs, task):
+    """Application lines covered with the measurement settings on but not off, and the reverse."""
+    on, off = (runs.get(f"{kind}-{task}", {}).get("kover") or {} for kind in ("measured", "plain"))
+    if "APP_LINE" not in on or "APP_LINE" not in off:
+        return None
+    x, y = set(on["APP_LINE"]["lines"]), set(off["APP_LINE"]["lines"])
+    return {"onlyOn": sorted(x - y), "onlyOff": sorted(y - x)}
+
+
+def strip_line_lists(report):
+    for cov in [run.get("kover") for run in report["runs"].values()] + list(report["mainKover"].values()):
+        if cov and "APP_LINE" in cov:
+            cov["APP_LINE"].pop("lines", None)
 
 
 def past_defects(directory):
@@ -100,7 +136,7 @@ def past_defects(directory):
 def main(root, out_path):
     """Every diagnostic run diag_runs.sh kept, and the main Kover XML of each test task beside them."""
     diag = os.path.join(root, "build", "reports", "diag")
-    report = {"runs": {}, "mainKover": {}}
+    report = {"runs": {}, "mainKover": {}, "appLineDiff": {}}
     for directory in sorted(glob.glob(os.path.join(diag, "*", "results"))):
         step = os.path.basename(os.path.dirname(directory))
         run = junit_run(directory)
@@ -109,6 +145,8 @@ def main(root, out_path):
     report["pastDefects"] = past_defects(os.path.join(root, "build", "reports", "past-defects"))
     for task in ("test", "dockerTest", "gatlingTest"):
         report["mainKover"][task] = kover_totals(os.path.join(HERE, "data", "kover", f"{task}-report.xml"))
+        report["appLineDiff"][task] = app_line_diff(report["runs"], task)
+    strip_line_lists(report)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=1)
 

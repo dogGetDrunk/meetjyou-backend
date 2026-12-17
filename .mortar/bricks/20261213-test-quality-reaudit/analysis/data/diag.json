@@ -517,29 +517,33 @@
    "clientResponses": null,
    "kover": {
     "INSTRUCTION": {
-     "covered": 91651,
-     "missed": 13389,
+     "covered": 66937,
+     "missed": 38103,
      "total": 105040
     },
     "BRANCH": {
-     "covered": 2354,
-     "missed": 948,
+     "covered": 1051,
+     "missed": 2251,
      "total": 3302
     },
     "LINE": {
-     "covered": 11977,
-     "missed": 1902,
+     "covered": 7892,
+     "missed": 5987,
      "total": 13879
     },
     "METHOD": {
-     "covered": 2960,
-     "missed": 437,
+     "covered": 2074,
+     "missed": 1323,
      "total": 3397
     },
     "CLASS": {
-     "covered": 1172,
-     "missed": 129,
+     "covered": 949,
+     "missed": 352,
      "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 3765,
+     "total": 9529
     }
    }
   },
@@ -555,29 +559,33 @@
    "clientResponses": null,
    "kover": {
     "INSTRUCTION": {
-     "covered": 91651,
-     "missed": 13389,
+     "covered": 3927,
+     "missed": 101113,
      "total": 105040
     },
     "BRANCH": {
-     "covered": 2354,
-     "missed": 948,
+     "covered": 149,
+     "missed": 3153,
      "total": 3302
     },
     "LINE": {
-     "covered": 11977,
-     "missed": 1902,
+     "covered": 583,
+     "missed": 13296,
      "total": 13879
     },
     "METHOD": {
-     "covered": 2960,
-     "missed": 437,
+     "covered": 169,
+     "missed": 3228,
      "total": 3397
     },
     "CLASS": {
-     "covered": 1172,
-     "missed": 129,
+     "covered": 40,
+     "missed": 1261,
      "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 595,
+     "total": 9529
     }
    }
   },
@@ -599,29 +607,33 @@
    "clientResponses": null,
    "kover": {
     "INSTRUCTION": {
-     "covered": 90739,
-     "missed": 14301,
+     "covered": 38359,
+     "missed": 66681,
      "total": 105040
     },
     "BRANCH": {
-     "covered": 2302,
-     "missed": 1000,
+     "covered": 1609,
+     "missed": 1693,
      "total": 3302
     },
     "LINE": {
-     "covered": 11883,
-     "missed": 1996,
+     "covered": 6643,
+     "missed": 7236,
      "total": 13879
     },
     "METHOD": {
-     "covered": 2936,
-     "missed": 461,
+     "covered": 1473,
+     "missed": 1924,
      "total": 3397
     },
     "CLASS": {
-     "covered": 1169,
-     "missed": 132,
+     "covered": 531,
+     "missed": 770,
      "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 6550,
+     "total": 9529
     }
    }
   },
@@ -637,29 +649,33 @@
    "clientResponses": null,
    "kover": {
     "INSTRUCTION": {
-     "covered": 90333,
-     "missed": 14707,
+     "covered": 65683,
+     "missed": 39357,
      "total": 105040
     },
     "BRANCH": {
-     "covered": 2285,
-     "missed": 1017,
+     "covered": 984,
+     "missed": 2318,
      "total": 3302
     },
     "LINE": {
-     "covered": 11826,
-     "missed": 2053,
+     "covered": 7753,
+     "missed": 6126,
      "total": 13879
     },
     "METHOD": {
-     "covered": 2922,
-     "missed": 475,
+     "covered": 2038,
+     "missed": 1359,
      "total": 3397
     },
     "CLASS": {
-     "covered": 1167,
-     "missed": 134,
+     "covered": 944,
+     "missed": 357,
      "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 3765,
+     "total": 9529
     }
    }
   },
@@ -675,29 +691,33 @@
    "clientResponses": null,
    "kover": {
     "INSTRUCTION": {
-     "covered": 90333,
-     "missed": 14707,
+     "covered": 3927,
+     "missed": 101113,
      "total": 105040
     },
     "BRANCH": {
-     "covered": 2285,
-     "missed": 1017,
+     "covered": 149,
+     "missed": 3153,
      "total": 3302
     },
     "LINE": {
-     "covered": 11826,
-     "missed": 2053,
+     "covered": 583,
+     "missed": 13296,
      "total": 13879
     },
     "METHOD": {
-     "covered": 2922,
-     "missed": 475,
+     "covered": 169,
+     "missed": 3228,
      "total": 3397
     },
     "CLASS": {
-     "covered": 1167,
-     "missed": 134,
+     "covered": 40,
+     "missed": 1261,
      "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 595,
+     "total": 9529
     }
    }
   },
@@ -713,29 +733,33 @@
    "clientResponses": null,
    "kover": {
     "INSTRUCTION": {
-     "covered": 41854,
-     "missed": 63186,
+     "covered": 37983,
+     "missed": 67057,
      "total": 105040
     },
     "BRANCH": {
-     "covered": 1742,
-     "missed": 1560,
+     "covered": 1595,
+     "missed": 1707,
      "total": 3302
     },
     "LINE": {
-     "covered": 7173,
-     "missed": 6706,
+     "covered": 6590,
+     "missed": 7289,
      "total": 13879
     },
     "METHOD": {
-     "covered": 1630,
-     "missed": 1767,
+     "covered": 1461,
+     "missed": 1936,
      "total": 3397
     },
     "CLASS": {
-     "covered": 569,
-     "missed": 732,
+     "covered": 529,
+     "missed": 772,
      "total": 1301
+    },
+    "APP_LINE": {
+     "covered": 6554,
+     "total": 9529
     }
    }
   },
@@ -784,6 +808,10 @@
     "covered": 531,
     "missed": 770,
     "total": 1301
+   },
+   "APP_LINE": {
+    "covered": 6554,
+    "total": 9529
    }
   },
   "dockerTest": {
@@ -811,6 +839,10 @@
     "covered": 949,
     "missed": 352,
     "total": 1301
+   },
+   "APP_LINE": {
+    "covered": 3765,
+    "total": 9529
    }
   },
   "gatlingTest": {
@@ -838,7 +870,30 @@
     "covered": 40,
     "missed": 1261,
     "total": 1301
+   },
+   "APP_LINE": {
+    "covered": 595,
+    "total": 9529
    }
+  }
+ },
+ "appLineDiff": {
+  "test": {
+   "onlyOn": [],
+   "onlyOff": [
+    "com/dogGetDrunk/meetjyou/notification/target/DefaultNotificationTargetResolver.kt:11",
+    "com/dogGetDrunk/meetjyou/notification/target/DefaultNotificationTargetResolver.kt:12",
+    "com/dogGetDrunk/meetjyou/notification/target/DefaultNotificationTargetResolver.kt:13",
+    "com/dogGetDrunk/meetjyou/place/importer/PlaceImportService.kt:50"
+   ]
+  },
+  "dockerTest": {
+   "onlyOn": [],
+   "onlyOff": []
+  },
+  "gatlingTest": {
+   "onlyOn": [],
+   "onlyOff": []
   }
  },
  "pastDefects": {

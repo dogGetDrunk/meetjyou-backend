@@ -86,7 +86,9 @@
 
 {{table:equivalence}}
 
-- (진단 재실행 결과 대기)
+- 통과 테스트 수는 세 태스크 모두 같음. 덮인 줄 전체가 켬 쪽에서 더 많은 것은 측정 전용 지원 코드(되돌림 리스너, 공유 MySQL 정리) 자체가 켬일 때만 실행되기 때문이라, 운영 코드(`measurement`, `support` 패키지와 테스트 파일을 뺀 줄)만 따로 비교함
+- 운영 코드 기준 dockerTest와 gatlingTest는 덮인 줄이 한 줄도 다르지 않음. test는 끔 쪽에서만 덮인 줄 4개: 알림 발송 스케줄 작업이 부르는 푸시 대상 해석(`DefaultNotificationTargetResolver.resolveUserTargets`) 3줄과 컨텍스트가 닫힐 때 도는 장소 적재 실행기 종료(`PlaceImportService.shutdown`) 1줄. 둘 다 테스트가 직접 부르지 않고 스케줄 시점과 컨텍스트 종료 시점에 따라 실행 여부가 갈리는 줄임
+- 이 비교의 측정은 진단 실행(브릭 폴더 `analysis/diag_runs.sh`, 결과 `analysis/data/diag.json`)이고, 본 측정 Kover와 같은 설정(켬)의 덮인 줄 전체 수는 test 4줄, dockerTest 1줄 차이로 거의 같음
 - 테스트 로그 잡음: 테스트 컨텍스트가 닫힌 뒤에도 알림 발송 스케줄 작업이 사라진 H2 DB를 조회해 ERROR 로그가 반복됨. CI 실패 로그에서 진짜 원인을 찾기 어렵게 함
 - 측정 도구 도입 중 확인된 빌드 함정: PIT Gradle 플러그인은 기본으로 JUnit Platform launcher를 테스트 클래스패스에 추가하는데, 그 버전(1.13)이 Spring Boot가 고정한 엔진(1.11)과 달라 일반 `test` 태스크까지 실행 불능이 됨. 이 측정에서는 자동 추가를 꺼서 해결함(`addJUnitPlatformLauncher`)
 
