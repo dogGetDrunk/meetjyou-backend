@@ -14,12 +14,7 @@ source "${here}/measure_lib.sh"
 trap 'measure_cleanup' EXIT
 trap 'exit 143' TERM INT
 
-fixed="$(sed -n 's/^- 고정 지문: `\([0-9a-f]*\)`.*/\1/p' "${here}/gate-log.md" 2>/dev/null | tail -1)"
-current="$(measure_fingerprint)"
-if [ -z "${fixed}" ] || [ "${fixed}" != "${current}" ]; then
-  echo "refuse: measurement fingerprint ${current} differs from the gate's fixed value '${fixed}'" >&2
-  exit 2
-fi
+measure_require_gate_fingerprint || exit 2
 free="$(df -k . | awk 'NR == 2 { print $4 }')"
 if [ "${free}" -lt "${DISK_FREE_MIN_KB}" ]; then
   echo "refuse: ${free} KB free, below ${DISK_FREE_MIN_KB}" >&2

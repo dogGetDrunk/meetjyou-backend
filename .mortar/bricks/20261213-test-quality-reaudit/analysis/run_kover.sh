@@ -11,6 +11,7 @@ task="${1:?test task}"
 source "${here}/measure_lib.sh"
 trap 'measure_cleanup' EXIT
 trap 'exit 143' TERM INT
+measure_require_gate_fingerprint || exit 2
 measure_start_disk_watch
 
 others=()

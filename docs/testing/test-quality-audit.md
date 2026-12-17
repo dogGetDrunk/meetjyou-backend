@@ -675,6 +675,7 @@ gatlingTest:
 
 모든 명령은 저장소 루트에서, 브릭 폴더를 `B=.mortar/bricks/20261213-test-quality-reaudit/analysis` 로 두고 실행함. Docker와 Gradle을 쓰는 명령은 샌드박스 밖에서 실행함.
 
+- 본 측정(변이와 Kover)은 관문이 고정한 측정 정의 지문(`d3195ed7ed3c273e`)이 같아야 시작함. 그 정의는 커밋 `34bcbfa` 에 있으므로 본 측정 명령은 그 커밋의 체크아웃에서 실행(`git worktree add --detach <경로> 34bcbfa`). 이 브랜치의 최신 커밋은 측정 지원 코드와 base 병합으로 지문이 달라 본 측정 스크립트가 시작을 거부함
 - 리허설 관문: `bash $B/rehearse.sh env|control|repeat|resetoff|calibrate|pilot`
 - 변이 측정(패키지별, 끝난 패키지는 건너뜀): `bash $B/run_pitest.sh test gregor`, 같은 명령에 `dockerTest`, `gatlingTest`, 극단 변이는 두 번째 인자 `descartes`
 - 커버리지: `bash $B/run_kover.sh test`(같은 명령에 `dockerTest`, `gatlingTest`), 패키지별 값은 `./gradlew test dockerTest gatlingTest --rerun koverXmlReport -Pkover -PmeasurementSettings=off`

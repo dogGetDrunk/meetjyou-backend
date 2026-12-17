@@ -49,8 +49,9 @@
 | 12-17 14:00~14:14 | 과거 결함 재현(`run_past_defects.sh`, 임시 워크트리 3개) | 결함마다 test 1,284개와 dockerTest 248개 실행. A1 실패 0, A2 test 2개 실패, B 실패 0. 끝난 뒤 남은 워크트리 0 |
 | 12-17 13:46~14:38 | 진단 실행(`diag_runs.sh`: caponly, uncapped, plain-*, measured-*) | caponly 96/1,284 실패(컨텍스트 40, 상한 8), uncapped 실패 0(컨텍스트 31). plain과 measured는 통과 수 같음(1,284, 248, 47). 덮인 줄 비교는 Kover 결과가 앞 실행 값까지 합쳐져(`build/kover` 를 지우지 않음) 무효, 아래 재실행으로 대체 |
 | 12-17 14:38~15:05 | 진단 재실행(plain-*, measured-*, 실행마다 `build/kover` 비움) | 6개 모두 exit 0. 통과 수 켬과 끔 같음(1,284, 248, 47). 운영 코드 덮인 줄 차이 test 4줄(스케줄 작업과 컨텍스트 종료 시점 코드), dockerTest 0, gatlingTest 0. 진단 실행이라 관문과 본 측정 판정과 무관 |
+| 12-17 15:36~15:45 | Kover 재측정(관문 커밋 `34bcbfa` 의 임시 워크트리, 지문 `d3195ed7ed3c273e`) | 구현 후 검증 V-r1-02: 앞선 Kover 3회는 관문 뒤 바뀐 지문 `7af5a7d7dddffcaa` 로 돌았고 Kover 스크립트에 지문 검사가 없었음. 사람 결정(민석, "관문 커밋에서 재측정")으로 관문 지문 그대로 다시 돌림. 세 태스크 모두 실패 0, 덮인 줄과 분기 수가 앞선 결과와 같음(test 6,647, dockerTest 7,891, gatlingTest 583줄). `runs.tsv` 의 앞선 3행은 `superseded` 로 표시. 이후 `run_kover.sh` 도 `run_pitest.sh` 와 같은 지문 검사를 거침 |
 
 ## 디스크(SC14)
 
-- 본 측정 구간(12-16 07:55~12-17 13:43 KST, `runs.tsv` main 행의 처음과 끝) `disk.tsv` 의 측정 산출물 합계 최댓값 1.65GB(한도 5GB), 남은 디스크 최솟값 28.0GB. 계산은 `build_report.py` 의 `process_summary`
+- 본 측정 구간(12-16 07:55~12-17 15:44 KST, `runs.tsv` main 행의 처음과 끝, Kover 재측정 포함) `disk.tsv` 의 측정 산출물 합계 최댓값 1.65GB(한도 5GB), 남은 디스크 최솟값 28.0GB. 계산은 `build_report.py` 의 `process_summary`
 - 리허설 중 12-14 06:07 한도 초과로 멈춘 기록 1건(`data/disk-stop.txt`, 5.05GB). 본 측정 전이며 그 뒤 끝난 패키지는 요약만 남기도록 바꾼 상태에서 본 측정이 돎

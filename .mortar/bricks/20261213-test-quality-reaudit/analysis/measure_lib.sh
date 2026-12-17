@@ -19,6 +19,18 @@ MEASURE_STARTED_EPOCH="$(date +%s)"
 
 measure_fingerprint() { bash "${MEASURE_HERE}/fingerprint.sh"; }
 
+# Every main measurement (PIT and Kover) refuses to start unless the definition fingerprint equals the one the
+# gate fixed in gate-log.md, so a definition change after the gate cannot slip into a main run.
+measure_require_gate_fingerprint() {
+  local fixed current
+  fixed="$(sed -n 's/^- 고정 지문: `\([0-9a-f]*\)`.*/\1/p' "${MEASURE_HERE}/gate-log.md" 2>/dev/null | tail -1)"
+  current="$(measure_fingerprint)"
+  if [ -z "${fixed}" ] || [ "${fixed}" != "${current}" ]; then
+    echo "refuse: measurement fingerprint ${current} differs from the gate's fixed value '${fixed}'" >&2
+    return 1
+  fi
+}
+
 # Gradle forks a single-use daemon for each run (its client JVM options never match org.gradle.jvmargs here), and
 # the daemon writes a log. PIT output bypasses it (-PpitestOutput), so the log stays small; this removes logs created since this script started whose daemon
 # has exited and whose head names this checkout, so other projects' daemon logs stay.
