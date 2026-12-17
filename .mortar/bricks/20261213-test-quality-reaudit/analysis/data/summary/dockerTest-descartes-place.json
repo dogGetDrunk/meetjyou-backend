@@ -1,0 +1,21 @@
+{
+ "counts": {
+  "total": 134,
+  "status": {
+   "KILLED": 70,
+   "NO_COVERAGE": 51,
+   "SURVIVED": 10,
+   "TIMED_OUT": 3
+  },
+  "control": 0,
+  "control_killed": 0,
+  "timed_out": 3,
+  "memory_error": 0
+ },
+ "breaches": [],
+ "diagnostic": false,
+ "lineCoverage": {
+  "blocks": 3672,
+  "tests": 176
+ }
+}
