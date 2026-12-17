@@ -1,0 +1,236 @@
+package com.dogGetDrunk.meetjyou.plan.dto
+
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.dogGetDrunk.meetjyou.place.Region
+import com.dogGetDrunk.meetjyou.place.TravelDestination
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.SerializationFeature
+import com.fasterxml.jackson.databind.json.JsonMapper
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonMapperBuilder
+import com.fasterxml.jackson.module.kotlin.readValue
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldMatch
+import io.mockk.mockk
+import jakarta.validation.Validation
+import jakarta.validation.Validator
+import java.time.Instant
+
+class OracleExpA1CodeR2Test : BehaviorSpec() {
+    private val validator: Validator = Validation.buildDefaultValidatorFactory().validator
+
+    // Mirrors the Spring Boot default ObjectMapper: ISO dates, unknown properties ignored.
+    private val mapper: ObjectMapper = jacksonMapperBuilder()
+        .addModule(JavaTimeModule())
+        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .build()
+
+    private val idempotency = IdempotencyKeyService(mockk(relaxed = true), mapper)
+
+    private val start: Instant = Instant.parse("2027-01-10T00:00:00Z")
+    private val finish: Instant = Instant.parse("2027-01-12T00:00:00Z")
+
+    private fun valid(
+        title: String = "Jeju trip",
+        itinStart: Instant = start,
+        itinFinish: Instant = finish,
+        location: String = "Jeju",
+        centerLat: Double = 33.4,
+        centerLng: Double = 126.5,
+        memo: String? = "memo",
+        regionCode: String? = null,
+    ) = CreatePlanRequest(
+        title = title,
+        itinStart = itinStart,
+        itinFinish = itinFinish,
+        location = location,
+        centerLat = centerLat,
+        centerLng = centerLng,
+        memo = memo,
+        regionCode = regionCode,
+    )
+
+    private fun violatedProperties(request: CreatePlanRequest): Set<String> =
+        validator.validate(request).map { it.propertyPath.toString() }.toSet()
+
+    private fun json(
+        title: String = "\"t\"",
+        start: String = "\"2027-01-10T00:00:00Z\"",
+        finish: String = "\"2027-01-12T00:00:00Z\"",
+        extra: String = "",
+    ) = """{"title":$title,"itinStart":$start,"itinFinish":$finish,"location":"Jeju",
+        |"centerLat":33.4,"centerLng":126.5$extra}""".trimMargin()
+
+    init {
+        given("bean validation of CreatePlanRequest") {
+            then("a fully valid request has no violations") {
+                violatedProperties(valid()) shouldBe emptySet()
+            }
+            then("title of exactly 20 characters is accepted and 21 is rejected") {
+                violatedProperties(valid(title = "a".repeat(20))) shouldBe emptySet()
+                violatedProperties(valid(title = "a".repeat(21))) shouldBe setOf("title")
+            }
+            then("blank or whitespace-only title is rejected") {
+                violatedProperties(valid(title = "")) shouldBe setOf("title")
+                violatedProperties(valid(title = "   ")) shouldBe setOf("title")
+            }
+            then("blank location is rejected and location at the max length is accepted") {
+                violatedProperties(valid(location = " ")) shouldBe setOf("location")
+                violatedProperties(valid(location = "a".repeat(TravelDestination.NAME_MAX_LENGTH))) shouldBe emptySet()
+                violatedProperties(valid(location = "a".repeat(TravelDestination.NAME_MAX_LENGTH + 1))) shouldBe
+                    setOf("location")
+            }
+            then("memo of 500 characters is accepted, 501 rejected, null accepted") {
+                violatedProperties(valid(memo = "m".repeat(500))) shouldBe emptySet()
+                violatedProperties(valid(memo = "m".repeat(501))) shouldBe setOf("memo")
+                violatedProperties(valid(memo = null)) shouldBe emptySet()
+            }
+            then("regionCode longer than the column limit is rejected, null accepted") {
+                violatedProperties(valid(regionCode = "R".repeat(Region.CODE_MAX_LENGTH))) shouldBe emptySet()
+                violatedProperties(valid(regionCode = "R".repeat(Region.CODE_MAX_LENGTH + 1))) shouldBe
+                    setOf("regionCode")
+            }
+            then("latitude boundaries are inclusive at +-90") {
+                violatedProperties(valid(centerLat = 90.0)) shouldBe emptySet()
+                violatedProperties(valid(centerLat = -90.0)) shouldBe emptySet()
+                violatedProperties(valid(centerLat = 90.0001)) shouldBe setOf("centerLat")
+                violatedProperties(valid(centerLat = -90.0001)) shouldBe setOf("centerLat")
+            }
+            then("longitude boundaries are inclusive at +-180") {
+                violatedProperties(valid(centerLng = 180.0)) shouldBe emptySet()
+                violatedProperties(valid(centerLng = -180.0)) shouldBe emptySet()
+                violatedProperties(valid(centerLng = 180.0001)) shouldBe setOf("centerLng")
+                violatedProperties(valid(centerLng = -180.0001)) shouldBe setOf("centerLng")
+            }
+            then("finish equal to start is rejected") {
+                violatedProperties(valid(itinFinish = start)) shouldContain "itinFinishAfterItinStart"
+            }
+            then("finish before start is rejected") {
+                violatedProperties(valid(itinFinish = start.minusSeconds(1))) shouldContain "itinFinishAfterItinStart"
+            }
+            then("finish one nanosecond after start is accepted") {
+                violatedProperties(valid(itinFinish = start.plusNanos(1))) shouldNotContain "itinFinishAfterItinStart"
+            }
+            then("the date violation carries the Korean message") {
+                val message = validator.validate(valid(itinFinish = start))
+                    .first { it.propertyPath.toString() == "itinFinishAfterItinStart" }.message
+                message shouldBe "일정 종료 시각은 일정 시작 시각 이후여야 합니다."
+            }
+            then("several invalid fields are all reported together") {
+                violatedProperties(valid(title = "", location = "", centerLat = 100.0)) shouldBe
+                    setOf("title", "location", "centerLat")
+            }
+        }
+
+        given("JSON deserialization of a request body") {
+            then("optional fields default when absent") {
+                val request = mapper.readValue<CreatePlanRequest>(json())
+                request.memo shouldBe null
+                request.markers.shouldBeEmpty()
+                request.regionCode shouldBe null
+                request.placeId shouldBe null
+                request.tourContentId shouldBe null
+            }
+            then("ISO-8601 instants with an offset are normalised to the same instant") {
+                val request = mapper.readValue<CreatePlanRequest>(
+                    json(start = "\"2027-01-10T09:00:00+09:00\""),
+                )
+                request.itinStart shouldBe Instant.parse("2027-01-10T00:00:00Z")
+            }
+            then("a missing required field is rejected") {
+                val body = """{"itinStart":"2027-01-10T00:00:00Z","itinFinish":"2027-01-12T00:00:00Z",
+                    |"location":"Jeju","centerLat":33.4,"centerLng":126.5}""".trimMargin()
+                runCatching { mapper.readValue<CreatePlanRequest>(body) }.isFailure shouldBe true
+            }
+            then("an explicit null for a non-null field is rejected") {
+                runCatching { mapper.readValue<CreatePlanRequest>(json(title = "null")) }.isFailure shouldBe true
+            }
+            then("an unparseable date is rejected") {
+                runCatching { mapper.readValue<CreatePlanRequest>(json(start = "\"not-a-date\"")) }
+                    .isFailure shouldBe true
+            }
+            then("explicit null markers never yields a null list") {
+                val result = runCatching { mapper.readValue<CreatePlanRequest>(json(extra = ""","markers":null""")) }
+                if (result.isSuccess) result.getOrThrow().markers.shouldBeEmpty()
+            }
+            then("unknown client properties do not break deserialization with the Spring-style mapper") {
+                val request = mapper.readValue<CreatePlanRequest>(json(extra = ""","unexpected":1"""))
+                request.title shouldBe "t"
+            }
+        }
+
+        given("JSON serialization of a request") {
+            then("the validation-only getter is not exposed as a JSON property") {
+                val tree = mapper.readTree(mapper.writeValueAsString(valid()))
+                tree.has("itinFinishAfterItinStart") shouldBe false
+                tree.has("itinFinishAfterItinstart") shouldBe false
+            }
+            then("serialized output deserializes back to an equal request") {
+                val original = valid(regionCode = "11", memo = null)
+                mapper.readValue<CreatePlanRequest>(mapper.writeValueAsString(original)) shouldBe original
+            }
+            then("serialized output also round-trips with a strict mapper that fails on unknown properties") {
+                val strict: ObjectMapper = JsonMapper.builder()
+                    .addModule(JavaTimeModule())
+                    .addModule(com.fasterxml.jackson.module.kotlin.KotlinModule.Builder().build())
+                    .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                    .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                    .build()
+                val original = valid()
+                strict.readValue<CreatePlanRequest>(strict.writeValueAsString(original)) shouldBe original
+            }
+            then("instants are written as ISO-8601 strings") {
+                val tree = mapper.readTree(mapper.writeValueAsString(valid()))
+                tree["itinStart"].asText() shouldBe "2027-01-10T00:00:00Z"
+            }
+        }
+
+        given("the idempotency request hash over CreatePlanRequest") {
+            then("is a 64 character lowercase hex SHA-256") {
+                idempotency.hashRequest(valid()) shouldMatch Regex("^[0-9a-f]{64}$")
+            }
+            then("is identical for equal requests") {
+                idempotency.hashRequest(valid()) shouldBe idempotency.hashRequest(valid())
+            }
+            then("is identical for a request rebuilt from its own JSON") {
+                val original = valid(regionCode = "11")
+                val reparsed = mapper.readValue<CreatePlanRequest>(mapper.writeValueAsString(original))
+                idempotency.hashRequest(reparsed) shouldBe idempotency.hashRequest(original)
+            }
+            then("is identical when the same instant arrives with a different offset notation") {
+                val a = mapper.readValue<CreatePlanRequest>(json(start = "\"2027-01-10T00:00:00Z\""))
+                val b = mapper.readValue<CreatePlanRequest>(json(start = "\"2027-01-10T09:00:00+09:00\""))
+                idempotency.hashRequest(a) shouldBe idempotency.hashRequest(b)
+            }
+            then("is identical when memo is omitted versus explicit null") {
+                val omitted = mapper.readValue<CreatePlanRequest>(json())
+                val explicit = mapper.readValue<CreatePlanRequest>(json(extra = ""","memo":null"""))
+                idempotency.hashRequest(omitted) shouldBe idempotency.hashRequest(explicit)
+            }
+            then("differs when any single business field changes") {
+                val base = idempotency.hashRequest(valid())
+                listOf(
+                    valid(title = "Other"),
+                    valid(itinStart = start.minusSeconds(1)),
+                    valid(itinFinish = finish.plusSeconds(1)),
+                    valid(location = "Busan"),
+                    valid(centerLat = 33.5),
+                    valid(centerLng = 126.6),
+                    valid(memo = "changed"),
+                    valid(memo = null),
+                    valid(regionCode = "11"),
+                ).forEach { idempotency.hashRequest(it) shouldNotBe base }
+            }
+            then("distinguishes an empty memo from a null memo") {
+                idempotency.hashRequest(valid(memo = "")) shouldNotBe idempotency.hashRequest(valid(memo = null))
+            }
+        }
+    }
+}

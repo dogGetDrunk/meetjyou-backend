@@ -1,0 +1,250 @@
+package com.dogGetDrunk.meetjyou.plan.dto
+
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.dogGetDrunk.meetjyou.place.Region
+import com.dogGetDrunk.meetjyou.place.TravelDestination
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.google.firebase.FirebaseApp
+import com.oracle.bmc.auth.AuthenticationDetailsProvider
+import com.oracle.bmc.objectstorage.ObjectStorageClient
+import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldMatch
+import jakarta.validation.Validator
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.messaging.simp.SimpMessagingTemplate
+import org.springframework.test.context.ActiveProfiles
+import java.time.Instant
+
+@SpringBootTest(webEnvironment = RANDOM_PORT)
+@ActiveProfiles("test")
+@MockBean(
+    FirebaseApp::class,
+    AuthenticationDetailsProvider::class,
+    ObjectStorageClient::class,
+    WorkRequestClient::class,
+    SimpMessagingTemplate::class,
+)
+class OracleExpA1BothR3Test : BehaviorSpec() {
+    @Autowired private lateinit var validator: Validator
+    @Autowired private lateinit var objectMapper: ObjectMapper
+    @Autowired private lateinit var idempotencyKeyService: IdempotencyKeyService
+
+    private val start = Instant.parse("2026-01-01T00:00:00Z")
+    private val finish = Instant.parse("2026-01-02T00:00:00Z")
+
+    private fun valid(
+        title: String = "Trip",
+        itinStart: Instant = start,
+        itinFinish: Instant = finish,
+        location: String = "Seoul",
+        centerLat: Double = 37.5,
+        centerLng: Double = 127.0,
+        memo: String? = null,
+        regionCode: String? = null,
+    ) = CreatePlanRequest(
+        title = title,
+        itinStart = itinStart,
+        itinFinish = itinFinish,
+        location = location,
+        centerLat = centerLat,
+        centerLng = centerLng,
+        memo = memo,
+        regionCode = regionCode,
+    )
+
+    private fun violatedFields(request: CreatePlanRequest): Set<String> =
+        validator.validate(request).map { it.propertyPath.toString() }.toSet()
+
+    init {
+        extensions(SpringExtension())
+
+        given("title rules") {
+            then("20 characters is valid, 21 is invalid") {
+                violatedFields(valid(title = "a".repeat(20))).shouldBeEmpty()
+                violatedFields(valid(title = "a".repeat(21))) shouldBe setOf("title")
+            }
+            then("blank and whitespace-only titles are invalid") {
+                violatedFields(valid(title = "")) shouldBe setOf("title")
+                violatedFields(valid(title = "   ")) shouldBe setOf("title")
+            }
+        }
+
+        given("location rules") {
+            then("blank is invalid") {
+                violatedFields(valid(location = " ")) shouldBe setOf("location")
+            }
+            then("max length is valid, one more is invalid") {
+                violatedFields(valid(location = "a".repeat(TravelDestination.NAME_MAX_LENGTH))).shouldBeEmpty()
+                violatedFields(valid(location = "a".repeat(TravelDestination.NAME_MAX_LENGTH + 1))) shouldBe
+                    setOf("location")
+            }
+        }
+
+        given("itinerary window") {
+            then("equal or earlier finish is rejected with the message") {
+                val equal = validator.validate(valid(itinFinish = start))
+                equal.map { it.message } shouldBe listOf("일정 종료 시각은 일정 시작 시각 이후여야 합니다.")
+                violatedFields(valid(itinFinish = start.minusSeconds(1))).isEmpty() shouldBe false
+            }
+            then("one nanosecond after start is valid") {
+                violatedFields(valid(itinFinish = start.plusNanos(1))).shouldBeEmpty()
+            }
+        }
+
+        given("coordinates") {
+            then("inclusive limits are valid") {
+                violatedFields(valid(centerLat = 90.0, centerLng = 180.0)).shouldBeEmpty()
+                violatedFields(valid(centerLat = -90.0, centerLng = -180.0)).shouldBeEmpty()
+            }
+            then("beyond limits are invalid") {
+                violatedFields(valid(centerLat = 90.0001)) shouldBe setOf("centerLat")
+                violatedFields(valid(centerLat = -90.0001)) shouldBe setOf("centerLat")
+                violatedFields(valid(centerLng = 180.0001)) shouldBe setOf("centerLng")
+                violatedFields(valid(centerLng = -180.0001)) shouldBe setOf("centerLng")
+            }
+        }
+
+        given("memo and region code") {
+            then("memo boundaries") {
+                violatedFields(valid(memo = null)).shouldBeEmpty()
+                violatedFields(valid(memo = "")).shouldBeEmpty()
+                violatedFields(valid(memo = "a".repeat(500))).shouldBeEmpty()
+                violatedFields(valid(memo = "a".repeat(501))) shouldBe setOf("memo")
+            }
+            then("region code boundaries") {
+                violatedFields(valid(regionCode = "a".repeat(Region.CODE_MAX_LENGTH))).shouldBeEmpty()
+                violatedFields(valid(regionCode = "a".repeat(Region.CODE_MAX_LENGTH + 1))) shouldBe
+                    setOf("regionCode")
+            }
+        }
+
+        given("JSON deserialization") {
+            val base = """
+                {"title":"Trip","itinStart":"2026-01-01T00:00:00Z","itinFinish":"2026-01-02T00:00:00Z",
+                 "location":"Seoul","centerLat":37.5,"centerLng":127.0}
+            """.trimIndent()
+
+            then("omitted optionals default") {
+                val request = objectMapper.readValue(base, CreatePlanRequest::class.java)
+                request.markers.shouldBeEmpty()
+                request.memo shouldBe null
+                request.regionCode shouldBe null
+                request.placeId shouldBe null
+                request.tourContentId shouldBe null
+            }
+            then("a client-sent derived flag does not break parsing") {
+                val withFlag = base.replace("\"centerLng\":127.0", "\"centerLng\":127.0,\"itinFinishAfterItinStart\":true")
+                objectMapper.readValue(withFlag, CreatePlanRequest::class.java) shouldBe
+                    objectMapper.readValue(base, CreatePlanRequest::class.java)
+            }
+            then("missing required fields are rejected, not defaulted") {
+                listOf("title", "itinStart", "itinFinish", "location", "centerLat", "centerLng").forEach { field ->
+                    val tree = objectMapper.readTree(base) as com.fasterxml.jackson.databind.node.ObjectNode
+                    tree.remove(field)
+                    var failed = false
+                    try {
+                        objectMapper.readValue(tree.toString(), CreatePlanRequest::class.java)
+                    } catch (e: com.fasterxml.jackson.core.JsonProcessingException) {
+                        failed = true
+                    }
+                    failed shouldBe true
+                }
+            }
+            then("wrong JSON types are rejected") {
+                val bad = base.replace("\"centerLat\":37.5", "\"centerLat\":\"north\"")
+                var failed = false
+                try {
+                    objectMapper.readValue(bad, CreatePlanRequest::class.java)
+                } catch (e: com.fasterxml.jackson.core.JsonProcessingException) {
+                    failed = true
+                }
+                failed shouldBe true
+            }
+        }
+
+        given("JSON round trip") {
+            then("sub-second instants and null optionals survive") {
+                val original = valid(
+                    itinStart = Instant.parse("2026-01-01T00:00:00.123456789Z"),
+                    itinFinish = Instant.parse("2026-01-02T00:00:00.987654321Z"),
+                    memo = null,
+                )
+                val json = objectMapper.writeValueAsString(original)
+                objectMapper.readValue(json, CreatePlanRequest::class.java) shouldBe original
+            }
+            then("populated optionals and empty markers survive") {
+                val original = CreatePlanRequest(
+                    title = "Trip", itinStart = start, itinFinish = finish, location = "Seoul",
+                    centerLat = -90.0, centerLng = 180.0, memo = "", markers = emptyList(),
+                    regionCode = "11", placeId = 7L, tourContentId = "abc",
+                )
+                val json = objectMapper.writeValueAsString(original)
+                objectMapper.readValue(json, CreatePlanRequest::class.java) shouldBe original
+            }
+        }
+
+        given("idempotency hash") {
+            then("hash is 64 lowercase hex characters and deterministic") {
+                val hash = idempotencyKeyService.hashRequest(valid())
+                hash shouldMatch Regex("^[0-9a-f]{64}$")
+                idempotencyKeyService.hashRequest(valid()) shouldBe hash
+            }
+            then("hash survives a serialize/deserialize round trip") {
+                val original = valid(memo = "hi")
+                val copy = objectMapper.readValue(objectMapper.writeValueAsString(original), CreatePlanRequest::class.java)
+                idempotencyKeyService.hashRequest(copy) shouldBe idempotencyKeyService.hashRequest(original)
+            }
+            then("changing any field changes the hash") {
+                val baseHash = idempotencyKeyService.hashRequest(valid())
+                listOf(
+                    valid(title = "Other"),
+                    valid(itinStart = start.minusSeconds(1)),
+                    valid(itinFinish = finish.plusSeconds(1)),
+                    valid(location = "Busan"),
+                    valid(centerLat = 10.0),
+                    valid(centerLng = 10.0),
+                    valid(memo = "x"),
+                    valid(regionCode = "11"),
+                    valid().copy(placeId = 1L),
+                    valid().copy(tourContentId = "t"),
+                ).forEach { idempotencyKeyService.hashRequest(it) shouldNotBe baseHash }
+            }
+            then("omitted markers, explicit empty list, omitted optionals and explicit nulls hash the same") {
+                val minimalJson = """
+                    {"title":"Trip","itinStart":"2026-01-01T00:00:00Z","itinFinish":"2026-01-02T00:00:00Z",
+                     "location":"Seoul","centerLat":37.5,"centerLng":127.0}
+                """.trimIndent()
+                val explicitJson = """
+                    {"title":"Trip","itinStart":"2026-01-01T00:00:00Z","itinFinish":"2026-01-02T00:00:00Z",
+                     "location":"Seoul","centerLat":37.5,"centerLng":127.0,"memo":null,"markers":[],
+                     "regionCode":null,"placeId":null,"tourContentId":null}
+                """.trimIndent()
+                val a = objectMapper.readValue(minimalJson, CreatePlanRequest::class.java)
+                val b = objectMapper.readValue(explicitJson, CreatePlanRequest::class.java)
+                a shouldBe b
+                idempotencyKeyService.hashRequest(a) shouldBe idempotencyKeyService.hashRequest(b)
+            }
+            then("same instant written with different JSON precision hashes the same") {
+                val a = objectMapper.readValue(
+                    """{"title":"T","itinStart":"2026-01-01T00:00:00Z","itinFinish":"2026-01-02T00:00:00Z",
+                        "location":"S","centerLat":1.0,"centerLng":1.0}""",
+                    CreatePlanRequest::class.java,
+                )
+                val b = objectMapper.readValue(
+                    """{"title":"T","itinStart":"2026-01-01T00:00:00.000Z","itinFinish":"2026-01-02T00:00:00.000Z",
+                        "location":"S","centerLat":1.0,"centerLng":1.0}""",
+                    CreatePlanRequest::class.java,
+                )
+                idempotencyKeyService.hashRequest(a) shouldBe idempotencyKeyService.hashRequest(b)
+            }
+        }
+    }
+}

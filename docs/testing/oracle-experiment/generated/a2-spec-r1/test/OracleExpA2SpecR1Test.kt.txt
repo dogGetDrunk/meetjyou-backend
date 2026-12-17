@@ -1,0 +1,250 @@
+package com.dogGetDrunk.meetjyou.party.dto
+
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.SerializationFeature
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.assertions.throwables.shouldThrow
+import com.fasterxml.jackson.core.JacksonException
+import jakarta.validation.Validation
+import jakarta.validation.Validator
+import java.security.MessageDigest
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+
+class OracleExpA2SpecR1Test : BehaviorSpec({
+    val mapper: ObjectMapper = jacksonObjectMapper()
+        .registerModule(JavaTimeModule())
+        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+        .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+    val validator: Validator = Validation.buildDefaultValidatorFactory().validator
+
+    fun valid(
+        name: String = "Jeju trip",
+        capacity: Int = 4,
+        start: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+        finish: Instant = start.plus(2, ChronoUnit.DAYS),
+        location: String = "Jeju",
+        regionCode: String? = null,
+        placeId: Long? = null,
+        tourContentId: String? = null,
+        planUuid: UUID? = null,
+    ) = CreatePartyRequest(name, capacity, start, finish, location, regionCode, placeId, tourContentId, planUuid)
+
+    fun violations(request: CreatePartyRequest): Set<String> =
+        validator.validate(request).map { it.propertyPath.toString() }.toSet()
+
+    fun hash(request: CreatePartyRequest): String =
+        MessageDigest.getInstance("SHA-256").digest(mapper.writeValueAsBytes(request))
+            .joinToString("") { "%02x".format(it) }
+
+    given("a fully valid request") {
+        then("it has no violations") {
+            violations(valid()) shouldBe emptySet()
+        }
+        then("optional fields may be filled and still be valid") {
+            violations(valid(regionCode = "11", placeId = 5L, tourContentId = "x", planUuid = UUID.randomUUID())) shouldBe emptySet()
+        }
+    }
+
+    given("name rules") {
+        then("blank name is rejected") {
+            violations(valid(name = "")).contains("name") shouldBe true
+            violations(valid(name = "   ")).contains("name") shouldBe true
+        }
+        then("a very long name is rejected") {
+            violations(valid(name = "a".repeat(5000))).contains("name") shouldBe true
+        }
+        then("a one character name is accepted") {
+            violations(valid(name = "a")).contains("name") shouldBe false
+        }
+    }
+
+    given("capacity rules") {
+        then("1 and 10 are accepted") {
+            violations(valid(capacity = 1)).contains("capacity") shouldBe false
+            violations(valid(capacity = 10)).contains("capacity") shouldBe false
+        }
+        then("0, 11 and negative are rejected") {
+            violations(valid(capacity = 0)).contains("capacity") shouldBe true
+            violations(valid(capacity = 11)).contains("capacity") shouldBe true
+            violations(valid(capacity = -1)).contains("capacity") shouldBe true
+        }
+        then("limit constant is 10") {
+            PartyInfoLimits.MAX_CAPACITY shouldBe 10L
+        }
+    }
+
+    given("location and regionCode rules") {
+        then("blank location is rejected") {
+            violations(valid(location = "")).contains("location") shouldBe true
+            violations(valid(location = " ")).contains("location") shouldBe true
+        }
+        then("a very long location is rejected") {
+            violations(valid(location = "a".repeat(5000))).contains("location") shouldBe true
+        }
+        then("a very long regionCode is rejected, null and short accepted") {
+            violations(valid(regionCode = "r".repeat(5000))).contains("regionCode") shouldBe true
+            violations(valid(regionCode = null)).contains("regionCode") shouldBe false
+            violations(valid(regionCode = "11")).contains("regionCode") shouldBe false
+        }
+    }
+
+    given("time rules") {
+        then("a start one day ahead is valid and a start long ago is rejected") {
+            val future = valid()
+            future.isItinStartAfterNow() shouldBe true
+            val past = valid(start = Instant.now().minus(1, ChronoUnit.DAYS), finish = Instant.now().plus(1, ChronoUnit.DAYS))
+            past.isItinStartAfterNow() shouldBe false
+            violations(past).isNotEmpty() shouldBe true
+        }
+        then("a start within the 2 minute tolerance is accepted") {
+            val start = Instant.now().minus(1, ChronoUnit.MINUTES)
+            val request = valid(start = start, finish = start.plus(1, ChronoUnit.HOURS))
+            request.isItinStartAfterNow() shouldBe true
+            PartyInfoLimits.isStartInPast(start) shouldBe false
+        }
+        then("a start 5 minutes ago is rejected") {
+            val start = Instant.now().minus(5, ChronoUnit.MINUTES)
+            PartyInfoLimits.isStartInPast(start) shouldBe true
+            valid(start = start, finish = start.plus(1, ChronoUnit.HOURS)).isItinStartAfterNow() shouldBe false
+        }
+        then("isStartInPast agrees with the request check") {
+            val start = Instant.now().plus(10, ChronoUnit.MINUTES)
+            PartyInfoLimits.isStartInPast(start) shouldBe false
+        }
+        then("finish equal to start or before start is rejected") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+            val equal = valid(start = start, finish = start)
+            equal.isItinFinishAfterItinStart() shouldBe false
+            violations(equal).isNotEmpty() shouldBe true
+            val before = valid(start = start, finish = start.minusSeconds(1))
+            before.isItinFinishAfterItinStart() shouldBe false
+            violations(before).isNotEmpty() shouldBe true
+        }
+        then("finish one nanosecond or second after start is accepted") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+            valid(start = start, finish = start.plusSeconds(1)).isItinFinishAfterItinStart() shouldBe true
+            violations(valid(start = start, finish = start.plusSeconds(1))) shouldBe emptySet()
+        }
+    }
+
+    given("the serialized form") {
+        then("it contains exactly the nine fields and no derived checks") {
+            val json = mapper.readTree(mapper.writeValueAsString(valid(planUuid = UUID.randomUUID())))
+            json.fieldNames().asSequence().toList() shouldContainExactlyInAnyOrder listOf(
+                "name", "capacity", "itinStart", "itinFinish", "location",
+                "regionCode", "placeId", "tourContentId", "planUuid",
+            )
+        }
+        then("derived time checks never appear, even for a request whose start is in the past") {
+            val past = valid(start = Instant.now().minus(1, ChronoUnit.DAYS), finish = Instant.now())
+            val text = mapper.writeValueAsString(past)
+            text.contains("itinStartAfterNow") shouldBe false
+            text.contains("itinFinishAfterItinStart") shouldBe false
+            mapper.readTree(text).size() shouldBe 9
+        }
+        then("serialization is stable over time and independent of validity") {
+            val start = Instant.now().plus(1, ChronoUnit.MINUTES)
+            val request = valid(start = start, finish = start.plus(1, ChronoUnit.HOURS))
+            val first = mapper.writeValueAsString(request)
+            Thread.sleep(50)
+            mapper.writeValueAsString(request) shouldBe first
+            val stale = valid(start = Instant.now().minus(1, ChronoUnit.DAYS), finish = Instant.now())
+            mapper.writeValueAsString(stale) shouldBe mapper.writeValueAsString(stale.copy())
+        }
+        then("a request that was valid once keeps its hash after its start passes") {
+            val start = Instant.now().plusSeconds(1)
+            val request = valid(start = start, finish = start.plus(1, ChronoUnit.HOURS))
+            val before = hash(request)
+            val retried = mapper.readValue<CreatePartyRequest>(mapper.writeValueAsString(request))
+            hash(retried) shouldBe before
+        }
+    }
+
+    given("hash semantics") {
+        val start = Instant.parse("2099-01-01T00:00:00Z")
+        val base = valid(start = start, finish = start.plusSeconds(3600), planUuid = UUID.fromString("00000000-0000-0000-0000-000000000001"))
+        then("equal requests hash equally") {
+            hash(base) shouldBe hash(base.copy())
+            base shouldBe base.copy()
+        }
+        then("a difference in any single field changes the hash") {
+            val variants = listOf(
+                base.copy(name = "other"),
+                base.copy(capacity = 5),
+                base.copy(itinStart = start.plusSeconds(1)),
+                base.copy(itinFinish = start.plusSeconds(3601)),
+                base.copy(location = "elsewhere"),
+                base.copy(regionCode = "11"),
+                base.copy(placeId = 1L),
+                base.copy(tourContentId = "t"),
+                base.copy(planUuid = UUID.fromString("00000000-0000-0000-0000-000000000002")),
+                base.copy(planUuid = null),
+            )
+            variants.forEach { hash(it) shouldNotBe hash(base) }
+            variants.map { hash(it) }.toSet().size shouldBe variants.size
+        }
+        then("empty string and null optional fields hash differently") {
+            hash(base.copy(regionCode = "")) shouldNotBe hash(base.copy(regionCode = null))
+        }
+    }
+
+    given("deserialization") {
+        then("round trip gives an equal request") {
+            val original = valid(
+                regionCode = "11", placeId = 7L, tourContentId = "tc",
+                planUuid = UUID.randomUUID(),
+                start = Instant.parse("2099-05-05T10:15:30.123Z"),
+                finish = Instant.parse("2099-05-06T10:15:30.123Z"),
+            )
+            mapper.readValue<CreatePartyRequest>(mapper.writeValueAsString(original)) shouldBe original
+        }
+        then("optional fields may be omitted or null with the same meaning") {
+            val omitted = """{"name":"n","capacity":2,"itinStart":"2099-01-01T00:00:00Z","itinFinish":"2099-01-02T00:00:00Z","location":"l"}"""
+            val nulls = """{"name":"n","capacity":2,"itinStart":"2099-01-01T00:00:00Z","itinFinish":"2099-01-02T00:00:00Z","location":"l",
+                "regionCode":null,"placeId":null,"tourContentId":null,"planUuid":null}"""
+            val a = mapper.readValue<CreatePartyRequest>(omitted)
+            val b = mapper.readValue<CreatePartyRequest>(nulls)
+            a shouldBe b
+            hash(a) shouldBe hash(b)
+            a.regionCode shouldBe null
+            a.placeId shouldBe null
+            a.tourContentId shouldBe null
+            a.planUuid shouldBe null
+        }
+        then("missing required fields is malformed input") {
+            shouldThrow<JacksonException> { mapper.readValue<CreatePartyRequest>("""{"capacity":2}""") }
+            shouldThrow<JacksonException> {
+                mapper.readValue<CreatePartyRequest>(
+                    """{"name":"n","itinStart":"2099-01-01T00:00:00Z","itinFinish":"2099-01-02T00:00:00Z","location":"l"}""",
+                )
+            }
+        }
+        then("wrong types, bad instants and bad UUIDs are malformed input") {
+            val okTail = """"itinFinish":"2099-01-02T00:00:00Z","location":"l""""
+            shouldThrow<JacksonException> {
+                mapper.readValue<CreatePartyRequest>("""{"name":"n","capacity":"abc","itinStart":"2099-01-01T00:00:00Z",$okTail}""")
+            }
+            shouldThrow<JacksonException> {
+                mapper.readValue<CreatePartyRequest>("""{"name":"n","capacity":2,"itinStart":"not-an-instant",$okTail}""")
+            }
+            shouldThrow<JacksonException> {
+                mapper.readValue<CreatePartyRequest>(
+                    """{"name":"n","capacity":2,"itinStart":"2099-01-01T00:00:00Z",$okTail,"planUuid":"nope"}""",
+                )
+            }
+        }
+        then("a serialized instant is ISO-8601 text") {
+            val text = mapper.writeValueAsString(valid(start = Instant.parse("2099-01-01T00:00:00Z"), finish = Instant.parse("2099-01-02T00:00:00Z")))
+            mapper.readTree(text)["itinStart"].asText() shouldBe "2099-01-01T00:00:00Z"
+        }
+    }
+})
