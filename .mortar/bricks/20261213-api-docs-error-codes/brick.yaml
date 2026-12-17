@@ -1,0 +1,9 @@
+key: 20261213-api-docs-error-codes
+title: 'API 문서 정리: 에러 코드 목록 노출과 종료된 파티 쓰기 거절 문서화'
+size: M
+mode: single
+engine: 0.3.0
+created: '2026-12-13'
+links:
+  notion: https://app.notion.com/p/42f56d9a97d98075af71ef43467f1e24
+  issue: dogGetDrunk/meetjyou-backend#366

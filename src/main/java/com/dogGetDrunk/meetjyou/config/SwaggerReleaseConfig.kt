@@ -24,7 +24,7 @@ class SwaggerReleaseConfig(
                 Info()
                     .title("만나쥬 API")
                     .version("1.0.0")
-                    .description("만나쥬 API 문서")
+                    .description(ApiErrorDocs.description())
             )
             .addSecurityItem(SecurityRequirement().addList("Bearer Authentication"))
             .components(

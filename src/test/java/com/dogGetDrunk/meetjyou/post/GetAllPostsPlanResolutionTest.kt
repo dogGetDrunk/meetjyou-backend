@@ -106,7 +106,6 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
             every { postRepository.findAllWithAuthorByIdIn(listOf(post.id)) } returns listOf(post)
             every { postRepository.findByUuid(post.uuid) } returns post
             every { compPreferenceRepository.findAllByPostIn(listOf(post)) } returns emptyList()
-            every { markerRepository.findAllByPlan_UuidIn(listOf(plan.uuid)) } returns markers
             every { markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(plan.uuid) } returns markers
             every { planRepository.findByUuid(plan.uuid) } returns plan
         }
@@ -130,7 +129,6 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
             every { postRepository.findPageIds(any<Pageable>()) } returns PageImpl(listOf(post.id))
             every { postRepository.findAllWithAuthorByIdIn(listOf(post.id)) } returns listOf(post)
             every { compPreferenceRepository.findAllByPostIn(listOf(post)) } returns emptyList()
-            every { markerRepository.findAllByPlan_UuidIn(listOf(plan.uuid)) } returns emptyList()
             every {
                 userPartyRepository.findAllByParty_UuidInAndUser_Uuid(listOf(party.uuid), user.uuid)
             } returns emptyList()
@@ -153,7 +151,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
 
         given("다른 사용자가 계획 공개 모집글을 조회하면") {
             `when`("목록으로 조회하면") {
-                then("모집글 파티 기간으로 잘리고 장소는 한 번에 조회한다") {
+                then("모집글 파티 기간으로 잘리고 마커는 빈 목록이며 마커를 읽지 않는다") {
                     val nov = November()
                     nov.stubAs(nov.viewer.uuid)
 
@@ -161,10 +159,10 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
 
                     plan.itinStart shouldBe kst("2026-11-15")
                     plan.itinFinish shouldBe kst("2026-11-17")
-                    plan.markers.map { it.place } shouldContainExactly listOf("live-16")
-                    plan.markers.single().dayNum shouldBe 2
+                    plan.markers.shouldBeEmpty()
                     plan.memo.shouldBeNull()
-                    verify(exactly = 1) { markerRepository.findAllByPlan_UuidIn(any()) }
+                    verify(exactly = 0) { markerRepository.findAllByPlan_UuidInOrderByDayNumAscIdxAsc(any()) }
+                    verify(exactly = 0) { markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(any()) }
                 }
             }
             `when`("단건으로 조회하면") {
@@ -212,7 +210,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
 
         given("완료된 파티의 모집글") {
             `when`("다른 사용자가 조회하면") {
-                then("종료 뒤 바뀐 현재 계획서가 아니라 스냅샷을 잘라 받는다") {
+                then("단건은 종료 뒤 바뀐 현재 계획서가 아니라 스냅샷을 잘라 받고, 목록은 스냅샷의 마커도 빼고 받는다") {
                     val nov = November()
                     nov.party.complete()
                     val snapshotMarker = nov.markers[1].let { live ->
@@ -228,8 +226,8 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
                     val listed = sut.getAllPosts(PageRequest.of(0, 10)).content.single().plan.shouldNotBeNull()
                     val single = sut.getPostByUuid(nov.post.uuid).plan.shouldNotBeNull()
 
-                    listed.markers.map { it.place } shouldContainExactly listOf("snap-17")
-                    listed.markers.single().dayNum shouldBe 3
+                    listed.itinStart shouldBe nov.party.itinStart
+                    listed.markers.shouldBeEmpty()
                     single.markers.map { it.place } shouldContainExactly listOf("snap-17")
                     snapshot.memo shouldBe MEMO
                     listed.memo.shouldBeNull()

@@ -4,7 +4,7 @@ import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyRecruitmentClosedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -47,7 +47,7 @@ import org.springframework.transaction.support.TransactionTemplate
 /**
  * AT-005: a join request and a party completion that overlap never leave a PENDING row on a
  * completed party (G11). Both take the party row lock, so whichever comes second waits and then
- * sees the other's committed result: a late request is refused as closed, a late completion rejects
+ * sees the other's committed result: a late request is refused as completed, a late completion rejects
  * the request that got in first. MySQL only: H2 is READ COMMITTED and shows no lock wait.
  */
 @DataJpaTest
@@ -169,14 +169,14 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
 
         given("완료 트랜잭션이 파티 잠금을 쥔 동안") {
             `when`("가입 신청이 들어오면") {
-                then("신청은 잠금을 기다린 뒤 모집 마감으로 거절되고 대기 행이 남지 않는다") {
+                then("신청은 잠금을 기다린 뒤 종료된 파티로 거절되고 대기 행이 남지 않는다") {
                     val seed = seed()
 
                     val outcome = race(seed.host, complete(seed), seed.applicant, join(seed))
 
                     assertWaitedOnLock(outcome.secondWaitedOnLock, outcome.second)
                     outcome.first.exceptionOrNull().shouldBeNull()
-                    outcome.second.exceptionOrNull().shouldBeInstanceOf<PartyRecruitmentClosedException>()
+                    outcome.second.exceptionOrNull().shouldBeInstanceOf<PartyCompletedException>()
                     applicationStatus(seed).shouldBeNull()
                     pendingCount(seed) shouldBe 0
                 }

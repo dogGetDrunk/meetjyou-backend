@@ -55,6 +55,7 @@ class LineReferenceConventionTest : BehaviorSpec({
 })
 
 private const val SELF_PATH = "src/test/java/com/dogGetDrunk/meetjyou/convention/LineReferenceConventionTest.kt"
+// Brick folders (.mortar/bricks/) replaced .pipeline/tasks/ as the task folders; both are point-in-time records.
 private val EXCLUDED_PREFIXES = listOf(".pipeline/tasks/", ".mortar/bricks/", "docs/adr/")
 private val EXCLUDED_FILES = setOf("docs/agent-process/gap-log.md", SELF_PATH)
 
@@ -113,7 +114,7 @@ private val NOT_LINE_REFERENCE_EXAMPLES = listOf(
 
 private val EXCLUDED_EXAMPLES = listOf(
     ".pipeline/tasks/x/spec.md",
-    ".mortar/bricks/x/spec.md",
+    ".mortar/bricks/x/logs/impl-verify-r1.md",
     "docs/adr/0002-a.md",
     "docs/agent-process/gap-log.md",
 )

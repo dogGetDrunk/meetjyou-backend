@@ -199,6 +199,9 @@ class PartyService(
         // committed while we waited, and the REPEATABLE READ snapshot of the plain application read
         // below starts after the lock, so a same-pair request that won the lock is seen (one PENDING).
         val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
+        // Before the recruitment check: completing a party also closes recruitment, and a completed
+        // party answers every write with the same code so the client can branch on one value.
+        party.requireNotCompleted()
         validateJoinable(party)
         validateNotMember(partyUuid, userUuid)
 
@@ -277,6 +280,7 @@ class PartyService(
     fun cancelJoinRequest(partyUuid: UUID) {
         val userUuid = currentUserProvider.uuid
         log.info("Party join cancellation requested. partyUuid={}, userUuid={}", partyUuid, userUuid)
+        lockNotCompletedPartyForCancel(partyUuid, userUuid)
         // Locked read: a concurrent approve must either finish first (we then see ACCEPTED) or wait
         // for this delete (it then finds no row), never approve a request we are deleting.
         val application = lockLatestApplication(partyUuid, userUuid)
@@ -286,6 +290,15 @@ class PartyService(
         }
         partyApplicationRepository.deleteAllByIdIn(listOf(application.id))
         log.info("Party join cancelled. partyUuid={}, userUuid={}", partyUuid, userUuid)
+    }
+
+    // Party lock first, in approve's order (party → application): a completion that committed while
+    // we waited is seen here, before its auto-rejection would surface as "cannot cancel". A missing
+    // party took its applications with it, so it still answers "no request".
+    private fun lockNotCompletedPartyForCancel(partyUuid: UUID, userUuid: UUID) {
+        val party = partyRepository.lockByUuid(partyUuid)
+            ?: throw PartyJoinRequestNotFoundException(partyUuid, userUuid)
+        party.requireNotCompleted()
     }
 
     @Transactional
@@ -300,12 +313,15 @@ class PartyService(
         // now and must be seen, not this transaction's stale snapshot (#222). Status is checked
         // before capacity so a retry of an already-approved request succeeds instead of failing a
         // capacity check that only holds because this applicant is already counted in party.joined.
-        val request = lockLatestApplication(partyUuid, applicantUuid)
-            ?: throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
-        if (isApprovalRetry(request, partyUuid, applicantUuid)) {
+        val latest = lockLatestApplication(partyUuid, applicantUuid)
+        if (isApprovalRetry(latest, partyUuid, applicantUuid)) {
             log.info("Join request already approved; treating retry as success. partyUuid={}, applicantUuid={}", partyUuid, applicantUuid)
             return
         }
+        // After the retry check (an already-reached state stays a success) and before every other
+        // failure, so a completed party answers with one code.
+        party.requireNotCompleted()
+        val request = requirePendingApplication(latest, partyUuid, applicantUuid)
         if (party.joined >= party.capacity) {
             throw PartyFullException(partyUuid)
         }
@@ -321,16 +337,19 @@ class PartyService(
         log.info("Join request approved. partyUuid={}, applicantUuid={}", partyUuid, applicantUuid)
     }
 
-    // An accepted application is a retry only while its member is still in: a member who left or was
-    // banned answers as before the split (their row was no longer a request → not found).
-    private fun isApprovalRetry(request: PartyApplication, partyUuid: UUID, applicantUuid: UUID): Boolean =
-        when (request.status) {
-            ApplicationStatus.PENDING -> false
-            ApplicationStatus.ACCEPTED ->
-                userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid)?.isActiveMember() == true ||
-                    throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
-            ApplicationStatus.REJECTED -> throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
-        }
+    // An accepted application is a retry only while its member is still in.
+    private fun isApprovalRetry(request: PartyApplication?, partyUuid: UUID, applicantUuid: UUID): Boolean =
+        request?.status == ApplicationStatus.ACCEPTED &&
+            userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid)?.isActiveMember() == true
+
+    // Only a PENDING application can be approved: a rejected one, or an accepted one whose member left or
+    // was banned, answers as before the split (their row was no longer a request → not found).
+    private fun requirePendingApplication(
+        request: PartyApplication?,
+        partyUuid: UUID,
+        applicantUuid: UUID,
+    ): PartyApplication =
+        request?.takeIf { it.isPending() } ?: throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
 
     // The latest application of the pair, locked by primary key: a record lock only, so it never blocks
     // another applicant's insert. Null when there is none, or a concurrent cancel deleted it.

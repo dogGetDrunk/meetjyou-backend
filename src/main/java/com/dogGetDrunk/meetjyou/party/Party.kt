@@ -55,7 +55,8 @@ class Party(
     @Enumerated(EnumType.STRING)
     @Column(length = 10, nullable = false)
     var imageState: PartyImageState = PartyImageState.INHERITED
-    @Column(columnDefinition = "TEXT")
+    // MEDIUMTEXT (V59): 200 markers with their store summaries outgrow TEXT's 64 KB.
+    @Column(columnDefinition = "MEDIUMTEXT")
     var planSnapshot: String? = null
     // Representative travel destination (region + optional place). '00' (미지정) until one is chosen.
     @Column(name = "region_code", nullable = false, length = Region.CODE_MAX_LENGTH)
@@ -80,7 +81,8 @@ class Party(
         recruitmentStatus = PartyRecruitmentStatus.CLOSED
     }
 
-    // The one place a write to a completed party is refused (409); leaving is the only write allowed.
+    // The one place a write to a completed party is refused (409). Writes it still allows (leaving,
+    // retries of a state already reached, the caller's own read state) are listed in ApiErrorDocs.
     fun requireNotCompleted() {
         if (progressStatus == PartyProgressStatus.COMPLETED) throw PartyCompletedException(uuid)
     }

@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRequestNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
@@ -25,6 +26,7 @@ import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.springframework.context.ApplicationEventPublisher
 
 class CancelJoinRequestTest : BehaviorSpec() {
@@ -61,7 +63,10 @@ class CancelJoinRequestTest : BehaviorSpec() {
             val partyUuid = party.uuid
             val userUuid = user.uuid
 
-            beforeEach { every { currentUserProvider.uuid } returns userUuid }
+            beforeEach {
+                every { currentUserProvider.uuid } returns userUuid
+                every { partyRepository.lockByUuid(partyUuid) } returns party
+            }
 
             fun givenLatest(application: PartyApplication?) {
                 every {
@@ -77,6 +82,41 @@ class CancelJoinRequestTest : BehaviorSpec() {
                     sut.cancelJoinRequest(partyUuid)
 
                     verify(exactly = 1) { partyApplicationRepository.deleteAllByIdIn(listOf(APPLICATION_ID)) }
+                }
+                then("파티 잠금을 신청 읽기보다 먼저 잡는다") {
+                    givenLatest(NotificationCenterFixtures.pendingApplication(party, user, id = APPLICATION_ID))
+
+                    sut.cancelJoinRequest(partyUuid)
+
+                    verifyOrder {
+                        partyRepository.lockByUuid(partyUuid)
+                        partyApplicationRepository
+                            .findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
+                        partyApplicationRepository.lockById(APPLICATION_ID)
+                    }
+                }
+            }
+
+            `when`("파티가 종료된 경우") {
+                then("PartyCompletedException을 던지고 신청을 읽지 않는다") {
+                    val completed = NotificationCenterFixtures.party().also { it.complete() }
+                    every { partyRepository.lockByUuid(partyUuid) } returns completed
+
+                    shouldThrow<PartyCompletedException> {
+                        sut.cancelJoinRequest(partyUuid)
+                    }
+                    verify(exactly = 0) { partyApplicationRepository.lockById(any()) }
+                    verify(exactly = 0) { partyApplicationRepository.deleteAllByIdIn(any()) }
+                }
+            }
+
+            `when`("파티가 없는 경우") {
+                then("지금처럼 PartyJoinRequestNotFoundException을 던진다") {
+                    every { partyRepository.lockByUuid(partyUuid) } returns null
+
+                    shouldThrow<PartyJoinRequestNotFoundException> {
+                        sut.cancelJoinRequest(partyUuid)
+                    }
                 }
             }
 

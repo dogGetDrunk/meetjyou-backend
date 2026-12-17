@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.plan.dto
 
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.DecimalMax
 import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.Min
@@ -24,6 +25,10 @@ data class CreateMarkerRequest(
     val place: String,
     @field:Size(max = MAX_MEMO_LENGTH)
     val memo: String?,
+    @field:Schema(description = "가게를 고른 경우 장소 검색 결과의 places[].id. tourContentId와 동시 불가, 둘 다 없으면 자유 입력 이름만")
+    val placeId: Long? = null,
+    @field:Schema(description = "관광지를 고른 경우 장소 검색 결과의 tourPlaces[].contentId(숫자 1~20자리). placeId와 동시 불가")
+    val tourContentId: String? = null,
 ) {
     companion object {
         // Markers per plan; shared by CreatePlanRequest and ReplaceMarkersRequest.

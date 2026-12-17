@@ -33,6 +33,11 @@ import com.dogGetDrunk.meetjyou.config.RestControllerV1
 import org.springframework.web.bind.annotation.RequestMapping
 import java.util.UUID
 
+
+// Post lists leave the plan's markers out (each carries a store summary); the post detail and the
+// party plan read give them.
+internal const val POST_LIST_MARKERS_NOTE = "목록의 plan.markers는 항상 빈 배열입니다(마커는 모집글 단건 조회와 파티 계획서 조회에서)."
+
 @RestControllerV1
 @RequestMapping("/posts")
 @Tag(name = "모집글 API", description = "모집글 생성, 조회, 수정, 삭제 등의 기능을 제공합니다.")
@@ -72,7 +77,10 @@ class PostController(
             postService.resolveAfterConflict(createPostRequest, key) ?: throw e
         }
 
-    @Operation(summary = "모든 모집글 조회하기", description = "등록된 모든 모집글을 페이지네이션하여 조회합니다.")
+    @Operation(
+        summary = "모든 모집글 조회하기",
+        description = "등록된 모든 모집글을 페이지네이션하여 조회합니다. $POST_LIST_MARKERS_NOTE",
+    )
     @ApiResponses(
         value = [
             ApiResponse(
@@ -91,7 +99,10 @@ class PostController(
         return postService.getAllPosts(pageable)
     }
 
-    @Operation(summary = "파티장 기준 모집글 조회", description = "특정 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다.")
+    @Operation(
+        summary = "파티장 기준 모집글 조회",
+        description = "특정 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다. $POST_LIST_MARKERS_NOTE",
+    )
     @ApiResponses(
         value = [
             ApiResponse(

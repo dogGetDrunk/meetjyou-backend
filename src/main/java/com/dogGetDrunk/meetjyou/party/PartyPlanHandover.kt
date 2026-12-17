@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.place.PlaceRepository
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanCopy
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Component
 class PartyPlanHandover(
     private val planRepository: PlanRepository,
     private val markerRepository: MarkerRepository,
+    private val placeRepository: PlaceRepository,
 ) {
     private val log = LoggerFactory.getLogger(PartyPlanHandover::class.java)
 
@@ -43,7 +45,9 @@ class PartyPlanHandover(
                 handover.party.itinStart,
                 handover.party.itinFinish,
             )
-            handover to PlanCopy.forNewHost(source, cut, handover.newHost)
+            // The cut carries store summaries only. A reference needs no query: the stores were already
+            // loaded with the markers, and the persistence context hands back those same entities.
+            handover to PlanCopy.forNewHost(source, cut, handover.newHost, placeRepository::getReferenceById)
         }
         saveAndLink(copies)
     }

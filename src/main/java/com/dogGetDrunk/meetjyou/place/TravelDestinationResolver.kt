@@ -21,6 +21,12 @@ data class TravelDestination(
     }
 }
 
+/** What a client sent to point at a place without a region: a store id, a 관광공사 id, or neither. */
+data class PlaceRefInput(val placeId: Long?, val tourContentId: String?)
+
+/** A resolved [PlaceRefInput]: the store row, or the 관광공사 id as given (ADR-0004: never looked up). */
+data class PlaceRef(val place: Place?, val tourContentId: String?)
+
 /**
  * Turns the `regionCode`/`placeId`/`tourContentId` of a write request into a destination. All are
  * optional while the app still sends only the free-text location.
@@ -57,6 +63,23 @@ class TravelDestinationResolver(
         }
     }
 
+    /**
+     * Plan markers: the same checks as a destination (one source, tour id shape, known store; inactive
+     * stores allowed) but no region, since a marker may lie outside its plan's region. Every input is
+     * checked before any store is read, and the stores of the whole list come in one query.
+     */
+    fun resolveRefs(inputs: List<PlaceRefInput>): List<PlaceRef> {
+        inputs.forEach { input ->
+            validateSinglePlace(input.placeId, input.tourContentId)
+            input.tourContentId?.let { validateTourContentId(it) }
+        }
+        val ids = inputs.mapNotNull { it.placeId }.distinct()
+        val places = if (ids.isEmpty()) emptyMap() else placeRepository.findAllById(ids).associateBy { it.id }
+        return inputs.map { input ->
+            PlaceRef(input.placeId?.let { places[it] ?: throw unknownPlace(it) }, input.tourContentId)
+        }
+    }
+
     private fun isUnchanged(
         current: TravelDestination,
         regionCode: String?,
@@ -82,8 +105,10 @@ class TravelDestinationResolver(
     }
 
     private fun findPlace(placeId: Long): Place =
-        placeRepository.findByIdOrNull(placeId)
-            ?: throw InvalidInputException(value = placeId.toString(), message = "Unknown place")
+        placeRepository.findByIdOrNull(placeId) ?: throw unknownPlace(placeId)
+
+    private fun unknownPlace(placeId: Long) =
+        InvalidInputException(value = placeId.toString(), message = "Unknown place")
 
     private fun validateRegion(code: String): String {
         val region = regionCatalog.find(code)
