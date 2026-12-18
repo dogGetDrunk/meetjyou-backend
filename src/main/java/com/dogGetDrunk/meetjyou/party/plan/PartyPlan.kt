@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.party.plan
 
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.plan.PlanFields
+import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
 import jakarta.persistence.JoinColumn
@@ -31,4 +32,15 @@ class PartyPlan(
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "party_id", nullable = false)
     val party: Party,
-) : PlanFields(title, destination, centerLat, centerLng)
+) : PlanFields(title, destination, centerLat, centerLng) {
+    // The party's notice is part of its plan (83rd weekly meeting, item 10): it lives on this row, so
+    // unlinking or replacing the plan (the row is deleted) takes the notice with it and a new copy starts
+    // without one. Kept off PlanFields, which personal plans share, and off the plan responses, which
+    // viewers of a plan-public post also read: only JOINED members read it.
+    @Column(columnDefinition = "TEXT")
+    var notice: String? = null
+
+    companion object {
+        const val NOTICE_MAX_LENGTH = 1000
+    }
+}

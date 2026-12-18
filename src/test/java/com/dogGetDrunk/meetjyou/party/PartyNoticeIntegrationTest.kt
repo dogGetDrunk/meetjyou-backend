@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
@@ -20,6 +21,7 @@ import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.workrequests.WorkRequestClient
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.springframework.beans.factory.annotation.Autowired
@@ -39,8 +41,10 @@ import java.time.LocalDate
 import java.util.UUID
 
 /**
- * AT-007: the party notice over HTTP — the host writes, members read, one plan on two parties keeps two
- * notices, the length limit is a 400, and a completed party is read-only.
+ * The party plan's notice over HTTP (brick 20261218-notice-requires-plan AT-003, AT-006, AT-010): the host
+ * writes, members read, each party's plan copy has its own notice, the length limit is a 400, a completed
+ * party is read-only, a party without a plan has no notice, a plan-public post shows neither the notice
+ * nor access to it, and the old party-level route is gone.
  */
 // Same context settings as PlanPartyWindowIntegrationTest on purpose: one cached context.
 @SpringBootTest(
@@ -92,7 +96,7 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
     }
 
     // The creator becomes the party's host.
-    private fun createParty(host: User, planUuid: String): String {
+    private fun createParty(host: User, planUuid: String?): String {
         val body = mapOf(
             "name" to "동행", "itinStart" to kst("11-15"), "itinFinish" to kst("11-17"), "location" to "제주",
             "capacity" to 4, "planUuid" to planUuid,
@@ -106,11 +110,16 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
     }
 
     private fun put(partyUuid: String, user: User, content: String?) =
-        call(HttpMethod.PUT, "/parties/$partyUuid/notice", user, mapOf("content" to content))
+        call(HttpMethod.PUT, "/parties/$partyUuid/plan/notice", user, mapOf("content" to content))
 
     private fun content(partyUuid: String, user: User): String? =
-        ok(call(HttpMethod.GET, "/parties/$partyUuid/notice", user)).get("content")
+        ok(call(HttpMethod.GET, "/parties/$partyUuid/plan/notice", user)).get("content")
             ?.takeUnless { it.isNull }?.asText()
+
+    // Every field name in the JSON tree, nested objects and arrays included.
+    private fun fieldNames(node: JsonNode): List<String> =
+        node.properties().flatMap { (name, child) -> listOf(name) + fieldNames(child) } +
+            if (node.isArray) node.flatMap { fieldNames(it) } else emptyList()
 
     init {
         extensions(SpringExtension())
@@ -136,8 +145,8 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
                 content(partyA, member) shouldBe "덮어씀"
                 content(partyB, host) shouldBe "B 공지"
 
-                call(HttpMethod.GET, "/parties/$partyA/notice", outsider).statusCode shouldBe HttpStatus.FORBIDDEN
-                call(HttpMethod.GET, "/parties/$partyB/notice", member).statusCode shouldBe HttpStatus.FORBIDDEN
+                call(HttpMethod.GET, "/parties/$partyA/plan/notice", outsider).statusCode shouldBe HttpStatus.FORBIDDEN
+                call(HttpMethod.GET, "/parties/$partyB/plan/notice", member).statusCode shouldBe HttpStatus.FORBIDDEN
                 put(partyA, member, "파티원이 바꿈").statusCode shouldBe HttpStatus.FORBIDDEN
                 content(partyA, member) shouldBe "덮어씀"
             }
@@ -147,12 +156,12 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
             then("1000자는 저장, 1001자는 400, 빈 값은 공지를 비운다") {
                 val host = user()
                 val party = createParty(host, createPlan(host))
-                val max = "가".repeat(Party.NOTICE_MAX_LENGTH)
+                val max = "가".repeat(PartyPlan.NOTICE_MAX_LENGTH)
 
                 ok(put(party, host, max))
                 content(party, host) shouldBe max
 
-                put(party, host, "가".repeat(Party.NOTICE_MAX_LENGTH + 1)).statusCode shouldBe HttpStatus.BAD_REQUEST
+                put(party, host, "가".repeat(PartyPlan.NOTICE_MAX_LENGTH + 1)).statusCode shouldBe HttpStatus.BAD_REQUEST
                 content(party, host) shouldBe max
 
                 ok(put(party, host, "  ")).get("content").isNull shouldBe true
@@ -173,6 +182,53 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
                 rejected.statusCode shouldBe HttpStatus.CONFLICT
                 mapper.readTree(rejected.body).get("errorCode").asText() shouldBe ErrorCode.PARTY_COMPLETED.name
                 content(partyUuid, member) shouldBe "여행 전 공지"
+            }
+        }
+
+        given("계획서가 없는 파티") {
+            then("공지 저장과 조회가 모두 404 PLAN_NOT_FOUND다") {
+                val host = user()
+                val member = user()
+                val partyUuid = createParty(host, null)
+                join(member, partyUuid)
+
+                val rejected = put(partyUuid, host, "계획서 없는 공지")
+                rejected.statusCode shouldBe HttpStatus.NOT_FOUND
+                mapper.readTree(rejected.body).get("errorCode").asText() shouldBe ErrorCode.PLAN_NOT_FOUND.name
+                call(HttpMethod.GET, "/parties/$partyUuid/plan/notice", member).statusCode shouldBe HttpStatus.NOT_FOUND
+            }
+        }
+
+        given("계획을 공개한 모집글의 파티") {
+            then("파티원이 아닌 열람자는 계획서는 보지만 공지는 403이고, 계획서와 모집글 응답에 공지가 없다") {
+                val host = user()
+                val viewer = user()
+                val partyUuid = createParty(host, createPlan(host))
+                ok(put(partyUuid, host, "파티원만 보는 공지"))
+                val postBody = mapOf(
+                    "partyUuid" to partyUuid, "title" to "모집", "content" to "같이 가요", "isInstant" to false,
+                    "isPlanPublic" to true,
+                )
+                val postUuid = ok(call(HttpMethod.POST, "/posts", host, postBody)).get("uuid").asText()
+
+                val plan = ok(call(HttpMethod.GET, "/parties/$partyUuid/plan", viewer))
+                call(HttpMethod.GET, "/parties/$partyUuid/plan/notice", viewer).statusCode shouldBe HttpStatus.FORBIDDEN
+                val post = ok(call(HttpMethod.GET, "/posts/$postUuid", viewer))
+
+                post.get("plan").isNull shouldBe false
+                fieldNames(plan) shouldNotContain "notice"
+                fieldNames(post) shouldNotContain "notice"
+            }
+        }
+
+        given("옛 파티 공지 경로") {
+            then("저장과 조회 모두 404다") {
+                val host = user()
+                val partyUuid = createParty(host, createPlan(host))
+
+                call(HttpMethod.PUT, "/parties/$partyUuid/notice", host, mapOf("content" to "옛 경로"))
+                    .statusCode shouldBe HttpStatus.NOT_FOUND
+                call(HttpMethod.GET, "/parties/$partyUuid/notice", host).statusCode shouldBe HttpStatus.NOT_FOUND
             }
         }
     }

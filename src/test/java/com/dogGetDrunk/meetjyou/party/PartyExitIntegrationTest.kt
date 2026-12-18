@@ -138,9 +138,11 @@ class PartyExitIntegrationTest : BehaviorSpec() {
 
         given("계획서가 연결된 진행 중 파티의 파티장이 탈퇴하면") {
             `when`("파티장이 위임되면 (SC5)") {
-                then("파티 계획서는 그대로 남고 사본을 새로 만들지 않으며 새 파티장이 바로 고칠 수 있다") {
+                then("파티 계획서와 그 공지는 그대로 남고 사본을 새로 만들지 않으며 새 파티장이 바로 고칠 수 있다") {
                     val d = Delegation(planOwner = { it.host })
                     val partyPlanUuid = d.partyPlanUuid ?: error("party plan expected")
+                    val noticePath = "/parties/${d.party.uuid}/plan/notice"
+                    probe.ok(probe.call(HttpMethod.PUT, noticePath, d.host, mapOf("content" to "위임 전 공지")))
                     val before = probe.partyPlanCount()
                     val daysBefore = planDays(probe.call(HttpMethod.GET, "/parties/${d.party.uuid}/plan", d.successor))
 
@@ -157,6 +159,10 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     probe.call(HttpMethod.PUT, "/parties/${d.party.uuid}/plan", d.host, edit).statusCode shouldBe
                         HttpStatus.FORBIDDEN
                     probe.ok(probe.call(HttpMethod.PUT, "/parties/${d.party.uuid}/plan", d.successor, edit))
+                    val notice = probe.call(HttpMethod.GET, noticePath, d.successor)
+                    probe.ok(notice)
+                    json.readTree(notice.body).get("content").asText() shouldBe "위임 전 공지"
+                    probe.ok(probe.call(HttpMethod.PUT, noticePath, d.successor, mapOf("content" to "새 파티장 공지")))
                 }
                 then("계획서가 없는 파티: 위임 뒤에도 계획서가 없다") {
                     val d = Delegation()

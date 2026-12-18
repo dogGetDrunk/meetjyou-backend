@@ -19,7 +19,10 @@ import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import org.springframework.beans.factory.annotation.Autowired
@@ -139,6 +142,15 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
     private fun updatePartyInfo(f: Linked, start: String, finish: String, planUuid: String?) =
         ok(call(HttpMethod.PUT, "/parties/${f.party}", f.host, partyInfo(start, finish, planUuid)))
 
+    private fun saveNotice(f: Linked, content: String) =
+        ok(call(HttpMethod.PUT, "/parties/${f.party}/plan/notice", f.host, mapOf("content" to content)))
+
+    private fun readNotice(f: Linked): ResponseEntity<String> =
+        call(HttpMethod.GET, "/parties/${f.party}/plan/notice", f.member)
+
+    private fun notice(f: Linked): String? =
+        ok(readNotice(f)).get("content")?.takeUnless { it.isNull }?.asText()
+
     init {
         extensions(SpringExtension())
 
@@ -149,6 +161,14 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
                     String::class.java,
                 ).map { it.lowercase() }
                 checks shouldContainAll listOf("chk_party_plan_single_place", "chk_party_plan_marker_single_place")
+            }
+            then("공지 칸은 파티 계획서에만 있고 파티에는 없다") {
+                val noticeTables = jdbc.queryForList(
+                    "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE COLUMN_NAME = 'NOTICE'",
+                    String::class.java,
+                ).map { it.lowercase() }
+                noticeTables shouldContain "party_plan"
+                noticeTables shouldNotContain "party"
             }
         }
 
@@ -234,6 +254,7 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
             then("다른 본인 계획서로 바꾸면 새 사본이 연결되고 옛 사본은 남지 않는다") {
                 val f = linked()
                 val other = createSource(f.host, "other")
+                saveNotice(f, "옛 계획서 공지")
 
                 val switched = updatePartyInfo(f, "11-15", "11-17", other).get("planUuid").asText()
 
@@ -241,30 +262,38 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
                 switched shouldNotBe other
                 partyPlans.findByUuid(UUID.fromString(f.partyPlan)) shouldBe null
                 places(partyPlan(f)) shouldContainExactly listOf("other-16")
+                notice(f).shouldBeNull()
             }
-            then("사본 uuid를 그대로 보내면 같은 사본이 유지된다") {
+            then("사본 uuid를 그대로 보내면 같은 사본과 공지가 유지된다") {
                 val f = linked()
+                saveNotice(f, "유지되는 공지")
                 updatePartyInfo(f, "11-15", "11-17", f.partyPlan).get("planUuid").asText() shouldBe f.partyPlan
+                notice(f) shouldBe "유지되는 공지"
             }
-            then("null을 보내면 사본이 지워지고 파티 계획서 조회는 404다") {
+            then("null을 보내면 사본이 지워지고 파티 계획서와 공지 조회는 404다") {
                 val f = linked()
+                saveNotice(f, "사라질 공지")
 
                 updatePartyInfo(f, "11-15", "11-17", null).get("planUuid").isNull shouldBe true
 
                 partyPlans.findByUuid(UUID.fromString(f.partyPlan)) shouldBe null
                 status(call(HttpMethod.GET, "/parties/${f.party}/plan", f.member)) shouldBe HttpStatus.NOT_FOUND
+                status(readNotice(f)) shouldBe HttpStatus.NOT_FOUND
             }
         }
 
         given("파티 계획서 쓰기") {
-            then("파티원은 403이고 파티장이 고친 내용을 파티원이 본다") {
+            then("파티원은 403이고 파티장이 고친 내용을 파티원이 보며, 계획서 수정과 장소 교체는 공지를 바꾸지 않는다") {
                 val f = linked()
                 val edit = mapOf("title" to "바뀐 계획", "location" to "서귀포", "centerLat" to 33.2, "centerLng" to 126.5)
+                saveNotice(f, "그대로인 공지")
 
                 status(call(HttpMethod.PUT, "/parties/${f.party}/plan", f.member, edit)) shouldBe HttpStatus.FORBIDDEN
                 ok(call(HttpMethod.PUT, "/parties/${f.party}/plan", f.host, edit))
+                replacePartyMarkers(f, listOf(marker("party-15", 15)))
 
                 partyPlan(f).get("title").asText() shouldBe "바뀐 계획"
+                notice(f) shouldBe "그대로인 공지"
             }
         }
 

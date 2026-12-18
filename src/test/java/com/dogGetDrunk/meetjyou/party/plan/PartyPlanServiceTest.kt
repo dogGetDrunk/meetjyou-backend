@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAcces
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNoticeRequest
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
@@ -31,9 +32,11 @@ import java.time.LocalDate
 import java.util.UUID
 
 /**
- * The two party plan write routes (PUT /parties/{uuid}/plan and /plan/markers): only the current host
- * writes, a non-host gets 403 before a completed party's 409, a party without a plan gets 404, and the
- * party row is locked before the party plan row.
+ * The party plan write routes (PUT /parties/{uuid}/plan, /plan/markers and /plan/notice): only the
+ * current host writes, a non-host gets 403 before a completed party's 409, a party without a plan gets 404,
+ * and the party row is locked before the party plan row. The notice cases are brick
+ * 20261218-notice-requires-plan AT-004; the write lock reads the party only through the lock, so the
+ * completed case also shows a notice write is decided on the locked row.
  */
 class PartyPlanServiceTest : BehaviorSpec() {
 
@@ -42,11 +45,15 @@ class PartyPlanServiceTest : BehaviorSpec() {
     private val partyPlanRepository = mockk<PartyPlanRepository>(relaxed = true)
     private val partyPlanMarkerRepository = mockk<PartyPlanMarkerRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val writeLock =
+        PartyPlanWriteLock(partyRepository, userPartyRepository, partyPlanRepository, currentUserProvider)
+    private val partyPlanReader =
+        PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
     private val sut = PartyPlanService(
-        PartyPlanWriteLock(partyRepository, userPartyRepository, partyPlanRepository, currentUserProvider),
-        partyPlanMarkerRepository,
-        PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog()),
-        PlaceTestDoubles.resolver(),
+        writeLock, partyPlanMarkerRepository, partyPlanReader, PlaceTestDoubles.resolver(),
+    )
+    private val noticeService = PartyPlanNoticeService(
+        writeLock, partyRepository, partyPlanReader, userPartyRepository, currentUserProvider,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -60,7 +67,7 @@ class PartyPlanServiceTest : BehaviorSpec() {
         itinStart = kst("2026-11-15"), itinFinish = kst("2026-11-17"), destination = "제주",
         joined = 2, capacity = 4, name = "b",
     )
-    private val partyPlan = PartyPlan("11월", "제주", 33.0, 126.0, party = party)
+    private val partyPlan = PartyPlan("11월", "제주", 33.0, 126.0, party = party).also { it.notice = OLD_NOTICE }
 
     private val planRequest =
         UpdatePartyPlanRequest(title = "새 계획", location = "서귀포", centerLat = 33.2, centerLng = 126.5)
@@ -86,7 +93,12 @@ class PartyPlanServiceTest : BehaviorSpec() {
     private val writes: Map<String, () -> Unit> = mapOf(
         "계획서 수정" to { sut.updatePlan(party.uuid, planRequest) },
         "장소 교체" to { sut.replaceMarkers(party.uuid, listOf(marker(15))) },
+        "공지" to { noticeService.updateNotice(party.uuid, UpdatePartyNoticeRequest("바꾼 공지")) },
     )
+
+    private companion object {
+        const val OLD_NOTICE = "기존 공지"
+    }
 
     init {
         beforeEach { clearAllMocks() }
@@ -132,6 +144,30 @@ class PartyPlanServiceTest : BehaviorSpec() {
                     response.map { it.memo } shouldContainExactly listOf(null, null, null)
                 }
             }
+            `when`("공지를 저장하면") {
+                then("파티를 잠근 뒤 파티 계획서를 잠그고 그 계획서의 공지를 덮어쓴다") {
+                    arrangeHost()
+
+                    val response = noticeService.updateNotice(party.uuid, UpdatePartyNoticeRequest("준비물: 우산"))
+
+                    verifyOrder {
+                        partyRepository.lockByUuid(party.uuid)
+                        partyPlanRepository.findForUpdateByPartyUuid(party.uuid)
+                    }
+                    partyPlan.notice shouldBe "준비물: 우산"
+                    response.partyUuid shouldBe party.uuid
+                    response.content shouldBe "준비물: 우산"
+                }
+            }
+            listOf(null, "", "   \n").forEach { blank ->
+                `when`("빈 값(${blank?.let { "\"${it.replace("\n", "\\n")}\"" } ?: "null"})으로 공지를 저장하면") {
+                    then("공지를 비운다") {
+                        arrangeHost()
+                        noticeService.updateNotice(party.uuid, UpdatePartyNoticeRequest(blank)).content.shouldBeNull()
+                        partyPlan.notice.shouldBeNull()
+                    }
+                }
+            }
         }
 
         writes.forEach { (name, write) ->
@@ -140,6 +176,7 @@ class PartyPlanServiceTest : BehaviorSpec() {
                     then("PartyUpdateAccessDeniedException(403)이고 아무것도 바꾸지 않는다") {
                         arrange(member.uuid, UserParty(party, member, PartyRole.MEMBER))
                         shouldThrow<PartyUpdateAccessDeniedException> { write() }
+                        partyPlan.notice shouldBe OLD_NOTICE
                         verify(exactly = 0) { partyPlanRepository.findForUpdateByPartyUuid(any()) }
                         verify(exactly = 0) { partyPlanMarkerRepository.deleteAllByPartyPlan(any()) }
                     }
@@ -157,6 +194,7 @@ class PartyPlanServiceTest : BehaviorSpec() {
                         arrangeHost()
                         shouldThrow<PartyCompletedException> { write() }
                         partyPlan.title shouldBe "11월"
+                        partyPlan.notice shouldBe OLD_NOTICE
                         verify(exactly = 0) { partyPlanMarkerRepository.deleteAllByPartyPlan(any()) }
                     }
                 }
