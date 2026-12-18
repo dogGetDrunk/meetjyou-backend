@@ -24,8 +24,8 @@ class UnusedRepositoryMethodRemovalTest : BehaviorSpec({
         UserPartyRepository::class.java to setOf(
             "findAllByUser_Uuid",
             "findAllByParty_Uuid",
-            "existsByParty_UuidAndUser_Uuid",
-            "existsByParty_UuidAndUser_UuidAndMemberStatus",
+            "existsByPartyUuidAndUser_Uuid",
+            "existsByPartyUuidAndUser_UuidAndMemberStatus",
         ),
         UserPreferenceRepository::class.java to setOf(
             "findPreferenceByUserIdAndType",

@@ -92,9 +92,9 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
             every { postRepository.findAllWithAuthorByIdIn(listOf(post.id)) } returns listOf(post)
             every { postRepository.findByUuid(post.uuid) } returns post
             every { compPreferenceRepository.findAllByPostIn(listOf(post)) } returns emptyList()
-            every { partyPlanRepository.findAllByParty_IdIn(listOf(party.id)) } returns listOf(partyPlan)
+            every { partyPlanRepository.findAllByPartyIdIn(listOf(party.id)) } returns listOf(partyPlan)
             every { partyPlanRepository.findByPartyUuid(party.uuid) } returns partyPlan
-            every { partyPlanMarkerRepository.findAllByPartyPlan_UuidOrderByDayNumAscIdxAsc(partyPlan.uuid) } returns
+            every { partyPlanMarkerRepository.findAllByPartyPlanUuidOrderByDayNumAscIdxAsc(partyPlan.uuid) } returns
                 markers
         }
     }
@@ -119,7 +119,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
                     plan.memo.shouldBeNull()
                     plan.userUuid.shouldBeNull()
                     verify(exactly = 0) {
-                        partyPlanMarkerRepository.findAllByPartyPlan_UuidOrderByDayNumAscIdxAsc(any())
+                        partyPlanMarkerRepository.findAllByPartyPlanUuidOrderByDayNumAscIdxAsc(any())
                     }
                 }
             }
