@@ -144,7 +144,8 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
                 val f = linked()
 
                 f.partyPlan shouldNotBe f.source
-                ok(call(HttpMethod.GET, "/parties/${f.party}", user(Role.ADMIN))).get("planUuid").asText() shouldBe f.partyPlan
+                val detail = ok(call(HttpMethod.GET, "/parties/${f.party}", user(Role.ADMIN)))
+                detail.get("planUuid").asText() shouldBe f.partyPlan
                 val plan = partyPlan(f, f.host)
                 plan.get("uuid").asText() shouldBe f.partyPlan
                 places(plan) shouldContainExactly listOf("src-16")
@@ -165,7 +166,9 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
                     ),
                     "DELETE /plans/{uuid}" to call(HttpMethod.DELETE, "/plans/${f.partyPlan}", f.host),
                 )
-                routes.forEach { (route, response) -> withClue(route) { status(response) shouldBe HttpStatus.NOT_FOUND } }
+                routes.forEach { (route, response) ->
+                    withClue(route) { status(response) shouldBe HttpStatus.NOT_FOUND }
+                }
                 partyPlans.findByUuid(UUID.fromString(f.partyPlan)) shouldNotBe null
             }
             then("내 계획서 목록에는 원본만 있고 사본은 없다") {
@@ -181,7 +184,8 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
                 )
                 ok(call(HttpMethod.POST, "/posts", f.host, postBody)).get("planUuid").asText() shouldBe f.partyPlan
                 val myParties = ok(call(HttpMethod.GET, "/users/me/parties?size=50", f.member)).get("content")
-                myParties.single { it.get("partyUuid").asText() == f.party }.get("planUuid").asText() shouldBe f.partyPlan
+                val mine = myParties.single { it.get("partyUuid").asText() == f.party }
+                mine.get("planUuid").asText() shouldBe f.partyPlan
             }
             then("관리자 계획서별 파티 조회는 사본 uuid로 파티를 찾고 원본 uuid로는 찾지 않는다") {
                 val f = linked()

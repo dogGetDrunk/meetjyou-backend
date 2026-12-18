@@ -218,7 +218,8 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     probe.count("SELECT COUNT(*) FROM post_view_counts WHERE post_id = ?", post.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM post_view_logs WHERE post_id = ?", post.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM party_plan WHERE id = ?", partyPlan.id) shouldBe 0
-                    probe.count("SELECT COUNT(*) FROM party_plan_marker WHERE party_plan_id = ?", partyPlan.id) shouldBe 0
+                    val markerSql = "SELECT COUNT(*) FROM party_plan_marker WHERE party_plan_id = ?"
+                    probe.count(markerSql, partyPlan.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM plan WHERE id = ?", plan.id) shouldBe 1
 
                     val rows = probe.outbox(PARTY_DELETED, party.uuid)

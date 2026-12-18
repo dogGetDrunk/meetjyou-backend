@@ -10,6 +10,7 @@ import java.util.UUID
 
 /** A marker of a personal plan. Only these carry a memo: it is private to the plan's owner. */
 @Entity
+@Suppress("LongParameterList") // the marker's own columns
 class Marker(
     lat: Double,
     lng: Double,

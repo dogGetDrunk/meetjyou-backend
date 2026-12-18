@@ -298,7 +298,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                             party.destination shouldBe LOCATION
                             party.itinStart shouldBe original.first
                             party.itinFinish shouldBe original.second
-                            partyPlanRepository.findByParty_Uuid(seed.partyUuid)?.uuid shouldBe seed.partyPlan
+                            partyPlanRepository.findByPartyUuid(seed.partyUuid)?.uuid shouldBe seed.partyPlan
                             post.isPlanPublic shouldBe true
                             chatRoomRepository.findByParty_Uuid(seed.partyUuid).shouldNotBeNull()
                             userPartyRepository.findByParty_UuidAndUser_Uuid(seed.partyUuid, seed.host.uuid)

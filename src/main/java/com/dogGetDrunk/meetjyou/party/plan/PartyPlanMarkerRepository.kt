@@ -8,7 +8,7 @@ import java.util.UUID
 
 interface PartyPlanMarkerRepository : JpaRepository<PartyPlanMarker, Long> {
     // Store summaries load batched by default_batch_fetch_size, as for personal markers.
-    fun findAllByPartyPlan_UuidOrderByDayNumAscIdxAsc(partyPlanUuid: UUID): List<PartyPlanMarker>
+    fun findAllByPartyPlanUuidOrderByDayNumAscIdxAsc(partyPlanUuid: UUID): List<PartyPlanMarker>
 
     // Row by row on purpose, like MarkerRepository.deleteAllByPlan: a bulk delete followed by inserts on the
     // same plan id range deadlocked under load on the personal route.

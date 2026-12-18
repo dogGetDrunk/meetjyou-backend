@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 @Service
+@Suppress("LongParameterList")
 class PlanService(
     private val planRepository: PlanRepository,
     private val markerRepository: MarkerRepository,

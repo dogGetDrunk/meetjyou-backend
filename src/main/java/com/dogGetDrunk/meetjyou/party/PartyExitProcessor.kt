@@ -22,8 +22,8 @@ import org.springframework.stereotype.Component
  * - in progress, the host is alone → the party is deleted ([PartyBulkDeleter]) and its applicants told
  *
  * Callers lock the parties, then their JOINED memberships (party → membership); the parties' pending
- * applications and then the posts of parties to delete are locked here (party → membership → application → post). A fixed number of queries
- * whatever the party count; notifications and chat events go out after every write.
+ * applications and then the posts of parties to delete are locked here (party → membership → application
+ * → post). A fixed number of queries whatever the party count; notifications and chat events go out after every write.
  */
 @Component
 class PartyExitProcessor(

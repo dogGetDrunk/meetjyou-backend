@@ -43,9 +43,10 @@ class PartyPlanServiceTest : BehaviorSpec() {
     private val partyPlanMarkerRepository = mockk<PartyPlanMarkerRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val sut = PartyPlanService(
-        partyRepository, userPartyRepository, partyPlanRepository, partyPlanMarkerRepository,
+        PartyPlanWriteLock(partyRepository, userPartyRepository, partyPlanRepository, currentUserProvider),
+        partyPlanMarkerRepository,
         PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog()),
-        currentUserProvider, PlaceTestDoubles.resolver(),
+        PlaceTestDoubles.resolver(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -61,7 +62,8 @@ class PartyPlanServiceTest : BehaviorSpec() {
     )
     private val partyPlan = PartyPlan("11월", "제주", 33.0, 126.0, party = party)
 
-    private val planRequest = UpdatePartyPlanRequest(title = "새 계획", location = "서귀포", centerLat = 33.2, centerLng = 126.5)
+    private val planRequest =
+        UpdatePartyPlanRequest(title = "새 계획", location = "서귀포", centerLat = 33.2, centerLng = 126.5)
 
     private fun marker(day: Int, idx: Int = 0, memo: String? = null) = CreateMarkerRequest(
         lat = 33.0, lng = 126.0, date = kst("2026-11-%02d".format(day), 10), dayNum = day - 14, idx = idx,
@@ -72,8 +74,8 @@ class PartyPlanServiceTest : BehaviorSpec() {
         every { currentUserProvider.uuid } returns caller
         every { partyRepository.lockByUuid(party.uuid) } returns party
         every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, caller) } returns membership
-        every { partyPlanRepository.findForUpdateByParty_Uuid(party.uuid) } returns partyPlan.takeIf { hasPlan }
-        every { partyPlanMarkerRepository.findAllByPartyPlan_UuidOrderByDayNumAscIdxAsc(partyPlan.uuid) } returns
+        every { partyPlanRepository.findForUpdateByPartyUuid(party.uuid) } returns partyPlan.takeIf { hasPlan }
+        every { partyPlanMarkerRepository.findAllByPartyPlanUuidOrderByDayNumAscIdxAsc(partyPlan.uuid) } returns
             emptyList()
     }
 
@@ -98,7 +100,7 @@ class PartyPlanServiceTest : BehaviorSpec() {
 
                     verifyOrder {
                         partyRepository.lockByUuid(party.uuid)
-                        partyPlanRepository.findForUpdateByParty_Uuid(party.uuid)
+                        partyPlanRepository.findForUpdateByPartyUuid(party.uuid)
                     }
                     partyPlan.title shouldBe "새 계획"
                     partyPlan.destination shouldBe "서귀포"
@@ -115,11 +117,12 @@ class PartyPlanServiceTest : BehaviorSpec() {
                     val saved = slot<List<PartyPlanMarker>>()
                     every { partyPlanMarkerRepository.saveAll(capture(saved)) } answers { firstArg() }
 
-                    val response = sut.replaceMarkers(party.uuid, listOf(marker(16), marker(15, 1), marker(15, memo = "메모")))
+                    val requests = listOf(marker(16), marker(15, 1), marker(15, memo = "메모"))
+                    val response = sut.replaceMarkers(party.uuid, requests)
 
                     verifyOrder {
                         partyRepository.lockByUuid(party.uuid)
-                        partyPlanRepository.findForUpdateByParty_Uuid(party.uuid)
+                        partyPlanRepository.findForUpdateByPartyUuid(party.uuid)
                         partyPlanMarkerRepository.deleteAllByPartyPlan(partyPlan)
                         partyPlanMarkerRepository.saveAll(any<List<PartyPlanMarker>>())
                     }
@@ -137,7 +140,7 @@ class PartyPlanServiceTest : BehaviorSpec() {
                     then("PartyUpdateAccessDeniedException(403)이고 아무것도 바꾸지 않는다") {
                         arrange(member.uuid, UserParty(party, member, PartyRole.MEMBER))
                         shouldThrow<PartyUpdateAccessDeniedException> { write() }
-                        verify(exactly = 0) { partyPlanRepository.findForUpdateByParty_Uuid(any()) }
+                        verify(exactly = 0) { partyPlanRepository.findForUpdateByPartyUuid(any()) }
                         verify(exactly = 0) { partyPlanMarkerRepository.deleteAllByPartyPlan(any()) }
                     }
                 }

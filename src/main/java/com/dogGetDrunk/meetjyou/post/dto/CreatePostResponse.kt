@@ -34,6 +34,7 @@ data class CreatePostResponse(
     val chatRoom: ChatRoomResponse,
 ) {
     companion object {
+        @Suppress("LongParameterList")
         fun of(
             post: Post,
             host: User,

@@ -53,6 +53,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 @Service
+@Suppress("LongParameterList")
 class PostService(
     private val postRepository: PostRepository,
     private val userRepository: UserRepository,
@@ -207,7 +208,8 @@ class PostService(
     @Transactional
     fun updatePost(postUuid: UUID, request: UpdatePostRequest): UpdatePostResponse {
         // Party row first, then the post row: the same order as completeParty, updatePostStatus and
-        // updatePartyInfo, so these writers queue on the party row instead of deadlocking. The locked reads make the completed-party check below current.
+        // updatePartyInfo, so these writers queue on the party row instead of deadlocking. The locked reads
+        // make the completed-party check below current.
         partyService.lockPartyOfPost(postUuid)
         val post = postRepository.lockByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         val host = requireCurrentUser()

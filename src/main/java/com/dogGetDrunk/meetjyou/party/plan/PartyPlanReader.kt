@@ -16,23 +16,23 @@ class PartyPlanReader(
     private val partyPlanMarkerRepository: PartyPlanMarkerRepository,
     private val regionCatalog: RegionCatalog,
 ) {
-    fun find(partyUuid: UUID): PartyPlan? = partyPlanRepository.findByParty_Uuid(partyUuid)
+    fun find(partyUuid: UUID): PartyPlan? = partyPlanRepository.findByPartyUuid(partyUuid)
 
-    fun exists(partyUuid: UUID): Boolean = partyPlanRepository.existsByParty_Uuid(partyUuid)
+    fun exists(partyUuid: UUID): Boolean = partyPlanRepository.existsByPartyUuid(partyUuid)
 
     fun planUuidsByPartyId(parties: Collection<Party>): Map<Long, UUID> {
         if (parties.isEmpty()) return emptyMap()
-        return partyPlanRepository.findAllByParty_IdIn(parties.map { it.id }).associate { it.party.id to it.uuid }
+        return partyPlanRepository.findAllByPartyIdIn(parties.map { it.id }).associate { it.party.id to it.uuid }
     }
 
     fun plansByPartyId(parties: Collection<Party>): Map<Long, PartyPlan> {
         if (parties.isEmpty()) return emptyMap()
-        return partyPlanRepository.findAllByParty_IdIn(parties.map { it.id }).associateBy { it.party.id }
+        return partyPlanRepository.findAllByPartyIdIn(parties.map { it.id }).associateBy { it.party.id }
     }
 
     /** The whole plan with its markers, before any cut to the party's days. */
     fun response(party: Party, partyPlan: PartyPlan): GetPlanResponse {
-        val markers = partyPlanMarkerRepository.findAllByPartyPlan_UuidOrderByDayNumAscIdxAsc(partyPlan.uuid)
+        val markers = partyPlanMarkerRepository.findAllByPartyPlanUuidOrderByDayNumAscIdxAsc(partyPlan.uuid)
         return GetPlanResponse.ofParty(partyPlan, party, markers, regionCatalog.response(partyPlan.regionCode))
     }
 

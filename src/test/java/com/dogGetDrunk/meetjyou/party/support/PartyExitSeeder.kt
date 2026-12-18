@@ -128,7 +128,7 @@ class PartyExitSeeder(private val context: ApplicationContext) {
     fun post(party: Party, author: User, isPlanPublic: Boolean? = null): Post {
         val post = Post(party, isInstant = false, title = "모집", content = "같이 가요")
         post.author = author
-        post.followPartyPlan(bean<PartyPlanRepository>().existsByParty_Uuid(party.uuid), isPlanPublic)
+        post.followPartyPlan(bean<PartyPlanRepository>().existsByPartyUuid(party.uuid), isPlanPublic)
         val saved = bean<PostRepository>().save(post)
         // A real Gender name: the post lists (shared test DB) map it back to the enum.
         val preferences = bean<PreferenceRepository>()

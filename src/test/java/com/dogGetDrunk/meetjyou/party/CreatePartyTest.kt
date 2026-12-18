@@ -44,7 +44,8 @@ class CreatePartyTest : BehaviorSpec() {
     private val partyPlanLinker = mockk<PartyPlanLinker>(relaxed = true)
     private val sut = PartyInfoService(
         partyRepository, mockk<PostRepository>(relaxed = true), planRepository, PartyPlanTestDoubles.noPlanReader(),
-        partyPlanLinker, userPartyRepository, userRepository, chatRoomRepository, currentUserProvider, mockk<IdempotencyKeyService>(relaxed = true),
+        partyPlanLinker, userPartyRepository, userRepository, chatRoomRepository, currentUserProvider,
+        mockk<IdempotencyKeyService>(relaxed = true),
         PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 

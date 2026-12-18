@@ -14,8 +14,9 @@ private val COMP_TYPES = listOf("GENDER", "AGE", "TRAVEL_STYLE")
 
 /**
  * Seeds the party side of a chunk of groups (accounts already written by [AccountWriter]): the party
- * and its chat room, the post, memberships with their ACCEPTED applications, one PENDING application
- * from the previous group, the messages, and post views of earlier groups. Returns rows inserted.
+ * and its chat room, its own plan ([PartyPlanWriter]), the post, memberships with their ACCEPTED
+ * applications, one PENDING application from the previous group, the messages, and post views of earlier
+ * groups. Returns rows inserted.
  */
 class PartyWriter(private val context: SeedContext) {
     private val connection = context.connection
@@ -23,8 +24,8 @@ class PartyWriter(private val context: SeedContext) {
     private val members = 0 until SeedShape.GROUP_SIZE
 
     fun write(groups: List<Int>): Long =
-        insertParties(groups) + insertPartyPlans(groups) + insertPosts(groups) + insertMemberships(groups) + insertPendingApplications(groups) +
-            insertMessages(groups) + insertViews(groups)
+        insertParties(groups) + PartyPlanWriter(context).write(groups) + insertPosts(groups) +
+            insertMemberships(groups) + insertPendingApplications(groups) + insertMessages(groups) + insertViews(groups)
 
     private fun host(group: Int): Int = context.userIndex(group, HOST_MEMBER)
 
@@ -43,35 +44,6 @@ class PartyWriter(private val context: SeedContext) {
         uuids.forEach { (group, uuid) -> context.ids.party[group] = ids.getValue(uuid) }
         val rooms = groups.map { listOf(context.ids.party[it], uuid()) }
         return rows.size + connection.batchInsert(sql["insert.chat_room"], rooms).toLong()
-    }
-
-    // The party's own plan, shaped like the host's personal plan: same header, markers on the first day.
-    private fun insertPartyPlans(groups: List<Int>): Long {
-        val uuids = groups.associateWith { uuid() }
-        val rows = groups.map { group ->
-            listOf(
-                uuids[group], SeedShape.PLAN_TITLE, SeedShape.DESTINATION, SeedShape.CENTER_LAT,
-                SeedShape.CENTER_LNG, context.ids.party[group], context.references.region(host(group)),
-            )
-        }
-        connection.batchInsert(sql["insert.party_plan"], rows)
-        val ids = context.idsByUuid("ids.party_plan", uuids.values.toList())
-        uuids.forEach { (group, uuid) -> context.ids.partyPlan[group] = ids.getValue(uuid) }
-        return rows.size + insertPartyPlanMarkers(groups)
-    }
-
-    private fun insertPartyPlanMarkers(groups: List<Int>): Long {
-        val day = timestamp(context.now.plus(SeedShape.TRIP_OFFSET))
-        val rows = groups.flatMap { group ->
-            (0 until SeedShape.MARKERS_PER_PLAN).map { idx ->
-                val offset = SeedShape.MARKER_STEP * idx
-                listOf(
-                    uuid(), SeedShape.CENTER_LAT + offset, SeedShape.CENTER_LNG + offset, day, 1, idx,
-                    SeedShape.MARKER_PLACE, context.ids.partyPlan[group],
-                )
-            }
-        }
-        return connection.batchInsert(sql["insert.party_plan_marker"], rows).toLong()
     }
 
     private fun insertPosts(groups: List<Int>): Long {

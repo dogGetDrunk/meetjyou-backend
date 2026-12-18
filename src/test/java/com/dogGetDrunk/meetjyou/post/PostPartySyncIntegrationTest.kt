@@ -149,7 +149,7 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
     private fun inspectPreserved(linked: LinkedSeed) = tx.executeWithoutResult {
         val post = posts.findByUuid(linked.seed.post) ?: error("post missing")
         val party = parties.findByUuid(linked.seed.party) ?: error("party missing")
-        partyPlans.findByParty_Uuid(party.uuid)?.uuid shouldBe linked.partyPlan
+        partyPlans.findByPartyUuid(party.uuid)?.uuid shouldBe linked.partyPlan
         post.isPlanPublic shouldBe true
         compPreferences.findAllByPost(post).map { it.preference.id }.toSet() shouldBe setOf(linked.preference)
         post.content shouldBe "content"

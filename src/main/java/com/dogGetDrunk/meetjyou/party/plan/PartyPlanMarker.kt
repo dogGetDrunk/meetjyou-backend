@@ -10,6 +10,7 @@ import java.util.UUID
 
 /** A marker of a [PartyPlan]. No memo: the party shares its notes through the party notice. */
 @Entity
+@Suppress("LongParameterList") // the marker's own columns, as on Marker
 class PartyPlanMarker(
     lat: Double,
     lng: Double,

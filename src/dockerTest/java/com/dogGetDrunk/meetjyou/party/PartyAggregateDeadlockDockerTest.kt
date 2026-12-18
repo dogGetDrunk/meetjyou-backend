@@ -197,12 +197,12 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
 
     // The party now holds one copy with the source's marker; the old party plan, the source and its marker are gone.
     private fun assertCopiedAndSourceDeleted(seed: Seed) {
-        val partyPlan = tx.execute { partyPlanRepository.findByParty_Uuid(seed.partyUuid) }.shouldNotBeNull()
+        val partyPlan = tx.execute { partyPlanRepository.findByPartyUuid(seed.partyUuid) }.shouldNotBeNull()
         partyPlan.uuid shouldNotBe seed.oldPartyPlan
         partyPlan.uuid shouldNotBe seed.source
         partyPlanRepository.findByUuid(seed.oldPartyPlan).shouldBeNull()
         val copied = tx.execute {
-            partyPlanMarkerRepository.findAllByPartyPlan_UuidOrderByDayNumAscIdxAsc(partyPlan.uuid).map { it.place }
+            partyPlanMarkerRepository.findAllByPartyPlanUuidOrderByDayNumAscIdxAsc(partyPlan.uuid).map { it.place }
         }
         copied shouldBe listOf("Marker")
         tx.execute { postRepository.findByUuid(seed.postUuid)?.isPlanPublic } shouldBe true

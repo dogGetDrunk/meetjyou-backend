@@ -93,7 +93,7 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
             every { postRepository.findByUuid(post.uuid) } returns post
             every { compPreferenceRepository.findAllByPostIn(listOf(post)) } returns emptyList()
             every { partyPlanRepository.findAllByParty_IdIn(listOf(party.id)) } returns listOf(partyPlan)
-            every { partyPlanRepository.findByParty_Uuid(party.uuid) } returns partyPlan
+            every { partyPlanRepository.findByPartyUuid(party.uuid) } returns partyPlan
             every { partyPlanMarkerRepository.findAllByPartyPlan_UuidOrderByDayNumAscIdxAsc(partyPlan.uuid) } returns
                 markers
         }

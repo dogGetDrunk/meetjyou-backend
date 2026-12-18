@@ -46,7 +46,8 @@ class UpdatePartyInfoTest : BehaviorSpec() {
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PartyInfoService(
-        partyRepository, postRepository, planRepository, PartyPlanTestDoubles.noPlanReader(), mockk<PartyPlanLinker>(relaxed = true), userPartyRepository, userRepository, chatRoomRepository,
+        partyRepository, postRepository, planRepository, PartyPlanTestDoubles.noPlanReader(),
+        mockk<PartyPlanLinker>(relaxed = true), userPartyRepository, userRepository, chatRoomRepository,
         currentUserProvider, idempotencyKeyService, PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 

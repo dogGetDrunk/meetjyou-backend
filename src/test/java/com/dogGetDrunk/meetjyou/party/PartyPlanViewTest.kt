@@ -96,7 +96,7 @@ class PartyPlanViewTest : BehaviorSpec() {
     ) {
         every { partyRepository.findByUuid(party.uuid) } returns party
         every { currentUserProvider.uuid } returns viewerUuid
-        every { partyPlanRepository.findByParty_Uuid(party.uuid) } returns partyPlan.takeIf { hasPlan }
+        every { partyPlanRepository.findByPartyUuid(party.uuid) } returns partyPlan.takeIf { hasPlan }
         every { partyPlanMarkerRepository.findAllByPartyPlan_UuidOrderByDayNumAscIdxAsc(partyPlan.uuid) } returns
             storedMarkers
         every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, viewerUuid) } returns membership

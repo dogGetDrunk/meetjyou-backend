@@ -42,7 +42,8 @@ class GetPartyNoticeTest : BehaviorSpec() {
         mockk<ChatRoomRepository>(relaxed = true),
         mockk<ChatParticipantService>(relaxed = true), mockk<ChatRoomEventBroadcaster>(relaxed = true),
         userPartyRepository, partyApplicationRepository, applicationInboxRepository,
-        mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true), currentUserProvider, PlaceTestDoubles.regionCatalog(),
+        mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true), currentUserProvider,
+        PlaceTestDoubles.regionCatalog(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
