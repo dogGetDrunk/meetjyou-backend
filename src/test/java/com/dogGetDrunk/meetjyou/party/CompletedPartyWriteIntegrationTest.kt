@@ -294,7 +294,7 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
                     "itinFinish" to "2027-11-16T15:00:00Z", "location" to "제주",
                 )
             },
-            "PUT /api/v1/parties/{partyUuid}/notice" to Blocked(Caller.HOST) { mapOf("content" to "공지") },
+            "PUT /api/v1/parties/{partyUuid}/plan/notice" to Blocked(Caller.HOST) { mapOf("content" to "공지") },
             "PUT /api/v1/parties/{partyUuid}/plan" to Blocked(Caller.HOST) {
                 mapOf("title" to "새 계획", "location" to "제주", "centerLat" to 33.0, "centerLng" to 126.0)
             },

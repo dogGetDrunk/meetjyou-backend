@@ -47,7 +47,7 @@ object ApiErrorDocs {
         - 자기 상태만 바꾸는 요청: 채팅 읽음 표시, 알림 센터 읽음 표시, 모집글 조회수
         - 개인 계획서(`/plans`)의 수정, 마커 교체, 삭제: 파티 쓰기가 아님. 파티는 연결할 때 만든 자기 계획서를 보여 주므로 개인 계획서를 바꿔도 파티 화면은 그대로
 
-        파티 계획서 수정(`PUT /parties/{partyUuid}/plan`)과 장소 교체(`PUT /parties/{partyUuid}/plan/markers`)는 종료된 파티에서 409로 거절됩니다.
+        파티 계획서 수정(`PUT /parties/{partyUuid}/plan`), 장소 교체(`PUT /parties/{partyUuid}/plan/markers`)와 공지 저장(`PUT /parties/{partyUuid}/plan/notice`)은 종료된 파티에서 409로 거절됩니다.
 
         채팅 전송(STOMP)은 종료된 파티에서 403 `CHATROOM_ACCESS_DENIED` 로 거절됩니다.
     """.trimIndent()

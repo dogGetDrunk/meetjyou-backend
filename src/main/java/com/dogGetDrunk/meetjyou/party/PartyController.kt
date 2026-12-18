@@ -12,6 +12,7 @@ import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNoticeRequest
 import com.dogGetDrunk.meetjyou.party.dto.JoinPartyResponse
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNameRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyResponse
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanNoticeService
 import com.dogGetDrunk.meetjyou.party.plan.PartyPlanService
 import com.dogGetDrunk.meetjyou.party.plan.UpdatePartyPlanRequest
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
@@ -50,6 +51,7 @@ class PartyController(
     private val partyInfoService: PartyInfoService,
     private val partyExitService: PartyExitService,
     private val partyPlanService: PartyPlanService,
+    private val partyPlanNoticeService: PartyPlanNoticeService,
 ) {
 
     @Operation(
@@ -221,22 +223,27 @@ class PartyController(
         return partyPlanService.replaceMarkers(partyUuid, request.markers)
     }
 
-    @Operation(summary = "파티 공지 조회", description = "파티원(파티장 포함)이 파티 공지를 조회합니다. 공지가 없으면 content는 null입니다.")
-    @GetMapping("/{partyUuid}/notice")
-    fun getPartyNotice(@PathVariable partyUuid: UUID): PartyNoticeResponse {
-        return partyService.getPartyNotice(partyUuid)
+    @Operation(
+        summary = "파티 계획서 공지 조회",
+        description = "파티원(파티장 포함, 종료된 파티 포함)이 파티 계획서의 공지를 조회합니다. 공지가 없으면 content는 null입니다. " +
+            "계획을 공개한 모집글 열람자도 볼 수 없습니다(파티원이 아니면 403). 계획서가 없으면 404.",
+    )
+    @GetMapping("/{partyUuid}/plan/notice")
+    fun getPartyPlanNotice(@PathVariable partyUuid: UUID): PartyNoticeResponse {
+        return partyPlanNoticeService.getNotice(partyUuid)
     }
 
     @Operation(
-        summary = "파티 공지 저장",
-        description = "파티장이 파티 공지를 저장하거나 덮어씁니다. 빈 값이면 공지를 비웁니다. 종료된 파티는 수정할 수 없고 알림은 보내지 않습니다.",
+        summary = "파티 계획서 공지 저장",
+        description = "현재 파티장이 파티 계획서의 공지를 저장하거나 덮어씁니다. 빈 값이면 공지를 비웁니다. 알림은 보내지 않습니다. " +
+            "파티장이 아니면 403, 종료된 파티는 409, 계획서가 없으면 404. 계획서를 떼거나 바꾸면 공지도 함께 사라집니다.",
     )
-    @PutMapping("/{partyUuid}/notice")
-    fun updatePartyNotice(
+    @PutMapping("/{partyUuid}/plan/notice")
+    fun updatePartyPlanNotice(
         @PathVariable partyUuid: UUID,
         @Valid @RequestBody request: UpdatePartyNoticeRequest,
     ): PartyNoticeResponse {
-        return partyService.updatePartyNotice(partyUuid, request)
+        return partyPlanNoticeService.updateNotice(partyUuid, request)
     }
 
     @Operation(summary = "파티 멤버 목록 조회", description = "현재 로그인한 유저가 가입되어 있는 파티의 멤버 목록을 조회합니다.")
