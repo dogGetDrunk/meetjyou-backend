@@ -117,7 +117,7 @@ Approved intent: party-owned plan copy. Structure: human decision P1 in `decisio
 
 ### API 시그니처·DTO
 
-- New `PUT /parties/{partyUuid}/plan` (`UpdatePartyPlanRequest` → `GetPlanResponse`), `PUT /parties/{partyUuid}/plan/markers` (`List<CreateMarkerRequest>` → `List<MarkerResponse>`)
+- New `PUT /parties/{partyUuid}/plan` (`UpdatePartyPlanRequest` → `GetPlanResponse`), `PUT /parties/{partyUuid}/plan/markers` (`ReplaceMarkersRequest { markers: List<CreateMarkerRequest> }` → `List<MarkerResponse>`)
 - `GetPlanResponse.userUuid`: `UUID?` (null for a party plan)
 - Removed fields: `GetPartyResponse.planSnapshot`, `PlanSummaryResponse.recruitStatus`
 - Party and post responses' `planUuid` = the party plan's uuid; `UpdatePartyInfoRequest.planUuid`, `CreatePartyRequest.planUuid` keep their names (personal plan to copy, or the current party plan uuid to keep)

@@ -17,8 +17,8 @@ private const val TOUR_CONTENT_ID = "126508"
 
 /**
  * V60 adds the party's own plan as two tables (`party_plan`, `party_plan_marker`). H2 builds its schema
- * from the entities and has no CHECK, so only MySQL shows that the migration itself holds the rules the
- * code relies on: one plan per party, one place source per row, no orphan rows and no cascading delete.
+ * from the entities, so only MySQL shows that the migration itself holds the rules the code relies on:
+ * one plan per party, one place source per row, no orphan rows and no cascading delete.
  * It is an expand step: the old link columns stay until a later migration drops them.
  */
 class PartyPlanSchemaDockerTest : BehaviorSpec() {

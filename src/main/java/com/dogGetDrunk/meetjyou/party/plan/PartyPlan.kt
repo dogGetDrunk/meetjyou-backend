@@ -8,6 +8,7 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
+import org.hibernate.annotations.Check
 
 /**
  * The party's own travel plan, part of the party aggregate (83rd weekly meeting, item 5): copied from a
@@ -18,6 +19,8 @@ import jakarta.persistence.UniqueConstraint
  */
 @Entity
 @Table(uniqueConstraints = [UniqueConstraint(name = "uk_party_plan_party", columnNames = ["party_id"])])
+// Same rule as the migration (V60), so the H2 schema built from the entities rejects what MySQL rejects.
+@Check(name = "chk_party_plan_single_place", constraints = "place_id IS NULL OR tour_content_id IS NULL")
 class PartyPlan(
     title: String,
     destination: String,

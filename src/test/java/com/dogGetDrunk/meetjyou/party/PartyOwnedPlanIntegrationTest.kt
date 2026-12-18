@@ -18,6 +18,7 @@ import com.oracle.bmc.workrequests.WorkRequestClient
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -32,6 +33,7 @@ import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import java.time.Instant
 import java.time.LocalDate
@@ -62,6 +64,7 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var mapper: ObjectMapper
     @Autowired private lateinit var partyPlans: PartyPlanRepository
+    @Autowired private lateinit var jdbc: JdbcTemplate
 
     // A party (11/15 ~ 11/17) made from the host's November plan, with one JOINED member.
     private class Linked(val host: User, val member: User, val source: String, val party: String, val partyPlan: String)
@@ -138,6 +141,16 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
 
     init {
         extensions(SpringExtension())
+
+        given("엔티티로 만든 H2 스키마") {
+            then("파티 계획서와 그 장소에 마이그레이션과 같은 장소 출처 하나 규칙(CHECK)이 있다") {
+                val checks = jdbc.queryForList(
+                    "SELECT CONSTRAINT_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS WHERE CONSTRAINT_TYPE = 'CHECK'",
+                    String::class.java,
+                ).map { it.lowercase() }
+                checks shouldContainAll listOf("chk_party_plan_single_place", "chk_party_plan_marker_single_place")
+            }
+        }
 
         given("본인 계획서로 파티를 만들면") {
             then("파티 일정의 장소만 담고 메모와 주인이 없는 새 사본이 연결된다") {

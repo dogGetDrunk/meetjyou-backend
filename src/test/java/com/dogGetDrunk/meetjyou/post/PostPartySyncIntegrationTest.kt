@@ -223,6 +223,17 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
                     }
                 }
             }
+            `when`("계획서 없는 파티의 모집글에 계획서 공개를 켜 달라고 보내면") {
+                then("공개 여부는 정할 계획서가 없으니 null로 남는다") {
+                    val seed = seed(JOINED_BEFORE_APPROVAL, INITIAL_CAPACITY)
+                    val request = UpdatePostRequest("New title", "content", false, null, isPlanPublic = true)
+                    runAs(seed.host) { service.updatePost(seed.post, request) }.isSuccess shouldBe true
+                    tx.executeWithoutResult {
+                        val post = posts.findByUuid(seed.post) ?: error("post missing")
+                        post.isPlanPublic shouldBe null
+                    }
+                }
+            }
         }
         given("AT-003-3 파티 정보 수정으로 증원된 파티가 있을 때") {
             `when`("새 사용자가 신청하고 호스트가 승인하면") {
