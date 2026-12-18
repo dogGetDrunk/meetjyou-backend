@@ -9,7 +9,6 @@ import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder
 import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder.Companion.PARTY_FINISH
 import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder.Companion.PARTY_NAME
 import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder.Companion.PARTY_START
-import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder.Companion.PLAN_MEMO
 import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder.Companion.kst
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
@@ -25,12 +24,9 @@ import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.workrequests.WorkRequestClient
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
-import io.kotest.matchers.collections.shouldBeEmpty
-import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
@@ -48,9 +44,9 @@ import java.time.Instant
 
 /**
  * AT-001..005, AT-008: the leave API end to end (HTTP, H2, outbox and rows read back over JDBC).
- * A host leaving an in-progress party hands HOST to the member accepted first and swaps the party
- * plan for a memo-free copy of the party's days; a solo host's party is deleted with its pending
- * applicants told; a completed party is leave-only.
+ * A host leaving an in-progress party hands HOST to the member accepted first, and the party's own
+ * plan stays as it is; a solo host's party is deleted with its pending applicants told; a completed
+ * party is leave-only.
  */
 // Same context settings as TravelDestinationApiIntegrationTest on purpose: one cached context.
 @SpringBootTest(
@@ -77,16 +73,14 @@ class PartyExitIntegrationTest : BehaviorSpec() {
     private val tx by lazy { TransactionTemplate(transactionManager) }
 
     /** host + two members (the later-created one accepted first) + one pending applicant, chat room for all members. */
-    private inner class Delegation(
-        planOwner: ((Delegation) -> User)? = null,
-        planDays: Pair<Instant, Instant>? = null,
-    ) {
+    private inner class Delegation(planOwner: ((Delegation) -> User)? = null) {
         val host = seeder.user()
         val acceptedLater = seeder.user()
         val successor = seeder.user()
         val applicant = seeder.user()
         val party = seeder.party(joinedCount = 3)
         val plan: Plan?
+        val partyPlanUuid: String?
         val post: Post
         val roomId: Long
 
@@ -96,43 +90,19 @@ class PartyExitIntegrationTest : BehaviorSpec() {
             seeder.member(party, successor, PartyRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusMillis(1))
             seeder.application(party, applicant)
             roomId = seeder.room(party, listOf(host, acceptedLater, successor)).id
-            plan = planOwner?.let { owner ->
-                val (start, finish) = planDays ?: (PLAN_START to PLAN_FINISH)
-                seeder.plan(owner(this), start, finish, MARKERS).also { seeder.linkPlan(party, it) }
-            }
+            plan = planOwner?.let { owner -> seeder.plan(owner(this), PLAN_START, PLAN_FINISH, MARKERS) }
+            partyPlanUuid = plan?.let { seeder.linkPlan(party, it).uuid.toString() }
             post = seeder.post(party, host, isPlanPublic = plan?.let { true })
         }
     }
 
-    private class CopyView(val ownerId: Long, val memo: String?, val markers: List<Pair<Int, String?>>)
-
-    private fun copyOf(planId: Long): CopyView = CopyView(
-        ownerId = jdbc.queryForObject("SELECT owner_id FROM plan WHERE id = ?", Long::class.java, planId) ?: 0,
-        memo = jdbc.queryForList("SELECT memo FROM plan WHERE id = ?", String::class.java, planId).single(),
-        markers = jdbc.query(
-            "SELECT day_num, memo FROM marker WHERE plan_id = ? ORDER BY day_num, idx",
-            { rs, _ -> rs.getInt("day_num") to rs.getString("memo") },
-            planId,
-        ),
-    )
-
     private val json = ObjectMapper()
 
-    /** Period and (date, dayNum) of every marker of a plan read over HTTP. */
-    private class PlanView(val start: Instant, val finish: Instant, val days: List<Pair<Instant, Int>>)
-
-    private fun planView(response: ResponseEntity<String>): PlanView {
+    /** Day numbers of the markers of a plan read over HTTP. */
+    private fun planDays(response: ResponseEntity<String>): List<Int> {
         probe.ok(response)
-        val node = json.readTree(response.body)
-        return PlanView(
-            Instant.parse(node.get("itinStart").asText()),
-            Instant.parse(node.get("itinFinish").asText()),
-            node.get("markers").map { Instant.parse(it.get("date").asText()) to it.get("dayNum").asInt() },
-        )
+        return json.readTree(response.body).get("markers").map { it.get("dayNum").asInt() }
     }
-
-    private fun planUuid(planId: Long): String =
-        jdbc.queryForObject("SELECT uuid FROM plan WHERE id = ?", String::class.java, planId) ?: error("plan $planId")
 
     init {
         extensions(SpringExtension())
@@ -166,88 +136,34 @@ class PartyExitIntegrationTest : BehaviorSpec() {
             }
         }
 
-        given("떠나는 파티장 소유 계획서가 파티 기간과 일부만 겹치면") {
-            `when`("파티장이 탈퇴하면 (AT-002)") {
-                then("파티 기간의 날만 담고 메모 없는 새 파티장 소유 사본으로 파티와 모집글 연결이 바뀐다") {
+        given("계획서가 연결된 진행 중 파티의 파티장이 탈퇴하면") {
+            `when`("파티장이 위임되면 (SC5)") {
+                then("파티 계획서는 그대로 남고 사본을 새로 만들지 않으며 새 파티장이 바로 고칠 수 있다") {
                     val d = Delegation(planOwner = { it.host })
-                    val original = d.plan ?: error("plan expected")
+                    val partyPlanUuid = d.partyPlanUuid ?: error("party plan expected")
+                    val before = probe.partyPlanCount()
+                    val daysBefore = planDays(probe.call(HttpMethod.GET, "/parties/${d.party.uuid}/plan", d.successor))
 
                     probe.ok(probe.leave(d.party, d.host))
 
-                    val copyId = probe.partyPlanId(d.party) ?: error("copy expected")
-                    copyId shouldNotBe original.id
-                    probe.postPlanId(d.post.id) shouldBe copyId
-                    probe.postPlanPublic(d.post.id) shouldBe true
-                    val copy = copyOf(copyId)
-                    copy.ownerId shouldBe d.successor.id
-                    copy.memo shouldBe null
-                    copy.markers shouldContainExactly listOf(1 to null, 2 to null)
-                    val source = copyOf(original.id)
-                    source.ownerId shouldBe d.host.id
-                    source.memo shouldBe PLAN_MEMO
-                    source.markers.size shouldBe MARKERS.size
-                    source.markers.map { it.second } shouldContain MARKER_MEMO
-                }
-                then("사본 기간은 파티 일정이고, 새 파티장의 사본 조회와 파티원의 파티 계획서 조회가 같은 일차를 보인다") {
-                    val d = Delegation(planOwner = { it.host })
-
-                    probe.ok(probe.leave(d.party, d.host))
-
-                    val copyId = probe.partyPlanId(d.party) ?: error("copy expected")
-                    val ownerView = planView(probe.call(HttpMethod.GET, "/plans/${planUuid(copyId)}", d.successor))
-                    val memberView =
-                        planView(probe.call(HttpMethod.GET, "/parties/${d.party.uuid}/plan", d.acceptedLater))
-                    ownerView.start shouldBe PARTY_START
-                    ownerView.finish shouldBe PARTY_FINISH
-                    ownerView.days.map { it.second } shouldContainExactly listOf(1, 2)
-                    memberView.days shouldContainExactly ownerView.days
-                }
-            }
-        }
-
-        given("떠나는 파티장 소유 계획서가 파티 기간과 겹치지 않으면") {
-            `when`("파티장이 탈퇴하면 (AT-002)") {
-                then("파티원이 보던 그대로 파티 일정 기간의 장소 없는 새 파티장 사본이 파티와 모집글에 연결된다") {
-                    // The fixture's markers fall on the party's days but outside the plan's own period: the
-                    // plan and the party share no day, so none is shown or copied.
-                    val d = Delegation(planOwner = { it.host }, planDays = kst(12, 1) to kst(12, 3))
-                    val original = d.plan ?: error("plan expected")
-
-                    probe.ok(probe.leave(d.party, d.host))
-
-                    val copyId = probe.partyPlanId(d.party) ?: error("copy expected")
-                    copyId shouldNotBe original.id
-                    probe.postPlanId(d.post.id) shouldBe copyId
-                    probe.postPlanPublic(d.post.id) shouldBe true
+                    probe.partyPlanUuid(d.party) shouldBe partyPlanUuid
+                    probe.partyPlanCount() shouldBe before
                     probe.plansOwnedBy(d.host) shouldBe 1
-                    probe.plansOwnedBy(d.successor) shouldBe 1
-                    val copy = planView(probe.call(HttpMethod.GET, "/plans/${planUuid(copyId)}", d.successor))
-                    copy.start shouldBe PARTY_START
-                    copy.finish shouldBe PARTY_FINISH
-                    copy.days.shouldBeEmpty()
+                    probe.plansOwnedBy(d.successor) shouldBe 0
+                    probe.postPlanPublic(d.post.id) shouldBe true
+                    planDays(probe.call(HttpMethod.GET, "/parties/${d.party.uuid}/plan", d.acceptedLater)) shouldBe
+                        daysBefore
+                    val edit = mapOf("title" to "새 제목", "location" to "제주", "centerLat" to 33.4, "centerLng" to 126.5)
+                    probe.call(HttpMethod.PUT, "/parties/${d.party.uuid}/plan", d.host, edit).statusCode shouldBe
+                        HttpStatus.FORBIDDEN
+                    probe.ok(probe.call(HttpMethod.PUT, "/parties/${d.party.uuid}/plan", d.successor, edit))
                 }
-            }
-        }
-
-        given("파티에 계획서가 없거나 계획서 주인이 떠나는 파티장이 아니면") {
-            `when`("파티장이 탈퇴하면 (AT-002)") {
-                then("계획서 없음: 사본도 연결도 없다") {
+                then("계획서가 없는 파티: 위임 뒤에도 계획서가 없다") {
                     val d = Delegation()
 
                     probe.ok(probe.leave(d.party, d.host))
 
-                    probe.partyPlanId(d.party) shouldBe null
-                    probe.plansOwnedBy(d.successor) shouldBe 0
-                }
-                then("다른 파티원 소유: 파티와 모집글 연결, 계획서 행 수가 그대로다") {
-                    val d = Delegation(planOwner = { it.acceptedLater })
-                    val planId = d.plan?.id ?: error("plan expected")
-
-                    probe.ok(probe.leave(d.party, d.host))
-
-                    probe.partyPlanId(d.party) shouldBe planId
-                    probe.postPlanId(d.post.id) shouldBe planId
-                    probe.plansOwnedBy(d.acceptedLater) shouldBe 1
+                    probe.partyPlanUuid(d.party) shouldBe null
                     probe.plansOwnedBy(d.successor) shouldBe 0
                 }
             }
@@ -276,7 +192,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
 
         given("진행 중 파티에 파티장 혼자 남고 대기 신청이 2건이면") {
             `when`("파티장이 탈퇴하면 (AT-004)") {
-                then("파티와 그 하위 행이 모두 지워지고 계획서는 남으며 신청자마다 삭제 알림, 파티장에게 접속 해제 1건") {
+                then("파티와 그 하위 행, 파티 계획서가 모두 지워지고 원본 계획서는 남으며 신청자마다 삭제 알림, 파티장에게 접속 해제 1건") {
                     val host = seeder.user()
                     val applicants = listOf(seeder.user(), seeder.user())
                     val party = seeder.party(joinedCount = 1)
@@ -285,7 +201,8 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     // A rejected application is also a row on the party: a missing delete fails on the FK.
                     seeder.application(party, seeder.user(), ApplicationStatus.REJECTED)
                     val room = seeder.room(party, listOf(host), messageFrom = host)
-                    val plan = seeder.plan(host, PLAN_START, PLAN_FINISH, MARKERS).also { seeder.linkPlan(party, it) }
+                    val plan = seeder.plan(host, PLAN_START, PLAN_FINISH, MARKERS)
+                    val partyPlan = seeder.linkPlan(party, plan)
                     val post = seeder.post(party, host)
 
                     probe.ok(probe.leave(party, host))
@@ -300,6 +217,9 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     probe.count("SELECT COUNT(*) FROM comp_preference WHERE post_id = ?", post.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM post_view_counts WHERE post_id = ?", post.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM post_view_logs WHERE post_id = ?", post.id) shouldBe 0
+                    probe.count("SELECT COUNT(*) FROM party_plan WHERE id = ?", partyPlan.id) shouldBe 0
+                    val markerSql = "SELECT COUNT(*) FROM party_plan_marker WHERE party_plan_id = ?"
+                    probe.count(markerSql, partyPlan.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM plan WHERE id = ?", plan.id) shouldBe 1
 
                     val rows = probe.outbox(PARTY_DELETED, party.uuid)
@@ -314,14 +234,15 @@ class PartyExitIntegrationTest : BehaviorSpec() {
 
         given("종료된 파티의 파티원과 파티장 (AT-005)") {
             `when`("파티원이, 이어서 혼자 남은 파티장이 탈퇴하면") {
-                then("둘 다 LEFT, 역할 그대로, joined가 하나씩 줄고 파티와 계획서 연결, 완료 스냅샷이 남는다") {
+                then("둘 다 LEFT, 역할 그대로, joined가 하나씩 줄고 파티 계획서가 남는다") {
                     val host = seeder.user()
                     val member = seeder.user()
                     val party = seeder.party(joinedCount = 2, PartyExitSeeder.PartyArgs(completed = true))
                     seeder.member(party, host, PartyRole.HOST, MemberStatus.JOINED)
                     seeder.member(party, member, PartyRole.MEMBER, MemberStatus.JOINED)
                     val roomId = seeder.room(party, listOf(host, member)).id
-                    val plan = seeder.plan(host, PLAN_START, PLAN_FINISH, MARKERS).also { seeder.linkPlan(party, it) }
+                    val plan = seeder.plan(host, PLAN_START, PLAN_FINISH, MARKERS)
+                    val partyPlanUuid = seeder.linkPlan(party, plan).uuid.toString()
 
                     probe.ok(probe.leave(party, member))
                     probe.membership(party, member)?.let { it.role to it.status } shouldBe ("MEMBER" to "LEFT")
@@ -332,8 +253,7 @@ class PartyExitIntegrationTest : BehaviorSpec() {
                     probe.membership(party, host)?.let { it.role to it.status } shouldBe ("HOST" to "LEFT")
                     probe.joined(party) shouldBe 0
                     probe.isParticipant(host, roomId) shouldBe false
-                    probe.partyPlanId(party) shouldBe plan.id
-                    probe.planSnapshot(party) shouldBe PartyExitSeeder.PLAN_SNAPSHOT
+                    probe.partyPlanUuid(party) shouldBe partyPlanUuid
                     probe.plansOwnedBy(host) shouldBe 1
                 }
             }

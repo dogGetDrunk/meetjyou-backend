@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.common.idempotency
 
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
@@ -59,11 +60,11 @@ class IdempotencyKeyLengthServiceTest : BehaviorSpec() {
 
     private val postService = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, partyRepository, planRepository, markerRepository, userPartyRepository, postViewService,
+        partyService, partyRepository, PartyPlanTestDoubles.noPlanReader(), userPartyRepository, postViewService,
         currentUserProvider, chatRoomRepository, keyService, PlaceTestDoubles.regionCatalog(),
     )
     private val planService = PlanService(
-        planRepository, markerRepository, userRepository, postRepository, partyRepository,
+        planRepository, markerRepository, userRepository,
         currentUserProvider, keyService,
             PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )

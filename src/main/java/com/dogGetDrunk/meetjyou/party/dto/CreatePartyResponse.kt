@@ -28,7 +28,7 @@ data class CreatePartyResponse(
     val chatRoom: ChatRoomResponse,
 ) {
     companion object {
-        fun of(party: Party, region: RegionResponse, chatRoom: ChatRoom) = CreatePartyResponse(
+        fun of(party: Party, region: RegionResponse, chatRoom: ChatRoom, planUuid: UUID?) = CreatePartyResponse(
             uuid = party.uuid,
             name = party.name,
             itinStart = party.itinStart,
@@ -42,7 +42,7 @@ data class CreatePartyResponse(
             createdAt = party.createdAt,
             progressStatus = party.progressStatus,
             recruitmentStatus = party.recruitmentStatus,
-            planUuid = party.plan?.uuid,
+            planUuid = planUuid,
             chatRoom = ChatRoomResponse.of(chatRoom),
         )
     }

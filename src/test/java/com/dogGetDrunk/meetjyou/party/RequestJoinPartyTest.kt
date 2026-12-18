@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
@@ -16,13 +17,11 @@ import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -43,22 +42,20 @@ class RequestJoinPartyTest : BehaviorSpec() {
 
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
-    private val markerRepository = mockk<MarkerRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val chatParticipantService = mockk<ChatParticipantService>(relaxed = true)
     private val chatRoomEventBroadcaster = mockk<ChatRoomEventBroadcaster>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val userRepository = mockk<UserRepository>(relaxed = true)
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
-    private val objectMapper = ObjectMapper()
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
     private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
-        partyRepository, postRepository, markerRepository, chatRoomRepository,
+        partyRepository, postRepository, PartyPlanTestDoubles.noPlanReader(), chatRoomRepository,
         chatParticipantService, chatRoomEventBroadcaster, userPartyRepository, partyApplicationRepository,
         applicationInboxRepository,
-        userRepository, publisher, objectMapper, currentUserProvider,
+        userRepository, publisher, currentUserProvider,
             PlaceTestDoubles.regionCatalog(),
     )
 

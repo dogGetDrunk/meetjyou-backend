@@ -79,12 +79,11 @@ class PartyExitProbe(
         "SELECT joined FROM party WHERE id = ?", Int::class.java, party.id,
     ).singleOrNull()
 
-    fun partyPlanId(party: Party): Long? = nullableLong("SELECT plan_id FROM party WHERE id = ?", party.id)
+    fun partyPlanUuid(party: Party): String? = jdbc.queryForList(
+        "SELECT uuid FROM party_plan WHERE party_id = ?", String::class.java, party.id,
+    ).singleOrNull()
 
-    fun planSnapshot(party: Party): String? =
-        jdbc.queryForList("SELECT plan_snapshot FROM party WHERE id = ?", String::class.java, party.id).singleOrNull()
-
-    fun postPlanId(postId: Long): Long? = nullableLong("SELECT plan_id FROM post WHERE id = ?", postId)
+    fun partyPlanCount(): Int = count("SELECT COUNT(*) FROM party_plan")
 
     fun postPlanPublic(postId: Long): Boolean? = jdbc.queryForList(
         "SELECT is_plan_public FROM post WHERE id = ?", Boolean::class.javaObjectType, postId,
@@ -102,7 +101,4 @@ class PartyExitProbe(
         { rs, _ -> OutboxRow(rs.getLong("user_id"), rs.getString("title"), rs.getString("body")) },
         "$prefix:$partyUuid:%",
     )
-
-    private fun nullableLong(sql: String, id: Long): Long? =
-        jdbc.queryForList(sql, Long::class.javaObjectType, id).singleOrNull()
 }

@@ -3,6 +3,8 @@ package com.dogGetDrunk.meetjyou.party
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -17,7 +19,8 @@ import org.springframework.stereotype.Component
 
 /**
  * Deletes whole parties in a fixed number of statements, in FK order because no FK to party
- * cascades: chat data → chat rooms → post children → posts → memberships → parties. It is the only
+ * cascades: chat data → chat rooms → post children → posts → memberships → party plan markers →
+ * party plans → parties. It is the only
  * code that hard-deletes a party (a lone host leaving or withdrawing). Every step is a bulk JPQL
  * delete that flushes first and clears nothing, so the caller's pending changes on other rows
  * survive. The caller must not have modified the deleted rows (a later flush would update rows that
@@ -35,6 +38,8 @@ class PartyBulkDeleter(
     private val postRepository: PostRepository,
     private val partyApplicationRepository: PartyApplicationRepository,
     private val userPartyRepository: UserPartyRepository,
+    private val partyPlanMarkerRepository: PartyPlanMarkerRepository,
+    private val partyPlanRepository: PartyPlanRepository,
     private val partyRepository: PartyRepository,
     private val publisher: ApplicationEventPublisher,
 ) {
@@ -50,6 +55,8 @@ class PartyBulkDeleter(
         val partyIds = parties.map { it.id }
         partyApplicationRepository.deleteAllByPartyIdIn(partyIds)
         userPartyRepository.deleteAllByPartyIdIn(partyIds)
+        partyPlanMarkerRepository.deleteAllByPartyIdIn(partyIds)
+        partyPlanRepository.deleteAllByPartyIdIn(partyIds)
         partyRepository.deleteAllByIdIn(partyIds)
         publisher.publishEvent(
             DeletedImageOwnersEvent(parties.map { it.uuid }.toSet(), posts.map { it.uuid }.toSet()),

@@ -58,6 +58,8 @@ class SchemaGuard(private val connection: Connection, private val sql: SqlCatalo
             ForeignKeyEdge("party", "plan_id", "plan") to EdgeKind.BLOCKER,
             followed("party_application", "applicant_id", "user"),
             followed("party_application", "party_id", "party"),
+            followed("party_plan", "party_id", "party"),
+            followed("party_plan_marker", "party_plan_id", "party_plan"),
             followed("plan", "owner_id", "user"),
             followed("post", "author_id", "user"),
             followed("post", "party_id", "party"),

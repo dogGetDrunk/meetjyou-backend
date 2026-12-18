@@ -295,6 +295,12 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
                 )
             },
             "PUT /api/v1/parties/{partyUuid}/notice" to Blocked(Caller.HOST) { mapOf("content" to "공지") },
+            "PUT /api/v1/parties/{partyUuid}/plan" to Blocked(Caller.HOST) {
+                mapOf("title" to "새 계획", "location" to "제주", "centerLat" to 33.0, "centerLng" to 126.0)
+            },
+            "PUT /api/v1/parties/{partyUuid}/plan/markers" to Blocked(Caller.HOST) {
+                mapOf("markers" to emptyList<Any>())
+            },
             "PUT /api/v1/parties/{partyUuid}/img/confirm" to Blocked(Caller.HOST),
             "POST /api/v1/parties/{partyUuid}/img/par/upload" to Blocked(Caller.HOST),
             "DELETE /api/v1/parties/{partyUuid}/img" to Blocked(Caller.HOST),

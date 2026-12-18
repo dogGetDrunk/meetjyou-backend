@@ -96,6 +96,12 @@ plan_id IN (SELECT id FROM lt_fake_plan)
 -- name: fake.party
 id IN (SELECT id FROM lt_fake_party)
 
+-- name: fake.party_plan
+party_id IN (SELECT id FROM lt_fake_party)
+
+-- name: fake.party_plan_marker
+party_plan_id IN (SELECT id FROM party_plan WHERE party_id IN (SELECT id FROM lt_fake_party))
+
 -- name: fake.chat_room
 room_id IN (SELECT id FROM lt_fake_party)
 

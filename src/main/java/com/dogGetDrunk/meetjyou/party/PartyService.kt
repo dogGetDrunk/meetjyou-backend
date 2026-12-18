@@ -40,8 +40,7 @@ import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNameRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNoticeRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyResponse
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.Plan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -57,7 +56,6 @@ import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
@@ -75,7 +73,7 @@ import java.util.UUID
 class PartyService(
     private val partyRepository: PartyRepository,
     private val postRepository: PostRepository,
-    private val markerRepository: MarkerRepository,
+    private val partyPlanReader: PartyPlanReader,
     private val chatRoomRepository: ChatRoomRepository,
     private val chatParticipantService: ChatParticipantService,
     private val chatRoomEventBroadcaster: ChatRoomEventBroadcaster,
@@ -84,7 +82,6 @@ class PartyService(
     private val applicationInboxRepository: ApplicationInboxRepository,
     private val userRepository: UserRepository,
     private val publisher: ApplicationEventPublisher,
-    private val objectMapper: ObjectMapper,
     private val currentUserProvider: CurrentUserProvider,
     private val regionCatalog: RegionCatalog,
 ) {
@@ -93,52 +90,25 @@ class PartyService(
     @Transactional(readOnly = true)
     fun getPartyByUuid(uuid: UUID): GetPartyResponse {
         val party = partyRepository.findByUuid(uuid) ?: throw PartyNotFoundException(uuid)
-        val snapshot = readPlanSnapshot(party)?.let { resolveSnapshotView(party, it) }
-
-        return GetPartyResponse.of(party, regionCatalog.response(party.regionCode), snapshot)
+        val planUuid = partyPlanReader.find(uuid)?.uuid
+        return GetPartyResponse.of(party, regionCatalog.response(party.regionCode), planUuid)
     }
 
     /**
-     * The plan as the party screen shows it: the completion snapshot once the party is COMPLETED (edits the
-     * owner makes afterwards stay out), the linked plan before that. Non-owners get it cut to the party's days.
+     * The party's own plan as the party screen shows it, cut to the party's current days for everyone (the
+     * host and the member who linked it included). A completed party shows the same plan: writes to it stop
+     * at completion, so no frozen copy is needed.
      */
     @Transactional(readOnly = true)
     fun getPartyPlan(partyUuid: UUID): GetPlanResponse {
         val party = requireParty(partyUuid)
-        val plan = resolvePartyPlan(party) ?: throw PlanNotFoundException(partyUuid, "Party $partyUuid has no plan")
+        val partyPlan = partyPlanReader.find(partyUuid)
+            ?: throw PlanNotFoundException(partyUuid, "Party $partyUuid has no plan")
         val viewerUuid = currentUserProvider.uuid
-        if (plan.userUuid == viewerUuid) return plan
-        validatePartyPlanAccess(party, plan, viewerUuid)
-        return PlanPartyWindow.cut(plan, party.itinStart, party.itinFinish)
-    }
-
-    /** The stored completion snapshot; null when there is none or it can't be read (logged). Runs no query. */
-    fun readPlanSnapshot(party: Party): GetPlanResponse? {
-        val snapshot = party.planSnapshot ?: return null
-        return runCatching { objectMapper.readValue(snapshot, GetPlanResponse::class.java) }
-            .onFailure { log.warn("Failed to deserialize plan snapshot. partyUuid={}", party.uuid, it) }
-            .getOrNull()
-    }
-
-    // A completed party never falls back to the live plan: that would show edits made after completion.
-    private fun resolvePartyPlan(party: Party): GetPlanResponse? {
-        if (party.progressStatus == PartyProgressStatus.COMPLETED) return readPlanSnapshot(party)
-        return party.plan?.let { buildPlanResponse(it) }
-    }
-
-    private fun resolveSnapshotView(party: Party, snapshot: GetPlanResponse): GetPlanResponse? {
-        val viewerUuid = currentUserProvider.uuid
-        return when {
-            snapshot.userUuid == viewerUuid -> snapshot
-            canViewPartyPlan(party, viewerUuid) -> PlanPartyWindow.cut(snapshot, party.itinStart, party.itinFinish)
-            else -> null
-        }
-    }
-
-    private fun validatePartyPlanAccess(party: Party, plan: GetPlanResponse, viewerUuid: UUID) {
         if (!canViewPartyPlan(party, viewerUuid)) {
-            throw PlanReadAccessDeniedException(plan.uuid, viewerUuid)
+            throw PlanReadAccessDeniedException(partyPlan.uuid, viewerUuid)
         }
+        return PlanPartyWindow.cut(partyPlanReader.response(party, partyPlan), party.itinStart, party.itinFinish)
     }
 
     // JOINED member, or the party's post shows its plan publicly.
@@ -149,28 +119,27 @@ class PartyService(
         return postRepository.findByParty_Uuid(party.uuid)?.isPlanPublic == true
     }
 
-    private fun buildPlanResponse(plan: Plan): GetPlanResponse {
-        val markers = markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(plan.uuid)
-        return GetPlanResponse.of(plan, markers, regionCatalog.response(plan.regionCode))
-    }
-
     @Transactional(readOnly = true)
     fun getAllParties(pageable: Pageable): Page<GetPartyResponse> {
-        return partyRepository.findAllWithPlan(pageable).map { toResponse(it) }
+        return toResponses(partyRepository.findAll(pageable))
     }
 
+    // Admin: the party a party plan belongs to (none for a personal plan's uuid).
     @Transactional(readOnly = true)
     fun getPartiesByPlanUuid(planUuid: UUID, pageable: Pageable): Page<GetPartyResponse> {
-        return partyRepository.findAllByPlanUuidWithPlan(planUuid, pageable).map { toResponse(it) }
+        return toResponses(partyRepository.findAllByPartyPlanUuid(planUuid, pageable))
     }
 
     @Transactional(readOnly = true)
     fun getPartiesByUserUuid(userUuid: UUID, pageable: Pageable): Page<GetPartyResponse> {
-        return userPartyRepository.findAllWithPartyByUserUuid(userUuid, pageable).map { toResponse(it.party) }
+        return toResponses(userPartyRepository.findAllWithPartyByUserUuid(userUuid, pageable).map { it.party })
     }
 
-    private fun toResponse(party: Party): GetPartyResponse =
-        GetPartyResponse.of(party, regionCatalog.response(party.regionCode))
+    private fun toResponses(parties: Page<Party>): Page<GetPartyResponse> {
+        val planUuids = partyPlanReader.planUuidsByPartyId(parties.content)
+        return parties.map { GetPartyResponse.of(it, regionCatalog.response(it.regionCode), planUuids[it.id]) }
+    }
+
 
     @Transactional(readOnly = true)
     fun getMyParties(pageable: Pageable): Page<GetMyPartyResponse> {
@@ -181,12 +150,13 @@ class PartyService(
         val roomByPartyUuid = chatRoomRepository.findAllWithPartyByPartyUuidIn(partyUuids)
             .associateBy { it.party.uuid }
         val appliedAt = acceptedApplicationTimes(membershipPage.content)
+        val planUuids = partyPlanReader.planUuidsByPartyId(membershipPage.content.map { it.party })
         return membershipPage.map { userParty ->
             val chatRoom = roomByPartyUuid[userParty.party.uuid]
                 ?: throw ChatRoomNotFoundException(userParty.party.uuid.toString())
             val region = regionCatalog.response(userParty.party.regionCode)
             val applied = appliedAt[userParty.party.id to userParty.user.id] ?: userParty.joinedAt
-            GetMyPartyResponse.of(userParty, region, chatRoom, applied)
+            GetMyPartyResponse.of(userParty, region, chatRoom, applied, planUuids[userParty.party.id])
         }
     }
 
@@ -632,7 +602,8 @@ class PartyService(
 
         party.name = request.name
         log.info("Party name is updated: uuid=$partyUuid")
-        return UpdatePartyResponse.of(party, regionCatalog.response(party.regionCode))
+        val planUuid = partyPlanReader.find(partyUuid)?.uuid
+        return UpdatePartyResponse.of(party, regionCatalog.response(party.regionCode), planUuid)
     }
 
     @Transactional
@@ -655,7 +626,6 @@ class PartyService(
         }
 
         party.complete()
-        snapshotPlan(party)
         postRepository.findByParty_Uuid(partyUuid)?.completeRecruitment()
         rejectPendingRequests(party, NotificationType.PARTY_JOIN_AUTO_REJECTED)
         broadcastPartyCompleted(partyUuid, userUuid)
@@ -759,11 +729,6 @@ class PartyService(
             partyUuid = partyUuid,
             actorUserUuid = actorUserUuid,
         )
-    }
-
-    private fun snapshotPlan(party: Party) {
-        val plan = party.plan ?: return
-        party.planSnapshot = objectMapper.writeValueAsString(buildPlanResponse(plan))
     }
 
     private fun rejectionDedupKey(partyUuid: UUID, applicantUuid: UUID, application: PartyApplication): String =

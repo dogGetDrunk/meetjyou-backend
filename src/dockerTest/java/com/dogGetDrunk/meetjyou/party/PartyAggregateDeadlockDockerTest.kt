@@ -6,6 +6,12 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
+import com.dogGetDrunk.meetjyou.place.PlaceRepository
 import com.dogGetDrunk.meetjyou.plan.Marker
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
@@ -16,7 +22,6 @@ import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.support.SqlPausePoint
-import com.dogGetDrunk.meetjyou.support.firstLostDeadlock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
@@ -28,9 +33,9 @@ import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.every
 import io.mockk.mockk
-import java.sql.Connection
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -51,14 +56,12 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
- * Deadlock candidates of the same shape as #165: two writes inside one party's rows (party, post,
- * user_party, chat) where one path takes the party row lock first and the other touches the rows
- * without it, in a different order. Each scenario stops the "holder" right before one SQL
- * statement (SqlPausePoint) and lets the "contender" run until it waits on a lock, which is the
- * narrow real-world interleaving made deterministic. Accepted deadlocks (rare overlaps) are handled
- * as a 409; those scenarios pin that the loser fails with the mapped exception type and leaves no
- * partial state. The plan scenarios pin that deletePlan no longer deadlocks with or overwrites a
- * concurrent plan switch (#201).
+ * A host links their personal plan to a party while deleting that same plan. Linking copies the plan
+ * into the party's own plan with plain reads, so neither side takes a lock the other needs: whichever
+ * order the two commit in, both succeed and the party keeps the copy it took. The personal plan and the
+ * party plan share no row, so the plan-switch ↔ plan-delete deadlock that a shared link used to cause
+ * (#165, #201) cannot happen. Each scenario stops one side right before one SQL statement
+ * (SqlPausePoint) and runs the other to its commit, which makes that interleaving deterministic.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -75,6 +78,9 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
     @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var planRepository: PlanRepository
     @Autowired private lateinit var markerRepository: MarkerRepository
+    @Autowired private lateinit var placeRepository: PlaceRepository
+    @Autowired private lateinit var partyPlanRepository: PartyPlanRepository
+    @Autowired private lateinit var partyPlanMarkerRepository: PartyPlanMarkerRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
@@ -87,39 +93,41 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
 
     private val partyInfoService by lazy {
         PartyInfoService(
-            partyRepository, postRepository, planRepository, userPartyRepository, userRepository, chatRoomRepository,
-            currentUserProvider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+            partyRepository, postRepository, planRepository,
+            PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog()),
+            PartyPlanLinker(markerRepository, placeRepository, partyPlanRepository, partyPlanMarkerRepository),
+            userPartyRepository, userRepository, chatRoomRepository, currentUserProvider, mockk(relaxed = true),
+            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
         )
     }
 
     private val planService by lazy {
         PlanService(
-            planRepository, markerRepository, userRepository, postRepository, partyRepository,
+            planRepository, markerRepository, userRepository,
             currentUserProvider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
         )
     }
 
+    // oldPartyPlan = the party's plan before the switch; source = the host's personal plan it switches to.
     private class Seed(
-        val host: User, val member: User, val partyUuid: UUID, val postUuid: UUID,
-        val oldPlan: UUID, val newPlan: UUID, val markerId: Long,
+        val host: User, val partyUuid: UUID, val postUuid: UUID,
+        val oldPartyPlan: UUID, val source: UUID, val sourceMarkerId: Long,
     )
 
     private fun seed(): Seed = tx.execute {
         val host = userRepository.save(buildUser())
         val member = userRepository.save(buildUser())
-        val oldPlan = planRepository.save(buildPlan(host))
-        val marker = markerRepository.save(Marker(0.0, 0.0, oldPlan.itinStart, 1, 0, "Marker", plan = oldPlan))
-        val newPlan = planRepository.save(buildPlan(host))
-        val party = buildParty()
-        party.plan = oldPlan
-        partyRepository.save(party)
+        val source = planRepository.save(buildPlan(host))
+        val marker = markerRepository.save(Marker(0.0, 0.0, source.itinStart, 1, 0, "Marker", plan = source))
+        val party = partyRepository.save(buildParty())
+        val oldPartyPlan = partyPlanRepository.save(PartyPlan("Plan", LOCATION, 0.0, 0.0, party = party))
         userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
         userPartyRepository.save(UserParty(party, member, PartyRole.MEMBER))
         val room = chatRoomRepository.save(ChatRoom(party = party))
         chatParticipantRepository.save(ChatParticipant(user = host, room = room))
         chatParticipantRepository.save(ChatParticipant(user = member, room = room))
-        val post = postRepository.save(buildPost(party, host, oldPlan))
-        Seed(host, member, party.uuid, post.uuid, oldPlan.uuid, newPlan.uuid, marker.id)
+        val post = postRepository.save(buildPost(party, host))
+        Seed(host, party.uuid, post.uuid, oldPartyPlan.uuid, source.uuid, marker.id)
     } ?: error("seed failed")
 
     private fun buildUser(): User {
@@ -143,47 +151,20 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
         )
     }
 
-    private fun buildPost(party: Party, author: User, plan: Plan): Post {
+    private fun buildPost(party: Party, author: User): Post {
         val post = Post(party = party, isInstant = false, title = "Title", content = "content")
         post.author = author
-        post.plan = plan
         post.isPlanPublic = true
         return post
     }
 
-    private fun switchPlanRequest(seed: Seed): UpdatePartyInfoRequest = partyRequest(seed, 0, seed.newPlan)
-
-    // Same plan as the seed, one more seat: the edit writes the party row but not its plan_id.
-    private fun keepPlanRequest(seed: Seed): UpdatePartyInfoRequest = partyRequest(seed, 1, seed.oldPlan)
-
-    private fun partyRequest(seed: Seed, extraSeats: Int, plan: UUID): UpdatePartyInfoRequest {
+    private fun switchToSource(seed: Seed): () -> Unit {
         val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
-        return UpdatePartyInfoRequest(
-            capacity = party.capacity + extraSeats, itinStart = party.itinStart, itinFinish = party.itinFinish,
-            location = party.destination, planUuid = plan,
+        val request = UpdatePartyInfoRequest(
+            capacity = party.capacity, itinStart = party.itinStart, itinFinish = party.itinFinish,
+            location = party.destination, planUuid = seed.source,
         )
-    }
-
-    private class Outcome(val holder: Result<Unit>, val contender: Result<Unit>, val contenderWaitedOnLock: Boolean)
-
-    /** Holder runs until right before [pauseBeforeSql]; contender then runs until it waits on a lock. */
-    private fun race(pauseBeforeSql: String, holder: Pair<User, () -> Unit>, contender: Pair<User, () -> Unit>): Outcome {
-        val point = SqlPausePoint.Point(pauseBeforeSql)
-        val executor = Executors.newFixedThreadPool(2)
-        try {
-            val holderDone = executor.submit<Result<Unit>> {
-                SqlPausePoint.arm(point)
-                try { runAs(holder.first, holder.second) } finally { SqlPausePoint.disarm() }
-            }
-            point.reached.await(TIMEOUT_SECONDS, TimeUnit.SECONDS) shouldBe true
-            val contenderDone = executor.submit<Result<Unit>> { runAs(contender.first, contender.second) }
-            val waited = awaitLockWait()
-            point.release.countDown()
-            return Outcome(holderDone.get(TIMEOUT_SECONDS, TimeUnit.SECONDS), contenderDone.get(TIMEOUT_SECONDS, TimeUnit.SECONDS), waited)
-        } finally {
-            point.release.countDown()
-            executor.shutdownNow()
-        }
+        return { partyInfoService.updatePartyInfo(seed.partyUuid, request) }
     }
 
     /** Holder runs until right before [pauseBeforeSql]; intruder then runs to commit before the holder resumes. */
@@ -210,36 +191,24 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
         tx.executeWithoutResult { block() }
     }
 
-    // data_lock_waits, not innodb_trx.trx_state: the latter is a cached view that can miss a wait.
-    private fun awaitLockWait(): Boolean {
-        val deadline = System.currentTimeMillis() + LOCK_WAIT_TIMEOUT_MILLIS
-        while (System.currentTimeMillis() < deadline) {
-            if (mysql.countLockWaits() >= 1) return true
-            Thread.sleep(POLL_INTERVAL_MILLIS)
-        }
-        return false
-    }
-
-    private fun latestDeadlockReport(): String = asRoot { root ->
-        root.createStatement().use { statement ->
-            statement.executeQuery(INNODB_STATUS).use { rs ->
-                rs.next()
-                rs.getString(INNODB_STATUS_COLUMN).substringAfter(DEADLOCK_SECTION, "").substringBefore(TRANSACTIONS_SECTION)
-            }
-        }
-    }
-
-    private fun <T> asRoot(block: (Connection) -> T): T =
-        mysql.rootConnection().use(block)
-
-    private fun report(outcome: Outcome) {
-        log.info("holder={} / contender={}", describe(outcome.holder), describe(outcome.contender))
-        log.info("InnoDB latest deadlock:{}", latestDeadlockReport().ifBlank { " none" })
-    }
-
     private fun describe(result: Result<Unit>): String =
         result.exceptionOrNull()?.let { error -> generateSequence(error) { it.cause }.joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message}" } }
             ?: "success"
+
+    // The party now holds one copy with the source's marker; the old party plan, the source and its marker are gone.
+    private fun assertCopiedAndSourceDeleted(seed: Seed) {
+        val partyPlan = tx.execute { partyPlanRepository.findByPartyUuid(seed.partyUuid) }.shouldNotBeNull()
+        partyPlan.uuid shouldNotBe seed.oldPartyPlan
+        partyPlan.uuid shouldNotBe seed.source
+        partyPlanRepository.findByUuid(seed.oldPartyPlan).shouldBeNull()
+        val copied = tx.execute {
+            partyPlanMarkerRepository.findAllByPartyPlanUuidOrderByDayNumAscIdxAsc(partyPlan.uuid).map { it.place }
+        }
+        copied shouldBe listOf("Marker")
+        tx.execute { postRepository.findByUuid(seed.postUuid)?.isPlanPublic } shouldBe true
+        planRepository.findByUuid(seed.source).shouldBeNull()
+        markerRepository.existsById(seed.sourceMarkerId) shouldBe false
+    }
 
     companion object {
         private val mysql = SharedMySql.newDatabase()
@@ -262,14 +231,8 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
         private const val TRIP_DAYS = 3L
         private const val LOCATION = "Busan"
         private const val TIMEOUT_SECONDS = 30L
-        private const val LOCK_WAIT_TIMEOUT_MILLIS = 10_000L
-        private const val POLL_INTERVAL_MILLIS = 50L
-        private const val INNODB_STATUS = "SHOW ENGINE INNODB STATUS"
-        private const val INNODB_STATUS_COLUMN = "Status"
-        private const val DEADLOCK_SECTION = "LATEST DETECTED DEADLOCK"
-        private const val TRANSACTIONS_SECTION = "TRANSACTIONS\n"
-        private const val UPDATE_PARTY = "update party"
-        private const val FIRST_UPDATE = "update "
+        private const val INSERT_PARTY_PLAN = "insert into party_plan "
+        private const val DELETE_PLAN = "delete from plan "
     }
 
     init {
@@ -282,93 +245,41 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
             }
         }
 
-        given("호스트가 파티 정보 수정으로 여행 계획서를 다른 것으로 바꾸는 중일 때") {
-            `when`("같은 호스트가 기존 계획서를 동시에 삭제하면") {
-                then("AT-007-2 교착으로 한쪽이 409 대상 예외로 통째로 롤백되고, 이긴 쪽 변경만 남는다") {
+        given("호스트가 파티 계획서를 자기 계획서로 바꾸는 중일 때") {
+            `when`("사본을 저장하기 직전에 같은 호스트가 그 원본을 삭제해 커밋하면") {
+                then("둘 다 성공하고 파티는 앞서 읽은 원본의 사본을 갖는다") {
                     val seed = seed()
-                    val request = switchPlanRequest(seed)
-                    // Accepted deadlock: the edit holds the party row (uuid path), deletePlan's bulk
-                    // detach holds the party plan_id index entry and waits on that row, then the
-                    // edit's flush needs the same index entry to change plan_id.
-                    val outcome = race(
-                        pauseBeforeSql = UPDATE_PARTY,
-                        holder = seed.host to { partyInfoService.updatePartyInfo(seed.partyUuid, request) },
-                        contender = seed.host to { planService.deletePlan(seed.oldPlan) },
+                    // The switch has read the source and its markers but written no copy yet.
+                    val (switchResult, deleteResult) = interleave(
+                        pauseBeforeSql = INSERT_PARTY_PLAN,
+                        holder = seed.host to switchToSource(seed),
+                        intruder = seed.host to { planService.deletePlan(seed.source) },
                     )
-                    report(outcome)
+                    log.info("switch={} / delete={}", describe(switchResult), describe(deleteResult))
 
-                    outcome.contenderWaitedOnLock shouldBe true
-                    val editLost = firstLostDeadlock(outcome.holder, outcome.contender)
-                    val linked = tx.execute {
-                        val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
-                        post.plan?.uuid to post.party.plan?.uuid
-                    }
-                    if (editLost) {
-                        linked shouldBe (null to null)
-                        planRepository.findByUuid(seed.oldPlan).shouldBeNull()
-                        markerRepository.existsById(seed.markerId) shouldBe false
-                    } else {
-                        linked shouldBe (seed.newPlan to seed.newPlan)
-                        planRepository.findByUuid(seed.oldPlan).shouldNotBeNull()
-                    }
-                    planRepository.findByUuid(seed.newPlan).shouldNotBeNull()
-                }
-            }
-        }
-
-        given("호스트가 계획서는 그대로 두고 파티 정원을 바꾸는 중일 때") {
-            `when`("같은 호스트가 그 계획서를 동시에 삭제하면") {
-                then("AT-007-2 삭제는 파티 행에서 기다렸다가 교착 없이 편집 뒤에 계획서를 떼어낸다") {
-                    val seed = seed()
-                    val request = keepPlanRequest(seed)
-                    // The edit never touches plan_id, so party-first detach only waits on the
-                    // party row the edit holds — no shared index entry, no deadlock.
-                    val outcome = race(
-                        pauseBeforeSql = UPDATE_PARTY,
-                        holder = seed.host to { partyInfoService.updatePartyInfo(seed.partyUuid, request) },
-                        contender = seed.host to { planService.deletePlan(seed.oldPlan) },
-                    )
-                    report(outcome)
-
-                    outcome.contenderWaitedOnLock shouldBe true
-                    outcome.holder.exceptionOrNull().shouldBeNull()
-                    outcome.contender.exceptionOrNull().shouldBeNull()
-                    val state = tx.execute {
-                        val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
-                        Triple(post.plan?.uuid, post.party.plan?.uuid, post.party.capacity)
-                    }
-                    state shouldBe Triple(null, null, CAPACITY + 1)
-                    planRepository.findByUuid(seed.oldPlan).shouldBeNull()
-                    markerRepository.existsById(seed.markerId) shouldBe false
-                }
-            }
-        }
-
-        given("호스트가 기존 계획서를 삭제하는 중일 때 (#201)") {
-            `when`("삭제가 쓰기 직전인 사이에 같은 호스트가 게시글 계획서를 새것으로 바꿔 커밋하면") {
-                then("AT-007-2 삭제는 옛 계획서만 떼어내고 방금 연결한 새 계획서를 유지한다") {
-                    val seed = seed()
-                    val request = switchPlanRequest(seed)
-                    // deletePlan has read the old links but written nothing yet, so it holds no row
-                    // lock and the edit commits without waiting.
-                    val (deleteResult, editResult) = interleave(
-                        pauseBeforeSql = FIRST_UPDATE,
-                        holder = seed.host to { planService.deletePlan(seed.oldPlan) },
-                        intruder = seed.host to { partyInfoService.updatePartyInfo(seed.partyUuid, request) },
-                    )
-                    log.info("delete={} / edit={}", describe(deleteResult), describe(editResult))
-
-                    editResult.exceptionOrNull().shouldBeNull()
+                    switchResult.exceptionOrNull().shouldBeNull()
                     deleteResult.exceptionOrNull().shouldBeNull()
-                    val linked = tx.execute {
-                        val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
-                        post.plan?.uuid to post.party.plan?.uuid
-                    }
-                    linked shouldBe (seed.newPlan to seed.newPlan)
-                    tx.execute { postRepository.findByUuid(seed.postUuid)?.isPlanPublic } shouldBe true
-                    planRepository.findByUuid(seed.newPlan).shouldNotBeNull()
-                    planRepository.findByUuid(seed.oldPlan).shouldBeNull()
-                    markerRepository.existsById(seed.markerId) shouldBe false
+                    assertCopiedAndSourceDeleted(seed)
+                }
+            }
+        }
+
+        given("호스트가 자기 계획서를 삭제하는 중일 때") {
+            `when`("원본 행을 지우기 직전에 같은 호스트가 그 계획서를 파티에 연결해 커밋하면") {
+                then("연결은 삭제를 기다리지 않고 성공하며 삭제도 성공한다") {
+                    val seed = seed()
+                    // The delete holds the source's marker rows, already deleted but not committed; the copy
+                    // reads the committed markers without a lock, so it neither waits nor misses them.
+                    val (deleteResult, switchResult) = interleave(
+                        pauseBeforeSql = DELETE_PLAN,
+                        holder = seed.host to { planService.deletePlan(seed.source) },
+                        intruder = seed.host to switchToSource(seed),
+                    )
+                    log.info("delete={} / switch={}", describe(deleteResult), describe(switchResult))
+
+                    switchResult.exceptionOrNull().shouldBeNull()
+                    deleteResult.exceptionOrNull().shouldBeNull()
+                    assertCopiedAndSourceDeleted(seed)
                 }
             }
         }

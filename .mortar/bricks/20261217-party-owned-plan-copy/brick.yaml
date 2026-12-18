@@ -1,0 +1,9 @@
+key: 20261217-party-owned-plan-copy
+title: 파티에 계획서 연결 시 사본을 만들어 연결 (파티 소유 계획서)
+size: M
+mode: single
+engine: 0.3.0
+created: '2026-12-17'
+links:
+  notion: https://app.notion.com/p/42f56d9a97d981a6aa2eea87d1979be0
+  issue: dogGetDrunk/meetjyou-backend#367

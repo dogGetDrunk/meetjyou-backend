@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
@@ -10,7 +11,6 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundExc
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
@@ -18,7 +18,6 @@ import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -39,12 +38,12 @@ class GetPartyNoticeTest : BehaviorSpec() {
     private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
     private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
-        partyRepository, mockk<PostRepository>(relaxed = true), mockk<MarkerRepository>(relaxed = true),
+        partyRepository, mockk<PostRepository>(relaxed = true), PartyPlanTestDoubles.noPlanReader(),
         mockk<ChatRoomRepository>(relaxed = true),
         mockk<ChatParticipantService>(relaxed = true), mockk<ChatRoomEventBroadcaster>(relaxed = true),
         userPartyRepository, partyApplicationRepository, applicationInboxRepository,
-        mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true),
-        ObjectMapper(), currentUserProvider, PlaceTestDoubles.regionCatalog(),
+        mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true), currentUserProvider,
+        PlaceTestDoubles.regionCatalog(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf

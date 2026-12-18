@@ -26,6 +26,7 @@ class SeedIds(users: Int, groups: Int) {
     val user = LongArray(users + 1)
     val plan = LongArray(users + 1)
     val party = LongArray(groups)
+    val partyPlan = LongArray(groups)
     val post = LongArray(groups)
 }
 

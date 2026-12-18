@@ -61,7 +61,6 @@ interface UserPartyRepository : JpaRepository<UserParty, Long>, UserPartyRowLock
             select up
             from UserParty up
             join fetch up.party p
-            left join fetch p.plan
             where up.user.uuid = :userUuid
         """,
         countQuery = """

@@ -4,7 +4,6 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedEx
 import com.dogGetDrunk.meetjyou.place.Place
 import com.dogGetDrunk.meetjyou.place.Region
 import com.dogGetDrunk.meetjyou.place.TravelDestination
-import com.dogGetDrunk.meetjyou.plan.Plan
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -23,7 +22,7 @@ import java.sql.Types
 import java.time.Instant
 import java.util.UUID
 
-// Dynamic so a write path that loaded the party without the row lock (image state, plan link)
+// Dynamic so a write path that loaded the party without the row lock (image state)
 // only updates the columns it changed instead of reverting a concurrent `joined` or `name` change.
 @Entity
 @DynamicUpdate
@@ -49,15 +48,9 @@ class Party(
     var progressStatus = PartyProgressStatus.PLANNING
     @Enumerated(EnumType.STRING)
     var recruitmentStatus = PartyRecruitmentStatus.OPEN
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "plan_id", nullable = true)
-    var plan: Plan? = null
     @Enumerated(EnumType.STRING)
     @Column(length = 10, nullable = false)
     var imageState: PartyImageState = PartyImageState.INHERITED
-    // MEDIUMTEXT (V59): 200 markers with their store summaries outgrow TEXT's 64 KB.
-    @Column(columnDefinition = "MEDIUMTEXT")
-    var planSnapshot: String? = null
     // Representative travel destination (region + optional place). '00' (미지정) until one is chosen.
     @Column(name = "region_code", nullable = false, length = Region.CODE_MAX_LENGTH)
     var regionCode: String = Region.UNSPECIFIED_CODE

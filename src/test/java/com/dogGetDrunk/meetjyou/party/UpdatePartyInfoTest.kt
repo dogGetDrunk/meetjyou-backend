@@ -1,6 +1,8 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCapacityBelowJoinedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
@@ -44,7 +46,8 @@ class UpdatePartyInfoTest : BehaviorSpec() {
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PartyInfoService(
-        partyRepository, postRepository, planRepository, userPartyRepository, userRepository, chatRoomRepository,
+        partyRepository, postRepository, planRepository, PartyPlanTestDoubles.noPlanReader(),
+        mockk<PartyPlanLinker>(relaxed = true), userPartyRepository, userRepository, chatRoomRepository,
         currentUserProvider, idempotencyKeyService, PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 

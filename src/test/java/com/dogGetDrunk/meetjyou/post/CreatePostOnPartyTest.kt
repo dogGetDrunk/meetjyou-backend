@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
+import com.dogGetDrunk.meetjyou.party.plan.support.FakePartyPlanReader
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
@@ -10,7 +11,6 @@ import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
-import com.dogGetDrunk.meetjyou.plan.support.PlanFixtures
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
@@ -37,9 +37,10 @@ class CreatePostOnPartyTest : BehaviorSpec() {
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
+    private val partyPlanReader = FakePartyPlanReader()
     private val sut = PostService(
         postRepository, userRepository, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-        partyRepository, mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, mockk(relaxed = true),
+        partyRepository, partyPlanReader, userPartyRepository, mockk(relaxed = true),
         currentUserProvider, chatRoomRepository, mockk(relaxed = true), PlaceTestDoubles.regionCatalog(),
     )
 
@@ -130,24 +131,21 @@ class CreatePostOnPartyTest : BehaviorSpec() {
 
         given("AT-002-4 계획서 연결") {
             `when`("파티에 계획서가 있고 공개로 쓰면") {
-                then("모집글 plan은 파티 plan이고 공개다") {
-                    val plan = PlanFixtures.plan(owner = host)
-                    party.plan = plan
+                then("모집글은 계획서를 공개로 표시하고 응답의 planUuid는 파티 계획서다") {
+                    val partyPlan = partyPlanReader.link(party)
 
-                    sut.createPost(request(party.uuid, isPlanPublic = true))
+                    val response = sut.createPost(request(party.uuid, isPlanPublic = true))
 
-                    saved.captured.plan shouldBe plan
+                    response.planUuid shouldBe partyPlan.uuid
                     saved.captured.isPlanPublic shouldBe true
                 }
             }
 
             `when`("파티에 계획서가 없으면") {
-                then("공개로 보내도 plan과 공개 여부는 null이다") {
-                    party.plan = null
+                then("공개로 보내도 planUuid와 공개 여부는 null이다") {
+                    val response = sut.createPost(request(party.uuid, isPlanPublic = true))
 
-                    sut.createPost(request(party.uuid, isPlanPublic = true))
-
-                    saved.captured.plan shouldBe null
+                    response.planUuid shouldBe null
                     saved.captured.isPlanPublic shouldBe null
                 }
             }

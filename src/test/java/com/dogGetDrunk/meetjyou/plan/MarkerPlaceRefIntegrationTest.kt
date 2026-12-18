@@ -227,7 +227,7 @@ class MarkerPlaceRefIntegrationTest : BehaviorSpec() {
 
     private fun assertListsHaveNoMarkers(host: User, reader: User, postUuid: String) {
         listedPlans(host, reader, postUuid).forEach { (name, plan) ->
-            // The owner's own list shows the whole plan, others the party's cut: markers are empty in both.
+            // Every viewer gets the party plan's cut; lists drop its markers.
             withClue(name) { plan.get("markers").size() shouldBe 0 }
         }
     }
@@ -283,20 +283,20 @@ class MarkerPlaceRefIntegrationTest : BehaviorSpec() {
                     "admin list" to adminList.single { it.get("uuid").asText() == planUuid }.get("markers"),
                     "party plan" to ok(call(HttpMethod.GET, "/parties/$partyUuid/plan", member)).get("markers"),
                     "post detail" to ok(call(HttpMethod.GET, "/posts/$postUuid", reader)).get("plan").get("markers"),
+                    "party marker replace" to
+                        ok(call(HttpMethod.PUT, "/parties/$partyUuid/plan/markers", owner, replaceBody)),
                 )
                 live.forEach { (path, markers) -> withClue(path) { assertPlaceRefs(markers, open, closed) } }
                 assertListsHaveNoMarkers(owner, reader, postUuid)
 
                 succeeds(call(HttpMethod.POST, "/parties/$partyUuid/complete", owner))
-                val snapshotPaths = mapOf(
+                val completedPaths = mapOf(
                     "completed party plan" to
                         ok(call(HttpMethod.GET, "/parties/$partyUuid/plan", member)).get("markers"),
-                    "party detail snapshot" to
-                        ok(call(HttpMethod.GET, "/parties/$partyUuid", admin)).get("planSnapshot").get("markers"),
                     "completed post detail" to
                         ok(call(HttpMethod.GET, "/posts/$postUuid", reader)).get("plan").get("markers"),
                 )
-                snapshotPaths.forEach { (path, markers) -> withClue(path) { assertPlaceRefs(markers, open, closed) } }
+                completedPaths.forEach { (path, markers) -> withClue(path) { assertPlaceRefs(markers, open, closed) } }
                 assertListsHaveNoMarkers(owner, reader, postUuid)
             }
         }
@@ -345,8 +345,15 @@ class MarkerPlaceRefIntegrationTest : BehaviorSpec() {
                 adminRead(many) shouldBe adminRead(few)
             }
 
-            then("파티장 위임은 사본 마커 INSERT 수 차이(2)만큼, 파티 종료는 같은 수만큼 SQL 문을 쓰고, 사본은 같은 가게를 가리킨다") {
+            then("파티 연결은 사본 마커 INSERT 수 차이(2)만큼, 파티장 위임과 파티 종료는 같은 수만큼 SQL 문을 쓰고, 사본은 같은 가게를 가리킨다") {
                 val stores = List(3) { store() }
+                val link = { count: Int ->
+                    statementCount({ user().let { it to createPlan(it, storeMarkers(stores.take(count))) } }) {
+                        (host, planUuid) -> createParty(host, planUuid)
+                    }
+                }
+                (link(3) - link(1)) shouldBe 2L
+
                 // Host with a plan of [count] store markers, its party, and one member to hand over to.
                 val party = { count: Int ->
                     val host = user()
@@ -360,7 +367,7 @@ class MarkerPlaceRefIntegrationTest : BehaviorSpec() {
                         succeeds(call(HttpMethod.POST, "/parties/$partyUuid/leave", host))
                     }
                 }
-                (leave(3) - leave(1)) shouldBe 2L
+                leave(3) shouldBe leave(1)
 
                 val complete = { count: Int ->
                     statementCount({ party(count) }) { (host, _, partyUuid) ->
@@ -372,7 +379,7 @@ class MarkerPlaceRefIntegrationTest : BehaviorSpec() {
                 val (host, newHost, partyUuid) = party(3)
                 succeeds(call(HttpMethod.POST, "/parties/$partyUuid/leave", host))
                 val copy = ok(call(HttpMethod.GET, "/parties/$partyUuid/plan", newHost))
-                copy.get("userUuid").asText() shouldBe newHost.uuid.toString()
+                copy.get("userUuid").isNull shouldBe true
                 copy.get("markers").map { it.get("placeDetail").get("id").asLong() } shouldContainExactly
                     stores.map { it.id }
             }

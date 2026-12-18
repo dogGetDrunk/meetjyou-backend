@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.common.idempotency
 
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
@@ -60,11 +61,11 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
 
     private val postSut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, partyRepository, planRepository, markerRepository, userPartyRepository, postViewService,
+        partyService, partyRepository, PartyPlanTestDoubles.noPlanReader(), userPartyRepository, postViewService,
         currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
     private val planSut = PlanService(
-        planRepository, markerRepository, userRepository, postRepository, partyRepository,
+        planRepository, markerRepository, userRepository,
         currentUserProvider, idempotencyKeyService,
             PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
@@ -261,7 +262,7 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
                     val realKeys = realKeyServiceWithStoredHash(IdempotencyScope.CREATE_POST, user, UUID.randomUUID())
                     val sut = PostService(
                         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-                        partyService, partyRepository, planRepository, markerRepository, userPartyRepository,
+                        partyService, partyRepository, PartyPlanTestDoubles.noPlanReader(), userPartyRepository,
                         postViewService,
                         currentUserProvider, chatRoomRepository, realKeys, PlaceTestDoubles.regionCatalog(),
                     )
@@ -282,7 +283,7 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
                 then("키 서비스 계약대로 IDEMPOTENCY_KEY_REUSED가 발생한다") {
                     val realKeys = realKeyServiceWithStoredHash(IdempotencyScope.CREATE_PLAN, user, UUID.randomUUID())
                     val sut = PlanService(
-                        planRepository, markerRepository, userRepository, postRepository, partyRepository,
+                        planRepository, markerRepository, userRepository,
                         currentUserProvider, realKeys,
                             PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
                     )

@@ -5,11 +5,9 @@ import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.Idempotenc
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
 import com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest
 import com.dogGetDrunk.meetjyou.plan.support.PlanFixtures
-import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import io.kotest.assertions.throwables.shouldThrow
@@ -27,12 +25,10 @@ class CreatePlanIdempotencyTest : BehaviorSpec() {
     private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val markerRepository = mockk<MarkerRepository>(relaxed = true)
     private val userRepository = mockk<UserRepository>(relaxed = true)
-    private val postRepository = mockk<PostRepository>(relaxed = true)
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PlanService(
-        planRepository, markerRepository, userRepository, postRepository, partyRepository,
+        planRepository, markerRepository, userRepository,
         currentUserProvider, idempotencyKeyService,
             PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )

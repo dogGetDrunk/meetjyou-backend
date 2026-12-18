@@ -27,6 +27,8 @@ object CleanupTables {
         CleanupTable("plan", ID),
         CleanupTable("marker", ID),
         CleanupTable("party", ID),
+        CleanupTable("party_plan", ID),
+        CleanupTable("party_plan_marker", ID),
         CleanupTable("chat_room", listOf("room_id")),
         CleanupTable("post", ID, tracksRealOwned = true),
         CleanupTable("comp_preference", ID),

@@ -71,7 +71,7 @@ class WithdrawnUserPurgeServiceTest : BehaviorSpec() {
                     verify { userSessionRevoker.deleteAll(listOf(expired.id)) }
                     verify { notificationPreferenceRepository.deleteAllByUserIdIn(listOf(expired.id)) }
                     verify { idempotencyKeyRepository.deleteAllByUserIdIn(listOf(expired.id)) }
-                    verify { activityPurger.deletePartyRecordsAndUnlinkedPlans(listOf(expired.id)) }
+                    verify { activityPurger.deletePartyRecordsAndPlans(listOf(expired.id)) }
                 }
             }
         }
@@ -87,7 +87,7 @@ class WithdrawnUserPurgeServiceTest : BehaviorSpec() {
                     verify(exactly = 0) { userSessionRevoker.deleteAll(any()) }
                     verify(exactly = 0) { notificationPreferenceRepository.deleteAllByUserIdIn(any()) }
                     verify(exactly = 0) { idempotencyKeyRepository.deleteAllByUserIdIn(any()) }
-                    verify(exactly = 0) { activityPurger.deletePartyRecordsAndUnlinkedPlans(any()) }
+                    verify(exactly = 0) { activityPurger.deletePartyRecordsAndPlans(any()) }
                 }
             }
         }

@@ -7,8 +7,8 @@ import ch.qos.logback.core.read.ListAppender
 import com.dogGetDrunk.meetjyou.auth.CustomUserPrincipal
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.plan.Plan
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewCount
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewLogId
@@ -27,6 +27,7 @@ import com.zaxxer.hikari.HikariDataSource
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyLong
@@ -69,7 +70,7 @@ class PostDetailConnectionIntegrationTest {
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
     @Autowired private lateinit var posts: PostRepository
-    @Autowired private lateinit var plans: PlanRepository
+    @Autowired private lateinit var partyPlans: PartyPlanRepository
     @Autowired private lateinit var userParties: UserPartyRepository
     @Autowired private lateinit var logs: PostViewLogRepository
     @Autowired private lateinit var transaction: TransactionTemplate
@@ -89,10 +90,9 @@ class PostDetailConnectionIntegrationTest {
         val party = parties.save(Party(now, now.plusSeconds(3600), "Seoul", 1, 4, "Trip"))
         // Every party is created with its HOST row; the representative is the current host.
         userParties.save(UserParty(party, user, PartyRole.HOST))
-        val plan = plans.save(Plan("Plan", now, now.plusSeconds(3600), "Seoul", 37.5, 127.0, owner = user))
+        val plan = partyPlans.save(PartyPlan("Plan", "Seoul", 37.5, 127.0, party = party))
         val post = Post(party, false, "Title", "Content")
         post.author = user
-        post.plan = plan
         post.isPlanPublic = true
         posts.saveAndFlush(post)
         counts.saveAndFlush(PostViewCount(post.id, 7))
@@ -124,7 +124,7 @@ class PostDetailConnectionIntegrationTest {
         assertEquals(true, response.isPlanPublic)
         assertEquals(f.plan, response.plan?.uuid)
         assertEquals("Plan", response.plan?.title)
-        assertEquals(f.user, response.plan?.userUuid)
+        assertNull(response.plan?.userUuid)
         assertEquals(views, response.views)
     }
 

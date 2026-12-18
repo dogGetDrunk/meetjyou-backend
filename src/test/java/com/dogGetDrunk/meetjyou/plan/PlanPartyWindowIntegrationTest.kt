@@ -1,7 +1,6 @@
 package com.dogGetDrunk.meetjyou.plan
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
-import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
@@ -228,42 +227,6 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
                     }
                 }
                 allCount(6) shouldBe allCount(2)
-            }
-        }
-
-        given("이 변경 전 형태로 저장된 완료 스냅샷") {
-            then("파티원은 앱 ObjectMapper로 읽혀 파티 기간으로 잘린 스냅샷을 받는다") {
-                val owner = user()
-                val member = user()
-                val post = createPost(owner, createPlan(owner), kst("11-15"), kst("11-17"))
-                val partyUuid = post.get("partyUuid").asText()
-                join(member, partyUuid)
-                val party = parties.findByUuid(UUID.fromString(partyUuid)) ?: error("party $partyUuid missing")
-                party.progressStatus = PartyProgressStatus.COMPLETED
-                // No region / place / tourContentId: the shape stored before travel destinations existed.
-                party.planSnapshot = """
-                    {"uuid":"${UUID.randomUUID()}","title":"11월","itinStart":"${kst("11-01")}",
-                     "itinFinish":"${kst("11-30")}","destination":"제주","centerLat":33.0,"centerLng":126.0,
-                     "memo":"$MEMO","favorite":false,"userUuid":"${owner.uuid}","markers":[
-                       {"uuid":"${UUID.randomUUID()}","lat":33.0,"lng":126.0,"date":"${kst("11-16", 9)}",
-                        "dayNum":16,"idx":0,"place":"snap-16","memo":null,"planUuid":"${UUID.randomUUID()}"},
-                       {"uuid":"${UUID.randomUUID()}","lat":33.0,"lng":126.0,"date":"${kst("11-25", 9)}",
-                        "dayNum":25,"idx":0,"place":"snap-25","memo":null,"planUuid":"${UUID.randomUUID()}"}]}
-                """.trimIndent()
-                parties.save(party)
-
-                val plan = ok(call(HttpMethod.GET, "/parties/$partyUuid/plan", member))
-
-                places(plan) shouldContainExactly listOf("snap-16")
-                dayNums(plan) shouldContainExactly listOf(2)
-                // Markers stored before they referenced places read back without one.
-                plan.get("markers").single().get("placeDetail").isNull shouldBe true
-                plan.get("markers").single().get("tourContentId").isNull shouldBe true
-                instant(plan, "itinStart") shouldBe kst("11-15")
-                memo(plan).shouldBeNull()
-                val stored = parties.findByUuid(UUID.fromString(partyUuid))?.planSnapshot ?: error("snapshot missing")
-                stored shouldBe party.planSnapshot
-                memo(mapper.readTree(stored)) shouldBe MEMO
             }
         }
     }

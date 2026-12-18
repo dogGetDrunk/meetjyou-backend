@@ -32,9 +32,9 @@ class WithdrawnUserActivityPurgerTest : BehaviorSpec() {
         given("연결되지 않은 계획서가 있는 정리 대상이면") {
             `when`("파티 기록과 계획서를 정리하면") {
                 then("신청 행 전부, 멤버십 행 전부, 미연결 계획서의 장소, 계획서 순으로 일괄 삭제한다") {
-                    every { planRepository.findUnlinkedIdsByOwnerIdIn(userIds) } returns listOf(10L, 11L)
+                    every { planRepository.findIdsByOwnerIdIn(userIds) } returns listOf(10L, 11L)
 
-                    sut.deletePartyRecordsAndUnlinkedPlans(userIds)
+                    sut.deletePartyRecordsAndPlans(userIds)
 
                     verifyOrder {
                         partyApplicationRepository.deleteAllByApplicantIdIn(userIds)
@@ -49,9 +49,9 @@ class WithdrawnUserActivityPurgerTest : BehaviorSpec() {
         given("연결되지 않은 계획서가 없는 정리 대상이면") {
             `when`("파티 기록과 계획서를 정리하면") {
                 then("신청과 멤버십 행만 지우고 장소와 계획서 삭제 쿼리는 보내지 않는다") {
-                    every { planRepository.findUnlinkedIdsByOwnerIdIn(userIds) } returns emptyList()
+                    every { planRepository.findIdsByOwnerIdIn(userIds) } returns emptyList()
 
-                    sut.deletePartyRecordsAndUnlinkedPlans(userIds)
+                    sut.deletePartyRecordsAndPlans(userIds)
 
                     verify { partyApplicationRepository.deleteAllByApplicantIdIn(userIds) }
                     verify { userPartyRepository.deleteAllByUserIdIn(userIds) }

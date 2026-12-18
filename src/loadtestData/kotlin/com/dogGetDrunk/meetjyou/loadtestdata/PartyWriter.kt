@@ -14,8 +14,9 @@ private val COMP_TYPES = listOf("GENDER", "AGE", "TRAVEL_STYLE")
 
 /**
  * Seeds the party side of a chunk of groups (accounts already written by [AccountWriter]): the party
- * and its chat room, the post, memberships with their ACCEPTED applications, one PENDING application
- * from the previous group, the messages, and post views of earlier groups. Returns rows inserted.
+ * and its chat room, its own plan ([PartyPlanWriter]), the post, memberships with their ACCEPTED
+ * applications, one PENDING application from the previous group, the messages, and post views of earlier
+ * groups. Returns rows inserted.
  */
 class PartyWriter(private val context: SeedContext) {
     private val connection = context.connection
@@ -23,8 +24,8 @@ class PartyWriter(private val context: SeedContext) {
     private val members = 0 until SeedShape.GROUP_SIZE
 
     fun write(groups: List<Int>): Long =
-        insertParties(groups) + insertPosts(groups) + insertMemberships(groups) + insertPendingApplications(groups) +
-            insertMessages(groups) + insertViews(groups)
+        insertParties(groups) + PartyPlanWriter(context).write(groups) + insertPosts(groups) +
+            insertMemberships(groups) + insertPendingApplications(groups) + insertMessages(groups) + insertViews(groups)
 
     private fun host(group: Int): Int = context.userIndex(group, HOST_MEMBER)
 
@@ -35,8 +36,7 @@ class PartyWriter(private val context: SeedContext) {
             listOf(
                 uuids[group], timestamp(start), timestamp(start.plus(SeedShape.TRIP_LENGTH)), SeedShape.DESTINATION,
                 SeedShape.GROUP_SIZE, SeedShape.PARTY_CAPACITY, SeedShape.PARTY_NAME,
-                timestamp(context.createdAt(group)),
-                context.ids.plan[host(group)], context.references.region(group),
+                timestamp(context.createdAt(group)), context.references.region(group),
             )
         }
         connection.batchInsert(sql["insert.party"], rows)
@@ -52,7 +52,7 @@ class PartyWriter(private val context: SeedContext) {
             val createdAt = timestamp(context.createdAt(group))
             listOf(
                 uuids[group], SeedShape.POST_TITLE, SeedShape.POST_CONTENT, createdAt, createdAt,
-                context.ids.user[host(group)], context.ids.party[group], context.ids.plan[host(group)],
+                context.ids.user[host(group)], context.ids.party[group],
             )
         }
         connection.batchInsert(sql["insert.post"], rows)

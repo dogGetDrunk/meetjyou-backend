@@ -8,12 +8,14 @@ import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCapacityBelowJoinedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.PartyInfoService
 import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyRecruitmentStatus
@@ -33,7 +35,6 @@ import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
@@ -70,7 +71,9 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var parties: PartyRepository
     @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var plans: PlanRepository
-    @Autowired private lateinit var markers: MarkerRepository
+    @Autowired private lateinit var partyPlanReader: PartyPlanReader
+    @Autowired private lateinit var partyPlanLinker: PartyPlanLinker
+    @Autowired private lateinit var partyPlans: PartyPlanRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var memberships: UserPartyRepository
     @Autowired private lateinit var partyApplications: PartyApplicationRepository
@@ -82,17 +85,17 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
     private val partyService by lazy {
-        PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
-            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true), ObjectMapper(),
+        PartyService(parties, posts, partyPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
+            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, parties, plans, markers, memberships,
+        PostService(posts, users, compPreferences, preferences, partyService, parties, partyPlanReader, memberships,
             mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
     private val partyInfoService by lazy {
-        PartyInfoService(parties, posts, plans, memberships, users, rooms, provider, mockk(relaxed = true),
-            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
+        PartyInfoService(parties, posts, plans, partyPlanReader, partyPlanLinker, memberships, users, rooms, provider,
+            mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
     }
     private data class Seed(val host: UUID, val applicant: UUID, val party: UUID, val post: UUID)
     private fun user(): User {
@@ -114,7 +117,7 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
         Seed(host.uuid, applicant.uuid, party.uuid, post.uuid)
     } ?: error("seed failed")
     private data class LinkedSeed(
-        val seed: Seed, val oldPlan: UUID, val newPlan: UUID, val preference: Long, val newName: String,
+        val seed: Seed, val partyPlan: UUID, val preference: Long, val newName: String,
     )
 
     private fun linkedSeed(joined: Int, capacity: Int): LinkedSeed {
@@ -122,16 +125,14 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
         return tx.execute {
             val post = posts.findByUuid(seed.post) ?: error("post missing")
             val host = post.author
-            val oldPlan = plans.save(Plan("Old plan", START, FINISH, LOCATION, 0.0, 0.0, owner = host))
-            val newPlan = plans.save(Plan("New plan", NEW_START, NEW_FINISH, "Jeju", 0.0, 0.0, owner = host))
-            post.plan = oldPlan
+            val source = plans.save(Plan("Old plan", START, FINISH, LOCATION, 0.0, 0.0, owner = host))
+            val partyPlan = partyPlanLinker.copyInto(post.party, source)
             post.isPlanPublic = true
-            post.party.plan = oldPlan
             val oldPreference = preferences.save(Preference(PreferenceType.GENDER, UUID.randomUUID().toString()))
             val newName = UUID.randomUUID().toString()
             preferences.save(Preference(PreferenceType.GENDER, newName))
             compPreferences.save(CompPreference(post, oldPreference))
-            LinkedSeed(seed, oldPlan.uuid, newPlan.uuid, oldPreference.id, newName)
+            LinkedSeed(seed, partyPlan.uuid, oldPreference.id, newName)
         } ?: error("linked seed failed")
     }
 
@@ -148,8 +149,7 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
     private fun inspectPreserved(linked: LinkedSeed) = tx.executeWithoutResult {
         val post = posts.findByUuid(linked.seed.post) ?: error("post missing")
         val party = parties.findByUuid(linked.seed.party) ?: error("party missing")
-        post.plan?.uuid shouldBe linked.oldPlan
-        party.plan?.uuid shouldBe linked.oldPlan
+        partyPlans.findByPartyUuid(party.uuid)?.uuid shouldBe linked.partyPlan
         post.isPlanPublic shouldBe true
         compPreferences.findAllByPost(post).map { it.preference.id }.toSet() shouldBe setOf(linked.preference)
         post.content shouldBe "content"
@@ -223,6 +223,17 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
                     }
                 }
             }
+            `when`("계획서 없는 파티의 모집글에 계획서 공개를 켜 달라고 보내면") {
+                then("공개 여부는 정할 계획서가 없으니 null로 남는다") {
+                    val seed = seed(JOINED_BEFORE_APPROVAL, INITIAL_CAPACITY)
+                    val request = UpdatePostRequest("New title", "content", false, null, isPlanPublic = true)
+                    runAs(seed.host) { service.updatePost(seed.post, request) }.isSuccess shouldBe true
+                    tx.executeWithoutResult {
+                        val post = posts.findByUuid(seed.post) ?: error("post missing")
+                        post.isPlanPublic shouldBe null
+                    }
+                }
+            }
         }
         given("AT-003-3 파티 정보 수정으로 증원된 파티가 있을 때") {
             `when`("새 사용자가 신청하고 호스트가 승인하면") {
@@ -244,7 +255,7 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
                     val linked = linkedSeed(JOINED_BEFORE_APPROVAL, INITIAL_CAPACITY)
                     val failingService = PostService(
                         posts, users, FailingCompPreferences(compPreferences), preferences, partyService, parties,
-                        plans, markers, memberships, mockk(relaxed = true), provider, rooms, mockk(relaxed = true),
+                        partyPlanReader, memberships, mockk(relaxed = true), provider, rooms, mockk(relaxed = true),
                         PlaceTestDoubles.regionCatalog(),
                     )
                     val failure = runAs(linked.seed.host) {

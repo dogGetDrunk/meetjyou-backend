@@ -3,7 +3,6 @@ package com.dogGetDrunk.meetjyou.place
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
 import com.dogGetDrunk.meetjyou.place.support.CountingTourSource
-import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
@@ -273,19 +272,6 @@ class TourContentRefApiIntegrationTest : BehaviorSpec() {
                 val explicitNull = ok(call(HttpMethod.POST, "/parties", author, explicitNullBody))
                 tourIdOf(getPartyByUuid(explicitNull)) shouldBe null
                 tourSource.calls shouldBe toursBefore
-            }
-        }
-
-        // AT-004
-        given("필드가 생기기 전에 저장된 planSnapshot JSON") {
-            then("앱 ObjectMapper로 예외 없이 읽히고 id는 null") {
-                val legacy = """
-                    {"uuid":"${UUID.randomUUID()}","title":"계획","itinStart":"2026-01-01T00:00:00Z",
-                     "itinFinish":"2026-01-02T00:00:00Z","destination":"경복궁","centerLat":37.0,"centerLng":127.0,
-                     "memo":null,"favorite":false,"userUuid":"${UUID.randomUUID()}","markers":[],
-                     "region":null,"place":null}
-                """.trimIndent()
-                mapper.readValue(legacy, GetPlanResponse::class.java).tourContentId shouldBe null
             }
         }
     }

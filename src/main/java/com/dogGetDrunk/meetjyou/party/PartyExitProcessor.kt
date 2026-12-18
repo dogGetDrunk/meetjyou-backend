@@ -3,7 +3,6 @@ package com.dogGetDrunk.meetjyou.party
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
@@ -19,12 +18,12 @@ import org.springframework.stereotype.Component
  * account withdrawal (every party). Per party, by state:
  * - completed, or the user is a member → leave only
  * - in progress, the user is host, other members → the first accepted member becomes host ([HostSuccession]),
- *   the plan is handed over ([PartyPlanHandover]), pending requests stay but turn unread for the new host
+ *   pending requests stay but turn unread for the new host; the party's plan is the party's own, so it stays
  * - in progress, the host is alone → the party is deleted ([PartyBulkDeleter]) and its applicants told
  *
  * Callers lock the parties, then their JOINED memberships (party → membership); the parties' pending
- * applications and then posts are locked here (party → membership → application → post). A fixed number of queries
- * whatever the party count; notifications and chat events go out after every write.
+ * applications and then the posts of parties to delete are locked here (party → membership → application
+ * → post). A fixed number of queries whatever the party count; notifications and chat events go out after every write.
  */
 @Component
 class PartyExitProcessor(
@@ -32,7 +31,6 @@ class PartyExitProcessor(
     private val postRepository: PostRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val userRepository: UserRepository,
-    private val handover: PartyPlanHandover,
     private val deleter: PartyBulkDeleter,
 ) {
     private class Plan(
@@ -56,7 +54,7 @@ class PartyExitProcessor(
         val plan = classify(leaver, parties, joined)
         val (pending, delegatedPending) = lockPending(plan)
         val users = loadUsers(plan.delegations.values.map { it.user.id } + pending.map { it.applicant.id })
-        val posts = postRepository.lockAllByPartyUuidIn((plan.delegations.keys + plan.deletions).map { it.uuid })
+        val posts = postRepository.lockAllByPartyUuidIn(plan.deletions.map { it.uuid })
             .associateBy { it.party.id }
         val rooms = chatRoomRepository.findAllWithPartyByPartyUuidIn(parties.map { it.uuid }).associateBy { it.id }
 
@@ -64,10 +62,6 @@ class PartyExitProcessor(
         // A new host has not seen the party's pending requests, whatever the old host read.
         delegatedPending.forEach { it.markHostUnread() }
         val newHosts = plan.delegations.mapValues { (_, successor) -> users.getValue(successor.user.id) }
-        handover.handOver(
-            leaver,
-            newHosts.map { (party, host) -> PartyPlanHandover.Handover(party, host, posts[party.id]) },
-        )
         val deletedRooms = plan.deletions.mapNotNull { rooms[it.id] }
         deleter.deleteAll(plan.deletions, deletedRooms, plan.deletions.mapNotNull { posts[it.id] })
 

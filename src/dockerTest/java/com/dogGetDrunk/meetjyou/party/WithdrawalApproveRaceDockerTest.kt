@@ -7,13 +7,13 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.ConcurrentRequestConflictException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRequestNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
-import com.dogGetDrunk.meetjyou.place.PlaceRepository
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
@@ -30,7 +30,6 @@ import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.nulls.shouldBeNull
@@ -79,10 +78,9 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
 
     @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var partyPlanRepository: PartyPlanRepository
+    @Autowired private lateinit var partyPlanMarkerRepository: PartyPlanMarkerRepository
     @Autowired private lateinit var postRepository: PostRepository
-    @Autowired private lateinit var placeRepository: PlaceRepository
-    @Autowired private lateinit var planRepository: PlanRepository
-    @Autowired private lateinit var markerRepository: MarkerRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var chatMessageRepository: ChatMessageRepository
     @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
@@ -100,9 +98,10 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
 
     private val partyService by lazy {
         PartyService(
-            partyRepository, postRepository, markerRepository, chatRoomRepository,
-            mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, partyApplicationRepository,
-            applicationInboxRepository, userRepository, mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
+            partyRepository, postRepository,
+            PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog()),
+            chatRoomRepository, mockk(relaxed = true), mockk(relaxed = true), userPartyRepository,
+            partyApplicationRepository, applicationInboxRepository, userRepository, mockk(relaxed = true),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
         )
     }
@@ -114,11 +113,11 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
         )
         val deleter = PartyBulkDeleter(
             chat, chatRoomRepository, compPreferenceRepository, postViewCountRepository, postViewLogRepository,
-            postRepository, partyApplicationRepository, userPartyRepository, partyRepository, mockk(relaxed = true),
+            postRepository, partyApplicationRepository, userPartyRepository, partyPlanMarkerRepository,
+            partyPlanRepository, partyRepository, mockk(relaxed = true),
         )
         val processor = PartyExitProcessor(
-            partyApplicationRepository, postRepository, chatRoomRepository, userRepository,
-            PartyPlanHandover(planRepository, markerRepository, placeRepository), deleter,
+            partyApplicationRepository, postRepository, chatRoomRepository, userRepository, deleter,
         )
         PartyExitService(
             partyRepository, userPartyRepository, partyApplicationRepository, processor,

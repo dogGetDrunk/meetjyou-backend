@@ -12,9 +12,7 @@ import org.springframework.transaction.annotation.Transactional
 /**
  * Purge step for party and plan data. Withdrawal already left every party and deleted the user's
  * pending applications, so what remains are decided applications and left or banned memberships:
- * all of them go.
- * A plan goes only when no party or post links it; plans of completed parties stay until the team
- * decides on them.
+ * all of them go, and so do the user's own plans: a party never links one (it keeps its own copy).
  */
 @Component
 class WithdrawnUserActivityPurger(
@@ -27,13 +25,13 @@ class WithdrawnUserActivityPurger(
 
     /** Runs inside the purge transaction, so a failure rolls back the whole purge of these users. */
     @Transactional(propagation = Propagation.MANDATORY)
-    fun deletePartyRecordsAndUnlinkedPlans(userIds: Collection<Long>) {
+    fun deletePartyRecordsAndPlans(userIds: Collection<Long>) {
         partyApplicationRepository.deleteAllByApplicantIdIn(userIds)
         userPartyRepository.deleteAllByUserIdIn(userIds)
-        val planIds = planRepository.findUnlinkedIdsByOwnerIdIn(userIds)
+        val planIds = planRepository.findIdsByOwnerIdIn(userIds)
         if (planIds.isEmpty()) return
         markerRepository.deleteAllByPlanIdIn(planIds)
         planRepository.deleteAllByIdIn(planIds)
-        log.info("Deleted unlinked plans of purged users. count={}", planIds.size)
+        log.info("Deleted plans of purged users. count={}", planIds.size)
     }
 }

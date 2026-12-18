@@ -7,6 +7,12 @@ import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
+import com.dogGetDrunk.meetjyou.place.PlaceRepository
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
@@ -27,7 +33,6 @@ import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -75,6 +80,9 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var planRepository: PlanRepository
     @Autowired private lateinit var markerRepository: MarkerRepository
+    @Autowired private lateinit var placeRepository: PlaceRepository
+    @Autowired private lateinit var partyPlanRepository: PartyPlanRepository
+    @Autowired private lateinit var partyPlanMarkerRepository: PartyPlanMarkerRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
     @Autowired private lateinit var partyApplications: PartyApplicationRepository
@@ -87,47 +95,50 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     private val currentUserProvider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(transactionManager) }
 
+    private val partyPlanReader by lazy {
+        PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
+    }
+
     private val partyService by lazy {
         PartyService(
-            partyRepository, postRepository, markerRepository, chatRoomRepository,
+            partyRepository, postRepository, partyPlanReader, chatRoomRepository,
             mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, partyApplications, applicationInbox, userRepository,
-            mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
-            currentUserProvider, PlaceTestDoubles.regionCatalog(),
+            mockk(relaxed = true), currentUserProvider, PlaceTestDoubles.regionCatalog(),
         )
     }
 
     private val postService by lazy {
         PostService(
             postRepository, userRepository, compPreferenceRepository, preferenceRepository, partyService,
-            partyRepository, planRepository, markerRepository, userPartyRepository, mockk(relaxed = true), currentUserProvider,
+            partyRepository, partyPlanReader, userPartyRepository, mockk(relaxed = true), currentUserProvider,
             chatRoomRepository, mockk(relaxed = true), PlaceTestDoubles.regionCatalog(),
         )
     }
 
     private val partyInfoService by lazy {
         PartyInfoService(
-            partyRepository, postRepository, planRepository, userPartyRepository, userRepository, chatRoomRepository,
-            currentUserProvider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+            partyRepository, postRepository, planRepository, partyPlanReader,
+            PartyPlanLinker(markerRepository, placeRepository, partyPlanRepository, partyPlanMarkerRepository),
+            userPartyRepository, userRepository, chatRoomRepository, currentUserProvider, mockk(relaxed = true),
+            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
         )
     }
 
-    private class Seed(val host: User, val partyUuid: UUID, val postUuid: UUID, val oldPlan: UUID, val newPlan: UUID)
+    // partyPlan = the party's own plan; newPlan = a personal plan of the host the edit switches to.
+    private class Seed(val host: User, val partyUuid: UUID, val postUuid: UUID, val partyPlan: UUID, val newPlan: UUID)
 
     private fun seed(): Seed = tx.execute {
         val host = userRepository.save(buildUser())
-        val plan = planRepository.save(buildPlan(host))
         val newPlan = planRepository.save(buildPlan(host))
-        val party = buildParty()
-        party.plan = plan
-        partyRepository.save(party)
+        val party = partyRepository.save(buildParty())
+        val partyPlan = partyPlanRepository.save(PartyPlan("Plan", LOCATION, 0.0, 0.0, party = party))
         userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
         chatRoomRepository.save(ChatRoom(party = party))
         val post = buildPost(party)
         post.author = host
-        post.plan = plan
         post.isPlanPublic = true
         postRepository.save(post)
-        Seed(host, party.uuid, post.uuid, plan.uuid, newPlan.uuid)
+        Seed(host, party.uuid, post.uuid, partyPlan.uuid, newPlan.uuid)
     } ?: error("seed failed")
 
     private fun buildUser(): User {
@@ -287,8 +298,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                             party.destination shouldBe LOCATION
                             party.itinStart shouldBe original.first
                             party.itinFinish shouldBe original.second
-                            post.plan?.uuid shouldBe seed.oldPlan
-                            party.plan?.uuid shouldBe seed.oldPlan
+                            partyPlanRepository.findByPartyUuid(seed.partyUuid)?.uuid shouldBe seed.partyPlan
                             post.isPlanPublic shouldBe true
                             chatRoomRepository.findByParty_Uuid(seed.partyUuid).shouldNotBeNull()
                             userPartyRepository.findByParty_UuidAndUser_Uuid(seed.partyUuid, seed.host.uuid)

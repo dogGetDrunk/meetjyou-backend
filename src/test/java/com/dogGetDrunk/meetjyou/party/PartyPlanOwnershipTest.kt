@@ -1,6 +1,9 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.support.FakePartyPlanReader
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
@@ -14,6 +17,7 @@ import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
@@ -26,8 +30,9 @@ import io.mockk.verify
 import java.util.UUID
 
 /**
- * Switching the party plan requires owning the new plan: someone else's plan would leak through the
- * public post and GET /parties/{uuid}/plan. Re-sending the stored one does not (delegated host).
+ * Linking a plan to a party requires owning it: its copy would show someone else's plan through the
+ * public post and GET /parties/{uuid}/plan. A party plan uuid is not a personal plan (404).
+ * Re-sending the party's own plan uuid keeps it with no check (delegated host).
  */
 class PartyPlanOwnershipTest : BehaviorSpec() {
 
@@ -36,9 +41,12 @@ class PartyPlanOwnershipTest : BehaviorSpec() {
     private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyPlanReader = FakePartyPlanReader()
+    private val partyPlanLinker = mockk<PartyPlanLinker>(relaxed = true)
     private val sut = PartyInfoService(
-        partyRepository, postRepository, planRepository, userPartyRepository, mockk<UserRepository>(relaxed = true),
-        mockk<ChatRoomRepository>(relaxed = true), currentUserProvider, mockk<IdempotencyKeyService>(relaxed = true),
+        partyRepository, postRepository, planRepository, partyPlanReader, partyPlanLinker, userPartyRepository,
+        mockk<UserRepository>(relaxed = true), mockk<ChatRoomRepository>(relaxed = true), currentUserProvider,
+        mockk<IdempotencyKeyService>(relaxed = true),
         PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 
@@ -66,7 +74,7 @@ class PartyPlanOwnershipTest : BehaviorSpec() {
 
         given("AT-003-4 파티 정보 수정에 다른 유저가 소유한 planUuid가 오면") {
             `when`("소유권 없는 계획서로 바꾸려 하면") {
-                then("PlanUpdateAccessDeniedException(403)이고 파티와 모집글 plan은 그대로다") {
+                then("PlanUpdateAccessDeniedException(403)이고 사본을 만들지 않으며 모집글 공개 여부는 그대로다") {
                     val other = UserFixtures.user(email = "other@example.com", nickname = "other")
                     val otherPlan = PlanFixtures.plan(owner = other)
                     every { planRepository.findByUuid(otherPlan.uuid) } returns otherPlan
@@ -75,23 +83,39 @@ class PartyPlanOwnershipTest : BehaviorSpec() {
                         sut.updatePartyInfo(party.uuid, request(party, otherPlan.uuid))
                     }
 
-                    party.plan shouldBe null
-                    post.plan shouldBe null
+                    verify(exactly = 0) { partyPlanLinker.copyInto(any(), any()) }
+                    post.isPlanPublic shouldBe null
                 }
             }
         }
 
-        given("AT-003-4 위임받은 파티장이 남의 계획서가 연결된 파티를 수정할 때") {
-            `when`("저장된 같은 planUuid를 그대로 보내면") {
-                then("소유권 검사 없이 다른 값 수정이 성공한다") {
-                    val other = UserFixtures.user(email = "former@example.com", nickname = "former")
-                    val formerHostPlan = PlanFixtures.plan(owner = other)
-                    party.plan = formerHostPlan
+        given("파티 정보 수정에 다른 파티의 계획서 uuid가 오면") {
+            `when`("개인 계획서가 아닌 uuid로 바꾸려 하면") {
+                then("PlanNotFoundException(404)이고 사본을 만들지 않는다") {
+                    val otherParty = NotificationCenterFixtures.party()
+                    val otherPartyPlan = PartyPlan("Plan", "Seoul", 37.5, 127.0, party = otherParty)
+                    every { planRepository.findByUuid(otherPartyPlan.uuid) } returns null
 
-                    sut.updatePartyInfo(party.uuid, request(party, formerHostPlan.uuid))
+                    shouldThrow<PlanNotFoundException> {
+                        sut.updatePartyInfo(party.uuid, request(party, otherPartyPlan.uuid))
+                    }
+
+                    verify(exactly = 0) { partyPlanLinker.copyInto(any(), any()) }
+                }
+            }
+        }
+
+        given("AT-003-4 위임받은 파티장이 전 파티장이 연결한 계획서가 있는 파티를 수정할 때") {
+            `when`("저장된 같은 planUuid를 그대로 보내면") {
+                then("소유권 검사도 새 사본도 없이 다른 값 수정이 성공한다") {
+                    val partyPlan = partyPlanReader.link(party)
+
+                    val response = sut.updatePartyInfo(party.uuid, request(party, partyPlan.uuid))
 
                     verify(exactly = 0) { planRepository.findByUuid(any()) }
-                    party.plan shouldBe formerHostPlan
+                    verify(exactly = 0) { partyPlanLinker.copyInto(any(), any()) }
+                    verify(exactly = 0) { partyPlanLinker.remove(any()) }
+                    response.planUuid shouldBe partyPlan.uuid
                 }
             }
         }

@@ -7,7 +7,6 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.types.shouldBeSameInstanceAs
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -168,23 +167,6 @@ class PlanPartyWindowTest : BehaviorSpec({
                     listOf("place-14-0", "place-15-0", "place-16-0", "place-17-0")
                 cut.markers.map { it.dayNum } shouldContainExactly listOf(1, 2, 3, 4)
                 startDatePlusDayNumIsMarkerDate(cut)
-            }
-        }
-    }
-
-    given("forViewer") {
-        `when`("보는 사람이 소유자면") {
-            then("자르지 않은 원본을 메모까지 그대로 돌려준다") {
-                val view = PlanPartyWindow.forViewer(november, ownerUuid, kst("2026-11-15"), kst("2026-11-17"))
-                view.shouldBeSameInstanceAs(november)
-                view.memo shouldBe memo
-            }
-        }
-        `when`("보는 사람이 소유자가 아니면") {
-            then("파티 기간으로 자르고 메모를 비운다") {
-                val cut = PlanPartyWindow.forViewer(november, UUID.randomUUID(), kst("2026-11-15"), kst("2026-11-17"))
-                cut.markers.size shouldBe 3
-                cut.memo.shouldBeNull()
             }
         }
     }

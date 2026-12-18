@@ -8,6 +8,9 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
@@ -63,11 +66,7 @@ class PartyExitSeeder(private val context: ApplicationContext) {
     /** [joinedCount] keeps the hand-maintained counter equal to the JOINED rows the test adds. */
     fun party(joinedCount: Int, args: PartyArgs = PartyArgs()): Party {
         val party = Party(args.start, args.finish, "제주", joinedCount, CAPACITY, PARTY_NAME)
-        if (args.completed) {
-            party.complete()
-            // What completion stores: leaving a completed party must leave it as it is.
-            party.planSnapshot = PLAN_SNAPSHOT
-        }
+        if (args.completed) party.complete()
         return bean<PartyRepository>().save(party)
     }
 
@@ -118,16 +117,18 @@ class PartyExitSeeder(private val context: ApplicationContext) {
         return plan
     }
 
-    fun linkPlan(party: Party, plan: Plan) {
-        party.plan = plan
-        bean<PartyRepository>().save(party)
-    }
+    /** Links [plan] the way the party-info update does: the party gets its own copy. */
+    fun linkPlan(party: Party, plan: Plan): PartyPlan = tx.execute {
+        val managedParty = bean<PartyRepository>().findById(party.id).orElseThrow()
+        val managedPlan = bean<PlanRepository>().findById(plan.id).orElseThrow()
+        bean<PartyPlanLinker>().copyInto(managedParty, managedPlan)
+    } ?: error("party plan not saved")
 
     /** A post with a companion preference, a view count and a view log, so a party delete must clear them. */
     fun post(party: Party, author: User, isPlanPublic: Boolean? = null): Post {
         val post = Post(party, isInstant = false, title = "모집", content = "같이 가요")
         post.author = author
-        post.followPartyPlan(party.plan, isPlanPublic)
+        post.followPartyPlan(bean<PartyPlanRepository>().existsByPartyUuid(party.uuid), isPlanPublic)
         val saved = bean<PostRepository>().save(post)
         // A real Gender name: the post lists (shared test DB) map it back to the enum.
         val preferences = bean<PreferenceRepository>()
@@ -145,7 +146,6 @@ class PartyExitSeeder(private val context: ApplicationContext) {
         val PARTY_FINISH: Instant = ZonedDateTime.of(2027, 11, 3, 18, 0, 0, 0, KST).toInstant()
         const val PARTY_NAME = "제주 동행"
         const val PLAN_MEMO = "내 메모"
-        const val PLAN_SNAPSHOT = """{"title":"완료 때 계획"}"""
         private const val TAG_LENGTH = 10
         private const val CAPACITY = 6
         private const val LAT = 33.4

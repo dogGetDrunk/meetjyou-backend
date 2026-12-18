@@ -1,5 +1,8 @@
 package com.dogGetDrunk.meetjyou.post
 
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.party.Party
@@ -7,8 +10,6 @@ import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.dto.GetPostResponse
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
@@ -21,7 +22,6 @@ import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -70,9 +70,9 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
 
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var partyPlanRepository: PartyPlanRepository
+    @Autowired private lateinit var partyPlanMarkerRepository: PartyPlanMarkerRepository
     @Autowired private lateinit var posts: PostRepository
-    @Autowired private lateinit var plans: PlanRepository
-    @Autowired private lateinit var markers: MarkerRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var memberships: UserPartyRepository
     @Autowired private lateinit var partyApplications: PartyApplicationRepository
@@ -83,13 +83,16 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
     @Autowired private lateinit var jdbc: JdbcTemplate
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
+    private val partyPlanReader by lazy {
+        PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
+    }
     private val partyService by lazy {
-        PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
+        PartyService(parties, posts, partyPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
             memberships, partyApplications, applicationInbox, users, mockk(relaxed = true),
-            ObjectMapper().findAndRegisterModules(), provider, PlaceTestDoubles.regionCatalog())
+            provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, parties, plans, markers, memberships,
+        PostService(posts, users, compPreferences, preferences, partyService, parties, partyPlanReader, memberships,
             mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
     private lateinit var viewer: UUID
@@ -178,9 +181,9 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
                     beyond.totalElements shouldBe newestFirst.size.toLong()
                 }
             }
-            `when`("계획이 없는 글들을 계획 제목으로 정렬해 읽으면") {
-                then("계획 없는 글도 빠지지 않고 한 페이지가 찬다") {
-                    val result = read { service.getAllPosts(page(0, Sort.by("plan.title"))) }
+            `when`("장소가 없는 파티의 글들을 파티 장소 이름으로 정렬해 읽으면") {
+                then("장소 없는 파티의 글도 빠지지 않고 한 페이지가 찬다") {
+                    val result = read { service.getAllPosts(page(0, Sort.by("party.place.name"))) }
                     result.content shouldHaveSize PAGE_SIZE
                     result.totalElements shouldBe newestFirst.size.toLong()
                 }
@@ -195,9 +198,9 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
                     ids(result) shouldContainExactly uuidsOf(busyNewestFirst.take(PAGE_SIZE))
                 }
             }
-            `when`("계획이 없는 글들을 계획 제목으로 정렬해 읽으면") {
+            `when`("장소가 없는 파티의 글들을 파티 장소 이름으로 정렬해 읽으면") {
                 then("그 파티장의 글로 한 페이지가 찬다") {
-                    val result = read { service.getPostsByHostUuid(busyHost, page(0, Sort.by("plan.title"))) }
+                    val result = read { service.getPostsByHostUuid(busyHost, page(0, Sort.by("party.place.name"))) }
                     result.content shouldHaveSize PAGE_SIZE
                     result.totalElements shouldBe BUSY_HOST_POSTS.toLong()
                 }
@@ -227,7 +230,7 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
         private const val BUSY_HOST_POSTS = 15
         private const val PAGE_SIZE = 10
         // Per statement: id page <= page size + 1 index entries, fetch <= 5 rows per item (post, party,
-        // author, place, plan), the all-posts count examines none.
+        // author, place, party plan), the all-posts count examines none.
         private const val MAX_ROWS_ALL_POSTS = 6L * 10
         // Id page <= 1 user + k memberships + k posts, fetch <= 5 per item, count <= 1 + 2k (k = 15 parties).
         private const val MAX_ROWS_HOST_LIST = 5L * 10 + 4 * 15 + 2

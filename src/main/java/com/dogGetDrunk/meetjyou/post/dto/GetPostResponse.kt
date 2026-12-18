@@ -48,6 +48,7 @@ data class GetPostResponse(
             post: Post, host: User?, region: RegionResponse,
             companionSpec: CompanionSpec?,
             views: Long = 0L,
+            planUuid: UUID? = null,
             plan: GetPlanResponse? = null,
             myApplicationStatus: PostApplicationStatus? = null,
         ): GetPostResponse {
@@ -73,7 +74,7 @@ data class GetPostResponse(
                 companionSpec = companionSpec,
                 partyUuid = post.party.uuid,
                 partyName = post.party.name,
-                planUuid = post.plan?.uuid,
+                planUuid = planUuid,
                 isPlanPublic = post.isPlanPublic,
                 plan = plan,
                 myApplicationStatus = myApplicationStatus,
