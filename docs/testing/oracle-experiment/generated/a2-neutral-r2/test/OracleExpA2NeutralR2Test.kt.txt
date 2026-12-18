@@ -1,0 +1,217 @@
+package com.dogGetDrunk.meetjyou.party.dto
+
+import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.place.Region
+import com.dogGetDrunk.meetjyou.place.TravelDestination
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import jakarta.validation.Validation
+import jakarta.validation.Validator
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+
+class OracleExpA2NeutralR2Test : BehaviorSpec({
+    val validator: Validator = Validation.buildDefaultValidatorFactory().validator
+
+    fun valid(
+        name: String = "party",
+        capacity: Int = 4,
+        itinStart: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+        itinFinish: Instant = Instant.now().plus(2, ChronoUnit.DAYS),
+        location: String = "Seoul",
+        regionCode: String? = null,
+    ) = CreatePartyRequest(
+        name = name,
+        capacity = capacity,
+        itinStart = itinStart,
+        itinFinish = itinFinish,
+        location = location,
+        regionCode = regionCode,
+    )
+
+    fun violatedProperties(request: CreatePartyRequest): Set<String> =
+        validator.validate(request).map { it.propertyPath.toString() }.toSet()
+
+    given("PartyInfoLimits.isStartInPast") {
+        `when`("start is well in the future") {
+            then("it is not in the past") {
+                PartyInfoLimits.isStartInPast(Instant.now().plus(1, ChronoUnit.HOURS)) shouldBe false
+            }
+        }
+        `when`("start is one minute ago (inside the 2 minute buffer)") {
+            then("it is not in the past") {
+                PartyInfoLimits.isStartInPast(Instant.now().minus(1, ChronoUnit.MINUTES)) shouldBe false
+            }
+        }
+        `when`("start is ten minutes ago") {
+            then("it is in the past") {
+                PartyInfoLimits.isStartInPast(Instant.now().minus(10, ChronoUnit.MINUTES)) shouldBe true
+            }
+        }
+        `when`("start is a day ago") {
+            then("it is in the past") {
+                PartyInfoLimits.isStartInPast(Instant.now().minus(1, ChronoUnit.DAYS)) shouldBe true
+            }
+        }
+        `when`("MAX_CAPACITY is read") {
+            then("it is 10") { PartyInfoLimits.MAX_CAPACITY shouldBe 10L }
+        }
+    }
+
+    given("a fully valid request") {
+        then("there are no violations") {
+            validator.validate(valid()).shouldBeEmpty()
+        }
+        then("optional fields default to null") {
+            val r = valid()
+            r.regionCode shouldBe null
+            r.placeId shouldBe null
+            r.tourContentId shouldBe null
+            r.planUuid shouldBe null
+        }
+    }
+
+    given("name validation") {
+        then("blank name is rejected") { violatedProperties(valid(name = " ")) shouldBe setOf("name") }
+        then("empty name is rejected") { violatedProperties(valid(name = "")) shouldBe setOf("name") }
+        then("name at max length is accepted") {
+            validator.validate(valid(name = "a".repeat(Party.NAME_MAX_LENGTH))).shouldBeEmpty()
+        }
+        then("name over max length is rejected") {
+            violatedProperties(valid(name = "a".repeat(Party.NAME_MAX_LENGTH + 1))) shouldBe setOf("name")
+        }
+    }
+
+    given("capacity validation") {
+        then("capacity 0 is rejected") { violatedProperties(valid(capacity = 0)) shouldBe setOf("capacity") }
+        then("negative capacity is rejected") { violatedProperties(valid(capacity = -1)) shouldBe setOf("capacity") }
+        then("capacity 1 is accepted") { validator.validate(valid(capacity = 1)).shouldBeEmpty() }
+        then("capacity at MAX_CAPACITY is accepted") {
+            validator.validate(valid(capacity = PartyInfoLimits.MAX_CAPACITY.toInt())).shouldBeEmpty()
+        }
+        then("capacity above MAX_CAPACITY is rejected") {
+            violatedProperties(valid(capacity = PartyInfoLimits.MAX_CAPACITY.toInt() + 1)) shouldBe setOf("capacity")
+        }
+    }
+
+    given("location validation") {
+        then("blank location is rejected") { violatedProperties(valid(location = "  ")) shouldBe setOf("location") }
+        then("location at max length is accepted") {
+            validator.validate(valid(location = "a".repeat(TravelDestination.NAME_MAX_LENGTH))).shouldBeEmpty()
+        }
+        then("location over max length is rejected") {
+            violatedProperties(valid(location = "a".repeat(TravelDestination.NAME_MAX_LENGTH + 1))) shouldBe
+                setOf("location")
+        }
+    }
+
+    given("regionCode validation") {
+        then("null regionCode is accepted") { validator.validate(valid(regionCode = null)).shouldBeEmpty() }
+        then("regionCode at max length is accepted") {
+            validator.validate(valid(regionCode = "a".repeat(Region.CODE_MAX_LENGTH))).shouldBeEmpty()
+        }
+        then("regionCode over max length is rejected") {
+            violatedProperties(valid(regionCode = "a".repeat(Region.CODE_MAX_LENGTH + 1))) shouldBe
+                setOf("regionCode")
+        }
+    }
+
+    given("itinerary time validation") {
+        `when`("start is in the past beyond the buffer") {
+            val start = Instant.now().minus(1, ChronoUnit.HOURS)
+            val request = valid(itinStart = start, itinFinish = start.plus(1, ChronoUnit.DAYS))
+            then("itinStartAfterNow is violated") {
+                violatedProperties(request) shouldBe setOf("itinStartAfterNow")
+            }
+        }
+        `when`("finish equals start") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+            then("itinFinishAfterItinStart is violated") {
+                violatedProperties(valid(itinStart = start, itinFinish = start)) shouldBe
+                    setOf("itinFinishAfterItinStart")
+            }
+        }
+        `when`("finish is before start") {
+            val start = Instant.now().plus(2, ChronoUnit.DAYS)
+            then("itinFinishAfterItinStart is violated") {
+                violatedProperties(valid(itinStart = start, itinFinish = start.minus(1, ChronoUnit.DAYS))) shouldBe
+                    setOf("itinFinishAfterItinStart")
+            }
+        }
+        `when`("finish is one second after start") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+            then("no violation") {
+                validator.validate(valid(itinStart = start, itinFinish = start.plusSeconds(1))).shouldBeEmpty()
+            }
+        }
+        `when`("start is just inside the buffer") {
+            val start = Instant.now().minus(1, ChronoUnit.MINUTES)
+            then("no violation") {
+                validator.validate(valid(itinStart = start, itinFinish = start.plus(1, ChronoUnit.DAYS)))
+                    .shouldBeEmpty()
+            }
+        }
+    }
+
+    given("multiple invalid fields") {
+        then("all violated properties are reported") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+            val request = valid(name = "", capacity = 0, itinStart = start, itinFinish = start, location = "")
+            violatedProperties(request) shouldBe setOf("name", "capacity", "location", "itinFinishAfterItinStart")
+        }
+    }
+
+    given("JSON deserialization") {
+        val mapper: ObjectMapper = jacksonObjectMapper()
+            .registerModule(JavaTimeModule())
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+        `when`("a full payload is read") {
+            val planUuid = UUID.randomUUID()
+            val json = """
+                {
+                  "name": "trip",
+                  "capacity": 3,
+                  "itinStart": "2030-01-01T00:00:00Z",
+                  "itinFinish": "2030-01-05T00:00:00Z",
+                  "location": "Busan",
+                  "regionCode": "BS",
+                  "placeId": 7,
+                  "tourContentId": "abc",
+                  "planUuid": "$planUuid"
+                }
+            """.trimIndent()
+            val request: CreatePartyRequest = mapper.readValue(json)
+            then("all fields are mapped") {
+                request.name shouldBe "trip"
+                request.capacity shouldBe 3
+                request.itinStart shouldBe Instant.parse("2030-01-01T00:00:00Z")
+                request.itinFinish shouldBe Instant.parse("2030-01-05T00:00:00Z")
+                request.location shouldBe "Busan"
+                request.regionCode shouldBe "BS"
+                request.placeId shouldBe 7L
+                request.tourContentId shouldBe "abc"
+                request.planUuid shouldBe planUuid
+            }
+        }
+        `when`("optional fields are omitted") {
+            val json = """
+                {"name":"t","capacity":2,"itinStart":"2030-01-01T00:00:00Z",
+                 "itinFinish":"2030-01-02T00:00:00Z","location":"Jeju"}
+            """.trimIndent()
+            val request: CreatePartyRequest = mapper.readValue(json)
+            then("they are null") {
+                request.regionCode shouldBe null
+                request.placeId shouldBe null
+                request.tourContentId shouldBe null
+                request.planUuid shouldBe null
+            }
+        }
+    }
+})

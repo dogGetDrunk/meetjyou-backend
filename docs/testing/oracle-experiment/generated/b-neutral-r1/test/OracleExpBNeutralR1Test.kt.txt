@@ -1,0 +1,158 @@
+package com.dogGetDrunk.meetjyou.common.idempotency
+
+import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.google.firebase.FirebaseApp
+import com.oracle.bmc.auth.AuthenticationDetailsProvider
+import com.oracle.bmc.objectstorage.ObjectStorageClient
+import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldMatch
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.messaging.simp.SimpMessagingTemplate
+import org.springframework.test.context.ActiveProfiles
+import java.util.UUID
+
+@SpringBootTest(webEnvironment = RANDOM_PORT)
+@ActiveProfiles("test")
+@MockBean(
+    FirebaseApp::class,
+    AuthenticationDetailsProvider::class,
+    ObjectStorageClient::class,
+    WorkRequestClient::class,
+    SimpMessagingTemplate::class,
+)
+class OracleExpBNeutralR1Test : BehaviorSpec() {
+    @Autowired private lateinit var service: IdempotencyKeyService
+    @Autowired private lateinit var keys: IdempotencyKeyRepository
+    @Autowired private lateinit var users: UserRepository
+
+    private fun newUser(tag: String): User =
+        users.saveAndFlush(User("$tag-${UUID.randomUUID()}@example.com", "nick", AuthProvider.KAKAO, "ext-${UUID.randomUUID()}"))
+
+    init {
+        extensions(SpringExtension())
+
+        afterEach {
+            keys.deleteAll()
+            users.deleteAll()
+        }
+
+        given("validateKeyLength") {
+            then("null key is accepted") {
+                service.validateKeyLength(null)
+            }
+            then("key of exactly the max length is accepted") {
+                service.validateKeyLength("a".repeat(IdempotencyKeyService.MAX_KEY_LENGTH))
+            }
+            then("key one over the max length is rejected") {
+                shouldThrow<InvalidInputException> {
+                    service.validateKeyLength("a".repeat(IdempotencyKeyService.MAX_KEY_LENGTH + 1))
+                }
+            }
+            then("empty key is accepted") {
+                service.validateKeyLength("")
+            }
+        }
+
+        given("hashRequest") {
+            then("same payload yields same hash") {
+                service.hashRequest(mapOf("a" to 1)) shouldBe service.hashRequest(mapOf("a" to 1))
+            }
+            then("different payload yields different hash") {
+                service.hashRequest(mapOf("a" to 1)) shouldNotBe service.hashRequest(mapOf("a" to 2))
+            }
+            then("hash is 64 lowercase hex characters") {
+                service.hashRequest(mapOf("a" to 1)) shouldMatch Regex("^[0-9a-f]{64}$")
+            }
+        }
+
+        given("no recorded key") {
+            then("resolveExisting returns null") {
+                val user = newUser("none")
+                service.resolveExisting(IdempotencyScope.CREATE_POST, user, "k1", "hash") shouldBe null
+            }
+        }
+
+        given("a recorded key") {
+            then("resolveExisting returns the stored resource uuid for the same hash") {
+                val user = newUser("same")
+                val resource = UUID.randomUUID()
+                service.record(IdempotencyScope.CREATE_POST, user, "k1", resource, "hash-a")
+                service.resolveExisting(IdempotencyScope.CREATE_POST, user, "k1", "hash-a") shouldBe resource
+            }
+            then("resolveExisting throws a conflict when the hash differs") {
+                val user = newUser("conflict")
+                service.record(IdempotencyScope.CREATE_POST, user, "k1", UUID.randomUUID(), "hash-a")
+                shouldThrow<IdempotencyKeyConflictException> {
+                    service.resolveExisting(IdempotencyScope.CREATE_POST, user, "k1", "hash-b")
+                }
+            }
+            then("the same key under another scope is not found") {
+                val user = newUser("scope")
+                service.record(IdempotencyScope.CREATE_POST, user, "k1", UUID.randomUUID(), "hash-a")
+                service.resolveExisting(IdempotencyScope.CREATE_PLAN, user, "k1", "hash-a") shouldBe null
+            }
+            then("the same key for another user is not found") {
+                val owner = newUser("owner")
+                val other = newUser("other")
+                service.record(IdempotencyScope.CREATE_PARTY, owner, "k1", UUID.randomUUID(), "hash-a")
+                service.resolveExisting(IdempotencyScope.CREATE_PARTY, other, "k1", "hash-a") shouldBe null
+            }
+            then("a different key for the same user is not found") {
+                val user = newUser("diffkey")
+                service.record(IdempotencyScope.CREATE_POST, user, "k1", UUID.randomUUID(), "hash-a")
+                service.resolveExisting(IdempotencyScope.CREATE_POST, user, "k2", "hash-a") shouldBe null
+            }
+        }
+
+        given("record") {
+            then("persists a row with the given fields") {
+                val user = newUser("persist")
+                val resource = UUID.randomUUID()
+                service.record(IdempotencyScope.CREATE_PLAN, user, "k1", resource, "hash-a")
+                val found = keys.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_PLAN, user.id, "k1")
+                found shouldNotBe null
+                found?.resourceUuid shouldBe resource
+                found?.requestHash shouldBe "hash-a"
+                found?.scope shouldBe IdempotencyScope.CREATE_PLAN
+            }
+            then("recording the same scope, user and key twice violates the unique constraint") {
+                val user = newUser("dup")
+                service.record(IdempotencyScope.CREATE_POST, user, "k1", UUID.randomUUID(), "hash-a")
+                shouldThrow<DataIntegrityViolationException> {
+                    service.record(IdempotencyScope.CREATE_POST, user, "k1", UUID.randomUUID(), "hash-a")
+                }
+            }
+            then("the same key can be recorded under different scopes") {
+                val user = newUser("multi")
+                service.record(IdempotencyScope.CREATE_POST, user, "k1", UUID.randomUUID(), "hash-a")
+                service.record(IdempotencyScope.CREATE_PLAN, user, "k1", UUID.randomUUID(), "hash-a")
+                keys.count() shouldBe 2L
+            }
+        }
+
+        given("deleteAllByUserIdIn") {
+            then("removes only the rows of the given users") {
+                val a = newUser("da")
+                val b = newUser("db")
+                service.record(IdempotencyScope.CREATE_POST, a, "k1", UUID.randomUUID(), "h")
+                service.record(IdempotencyScope.CREATE_POST, b, "k1", UUID.randomUUID(), "h")
+                keys.deleteAllByUserIdIn(listOf(a.id)) shouldBe 1
+                keys.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_POST, a.id, "k1") shouldBe null
+                keys.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_POST, b.id, "k1") shouldNotBe null
+            }
+        }
+    }
+}

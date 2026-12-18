@@ -1,0 +1,151 @@
+package com.dogGetDrunk.meetjyou.plan.dto
+
+import com.dogGetDrunk.meetjyou.place.Region
+import com.dogGetDrunk.meetjyou.place.TravelDestination
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.shouldBe
+import jakarta.validation.Validation
+import java.time.Instant
+
+class OracleExpA1NeutralR2Test : BehaviorSpec({
+    val validator = Validation.buildDefaultValidatorFactory().validator
+    val start = Instant.parse("2026-01-01T00:00:00Z")
+    val finish = Instant.parse("2026-01-05T00:00:00Z")
+
+    fun request(
+        title: String = "Seoul trip",
+        itinStart: Instant = start,
+        itinFinish: Instant = finish,
+        location: String = "Seoul",
+        centerLat: Double = 37.5,
+        centerLng: Double = 127.0,
+        memo: String? = null,
+        regionCode: String? = null,
+    ) = CreatePlanRequest(
+        title = title,
+        itinStart = itinStart,
+        itinFinish = itinFinish,
+        location = location,
+        centerLat = centerLat,
+        centerLng = centerLng,
+        memo = memo,
+        regionCode = regionCode,
+    )
+
+    fun violatedProperties(request: CreatePlanRequest): Set<String> =
+        validator.validate(request).map { it.propertyPath.toString() }.toSet()
+
+    given("a valid request") {
+        then("has no violations and defaults optional fields") {
+            val req = request()
+            validator.validate(req).shouldBeEmpty()
+            req.markers.shouldBeEmpty()
+            req.regionCode shouldBe null
+            req.placeId shouldBe null
+            req.tourContentId shouldBe null
+        }
+    }
+
+    given("title constraints") {
+        then("blank title is rejected") {
+            violatedProperties(request(title = "  ")) shouldContain "title"
+            violatedProperties(request(title = "")) shouldContain "title"
+        }
+        then("title of exactly 20 chars is accepted, 21 is rejected") {
+            violatedProperties(request(title = "a".repeat(20))).shouldBeEmpty()
+            violatedProperties(request(title = "a".repeat(21))) shouldContain "title"
+        }
+    }
+
+    given("location constraints") {
+        then("blank location is rejected") {
+            violatedProperties(request(location = " ")) shouldContain "location"
+        }
+        then("location at max length accepted, over max rejected") {
+            violatedProperties(request(location = "a".repeat(TravelDestination.NAME_MAX_LENGTH))).shouldBeEmpty()
+            violatedProperties(request(location = "a".repeat(TravelDestination.NAME_MAX_LENGTH + 1))) shouldContain "location"
+        }
+    }
+
+    given("coordinate constraints") {
+        then("boundary latitudes and longitudes are accepted") {
+            violatedProperties(request(centerLat = 90.0, centerLng = 180.0)).shouldBeEmpty()
+            violatedProperties(request(centerLat = -90.0, centerLng = -180.0)).shouldBeEmpty()
+        }
+        then("out-of-range latitude is rejected") {
+            violatedProperties(request(centerLat = 90.1)) shouldContain "centerLat"
+            violatedProperties(request(centerLat = -90.1)) shouldContain "centerLat"
+        }
+        then("out-of-range longitude is rejected") {
+            violatedProperties(request(centerLng = 180.1)) shouldContain "centerLng"
+            violatedProperties(request(centerLng = -180.1)) shouldContain "centerLng"
+        }
+    }
+
+    given("memo and region code constraints") {
+        then("memo of 500 chars accepted, 501 rejected, null accepted") {
+            violatedProperties(request(memo = "m".repeat(500))).shouldBeEmpty()
+            violatedProperties(request(memo = "m".repeat(501))) shouldContain "memo"
+            violatedProperties(request(memo = null)).shouldBeEmpty()
+        }
+        then("region code at max length accepted, over max rejected") {
+            violatedProperties(request(regionCode = "r".repeat(Region.CODE_MAX_LENGTH))).shouldBeEmpty()
+            violatedProperties(request(regionCode = "r".repeat(Region.CODE_MAX_LENGTH + 1))) shouldContain "regionCode"
+        }
+    }
+
+    given("itinerary ordering") {
+        then("finish after start is valid") {
+            request().isItinFinishAfterItinStart() shouldBe true
+        }
+        then("finish equal to start is invalid") {
+            val req = request(itinFinish = start)
+            req.isItinFinishAfterItinStart() shouldBe false
+            violatedProperties(req) shouldContain "itinFinishAfterItinStart"
+        }
+        then("finish before start is invalid") {
+            val req = request(itinFinish = start.minusSeconds(1))
+            req.isItinFinishAfterItinStart() shouldBe false
+            violatedProperties(req) shouldContain "itinFinishAfterItinStart"
+        }
+        then("one nanosecond after start is valid") {
+            request(itinFinish = start.plusNanos(1)).isItinFinishAfterItinStart() shouldBe true
+        }
+    }
+
+    given("JSON deserialization") {
+        val mapper: ObjectMapper = jacksonObjectMapper().registerModule(JavaTimeModule())
+        then("optional fields default when absent") {
+            val json = """
+                {"title":"t","itinStart":"2026-01-01T00:00:00Z","itinFinish":"2026-01-05T00:00:00Z",
+                 "location":"Seoul","centerLat":37.5,"centerLng":127.0,"memo":null}
+            """.trimIndent()
+            val req: CreatePlanRequest = mapper.readValue(json)
+            req.title shouldBe "t"
+            req.itinStart shouldBe start
+            req.itinFinish shouldBe finish
+            req.markers.shouldBeEmpty()
+            req.regionCode shouldBe null
+            req.placeId shouldBe null
+            req.tourContentId shouldBe null
+        }
+        then("optional values are bound when present") {
+            val json = """
+                {"title":"t","itinStart":"2026-01-01T00:00:00Z","itinFinish":"2026-01-05T00:00:00Z",
+                 "location":"Seoul","centerLat":37.5,"centerLng":127.0,"memo":"hi",
+                 "regionCode":"11","placeId":7,"tourContentId":"abc"}
+            """.trimIndent()
+            val req: CreatePlanRequest = mapper.readValue(json)
+            req.memo shouldBe "hi"
+            req.regionCode shouldBe "11"
+            req.placeId shouldBe 7L
+            req.tourContentId shouldBe "abc"
+        }
+    }
+})

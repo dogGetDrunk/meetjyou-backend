@@ -1,0 +1,218 @@
+package com.dogGetDrunk.meetjyou.common.idempotency
+
+import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.google.firebase.FirebaseApp
+import com.oracle.bmc.auth.AuthenticationDetailsProvider
+import com.oracle.bmc.objectstorage.ObjectStorageClient
+import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldMatch
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.messaging.simp.SimpMessagingTemplate
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+import java.util.UUID
+
+@SpringBootTest(webEnvironment = RANDOM_PORT)
+@ActiveProfiles("test")
+@MockBean(
+    FirebaseApp::class,
+    AuthenticationDetailsProvider::class,
+    ObjectStorageClient::class,
+    WorkRequestClient::class,
+    SimpMessagingTemplate::class,
+)
+class OracleExpBNeutralR2Test : BehaviorSpec() {
+    @Autowired private lateinit var service: IdempotencyKeyService
+    @Autowired private lateinit var repository: IdempotencyKeyRepository
+    @Autowired private lateinit var users: UserRepository
+    @Autowired private lateinit var txManager: PlatformTransactionManager
+
+    private data class Payload(val title: String, val count: Int)
+
+    private fun newUser(): User {
+        val suffix = UUID.randomUUID().toString()
+        return users.saveAndFlush(User("$suffix@example.com", "n-${suffix.take(8)}", AuthProvider.KAKAO, suffix))
+    }
+
+    init {
+        extensions(SpringExtension())
+
+        afterEach {
+            repository.deleteAll()
+            users.deleteAll()
+        }
+
+        given("validateKeyLength") {
+            `when`("the key is null") {
+                then("it passes") { service.validateKeyLength(null) }
+            }
+            `when`("the key is exactly the maximum length") {
+                then("it passes") { service.validateKeyLength("a".repeat(IdempotencyKeyService.MAX_KEY_LENGTH)) }
+            }
+            `when`("the key is empty") {
+                then("it passes") { service.validateKeyLength("") }
+            }
+            `when`("the key is one over the maximum length") {
+                then("it throws InvalidInputException") {
+                    shouldThrow<InvalidInputException> {
+                        service.validateKeyLength("a".repeat(IdempotencyKeyService.MAX_KEY_LENGTH + 1))
+                    }
+                }
+            }
+        }
+
+        given("hashRequest") {
+            `when`("hashing equal requests") {
+                then("the hashes are equal") {
+                    service.hashRequest(Payload("a", 1)) shouldBe service.hashRequest(Payload("a", 1))
+                }
+            }
+            `when`("hashing different requests") {
+                then("the hashes differ") {
+                    service.hashRequest(Payload("a", 1)) shouldNotBe service.hashRequest(Payload("a", 2))
+                }
+            }
+            `when`("hashing any request") {
+                then("the result is 64 lowercase hex characters") {
+                    service.hashRequest(Payload("a", 1)) shouldMatch Regex("^[0-9a-f]{64}$")
+                }
+            }
+            `when`("hashing the same payload as a map and as a data class") {
+                then("known SHA-256 of an empty JSON object is produced for an empty map") {
+                    service.hashRequest(emptyMap<String, String>()) shouldBe
+                        "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+                }
+            }
+        }
+
+        given("record and resolveExisting") {
+            `when`("nothing was recorded") {
+                then("resolveExisting returns null") {
+                    val user = newUser()
+                    service.resolveExisting(IdempotencyScope.CREATE_POST, user, "k1", "h1") shouldBe null
+                }
+            }
+            `when`("a key was recorded") {
+                then("resolveExisting with the same hash returns the resource uuid") {
+                    val user = newUser()
+                    val resource = UUID.randomUUID()
+                    service.record(IdempotencyScope.CREATE_POST, user, "k1", resource, "h1")
+                    service.resolveExisting(IdempotencyScope.CREATE_POST, user, "k1", "h1") shouldBe resource
+                }
+                then("resolveExisting with a different hash throws IdempotencyKeyConflictException") {
+                    val user = newUser()
+                    service.record(IdempotencyScope.CREATE_POST, user, "k1", UUID.randomUUID(), "h1")
+                    shouldThrow<IdempotencyKeyConflictException> {
+                        service.resolveExisting(IdempotencyScope.CREATE_POST, user, "k1", "h2")
+                    }
+                }
+                then("the same key under another scope is not found") {
+                    val user = newUser()
+                    service.record(IdempotencyScope.CREATE_POST, user, "k1", UUID.randomUUID(), "h1")
+                    service.resolveExisting(IdempotencyScope.CREATE_PLAN, user, "k1", "h1") shouldBe null
+                }
+                then("the same key for another user is not found") {
+                    val owner = newUser()
+                    val other = newUser()
+                    service.record(IdempotencyScope.CREATE_PARTY, owner, "k1", UUID.randomUUID(), "h1")
+                    service.resolveExisting(IdempotencyScope.CREATE_PARTY, other, "k1", "h1") shouldBe null
+                }
+                then("a different key for the same user and scope is not found") {
+                    val user = newUser()
+                    service.record(IdempotencyScope.CREATE_PARTY, user, "k1", UUID.randomUUID(), "h1")
+                    service.resolveExisting(IdempotencyScope.CREATE_PARTY, user, "k2", "h1") shouldBe null
+                }
+            }
+            `when`("the same scope, user and key are recorded twice") {
+                then("the unique constraint rejects the second record") {
+                    val user = newUser()
+                    service.record(IdempotencyScope.CREATE_POST, user, "dup", UUID.randomUUID(), "h1")
+                    shouldThrow<DataIntegrityViolationException> {
+                        service.record(IdempotencyScope.CREATE_POST, user, "dup", UUID.randomUUID(), "h1")
+                    }
+                }
+            }
+            `when`("the same key is recorded under different scopes and users") {
+                then("all records coexist") {
+                    val a = newUser()
+                    val b = newUser()
+                    service.record(IdempotencyScope.CREATE_POST, a, "same", UUID.randomUUID(), "h")
+                    service.record(IdempotencyScope.CREATE_PLAN, a, "same", UUID.randomUUID(), "h")
+                    service.record(IdempotencyScope.CREATE_POST, b, "same", UUID.randomUUID(), "h")
+                    repository.count() shouldBe 3L
+                }
+            }
+            `when`("a key of maximum length is recorded") {
+                then("it is persisted and found") {
+                    val user = newUser()
+                    val key = "k".repeat(IdempotencyKeyService.MAX_KEY_LENGTH)
+                    val resource = UUID.randomUUID()
+                    service.record(IdempotencyScope.CREATE_POST, user, key, resource, "h")
+                    service.resolveExisting(IdempotencyScope.CREATE_POST, user, key, "h") shouldBe resource
+                }
+            }
+        }
+
+        given("the repository") {
+            `when`("finding by scope, user id and key") {
+                then("it returns the persisted entity with its fields") {
+                    val user = newUser()
+                    val resource = UUID.randomUUID()
+                    service.record(IdempotencyScope.CREATE_PLAN, user, "k", resource, "hash")
+                    val found = repository.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_PLAN, user.id, "k")
+                    found shouldNotBe null
+                    found?.resourceUuid shouldBe resource
+                    found?.requestHash shouldBe "hash"
+                    found?.scope shouldBe IdempotencyScope.CREATE_PLAN
+                    found?.createdAt shouldNotBe null
+                }
+                then("it returns null for an unknown key") {
+                    val user = newUser()
+                    repository.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_PLAN, user.id, "nope") shouldBe null
+                }
+            }
+            `when`("deleting by user ids") {
+                then("only the given users' keys are removed and the count is returned") {
+                    val a = newUser()
+                    val b = newUser()
+                    val c = newUser()
+                    service.record(IdempotencyScope.CREATE_POST, a, "k1", UUID.randomUUID(), "h")
+                    service.record(IdempotencyScope.CREATE_PLAN, a, "k2", UUID.randomUUID(), "h")
+                    service.record(IdempotencyScope.CREATE_POST, b, "k1", UUID.randomUUID(), "h")
+                    service.record(IdempotencyScope.CREATE_POST, c, "k1", UUID.randomUUID(), "h")
+
+                    val deleted = TransactionTemplate(txManager).execute {
+                        repository.deleteAllByUserIdIn(listOf(a.id, b.id))
+                    }
+
+                    deleted shouldBe 3
+                    repository.count() shouldBe 1L
+                    repository.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_POST, c.id, "k1") shouldNotBe null
+                }
+                then("an unknown user id deletes nothing") {
+                    val a = newUser()
+                    service.record(IdempotencyScope.CREATE_POST, a, "k1", UUID.randomUUID(), "h")
+                    val deleted = TransactionTemplate(txManager).execute {
+                        repository.deleteAllByUserIdIn(listOf(Long.MAX_VALUE))
+                    }
+                    deleted shouldBe 0
+                    repository.count() shouldBe 1L
+                }
+            }
+        }
+    }
+}
