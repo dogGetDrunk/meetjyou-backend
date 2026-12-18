@@ -1,0 +1,281 @@
+package com.dogGetDrunk.meetjyou.common.exception
+
+import com.dogGetDrunk.meetjyou.auth.jwt.AuthenticatedUserCache
+import com.dogGetDrunk.meetjyou.auth.jwt.JwtAuthFilter
+import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.auth.social.AccessToken
+import com.dogGetDrunk.meetjyou.auth.social.apple.AppleJwksCache
+import com.dogGetDrunk.meetjyou.auth.social.kakao.KakaoOidcProperties
+import com.dogGetDrunk.meetjyou.auth.social.kakao.KakaoVerifier
+import com.dogGetDrunk.meetjyou.chat.ChatController
+import com.dogGetDrunk.meetjyou.chat.ChatService
+import com.dogGetDrunk.meetjyou.chat.connection.ChatStompErrorHandler
+import com.dogGetDrunk.meetjyou.cloud.oracle.OracleObjectStorageService
+import com.dogGetDrunk.meetjyou.common.exception.business.ExternalServiceException
+import com.dogGetDrunk.meetjyou.common.exception.business.jwt.InvalidJwtException
+import com.dogGetDrunk.meetjyou.config.OracleProps
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.google.firebase.FirebaseApp
+import com.nimbusds.jose.KeySourceException
+import com.nimbusds.jose.jwk.source.JWKSetSource
+import com.nimbusds.jose.proc.SecurityContext
+import com.oracle.bmc.auth.AuthenticationDetailsProvider
+import com.oracle.bmc.model.BmcException
+import com.oracle.bmc.objectstorage.ObjectStorageClient
+import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import io.mockk.every
+import io.mockk.mockk
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
+import org.springframework.messaging.simp.SimpMessagingTemplate
+import org.springframework.messaging.simp.stomp.StompCommand
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor
+import org.springframework.mock.web.MockFilterChain
+import org.springframework.mock.web.MockHttpServletRequest
+import org.springframework.mock.web.MockHttpServletResponse
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.web.client.MockRestServiceServer
+import org.springframework.test.web.client.match.MockRestRequestMatchers.anything
+import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
+import org.springframework.web.client.RestClient
+import java.io.IOException
+import java.util.UUID
+
+@SpringBootTest(webEnvironment = RANDOM_PORT)
+@ActiveProfiles("test")
+@MockBean(
+    FirebaseApp::class,
+    AuthenticationDetailsProvider::class,
+    ObjectStorageClient::class,
+    WorkRequestClient::class,
+    SimpMessagingTemplate::class,
+)
+class UsageExpC2SlotsR3Test : BehaviorSpec() {
+    @Autowired private lateinit var objectMapper: ObjectMapper
+    @Autowired private lateinit var stompErrorHandler: ChatStompErrorHandler
+    @Autowired private lateinit var kakaoProps: KakaoOidcProperties
+    @Autowired private lateinit var oracleProps: OracleProps
+
+    init {
+        extensions(SpringExtension())
+
+        given("the enum itself, as every consumer receives it") {
+            then("every code carries a unique name, a non-blank message and an error HTTP status") {
+                ErrorCode.entries.map { it.name }.toSet().size shouldBe ErrorCode.entries.size
+                ErrorCode.entries.forEach { code ->
+                    withClue(code.name) {
+                        code.message.isNotBlank() shouldBe true
+                        code.status.isError shouldBe true
+                        HttpStatusCode.valueOf(code.status.value()) shouldBe code.status
+                    }
+                }
+            }
+
+            then("the Spring-configured ObjectMapper writes each code as its name and reads it back") {
+                ErrorCode.entries.forEach { code ->
+                    val json = objectMapper.writeValueAsString(code)
+                    withClue(code.name) {
+                        json shouldBe "\"${code.name}\""
+                        objectMapper.readValue(json, ErrorCode::class.java) shouldBe code
+                    }
+                }
+            }
+
+            then("the name used as a WebSocket close reason fits the 123-byte protocol limit") {
+                ErrorCode.entries.forEach { code ->
+                    withClue(code.name) {
+                        (code.name.toByteArray(Charsets.UTF_8).size <= WS_CLOSE_REASON_MAX_BYTES) shouldBe true
+                    }
+                }
+            }
+        }
+
+        given("JwtAuthFilter rejecting a token with a business exception") {
+            then("the HTTP status and JSON body come from every ErrorCode") {
+                ErrorCode.entries.forEach { code ->
+                    val userUuid = UUID.randomUUID()
+                    val jwtProvider = mockk<JwtProvider>(relaxed = true)
+                    every { jwtProvider.extractToken(any()) } returns "tok"
+                    every { jwtProvider.validateAccessTokenOrThrow("tok") } throws
+                        ExternalServiceException(code, "probe", RuntimeException("cause"))
+                    every { jwtProvider.getUserUuid("tok") } returns userUuid
+                    val filter = JwtAuthFilter(jwtProvider, objectMapper, mockk<AuthenticatedUserCache>())
+
+                    SecurityContextHolder.clearContext()
+                    val request = MockHttpServletRequest("POST", "/v1/probe-write-path")
+                    val response = MockHttpServletResponse()
+                    val chain = MockFilterChain()
+                    filter.doFilter(request, response, chain)
+
+                    withClue(code.name) {
+                        response.status shouldBe code.status.value()
+                        response.contentType.orEmpty().startsWith("application/json") shouldBe true
+                        textValues(objectMapper.readTree(response.contentAsString)) shouldContain code.name
+                        chain.request.shouldBeNull()
+                    }
+                }
+            }
+        }
+
+        given("ChatStompErrorHandler turning an exception into an ERROR frame") {
+            then("the frame header and JSON payload carry every ErrorCode, found through the cause chain") {
+                ErrorCode.entries.forEach { code ->
+                    val wrapped = IllegalStateException(
+                        "outer",
+                        ExternalServiceException(code, "probe", RuntimeException("cause")),
+                    )
+
+                    val frame = stompErrorHandler.handleClientMessageProcessingError(null, wrapped)
+                        .shouldNotBeNull()
+                    val accessor = StompHeaderAccessor.wrap(frame)
+
+                    withClue(code.name) {
+                        accessor.command shouldBe StompCommand.ERROR
+                        accessor.message shouldBe code.name
+                        textValues(objectMapper.readTree(frame.payload)) shouldContain code.name
+                    }
+                }
+            }
+
+            then("a non-business exception is reported as INTERNAL_SERVER_ERROR") {
+                val frame = stompErrorHandler.handleClientMessageProcessingError(null, IllegalStateException("boom"))
+                    .shouldNotBeNull()
+
+                StompHeaderAccessor.wrap(frame).message shouldBe ErrorCode.INTERNAL_SERVER_ERROR.name
+                textValues(objectMapper.readTree(frame.payload)) shouldContain ErrorCode.INTERNAL_SERVER_ERROR.name
+            }
+        }
+
+        given("ChatController error handlers sending to the user queue") {
+            val controller = ChatController(mockk<ChatService>())
+
+            then("the returned body serializes with the code for every ErrorCode") {
+                ErrorCode.entries.forEach { code ->
+                    val body = controller.handleBusinessException(
+                        ExternalServiceException(code, "probe", RuntimeException("cause")),
+                    )
+
+                    withClue(code.name) {
+                        textValues(objectMapper.valueToTree(body)) shouldContain code.name
+                    }
+                }
+            }
+
+            then("an unexpected exception is reported as INTERNAL_SERVER_ERROR") {
+                val body = controller.handleUnexpectedException(IllegalStateException("boom"))
+
+                textValues(objectMapper.valueToTree(body)) shouldContain ErrorCode.INTERNAL_SERVER_ERROR.name
+            }
+        }
+
+        given("KakaoVerifier translating provider HTTP failures through a real RestClient") {
+            fun verifierAnswering(status: HttpStatus?): KakaoVerifier {
+                val builder = RestClient.builder()
+                val server = MockRestServiceServer.bindTo(builder).build()
+                if (status != null) {
+                    server.expect(anything()).andRespond(withStatus(status))
+                } else {
+                    server.expect(anything()).andRespond { throw IOException("connection refused") }
+                }
+                return KakaoVerifier(kakaoProps, mockk<JwtDecoder>(), SimpleMeterRegistry(), builder.build())
+            }
+
+            then("4xx other than 429 is an invalid token, not an outage") {
+                listOf(HttpStatus.BAD_REQUEST, HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN).forEach { status ->
+                    val thrown = runCatching { verifierAnswering(status).verifyAndExtract(AccessToken("t"), null) }
+                        .exceptionOrNull()
+
+                    withClue(status.toString()) { thrown.shouldBeInstanceOf<InvalidJwtException>() }
+                }
+            }
+
+            then("429, 5xx and connection failures surface as SOCIAL_PROVIDER_UNAVAILABLE with its 503 status") {
+                listOf(HttpStatus.TOO_MANY_REQUESTS, HttpStatus.INTERNAL_SERVER_ERROR, HttpStatus.BAD_GATEWAY, null)
+                    .forEach { status ->
+                        val thrown = runCatching { verifierAnswering(status).verifyAndExtract(AccessToken("t"), null) }
+                            .exceptionOrNull()
+
+                        withClue(status.toString()) {
+                            val ex = thrown.shouldBeInstanceOf<ExternalServiceException>()
+                            ex.errorCode shouldBe ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE
+                            ex.errorCode.status shouldBe HttpStatus.SERVICE_UNAVAILABLE
+                        }
+                    }
+            }
+        }
+
+        given("AppleJwksCache when the key origin is down") {
+            then("a key source failure becomes SOCIAL_PROVIDER_UNAVAILABLE") {
+                val origin = mockk<JWKSetSource<SecurityContext>>()
+                every { origin.getJWKSet(any(), any(), any()) } throws KeySourceException("origin down")
+                val cache = AppleJwksCache.create(origin, java.time.Duration.ofMinutes(1))
+
+                val thrown = runCatching { cache.getRsaKeyByKid("kid-1") }.exceptionOrNull()
+
+                val ex = thrown.shouldBeInstanceOf<ExternalServiceException>()
+                ex.errorCode shouldBe ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE
+                ex.errorCode.status shouldBe HttpStatus.SERVICE_UNAVAILABLE
+            }
+        }
+
+        given("OracleObjectStorageService mapping storage failures") {
+            val client = mockk<ObjectStorageClient>()
+            val service = OracleObjectStorageService(client, oracleProps)
+
+            then("a 404 on read is an absent object, not an error") {
+                every { client.getObject(any()) } throws BmcException(HTTP_NOT_FOUND, "NotFound", "gone", "req-1")
+
+                service.getObjectContent("images/a.png").shouldBeNull()
+            }
+
+            then("any other read failure is IMAGE_STORAGE_UNAVAILABLE with its 503 status") {
+                every { client.getObject(any()) } throws BmcException(HTTP_SERVER_ERROR, "Boom", "down", "req-2")
+
+                val ex = runCatching { service.getObjectContent("images/a.png") }.exceptionOrNull()
+                    .shouldBeInstanceOf<ExternalServiceException>()
+
+                ex.errorCode shouldBe ErrorCode.IMAGE_STORAGE_UNAVAILABLE
+                ex.errorCode.status shouldBe HttpStatus.SERVICE_UNAVAILABLE
+            }
+
+            then("write and PAR failures are IMAGE_STORAGE_UNAVAILABLE as well") {
+                every { client.putObject(any()) } throws BmcException(HTTP_SERVER_ERROR, "Boom", "down", "req-3")
+                every { client.createPreauthenticatedRequest(any()) } throws
+                    BmcException(HTTP_SERVER_ERROR, "Boom", "down", "req-4")
+
+                val put = runCatching { service.putObjectIfAbsent("images/a.png", byteArrayOf(1), "image/png") }
+                    .exceptionOrNull().shouldBeInstanceOf<ExternalServiceException>()
+                val par = runCatching { service.createUploadPar("images/a.png") }
+                    .exceptionOrNull().shouldBeInstanceOf<ExternalServiceException>()
+
+                put.errorCode shouldBe ErrorCode.IMAGE_STORAGE_UNAVAILABLE
+                par.errorCode shouldBe ErrorCode.IMAGE_STORAGE_UNAVAILABLE
+            }
+        }
+    }
+
+    private fun textValues(node: JsonNode): List<String> =
+        node.fields().asSequence().map { it.value }.filter { it.isTextual }.map { it.asText() }.toList()
+
+    private companion object {
+        const val WS_CLOSE_REASON_MAX_BYTES = 123
+        const val HTTP_NOT_FOUND = 404
+        const val HTTP_SERVER_ERROR = 500
+    }
+}

@@ -1,0 +1,79 @@
+package com.dogGetDrunk.meetjyou.auth.social.google
+
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import org.springframework.boot.context.properties.bind.Binder
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource
+
+class UsageExpC3NeutralR3Test : BehaviorSpec({
+    given("properties with several clients") {
+        val props = GoogleOidcProperties(
+            issuer = "https://accounts.google.com",
+            clients = mapOf("ios" to "ios-id", "android" to "android-id", "web" to "web-id"),
+        )
+
+        then("clientIds returns every client value") {
+            props.clientIds shouldContainExactlyInAnyOrder listOf("ios-id", "android-id", "web-id")
+        }
+
+        then("clientIds does not include the map keys") {
+            props.clientIds.contains("ios") shouldBe false
+        }
+    }
+
+    given("properties with no clients") {
+        val props = GoogleOidcProperties(issuer = "https://accounts.google.com", clients = emptyMap())
+
+        then("clientIds is empty") {
+            props.clientIds.shouldBeEmpty()
+        }
+    }
+
+    given("properties where two clients share the same id") {
+        val props = GoogleOidcProperties(
+            issuer = "iss",
+            clients = mapOf("ios" to "same-id", "android" to "same-id"),
+        )
+
+        then("clientIds keeps both values") {
+            props.clientIds shouldBe listOf("same-id", "same-id")
+        }
+    }
+
+    given("configuration keys under the auth.google prefix") {
+        val source = MapConfigurationPropertySource(
+            mapOf(
+                "auth.google.issuer" to "https://accounts.google.com",
+                "auth.google.clients.ios" to "ios-id",
+                "auth.google.clients.android" to "android-id",
+            ),
+        )
+
+        `when`("they are bound to GoogleOidcProperties") {
+            val bound = Binder(source).bind("auth.google", GoogleOidcProperties::class.java).get()
+
+            then("issuer is bound") {
+                bound.issuer shouldBe "https://accounts.google.com"
+            }
+
+            then("clients map is bound by key") {
+                bound.clients shouldBe mapOf("ios" to "ios-id", "android" to "android-id")
+            }
+
+            then("clientIds exposes the bound values") {
+                bound.clientIds shouldContainExactlyInAnyOrder listOf("ios-id", "android-id")
+            }
+        }
+    }
+
+    given("two properties with equal fields") {
+        val a = GoogleOidcProperties("iss", mapOf("ios" to "id"))
+        val b = GoogleOidcProperties("iss", mapOf("ios" to "id"))
+
+        then("they are equal") {
+            a shouldBe b
+        }
+    }
+})

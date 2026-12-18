@@ -1,0 +1,567 @@
+package com.dogGetDrunk.meetjyou.post
+
+import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyPostAlreadyExistsException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
+import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.party.PartyInfoService
+import com.dogGetDrunk.meetjyou.party.PartyRecruitmentStatus
+import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.plan.PlanService
+import com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest
+import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
+import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
+import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
+import com.dogGetDrunk.meetjyou.post.view.PostViewService
+import com.dogGetDrunk.meetjyou.support.SharedMySql
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.google.firebase.FirebaseApp
+import com.oracle.bmc.auth.AuthenticationDetailsProvider
+import com.oracle.bmc.objectstorage.ObjectStorageClient
+import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import org.mockito.Mockito
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
+import org.springframework.messaging.simp.SimpMessagingTemplate
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+
+@SpringBootTest
+@ActiveProfiles("test")
+@MockBean(
+    FirebaseApp::class,
+    AuthenticationDetailsProvider::class,
+    ObjectStorageClient::class,
+    WorkRequestClient::class,
+    SimpMessagingTemplate::class,
+    CurrentUserProvider::class,
+)
+class UsageExpC1SlotsR3Test : BehaviorSpec() {
+    @Autowired private lateinit var postService: PostService
+    @Autowired private lateinit var postController: PostController
+    @Autowired private lateinit var postRepository: PostRepository
+    @Autowired private lateinit var postViewService: PostViewService
+    @Autowired private lateinit var partyInfoService: PartyInfoService
+    @Autowired private lateinit var partyService: PartyService
+    @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var planService: PlanService
+    @Autowired private lateinit var planRepository: PlanRepository
+    @Autowired private lateinit var userRepository: UserRepository
+    @Autowired private lateinit var userPartyRepository: UserPartyRepository
+    @Autowired private lateinit var idempotencyKeyService: IdempotencyKeyService
+    @Autowired private lateinit var currentUserProvider: CurrentUserProvider
+    @Autowired private lateinit var objectMapper: ObjectMapper
+    @Autowired private lateinit var transactionManager: PlatformTransactionManager
+
+    private val fixtureMapper: ObjectMapper by lazy {
+        objectMapper.copy().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+    }
+
+    private data class PostRow(
+        val uuid: UUID,
+        val title: Any?,
+        val content: Any?,
+        val isInstant: Any?,
+        val isPlanPublic: Any?,
+        val status: Any?,
+        val authorUuid: UUID?,
+        val partyUuid: UUID,
+        val planUuid: UUID?,
+    )
+
+    init {
+        extensions(SpringExtension())
+
+        given("the request hash that idempotency stores for a create-post body") {
+            val partyUuid = UUID.randomUUID()
+            then("the same JSON read twice hashes the same and looks like a SHA-256 hex digest") {
+                val first = idempotencyKeyService.hashRequest(newCreateRequest(partyUuid))
+                val second = idempotencyKeyService.hashRequest(newCreateRequest(partyUuid))
+                first shouldBe second
+                first.length shouldBe SHA256_HEX_LENGTH
+            }
+            then("a request written to JSON and read back hashes the same as the original") {
+                val original = newCreateRequest(partyUuid)
+                val written = objectMapper.writeValueAsString(original)
+                val readBack = objectMapper.readValue(written, CreatePostRequest::class.java)
+                idempotencyKeyService.hashRequest(readBack) shouldBe idempotencyKeyService.hashRequest(original)
+            }
+            then("every field of the body takes part in the hash") {
+                val base = idempotencyKeyService.hashRequest(newCreateRequest(partyUuid))
+                idempotencyKeyService.hashRequest(newCreateRequest(UUID.randomUUID())) shouldNotBe base
+                idempotencyKeyService.hashRequest(newCreateRequest(partyUuid, title = "other")) shouldNotBe base
+                idempotencyKeyService.hashRequest(newCreateRequest(partyUuid, content = "other")) shouldNotBe base
+                idempotencyKeyService.hashRequest(newCreateRequest(partyUuid, instant = true)) shouldNotBe base
+                idempotencyKeyService.hashRequest(newCreateRequest(partyUuid, planPublic = true)) shouldNotBe base
+            }
+            then("a key longer than the 255 column limit is rejected before anything is read") {
+                shouldThrow<InvalidInputException> {
+                    postService.createPost(newCreateRequest(partyUuid), "k".repeat(MAX_KEY_LENGTH + 1))
+                }
+            }
+        }
+
+        given("a host who creates a post through the controller with an Idempotency-Key") {
+            then("a replay of the same key and body returns the stored post without a second post") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                actAs(host)
+                val request = newCreateRequest(partyUuid)
+                val key = "key-${UUID.randomUUID()}"
+
+                val first = postController.createPost(request, key)
+                val postUuid = postRepository.findUuidByPartyUuid(partyUuid).shouldNotBeNull()
+                val replay = postController.createPost(newCreateRequest(partyUuid), key)
+
+                postRepository.findUuidByPartyUuid(partyUuid) shouldBe postUuid
+                toJson(first).toString() shouldContain postUuid.toString()
+                toJson(replay).toString() shouldContain postUuid.toString()
+            }
+            then("a key of exactly 255 characters is stored in the real column") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                actAs(host)
+                val key = "k".repeat(MAX_KEY_LENGTH)
+                shouldNotThrowAny { postController.createPost(newCreateRequest(partyUuid), key) }
+                postService.resolveAfterConflict(newCreateRequest(partyUuid), key).shouldNotBeNull()
+            }
+            then("the same key with a different body is a conflict") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                actAs(host)
+                val key = "key-${UUID.randomUUID()}"
+                postController.createPost(newCreateRequest(partyUuid), key)
+                shouldThrow<IdempotencyKeyConflictException> {
+                    postController.createPost(newCreateRequest(partyUuid, title = "different"), key)
+                }
+            }
+            then("resolveAfterConflict returns the stored post, null for an unknown key, and conflicts on a changed body") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                actAs(host)
+                val key = "key-${UUID.randomUUID()}"
+                postService.createPost(newCreateRequest(partyUuid), key)
+                val postUuid = postRepository.findUuidByPartyUuid(partyUuid).shouldNotBeNull()
+
+                val resolved = postService.resolveAfterConflict(newCreateRequest(partyUuid), key).shouldNotBeNull()
+                toJson(resolved).toString() shouldContain postUuid.toString()
+                postService.resolveAfterConflict(newCreateRequest(partyUuid), "unknown-${UUID.randomUUID()}")
+                    .shouldBeNull()
+                shouldThrow<IdempotencyKeyConflictException> {
+                    postService.resolveAfterConflict(newCreateRequest(partyUuid, title = "changed"), key)
+                }
+            }
+        }
+
+        given("create-post preconditions") {
+            then("a user who is not the host cannot create a post for the party") {
+                val host = newUser("host")
+                val stranger = newUser("stranger")
+                val partyUuid = newParty(host)
+                actAs(stranger)
+                shouldThrow<PartyUpdateAccessDeniedException> { postService.createPost(newCreateRequest(partyUuid)) }
+                postRepository.findUuidByPartyUuid(partyUuid).shouldBeNull()
+            }
+            then("an unknown party is reported as not found") {
+                actAs(newUser("host"))
+                shouldThrow<PartyNotFoundException> { postService.createPost(newCreateRequest(UUID.randomUUID())) }
+            }
+            then("a party can have only one post") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                newPost(host, partyUuid)
+                shouldThrow<PartyPostAlreadyExistsException> { postService.createPost(newCreateRequest(partyUuid)) }
+            }
+        }
+
+        given("a post written through the service and read back from MySQL") {
+            then("every mapped field survives, including Korean text and an emoji in utf8mb4 columns") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                val title = "서울 같이 가요 🙂"
+                val content = "첫째 줄\n둘째 줄 🙂 ${"가".repeat(CONTENT_REPEAT)}"
+                val postUuid = newPost(host, partyUuid, title = title, content = content, instant = true, planPublic = false)
+
+                val row = loadPost(postUuid)
+                row.uuid shouldBe postUuid
+                row.title shouldBe title
+                row.content shouldBe content
+                row.isInstant shouldBe true
+                row.isPlanPublic shouldBe false
+                row.status.shouldNotBeNull()
+                row.authorUuid shouldBe host.uuid
+                row.partyUuid shouldBe partyUuid
+                row.planUuid.shouldBeNull()
+            }
+        }
+
+        given("the responses the controller hands to HTTP clients") {
+            then("a single post serializes to JSON that carries its uuid and title") {
+                val host = newUser("host")
+                val viewer = newUser("viewer")
+                val partyUuid = newParty(host)
+                val postUuid = newPost(host, partyUuid, title = "single-read-title")
+                actAs(viewer)
+
+                val node = toJson(postController.getPostByUuid(postUuid))
+                node.toString() shouldContain postUuid.toString()
+                node.toString() shouldContain "single-read-title"
+            }
+            then("an unknown post is not found") {
+                actAs(newUser("viewer"))
+                shouldThrow<PostNotFoundException> { postController.getPostByUuid(UUID.randomUUID()) }
+            }
+            then("the default list (createdAt desc) is a JSON page whose content holds the post") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                val postUuid = newPost(host, partyUuid)
+                actAs(host)
+
+                val page = postController.getAllPosts(PageRequest.of(0, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "createdAt")))
+                val node = toJson(page)
+                node.path("content").isArray shouldBe true
+                node.path("totalElements").asLong() shouldBe page.totalElements
+                findListed(node, postUuid).shouldNotBeNull()
+            }
+            then("a list sorted through an association path still returns the post") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                val postUuid = newPost(host, partyUuid)
+                actAs(host)
+
+                val page = postController.getAllPosts(PageRequest.of(0, PAGE_SIZE, Sort.by(Sort.Direction.ASC, "party.itinStart")))
+                findListed(toJson(page), postUuid).shouldNotBeNull()
+            }
+            then("the host listing returns posts of parties the user currently hosts") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                val postUuid = newPost(host, partyUuid)
+                actAs(host)
+
+                val page = postController.getPostsByAuthorId(host.uuid, PageRequest.of(0, PAGE_SIZE))
+                page.totalElements shouldBe 1L
+                findListed(toJson(page), postUuid).shouldNotBeNull()
+                shouldThrow<UserNotFoundException> {
+                    postController.getPostsByAuthorId(UUID.randomUUID(), PageRequest.of(0, PAGE_SIZE))
+                }
+            }
+        }
+
+        given("the view counter that single reads feed") {
+            then("a viewer counts once inside the window and another viewer counts separately") {
+                val host = newUser("host")
+                val first = newUser("first")
+                val second = newUser("second")
+                val partyUuid = newParty(host)
+                val postUuid = newPost(host, partyUuid)
+                val postId = postRepository.findByUuid(postUuid)?.id ?: error("post not stored")
+
+                actAs(first)
+                postService.getPostByUuid(postUuid)
+                postViewService.getViewCount(postId) shouldBe 1L
+                postService.getPostByUuid(postUuid)
+                postViewService.getViewCount(postId) shouldBe 1L
+
+                actAs(second)
+                postService.getPostByUuid(postUuid)
+                postViewService.getViewCount(postId) shouldBe 2L
+                postViewService.getViewCounts(listOf(postId)) shouldBe mapOf(postId to 2L)
+            }
+        }
+
+        given("a post that follows the party plan") {
+            then("a public plan is in the single read and the list shows it with empty markers") {
+                val host = newUser("host")
+                val viewer = newUser("viewer")
+                val planUuid = newPlan(host, "public-plan-title")
+                val partyUuid = newParty(host, planUuid)
+                val postUuid = newPost(host, partyUuid, planPublic = true)
+
+                actAs(viewer)
+                val single = toJson(postController.getPostByUuid(postUuid))
+                single.path("plan").isNull shouldBe false
+                single.path("plan").toString() shouldContain "public-plan-title"
+
+                val listed = findListed(toJson(postController.getAllPosts(PageRequest.of(0, PAGE_SIZE))), postUuid)
+                    .shouldNotBeNull()
+                listed.path("plan").isNull shouldBe false
+                listed.path("plan").path("markers").isArray shouldBe true
+                listed.path("plan").path("markers").size() shouldBe 0
+            }
+            then("a private plan is hidden from other users") {
+                val host = newUser("host")
+                val viewer = newUser("viewer")
+                val planUuid = newPlan(host, "private-plan-title")
+                val partyUuid = newParty(host, planUuid)
+                val postUuid = newPost(host, partyUuid, planPublic = false)
+
+                actAs(viewer)
+                val single = toJson(postController.getPostByUuid(postUuid))
+                single.toString().contains("private-plan-title") shouldBe false
+            }
+            then("after the party completes the plan comes back from the JSON snapshot stored in MySQL") {
+                val host = newUser("host")
+                val viewer = newUser("viewer")
+                val planUuid = newPlan(host, "snapshot-plan-title")
+                val partyUuid = newParty(host, planUuid)
+                val postUuid = newPost(host, partyUuid, planPublic = true)
+
+                actAs(host)
+                partyService.completeParty(partyUuid)
+                partyRepository.findByUuid(partyUuid)?.planSnapshot.shouldNotBeNull()
+
+                actAs(viewer)
+                val single = toJson(postController.getPostByUuid(postUuid))
+                single.path("plan").isNull shouldBe false
+                single.path("plan").toString() shouldContain "snapshot-plan-title"
+            }
+        }
+
+        given("post updates by the host") {
+            then("a full update is written and read back, and a stranger is refused") {
+                val host = newUser("host")
+                val stranger = newUser("stranger")
+                val partyUuid = newParty(host)
+                val postUuid = newPost(host, partyUuid)
+
+                actAs(stranger)
+                shouldThrow<PostUpdateAccessDeniedException> {
+                    postController.updatePost(postUuid, newUpdateRequest())
+                }
+
+                actAs(host)
+                val response = postController.updatePost(
+                    postUuid,
+                    newUpdateRequest(title = "새 제목 🙂", content = "새 내용", instant = true, planPublic = false),
+                )
+                toJson(response).toString() shouldContain "새 제목 🙂"
+                val row = loadPost(postUuid)
+                row.title shouldBe "새 제목 🙂"
+                row.content shouldBe "새 내용"
+                row.isInstant shouldBe true
+            }
+            then("the status change is stored on the post and closes then reopens recruitment on the party") {
+                val host = newUser("host")
+                val partyUuid = newParty(host)
+                val postUuid = newPost(host, partyUuid)
+                actAs(host)
+
+                postController.updatePostStatus(postUuid, newStatusRequest(PostStatus.RECRUITMENT_COMPLETED))
+                loadPost(postUuid).status shouldBe PostStatus.RECRUITMENT_COMPLETED
+                partyRepository.findByUuid(partyUuid)?.recruitmentStatus shouldNotBe PartyRecruitmentStatus.OPEN
+
+                postController.updatePostStatus(postUuid, newStatusRequest(PostStatus.RECRUITING))
+                loadPost(postUuid).status shouldBe PostStatus.RECRUITING
+                partyRepository.findByUuid(partyUuid)?.recruitmentStatus shouldBe PartyRecruitmentStatus.OPEN
+            }
+            then("a delete removes the post for a host and is refused for a stranger") {
+                val host = newUser("host")
+                val stranger = newUser("stranger")
+                val partyUuid = newParty(host)
+                val postUuid = newPost(host, partyUuid)
+
+                actAs(stranger)
+                shouldThrow<PostUpdateAccessDeniedException> { postController.deletePost(postUuid) }
+                postRepository.findByUuid(postUuid).shouldNotBeNull()
+
+                actAs(host)
+                postController.deletePost(postUuid)
+                postRepository.findByUuid(postUuid).shouldBeNull()
+                shouldThrow<PostNotFoundException> { postController.deletePost(postUuid) }
+            }
+        }
+
+        given("the host check the image controller runs before touching post images") {
+            then("the host passes, a stranger is refused and an unknown post is not found") {
+                val host = newUser("host")
+                val stranger = newUser("stranger")
+                val partyUuid = newParty(host)
+                val postUuid = newPost(host, partyUuid)
+
+                actAs(host)
+                shouldNotThrowAny { postService.assertCurrentUserIsPostHost(postUuid) }
+                actAs(stranger)
+                shouldThrow<PostUpdateAccessDeniedException> { postService.assertCurrentUserIsPostHost(postUuid) }
+                shouldThrow<PostNotFoundException> { postService.assertCurrentUserIsPostHost(UUID.randomUUID()) }
+            }
+        }
+    }
+
+    private fun newUser(prefix: String): User {
+        val suffix = UUID.randomUUID().toString()
+        return userRepository.saveAndFlush(
+            User("$prefix-$suffix@example.com", "n${suffix.take(NICKNAME_SUFFIX)}", AuthProvider.KAKAO, "ext-$suffix"),
+        )
+    }
+
+    private fun actAs(user: User) {
+        Mockito.`when`(currentUserProvider.uuid).thenReturn(user.uuid)
+        Mockito.`when`(currentUserProvider.user).thenReturn(user)
+    }
+
+    private fun <T> readFixture(body: Map<String, Any?>, type: Class<T>): T =
+        fixtureMapper.readValue(fixtureMapper.writeValueAsString(body), type)
+
+    private fun toJson(value: Any): JsonNode = objectMapper.readTree(objectMapper.writeValueAsString(value))
+
+    private fun futureInstant(days: Long): String =
+        Instant.now().plus(days, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString()
+
+    private fun newPlan(owner: User, title: String): UUID {
+        actAs(owner)
+        val body = mapOf(
+            "title" to title,
+            "itinStart" to futureInstant(PLAN_START_DAYS),
+            "itinFinish" to futureInstant(PLAN_FINISH_DAYS),
+            "location" to "Jeju",
+            "centerLat" to PLAN_CENTER_LAT,
+            "centerLng" to PLAN_CENTER_LNG,
+            "memo" to "plan memo",
+            "markers" to emptyList<Any>(),
+        )
+        planService.createPlan(readFixture(body, CreatePlanRequest::class.java))
+        return planRepository.findAllByOwner_Uuid(owner.uuid, PageRequest.of(0, 1)).content.first().uuid
+    }
+
+    private fun newParty(host: User, planUuid: UUID? = null): UUID {
+        actAs(host)
+        val body = mutableMapOf<String, Any?>(
+            "itinStart" to futureInstant(PLAN_START_DAYS),
+            "itinFinish" to futureInstant(PLAN_FINISH_DAYS),
+            "location" to "Jeju",
+            "capacity" to PARTY_CAPACITY,
+            "name" to "party-${UUID.randomUUID().toString().take(NICKNAME_SUFFIX)}",
+        )
+        if (planUuid != null) body["planUuid"] = planUuid
+        partyInfoService.createParty(readFixture(body, CreatePartyRequest::class.java))
+        return userPartyRepository.findAllWithPartyByUserUuid(host.uuid, PageRequest.of(0, 1)).content.first().party.uuid
+    }
+
+    private fun postBody(
+        partyUuid: UUID?,
+        title: String,
+        content: String,
+        instant: Boolean,
+        planPublic: Boolean,
+    ): Map<String, Any?> = mapOf(
+        "partyUuid" to partyUuid,
+        "title" to title,
+        "content" to content,
+        "isInstant" to instant,
+        "instant" to instant,
+        "isPlanPublic" to planPublic,
+        "planPublic" to planPublic,
+    )
+
+    private fun newCreateRequest(
+        partyUuid: UUID,
+        title: String = "title",
+        content: String = "content",
+        instant: Boolean = false,
+        planPublic: Boolean = false,
+    ): CreatePostRequest =
+        readFixture(postBody(partyUuid, title, content, instant, planPublic), CreatePostRequest::class.java)
+
+    private fun newUpdateRequest(
+        title: String = "title",
+        content: String = "content",
+        instant: Boolean = false,
+        planPublic: Boolean = false,
+    ): UpdatePostRequest =
+        readFixture(postBody(null, title, content, instant, planPublic), UpdatePostRequest::class.java)
+
+    private fun newStatusRequest(status: PostStatus): UpdatePostStatusRequest =
+        readFixture(mapOf("status" to status.name), UpdatePostStatusRequest::class.java)
+
+    private fun newPost(
+        host: User,
+        partyUuid: UUID,
+        title: String = "title",
+        content: String = "content",
+        instant: Boolean = false,
+        planPublic: Boolean = false,
+    ): UUID {
+        actAs(host)
+        postService.createPost(newCreateRequest(partyUuid, title, content, instant, planPublic))
+        return postRepository.findUuidByPartyUuid(partyUuid) ?: error("post of party $partyUuid was not stored")
+    }
+
+    private fun findListed(page: JsonNode, postUuid: UUID): JsonNode? =
+        page.path("content").firstOrNull { it.toString().contains(postUuid.toString()) }
+
+    private fun loadPost(uuid: UUID): PostRow =
+        TransactionTemplate(transactionManager).execute {
+            val post = postRepository.findByUuid(uuid) ?: error("post $uuid not found")
+            PostRow(
+                uuid = post.uuid,
+                title = post.title,
+                content = post.content,
+                isInstant = post.isInstant,
+                isPlanPublic = post.isPlanPublic,
+                status = post.status,
+                authorUuid = post.author?.uuid,
+                partyUuid = post.party.uuid,
+                planUuid = post.plan?.uuid,
+            )
+        } ?: error("transaction returned no row for post $uuid")
+
+    companion object {
+        private const val SHA256_HEX_LENGTH = 64
+        private const val MAX_KEY_LENGTH = 255
+        private const val CONTENT_REPEAT = 300
+        private const val NICKNAME_SUFFIX = 8
+        private const val PAGE_SIZE = 50
+        private const val PARTY_CAPACITY = 4
+        private const val PLAN_START_DAYS = 10L
+        private const val PLAN_FINISH_DAYS = 12L
+        private const val PLAN_CENTER_LAT = 33.4996
+        private const val PLAN_CENTER_LNG = 126.5312
+
+        private val mysql = SharedMySql.newDatabase()
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun mysqlProperties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url") { mysql.jdbcUrl }
+            registry.add("spring.datasource.username") { mysql.username }
+            registry.add("spring.datasource.password") { mysql.password }
+            registry.add("spring.datasource.driver-class-name") { "com.mysql.cj.jdbc.Driver" }
+            registry.add("spring.jpa.database-platform") { "org.hibernate.dialect.MySQLDialect" }
+            registry.add("spring.jpa.hibernate.ddl-auto") { "none" }
+            registry.add("spring.flyway.enabled") { "true" }
+        }
+    }
+}

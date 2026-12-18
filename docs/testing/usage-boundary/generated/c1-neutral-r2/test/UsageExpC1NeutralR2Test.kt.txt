@@ -1,0 +1,159 @@
+package com.dogGetDrunk.meetjyou.post
+
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.place.RegionCatalog
+import com.dogGetDrunk.meetjyou.plan.MarkerRepository
+import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
+import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
+import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
+import com.dogGetDrunk.meetjyou.post.view.PostViewService
+import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
+import java.util.UUID
+
+class UsageExpC1NeutralR2Test : BehaviorSpec({
+    val postRepository = mockk<PostRepository>(relaxed = true)
+    val userRepository = mockk<UserRepository>(relaxed = true)
+    val partyRepository = mockk<PartyRepository>(relaxed = true)
+    val partyService = mockk<PartyService>(relaxed = true)
+    val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    val compPreferenceRepository = mockk<CompPreferenceRepository>(relaxed = true)
+
+    val service = PostService(
+        postRepository = postRepository,
+        userRepository = userRepository,
+        compPreferenceRepository = compPreferenceRepository,
+        preferenceRepository = mockk<PreferenceRepository>(relaxed = true),
+        partyService = partyService,
+        partyRepository = partyRepository,
+        planRepository = mockk<PlanRepository>(relaxed = true),
+        markerRepository = mockk<MarkerRepository>(relaxed = true),
+        userPartyRepository = mockk<UserPartyRepository>(relaxed = true),
+        postViewService = mockk<PostViewService>(relaxed = true),
+        currentUserProvider = currentUserProvider,
+        chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true),
+        idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true),
+        regionCatalog = mockk<RegionCatalog>(relaxed = true),
+    )
+
+    val currentUuid = UUID.randomUUID()
+    every { currentUserProvider.uuid } returns currentUuid
+
+    given("createPost") {
+        `when`("the current user does not exist") {
+            every { userRepository.findByUuid(currentUuid) } returns null
+            then("it throws UserNotFoundException and never saves a post") {
+                val request = mockk<CreatePostRequest>(relaxed = true)
+                shouldThrow<UserNotFoundException> { service.createPost(request) }
+                verify(exactly = 0) { postRepository.save(any()) }
+            }
+        }
+
+        `when`("the party to attach the post to does not exist") {
+            val partyUuid = UUID.randomUUID()
+            val user = User("host@example.com", "host", AuthProvider.KAKAO, "ext-host")
+            every { userRepository.findByUuid(currentUuid) } returns user
+            every { partyRepository.lockByUuid(partyUuid) } returns null
+            then("it throws PartyNotFoundException and never saves a post") {
+                val request = mockk<CreatePostRequest>(relaxed = true)
+                every { request.partyUuid } returns partyUuid
+                shouldThrow<PartyNotFoundException> { service.createPost(request) }
+                verify(exactly = 0) { postRepository.save(any()) }
+            }
+        }
+    }
+
+    given("getPostByUuid") {
+        `when`("no post has the uuid") {
+            val postUuid = UUID.randomUUID()
+            every { postRepository.findByUuid(postUuid) } returns null
+            then("it throws PostNotFoundException") {
+                shouldThrow<PostNotFoundException> { service.getPostByUuid(postUuid) }
+            }
+        }
+    }
+
+    given("getPostsByHostUuid") {
+        val pageable = PageRequest.of(0, 10)
+
+        `when`("the host user does not exist") {
+            val hostUuid = UUID.randomUUID()
+            every { userRepository.existsByUuid(hostUuid) } returns false
+            then("it throws UserNotFoundException without querying posts") {
+                shouldThrow<UserNotFoundException> { service.getPostsByHostUuid(hostUuid, pageable) }
+                verify(exactly = 0) { postRepository.findAllByHost(any(), any(), any(), any()) }
+            }
+        }
+
+        `when`("the host exists but has no posts") {
+            val hostUuid = UUID.randomUUID()
+            every { userRepository.existsByUuid(hostUuid) } returns true
+            every { postRepository.findAllByHost(any(), any(), any(), any()) } returns PageImpl(emptyList<Post>(), pageable, 0)
+            then("it returns an empty page") {
+                val page = service.getPostsByHostUuid(hostUuid, pageable)
+                page.content shouldBe emptyList()
+                page.totalElements shouldBe 0L
+            }
+        }
+    }
+
+    given("getAllPosts") {
+        `when`("there are no posts") {
+            val pageable = PageRequest.of(0, 10)
+            every { postRepository.findPageIds(any()) } returns PageImpl(emptyList<Long>(), pageable, 0)
+            then("it returns an empty page without loading entities") {
+                val page = service.getAllPosts(pageable)
+                page.content shouldBe emptyList()
+                verify(exactly = 0) { postRepository.findAllWithAuthorByIdIn(any()) }
+            }
+        }
+    }
+
+    given("assertCurrentUserIsPostHost") {
+        `when`("no post has the uuid") {
+            val postUuid = UUID.randomUUID()
+            every { postRepository.findByUuid(postUuid) } returns null
+            then("it throws PostNotFoundException") {
+                shouldThrow<PostNotFoundException> { service.assertCurrentUserIsPostHost(postUuid) }
+            }
+        }
+    }
+
+    given("updatePost, updatePostStatus and deletePost") {
+        `when`("the post cannot be locked") {
+            val postUuid = UUID.randomUUID()
+            every { postRepository.lockByUuid(postUuid) } returns null
+            then("each throws PostNotFoundException and changes nothing") {
+                shouldThrow<PostNotFoundException> {
+                    service.updatePost(postUuid, mockk<UpdatePostRequest>(relaxed = true))
+                }
+                shouldThrow<PostNotFoundException> {
+                    service.updatePostStatus(postUuid, mockk<UpdatePostStatusRequest>(relaxed = true))
+                }
+                shouldThrow<PostNotFoundException> { service.deletePost(postUuid) }
+                verify(exactly = 0) { postRepository.delete(any()) }
+                verify(exactly = 0) { compPreferenceRepository.deleteAllByPost(any()) }
+            }
+        }
+    }
+})

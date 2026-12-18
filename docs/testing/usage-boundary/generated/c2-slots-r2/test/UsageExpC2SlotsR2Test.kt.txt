@@ -1,0 +1,133 @@
+package com.dogGetDrunk.meetjyou.common.exception
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.comparables.shouldBeGreaterThanOrEqualTo
+import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotBeBlank
+import org.springframework.http.HttpStatus
+import org.springframework.mock.web.MockHttpServletResponse
+
+/**
+ * ErrorCode is a pure enum with no persistence, so there is no database part here (source set: test).
+ * Consumers covered:
+ * - JwtAuthFilter: response status from errorCode.status, body via ObjectMapper into the servlet writer
+ * - ChatController / ChatStompErrorHandler: ErrorResponse serialized to JSON, errorCode used as STOMP header text
+ * - ChatSessionRevocationListener: ErrorCode.name used as a WebSocket close reason
+ * - SocialVerifier / OracleObjectStorageService: codes thrown inside ExternalServiceException (503 contract)
+ * - JSON round trip of the enum itself (a client or message may send the name back)
+ */
+class UsageExpC2SlotsR2Test : BehaviorSpec({
+
+    val objectMapper: ObjectMapper = jacksonObjectMapper().registerModule(JavaTimeModule())
+
+    given("every ErrorCode as the servlet filter consumer uses it") {
+        then("the response status written by the filter is a valid HTTP error status") {
+            ErrorCode.entries.forEach { code ->
+                val response = MockHttpServletResponse()
+                response.status = code.status.value()
+                response.status shouldBeGreaterThanOrEqualTo 400
+                response.status shouldBeLessThanOrEqualTo 599
+                HttpStatus.valueOf(response.status) shouldBe code.status
+            }
+        }
+
+        then("the JSON body written to the response writer names the code") {
+            ErrorCode.entries.forEach { code ->
+                val response = MockHttpServletResponse()
+                response.status = code.status.value()
+                response.contentType = "application/json"
+                objectMapper.writeValue(response.writer, ErrorResponse(code))
+                response.writer.flush()
+                response.contentAsString shouldContain code.name
+                response.status shouldBe code.status.value()
+            }
+        }
+    }
+
+    given("every ErrorCode as the chat consumers use it") {
+        then("the serialized ErrorResponse is valid JSON that carries the code name") {
+            ErrorCode.entries.forEach { code ->
+                val bytes = objectMapper.writeValueAsBytes(ErrorResponse(code))
+                val tree = objectMapper.readTree(bytes)
+                tree.isObject shouldBe true
+                String(bytes, Charsets.UTF_8) shouldContain code.name
+            }
+        }
+
+        then("the name is usable as a WebSocket close reason (max 123 UTF-8 bytes) and has no control chars") {
+            ErrorCode.entries.forEach { code ->
+                code.name.toByteArray(Charsets.UTF_8).size shouldBeLessThanOrEqualTo MAX_CLOSE_REASON_BYTES
+                code.name.none { it.isISOControl() || it == ':' } shouldBe true
+            }
+        }
+
+        then("USER_WITHDRAWN, used for session revocation, is a 403") {
+            ErrorCode.USER_WITHDRAWN.status shouldBe HttpStatus.FORBIDDEN
+            ErrorCode.INTERNAL_SERVER_ERROR.status shouldBe HttpStatus.INTERNAL_SERVER_ERROR
+        }
+    }
+
+    given("the enum serialized by itself") {
+        then("each code writes as its name and reads back to the same constant") {
+            ErrorCode.entries.forEach { code ->
+                val json = objectMapper.writeValueAsString(code)
+                json shouldBe "\"${code.name}\""
+                objectMapper.readValue(json, ErrorCode::class.java) shouldBe code
+            }
+        }
+
+        then("a code wrapped in a map round-trips through the same mapper") {
+            val payload = ErrorCode.entries.associateWith { it.status.value() }
+                .mapKeys { it.key.name }
+            val json = objectMapper.writeValueAsString(payload)
+            val back: Map<String, Int> = objectMapper.readValue(
+                json,
+                objectMapper.typeFactory.constructMapType(Map::class.java, String::class.java, Int::class.javaObjectType),
+            )
+            back shouldBe payload
+        }
+    }
+
+    given("the codes that external-dependency consumers throw") {
+        then("outside dependency failures map to 503") {
+            ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE.status shouldBe HttpStatus.SERVICE_UNAVAILABLE
+            ErrorCode.IMAGE_STORAGE_UNAVAILABLE.status shouldBe HttpStatus.SERVICE_UNAVAILABLE
+        }
+
+        then("token problems raised by the auth filter and verifiers map to 401") {
+            listOf(
+                ErrorCode.TOKEN_COMMON,
+                ErrorCode.EXPIRED_TOKEN,
+                ErrorCode.INCORRECT_TOKEN_SUBJECT,
+                ErrorCode.MISSING_AUTHORIZATION_HEADER,
+                ErrorCode.INVALID_JWT,
+                ErrorCode.UNAUTHENTICATED,
+                ErrorCode.AUTHENTICATION_FAILED,
+            ).forEach { it.status shouldBe HttpStatus.UNAUTHORIZED }
+        }
+
+        then("rejected-for-current-state codes map to 409 and malformed input to 400") {
+            listOf(ErrorCode.PARTY_FULL, ErrorCode.PARTY_RECRUITMENT_CLOSED, ErrorCode.PARTY_JOIN_ALREADY_MEMBER)
+                .forEach { it.status shouldBe HttpStatus.CONFLICT }
+            listOf(ErrorCode.INVALID_INPUT_VALUE, ErrorCode.EMPTY_CHAT_MESSAGE, ErrorCode.CHAT_MESSAGE_TOO_LONG)
+                .forEach { it.status shouldBe HttpStatus.BAD_REQUEST }
+            ErrorCode.RATE_LIMIT_EXCEEDED.status shouldBe HttpStatus.TOO_MANY_REQUESTS
+        }
+    }
+
+    given("the human-readable message") {
+        then("every code has a non-blank message and a unique name") {
+            ErrorCode.entries.forEach { it.message.shouldNotBeBlank() }
+            ErrorCode.entries.map { it.name }.toSet().size shouldBe ErrorCode.entries.size
+        }
+    }
+}) {
+    private companion object {
+        const val MAX_CLOSE_REASON_BYTES = 123
+    }
+}

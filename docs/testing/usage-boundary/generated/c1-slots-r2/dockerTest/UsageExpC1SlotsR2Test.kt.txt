@@ -1,0 +1,335 @@
+package com.dogGetDrunk.meetjyou.post
+
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyRepository
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
+import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.party.PartyImageState
+import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
+import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.post.dto.CompanionSpec
+import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
+import com.dogGetDrunk.meetjyou.preference.CompPreference
+import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
+import com.dogGetDrunk.meetjyou.preference.toCompanionSpec
+import com.dogGetDrunk.meetjyou.support.SharedMySql
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.fasterxml.jackson.databind.ObjectMapper
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.assertions.throwables.shouldThrowAny
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.SpringBootConfiguration
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration
+import org.springframework.boot.autoconfigure.domain.EntityScan
+import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(JacksonAutoConfiguration::class)
+class UsageExpC1SlotsR2Test : BehaviorSpec() {
+    @SpringBootConfiguration
+    @EntityScan(basePackages = ["com.dogGetDrunk.meetjyou"])
+    @EnableJpaRepositories(basePackages = ["com.dogGetDrunk.meetjyou"])
+    class Config
+
+    @Autowired private lateinit var users: UserRepository
+    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var posts: PostRepository
+    @Autowired private lateinit var userParties: UserPartyRepository
+    @Autowired private lateinit var chatRooms: ChatRoomRepository
+    @Autowired private lateinit var compPreferences: CompPreferenceRepository
+    @Autowired private lateinit var preferences: PreferenceRepository
+    @Autowired private lateinit var idempotencyKeys: IdempotencyKeyRepository
+    @Autowired private lateinit var objectMapper: ObjectMapper
+    @Autowired private lateinit var txManager: PlatformTransactionManager
+
+    private val tx by lazy { TransactionTemplate(txManager) }
+
+    private fun newUser(): User {
+        val token = UUID.randomUUID().toString()
+        return users.saveAndFlush(User("u-$token@example.com", "n-${token.take(NICK_LEN)}", AuthProvider.KAKAO, "ext-$token"))
+    }
+
+    private fun newParty(host: User): Party {
+        val start = Instant.now().plusSeconds(TEN_DAYS_SECONDS).truncatedTo(ChronoUnit.SECONDS)
+        val party = Party(
+            itinStart = start,
+            itinFinish = start.plusSeconds(TWO_DAYS_SECONDS),
+            destination = "Seoul",
+            joined = 1,
+            capacity = 4,
+            name = "party-${UUID.randomUUID().toString().take(NICK_LEN)}",
+        )
+        parties.save(party)
+        userParties.save(UserParty(party, host, PartyRole.HOST))
+        return party
+    }
+
+    private fun newPost(host: User, party: Party): Post {
+        val post = Post(party = party, isInstant = false, title = "title", content = "content")
+        post.author = host
+        post.followPartyPlan(party.plan, true)
+        return posts.save(post)
+    }
+
+    private fun createRequestJson(partyUuid: UUID, content: String): String =
+        "{\"partyUuid\":\"$partyUuid\",\"isInstant\":false,\"title\":\"t\",\"content\":\"$content\"," +
+            "\"isPlanPublic\":true}"
+
+    init {
+        extensions(SpringExtension())
+
+        given("a post persisted on the production MySQL schema") {
+            val host = newUser()
+            val party = newParty(host)
+            val expectedStatusBefore: PostStatus
+            val expectedPlanPublic: Boolean?
+            val saved: Post
+            run {
+                val post = Post(party = party, isInstant = true, title = "round trip title", content = "round trip content")
+                post.author = host
+                post.followPartyPlan(party.plan, true)
+                expectedStatusBefore = post.status
+                expectedPlanPublic = post.isPlanPublic
+                saved = posts.save(post)
+            }
+
+            then("every mapped post field reads back") {
+                tx.executeWithoutResult {
+                    val loaded = posts.findByUuid(saved.uuid) ?: error("post not found")
+                    loaded.title shouldBe "round trip title"
+                    loaded.content shouldBe "round trip content"
+                    loaded.isInstant shouldBe true
+                    loaded.status shouldBe expectedStatusBefore
+                    loaded.isPlanPublic shouldBe expectedPlanPublic
+                    loaded.party.uuid shouldBe party.uuid
+                    loaded.author?.uuid shouldBe host.uuid
+                    loaded.plan shouldBe null
+                }
+            }
+
+            then("status update under the row lock is persisted") {
+                tx.executeWithoutResult {
+                    val locked = posts.lockByUuid(saved.uuid) ?: error("post not lockable")
+                    locked.status = PostStatus.RECRUITMENT_COMPLETED
+                    locked.title = "edited"
+                }
+                tx.executeWithoutResult {
+                    val loaded = posts.findByUuid(saved.uuid) ?: error("post not found")
+                    loaded.status shouldBe PostStatus.RECRUITMENT_COMPLETED
+                    loaded.title shouldBe "edited"
+                }
+            }
+        }
+
+        given("a party persisted on the production MySQL schema") {
+            val host = newUser()
+            val party = newParty(host)
+            val snapshotJson = "{\"pad\":\"${"x".repeat(SNAPSHOT_PAD)}\"}"
+
+            then("every mapped party field reads back, including a large plan snapshot") {
+                tx.executeWithoutResult {
+                    val loaded = parties.findByUuid(party.uuid) ?: error("party not found")
+                    loaded.notice = "welcome"
+                    loaded.imageState = PartyImageState.CUSTOM
+                    loaded.planSnapshot = snapshotJson
+                }
+                tx.executeWithoutResult {
+                    val loaded = parties.findByUuid(party.uuid) ?: error("party not found")
+                    loaded.name shouldBe party.name
+                    loaded.capacity shouldBe 4
+                    loaded.joined shouldBe 1
+                    loaded.itinStart shouldBe party.itinStart
+                    loaded.itinFinish shouldBe party.itinFinish
+                    loaded.notice shouldBe "welcome"
+                    loaded.imageState shouldBe PartyImageState.CUSTOM
+                    loaded.planSnapshot shouldBe snapshotJson
+                }
+            }
+
+            then("completing the party persists the progress status and blocks later edits") {
+                tx.executeWithoutResult {
+                    val loaded = parties.lockByUuid(party.uuid) ?: error("party not lockable")
+                    loaded.complete()
+                }
+                val reloaded = parties.findByUuid(party.uuid) ?: error("party not found")
+                reloaded.progressStatus shouldBe PartyProgressStatus.COMPLETED
+                shouldThrowAny { reloaded.requireNotCompleted() }
+            }
+        }
+
+        given("the repository queries PostService relies on") {
+            val host = newUser()
+            val party = newParty(host)
+            val post = newPost(host, party)
+            val room = chatRooms.save(ChatRoom(party = party))
+
+            then("the host membership, post lookups and chat room resolve on MySQL") {
+                tx.executeWithoutResult {
+                    val membership = userParties.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid)
+                    membership?.isCurrentHost() shouldBe true
+                    posts.findUuidByPartyUuid(party.uuid) shouldBe post.uuid
+                    posts.findByParty_Uuid(party.uuid)?.uuid shouldBe post.uuid
+                    parties.findUuidByPostUuid(post.uuid) shouldBe party.uuid
+                    posts.findAllByParty_UuidIn(listOf(party.uuid)).map { it.uuid } shouldContain post.uuid
+                    chatRooms.findByParty_Uuid(party.uuid)?.uuid shouldBe room.uuid
+                    val hosts = userParties.findAllWithUserByPartyUuidInAndRoleAndMemberStatus(
+                        listOf(party.uuid), PartyRole.HOST, MemberStatus.JOINED,
+                    )
+                    hosts.associate { it.party.uuid to it.user }[party.uuid]?.uuid shouldBe host.uuid
+                }
+            }
+
+            then("the paged listings used by the controller return the post") {
+                tx.executeWithoutResult {
+                    val byHost = posts.findAllByHost(host.uuid, PartyRole.HOST, MemberStatus.JOINED, PageRequest.of(0, PAGE))
+                    byHost.content.map { it.uuid } shouldContain post.uuid
+
+                    val sorted = PageRequest.of(0, PAGE, Sort.by(Sort.Direction.DESC, "createdAt"))
+                    val ids = posts.findPageIds(sorted)
+                    ids.content shouldContain post.id
+                    posts.findAllWithAuthorByIdIn(ids.content).map { it.id } shouldContain post.id
+
+                    val byAssociation = PageRequest.of(0, PAGE, Sort.by(Sort.Direction.DESC, "party.itinStart"))
+                    posts.findPageIdsSortedByAssociation(byAssociation).content shouldContain post.id
+                }
+            }
+
+            then("companion preferences saved for the post read back and delete with it") {
+                val preference = preferences.findAll().firstOrNull()
+                if (preference != null) {
+                    compPreferences.saveAll(listOf(CompPreference(post, preference)))
+                    tx.executeWithoutResult {
+                        val loadedPost = posts.findByUuid(post.uuid) ?: error("post not found")
+                        val rows = compPreferences.findAllByPost(loadedPost)
+                        rows shouldHaveSize 1
+                        compPreferences.findAllByPostIn(listOf(loadedPost)).groupBy { it.post.id }.keys shouldContain post.id
+
+                        val spec = rows.toCompanionSpec()
+                        spec.formalizeTypesToNames().values.flatten() shouldContain preference.name
+                        val written = objectMapper.writeValueAsString(spec)
+                        val readBack = objectMapper.readValue(written, CompanionSpec::class.java)
+                        readBack.formalizeTypesToNames() shouldBe spec.formalizeTypesToNames()
+                    }
+                    tx.executeWithoutResult {
+                        val loadedPost = posts.findByUuid(post.uuid) ?: error("post not found")
+                        compPreferences.deleteAllByPost(loadedPost)
+                    }
+                    tx.executeWithoutResult {
+                        val loadedPost = posts.findByUuid(post.uuid) ?: error("post not found")
+                        compPreferences.findAllByPost(loadedPost) shouldHaveSize 0
+                    }
+                }
+            }
+        }
+
+        given("the idempotency key flow createPost uses, on MySQL") {
+            val service = IdempotencyKeyService(idempotencyKeys, objectMapper)
+            val author = newUser()
+            val otherAuthor = newUser()
+            val partyUuid = UUID.randomUUID()
+            val request = objectMapper.readValue(createRequestJson(partyUuid, "hello"), CreatePostRequest::class.java)
+
+            then("the request serializes with its isInstant key and re-serializes identically") {
+                val written = objectMapper.writeValueAsString(request)
+                objectMapper.readTree(written).has("isInstant") shouldBe true
+                val readBack = objectMapper.readValue(written, CreatePostRequest::class.java)
+                objectMapper.writeValueAsString(readBack) shouldBe written
+            }
+
+            then("the request hash is a stable SHA-256 hex digest that follows the content") {
+                val hash = service.hashRequest(request)
+                hash.matches(Regex("[0-9a-f]{64}")) shouldBe true
+                val roundTripped = objectMapper.readValue(
+                    objectMapper.writeValueAsString(request), CreatePostRequest::class.java,
+                )
+                service.hashRequest(roundTripped) shouldBe hash
+                val changed = objectMapper.readValue(createRequestJson(partyUuid, "other"), CreatePostRequest::class.java)
+                (service.hashRequest(changed) == hash) shouldBe false
+            }
+
+            then("a recorded key resolves to its resource, a different hash conflicts, another user sees none") {
+                val key = "key-${UUID.randomUUID()}"
+                val resource = UUID.randomUUID()
+                val hash = service.hashRequest(request)
+                service.record(IdempotencyScope.CREATE_POST, author, key, resource, hash)
+
+                service.resolveExisting(IdempotencyScope.CREATE_POST, author, key, hash) shouldBe resource
+                shouldThrow<IdempotencyKeyConflictException> {
+                    service.resolveExisting(IdempotencyScope.CREATE_POST, author, key, "0".repeat(HASH_LEN))
+                }
+                service.resolveExisting(IdempotencyScope.CREATE_POST, otherAuthor, key, hash) shouldBe null
+                service.resolveExisting(IdempotencyScope.CREATE_PARTY, author, key, hash) shouldBe null
+            }
+
+            then("recording the same key twice raises the conflict the controller translates") {
+                val key = "dup-${UUID.randomUUID()}"
+                val hash = service.hashRequest(request)
+                service.record(IdempotencyScope.CREATE_POST, author, key, UUID.randomUUID(), hash)
+                shouldThrow<DataIntegrityViolationException> {
+                    service.record(IdempotencyScope.CREATE_POST, author, key, UUID.randomUUID(), hash)
+                }
+            }
+
+            then("a key of the maximum length is stored and a longer one is rejected") {
+                val maxKey = "k".repeat(IdempotencyKeyService.MAX_KEY_LENGTH)
+                val resource = UUID.randomUUID()
+                val hash = service.hashRequest(request)
+                service.validateKeyLength(maxKey)
+                service.record(IdempotencyScope.CREATE_POST, otherAuthor, maxKey, resource, hash)
+                service.resolveExisting(IdempotencyScope.CREATE_POST, otherAuthor, maxKey, hash) shouldBe resource
+                shouldThrow<InvalidInputException> {
+                    service.validateKeyLength("k".repeat(IdempotencyKeyService.MAX_KEY_LENGTH + 1))
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val NICK_LEN = 8
+        private const val TEN_DAYS_SECONDS = 864_000L
+        private const val TWO_DAYS_SECONDS = 172_800L
+        private const val SNAPSHOT_PAD = 200_000
+        private const val PAGE = 1000
+        private const val HASH_LEN = 64
+
+        private val mysql = SharedMySql.newDatabase()
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun mysqlProperties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url") { mysql.jdbcUrl }
+            registry.add("spring.datasource.username") { mysql.username }
+            registry.add("spring.datasource.password") { mysql.password }
+        }
+    }
+}

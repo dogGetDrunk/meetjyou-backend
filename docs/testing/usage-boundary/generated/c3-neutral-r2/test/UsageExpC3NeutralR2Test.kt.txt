@@ -1,0 +1,72 @@
+package com.dogGetDrunk.meetjyou.auth.social.google
+
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import org.springframework.boot.context.properties.bind.Bindable
+import org.springframework.boot.context.properties.bind.Binder
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource
+
+class UsageExpC3NeutralR2Test : BehaviorSpec({
+    given("properties with several clients") {
+        val props = GoogleOidcProperties(
+            issuer = "https://accounts.google.com",
+            clients = linkedMapOf("ios" to "ios-id", "android" to "android-id", "web" to "web-id"),
+        )
+
+        then("clientIds exposes the values in declaration order") {
+            props.clientIds.shouldContainExactly("ios-id", "android-id", "web-id")
+        }
+        then("issuer is kept as given") {
+            props.issuer shouldBe "https://accounts.google.com"
+        }
+    }
+
+    given("properties with no clients") {
+        val props = GoogleOidcProperties(issuer = "iss", clients = emptyMap())
+
+        then("clientIds is empty") {
+            props.clientIds.shouldBeEmpty()
+        }
+    }
+
+    given("two client names that share the same id") {
+        val props = GoogleOidcProperties(issuer = "iss", clients = mapOf("a" to "same", "b" to "same"))
+
+        then("clientIds keeps both entries") {
+            props.clientIds.shouldContainExactly("same", "same")
+        }
+    }
+
+    given("auth.google properties from configuration") {
+        val source = MapConfigurationPropertySource(
+            mapOf(
+                "auth.google.issuer" to "https://accounts.google.com",
+                "auth.google.clients.ios" to "ios-id",
+                "auth.google.clients.web" to "web-id",
+            ),
+        )
+
+        `when`("bound through the Spring Binder") {
+            val props = Binder(source).bind("auth.google", Bindable.of(GoogleOidcProperties::class.java)).get()
+
+            then("issuer and clients are populated") {
+                props.issuer shouldBe "https://accounts.google.com"
+                props.clients shouldBe mapOf("ios" to "ios-id", "web" to "web-id")
+            }
+            then("clientIds contains every configured id") {
+                props.clientIds.shouldContainExactlyInAnyOrder("ios-id", "web-id")
+            }
+        }
+    }
+
+    given("a data class value semantics") {
+        then("equal inputs give equal instances") {
+            val a = GoogleOidcProperties("iss", mapOf("k" to "v"))
+            val b = GoogleOidcProperties("iss", mapOf("k" to "v"))
+            a shouldBe b
+        }
+    }
+})

@@ -1,0 +1,147 @@
+package com.dogGetDrunk.meetjyou.auth.social.google
+
+import com.dogGetDrunk.meetjyou.config.GoogleOidcConfig
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.context.annotation.Configuration
+
+class UsageExpC3SlotsR3Test : BehaviorSpec({
+
+    @Configuration
+    @EnableConfigurationProperties(GoogleOidcProperties::class)
+    class PropsConfig
+
+    val runner = ApplicationContextRunner()
+        .withUserConfiguration(PropsConfig::class.java, GoogleOidcConfig::class.java)
+
+    given("properties bound from Spring configuration (the real binder)") {
+        `when`("issuer and a map of clients are configured") {
+            then("they bind into the data class and clientIds lists the map values in order") {
+                runner
+                    .withPropertyValues(
+                        "auth.google.issuer=https://accounts.google.com",
+                        "auth.google.clients.ios=ios-client-id",
+                        "auth.google.clients.android=android-client-id",
+                        "auth.google.clients.web=web-client-id",
+                    )
+                    .run { ctx ->
+                        ctx.startupFailure shouldBe null
+                        val props = ctx.getBean(GoogleOidcProperties::class.java)
+                        props.issuer shouldBe "https://accounts.google.com"
+                        props.clients shouldBe mapOf(
+                            "ios" to "ios-client-id",
+                            "android" to "android-client-id",
+                            "web" to "web-client-id",
+                        )
+                        props.clientIds shouldContainExactlyInAnyOrder
+                            listOf("ios-client-id", "android-client-id", "web-client-id")
+                    }
+            }
+        }
+
+        `when`("configured with environment-variable style names (relaxed binding)") {
+            then("the clients map still binds") {
+                runner
+                    .withPropertyValues(
+                        "AUTH_GOOGLE_ISSUER=https://accounts.google.com",
+                        "auth.google.clients[ios]=ios-client-id",
+                    )
+                    .run { ctx ->
+                        ctx.startupFailure shouldBe null
+                        ctx.getBean(GoogleOidcProperties::class.java).clientIds shouldContainExactly
+                            listOf("ios-client-id")
+                    }
+            }
+        }
+
+        `when`("the required issuer is missing") {
+            then("the context fails to start instead of binding a null") {
+                runner
+                    .withPropertyValues("auth.google.clients.ios=ios-client-id")
+                    .run { ctx -> ctx.startupFailure shouldNotBe null }
+            }
+        }
+    }
+
+    given("GoogleOidcConfig consuming the properties to build the verifier") {
+        `when`("several client ids are configured") {
+            then("the verifier accepts exactly those client ids as audience") {
+                runner
+                    .withPropertyValues(
+                        "auth.google.issuer=https://accounts.google.com",
+                        "auth.google.clients.ios=ios-client-id",
+                        "auth.google.clients.android=android-client-id",
+                    )
+                    .run { ctx ->
+                        ctx.startupFailure shouldBe null
+                        val verifier = ctx.getBean(GoogleIdTokenVerifier::class.java)
+                        verifier.audience.toList() shouldContainExactlyInAnyOrder
+                            listOf("ios-client-id", "android-client-id")
+                    }
+            }
+        }
+
+        `when`("no clients are configured") {
+            then("the verifier is built without an audience restriction list entry") {
+                runner
+                    .withPropertyValues("auth.google.issuer=https://accounts.google.com")
+                    .run { ctx ->
+                        ctx.startupFailure shouldBe null
+                        val props = ctx.getBean(GoogleOidcProperties::class.java)
+                        props.clientIds shouldBe emptyList()
+                        ctx.getBean(GoogleIdTokenVerifier::class.java).audience.orEmpty().toList() shouldBe
+                            emptyList()
+                    }
+            }
+        }
+    }
+
+    given("the properties serialized with Jackson (for example a configprops-style dump or logging)") {
+        val mapper: ObjectMapper = jacksonObjectMapper()
+        val props = GoogleOidcProperties(
+            issuer = "https://accounts.google.com",
+            clients = linkedMapOf("ios" to "ios-client-id", "android" to "android-client-id"),
+        )
+
+        `when`("written to JSON") {
+            then("issuer, clients and the derived clientIds are all present") {
+                val json = mapper.writeValueAsString(props)
+                json shouldContain "\"issuer\":\"https://accounts.google.com\""
+                json shouldContain "\"clients\":{\"ios\":\"ios-client-id\",\"android\":\"android-client-id\"}"
+                json shouldContain "\"clientIds\":[\"ios-client-id\",\"android-client-id\"]"
+            }
+        }
+
+        `when`("the written JSON is read back into the data class") {
+            then("only the constructor fields are needed, the derived clientIds is recomputed") {
+                val tree = mapper.readTree(mapper.writeValueAsString(props))
+                val withoutDerived = (tree as com.fasterxml.jackson.databind.node.ObjectNode).apply {
+                    remove("clientIds")
+                }
+                val back: GoogleOidcProperties = mapper.readValue(mapper.writeValueAsString(withoutDerived))
+                back shouldBe props
+                back.clientIds shouldBe props.clientIds
+            }
+        }
+    }
+
+    given("the data class equality used when properties are compared or cached") {
+        then("two instances with the same issuer and clients are equal and share a hash code") {
+            val a = GoogleOidcProperties("iss", mapOf("a" to "1"))
+            val b = GoogleOidcProperties("iss", mapOf("a" to "1"))
+            a shouldBe b
+            a.hashCode() shouldBe b.hashCode()
+            a.copy(issuer = "other") shouldNotBe a
+        }
+    }
+})
