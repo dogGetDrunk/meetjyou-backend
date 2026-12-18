@@ -1,0 +1,141 @@
+package com.dogGetDrunk.meetjyou.party.dto
+
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyRepository
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.SerializationFeature
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldNotContain
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import jakarta.validation.Validation
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+class OracleExpA2CodeR1Test : BehaviorSpec() {
+    private val validator = Validation.buildDefaultValidatorFactory().validator
+
+    private fun mapper(): ObjectMapper =
+        jacksonObjectMapper()
+            .registerModule(JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+
+    private fun request(
+        start: Instant,
+        finish: Instant = start.plus(2, ChronoUnit.DAYS),
+        name: String = "party",
+        capacity: Int = 4,
+    ) = CreatePartyRequest(
+        name = name,
+        capacity = capacity,
+        itinStart = start,
+        itinFinish = finish,
+        location = "Seoul",
+    )
+
+    private fun violatedProperties(request: CreatePartyRequest): Set<String> =
+        validator.validate(request).map { it.propertyPath.toString() }.toSet()
+
+    init {
+        given("a valid request whose start is in the future") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+            val req = request(start)
+
+            then("it passes bean validation") {
+                validator.validate(req).shouldBeEmpty()
+            }
+
+            then("serialized JSON contains only the declared constructor properties") {
+                val json = mapper().writeValueAsString(req)
+                json shouldNotContain "itinStartAfterNow"
+                json shouldNotContain "itinFinishAfterItinStart"
+            }
+
+            then("JSON round trip restores an equal request") {
+                val m = mapper()
+                m.readValue<CreatePartyRequest>(m.writeValueAsString(req)) shouldBe req
+            }
+        }
+
+        given("the same request body hashed at two different times") {
+            val start = Instant.parse("2030-01-01T10:00:00Z")
+            val req = request(start)
+            val service = IdempotencyKeyService(mockk<IdempotencyKeyRepository>(relaxed = true), mapper())
+
+            then("the hash stays stable when the start time slips into the past between retries") {
+                mockkStatic(Instant::class)
+                try {
+                    every { Instant.now() } returns start.minus(1, ChronoUnit.HOURS)
+                    val firstHash = service.hashRequest(req)
+                    every { Instant.now() } returns start.plus(1, ChronoUnit.HOURS)
+                    val retryHash = service.hashRequest(req)
+                    retryHash shouldBe firstHash
+                } finally {
+                    unmockkStatic(Instant::class)
+                }
+            }
+
+            then("different bodies still hash differently") {
+                service.hashRequest(req) shouldNotBe service.hashRequest(req.copy(capacity = 5))
+            }
+        }
+
+        given("itinerary start boundaries") {
+            then("a start 1 minute in the past is accepted (2 minute buffer)") {
+                val req = request(Instant.now().minus(1, ChronoUnit.MINUTES))
+                violatedProperties(req).contains("itinStartAfterNow") shouldBe false
+            }
+
+            then("a start 10 minutes in the past is rejected") {
+                val req = request(Instant.now().minus(10, ChronoUnit.MINUTES))
+                violatedProperties(req).contains("itinStartAfterNow") shouldBe true
+            }
+        }
+
+        given("itinerary finish ordering") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+
+            then("finish equal to start is rejected") {
+                violatedProperties(request(start, start)).contains("itinFinishAfterItinStart") shouldBe true
+            }
+
+            then("finish before start is rejected") {
+                violatedProperties(request(start, start.minusSeconds(1)))
+                    .contains("itinFinishAfterItinStart") shouldBe true
+            }
+
+            then("finish one second after start is accepted") {
+                violatedProperties(request(start, start.plusSeconds(1)))
+                    .contains("itinFinishAfterItinStart") shouldBe false
+            }
+        }
+
+        given("field constraints") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+
+            then("capacity 0 and 11 are rejected, 1 and 10 accepted") {
+                violatedProperties(request(start, capacity = 0)).contains("capacity") shouldBe true
+                violatedProperties(request(start, capacity = 11)).contains("capacity") shouldBe true
+                violatedProperties(request(start, capacity = 1)).contains("capacity") shouldBe false
+                violatedProperties(request(start, capacity = 10)).contains("capacity") shouldBe false
+            }
+
+            then("blank name is rejected") {
+                violatedProperties(request(start, name = "   ")).contains("name") shouldBe true
+            }
+
+            then("blank location is rejected") {
+                val req = request(start).copy(location = "")
+                violatedProperties(req).contains("location") shouldBe true
+            }
+        }
+    }
+}

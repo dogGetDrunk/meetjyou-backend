@@ -1,0 +1,160 @@
+package com.dogGetDrunk.meetjyou.party.dto
+
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyRepository
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.fasterxml.jackson.databind.DeserializationFeature
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.SerializationFeature
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotBe
+import io.mockk.mockk
+import jakarta.validation.Validation
+import jakarta.validation.Validator
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+
+class OracleExpA2CodeR3Test : BehaviorSpec({
+    val validator: Validator = Validation.buildDefaultValidatorFactory().validator
+
+    // Mirrors Spring Boot's default ObjectMapper settings
+    val mapper: ObjectMapper = jacksonObjectMapper()
+        .registerModule(JavaTimeModule())
+        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+
+    val service = IdempotencyKeyService(mockk<IdempotencyKeyRepository>(relaxed = true), mapper)
+
+    fun request(
+        name: String = "Trip",
+        capacity: Int = 4,
+        start: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+        finish: Instant = start.plus(2, ChronoUnit.DAYS),
+        location: String = "Seoul",
+        regionCode: String? = null,
+    ) = CreatePartyRequest(
+        name = name,
+        capacity = capacity,
+        itinStart = start,
+        itinFinish = finish,
+        location = location,
+        regionCode = regionCode,
+    )
+
+    fun violatedProperties(r: CreatePartyRequest): Set<String> =
+        validator.validate(r).map { it.propertyPath.toString() }.toSet()
+
+    given("a valid request") {
+        then("it has no violations") {
+            validator.validate(request()).size shouldBe 0
+        }
+    }
+
+    given("name constraints") {
+        then("blank name is rejected") { violatedProperties(request(name = "  ")) shouldBe setOf("name") }
+        then("empty name is rejected") { violatedProperties(request(name = "")) shouldBe setOf("name") }
+    }
+
+    given("capacity boundaries") {
+        then("0 is rejected") { violatedProperties(request(capacity = 0)) shouldBe setOf("capacity") }
+        then("1 is accepted") { violatedProperties(request(capacity = 1)) shouldBe emptySet() }
+        then("10 is accepted") { violatedProperties(request(capacity = 10)) shouldBe emptySet() }
+        then("11 is rejected") { violatedProperties(request(capacity = 11)) shouldBe setOf("capacity") }
+        then("negative is rejected") { violatedProperties(request(capacity = -3)) shouldBe setOf("capacity") }
+    }
+
+    given("location constraints") {
+        then("blank location is rejected") { violatedProperties(request(location = " ")) shouldBe setOf("location") }
+    }
+
+    given("itinerary time rules") {
+        then("finish equal to start is rejected") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+            violatedProperties(request(start = start, finish = start)).isNotEmpty() shouldBe true
+        }
+        then("finish before start is rejected") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+            violatedProperties(request(start = start, finish = start.minusSeconds(60))).isNotEmpty() shouldBe true
+        }
+        then("start far in the past is rejected") {
+            val start = Instant.now().minus(1, ChronoUnit.HOURS)
+            violatedProperties(request(start = start, finish = start.plus(1, ChronoUnit.DAYS))).isNotEmpty() shouldBe true
+        }
+        then("start 1 minute in the past is within the buffer") {
+            val start = Instant.now().minus(1, ChronoUnit.MINUTES)
+            violatedProperties(request(start = start, finish = start.plus(1, ChronoUnit.DAYS))) shouldBe emptySet()
+        }
+        then("start 5 minutes in the past is outside the buffer") {
+            val start = Instant.now().minus(5, ChronoUnit.MINUTES)
+            violatedProperties(request(start = start, finish = start.plus(1, ChronoUnit.DAYS))).isNotEmpty() shouldBe true
+        }
+    }
+
+    given("JSON serialization of the request") {
+        then("only the declared fields are written, no derived validation flags") {
+            val json = mapper.readTree(mapper.writeValueAsString(request()))
+            json.fieldNames().asSequence().toList() shouldContainExactlyInAnyOrder listOf(
+                "name", "capacity", "itinStart", "itinFinish", "location",
+                "regionCode", "placeId", "tourContentId", "planUuid",
+            )
+        }
+        then("serialization does not depend on the current time") {
+            val start = Instant.now().minus(1, ChronoUnit.MINUTES)
+            val tree = mapper.readTree(mapper.writeValueAsString(request(start = start)))
+            tree.has("itinStartAfterNow") shouldBe false
+        }
+    }
+
+    given("the idempotency hash of a retried request") {
+        then("identical requests hash identically") {
+            val start = Instant.parse("2030-01-01T00:00:00Z")
+            val a = request(start = start, finish = start.plusSeconds(86_400))
+            val b = request(start = start, finish = start.plusSeconds(86_400))
+            service.hashRequest(a) shouldBe service.hashRequest(b)
+        }
+        then("a start that is valid now and one that is stale hash the same fields only") {
+            // The hash must be a function of the body alone, so a retry minutes later keeps the same hash.
+            val start = Instant.now().minus(1, ChronoUnit.MINUTES)
+            val body = request(start = start, finish = start.plusSeconds(3_600))
+            val bytes = mapper.writeValueAsString(body)
+            bytes.contains("AfterNow") shouldBe false
+        }
+        then("different capacity changes the hash") {
+            val start = Instant.parse("2030-01-01T00:00:00Z")
+            val a = request(capacity = 3, start = start, finish = start.plusSeconds(10))
+            val b = request(capacity = 4, start = start, finish = start.plusSeconds(10))
+            service.hashRequest(a) shouldNotBe service.hashRequest(b)
+        }
+    }
+
+    given("JSON deserialization") {
+        then("optional fields default to null") {
+            val json = """{"name":"T","capacity":2,"itinStart":"2030-01-01T00:00:00Z",
+                "itinFinish":"2030-01-02T00:00:00Z","location":"Seoul"}"""
+            val r = mapper.readValue(json, CreatePartyRequest::class.java)
+            r.regionCode shouldBe null
+            r.placeId shouldBe null
+            r.tourContentId shouldBe null
+            r.planUuid shouldBe null
+        }
+        then("a round trip preserves all fields") {
+            val uuid = UUID.randomUUID()
+            val start = Instant.parse("2030-01-01T00:00:00Z")
+            val original = CreatePartyRequest(
+                name = "T", capacity = 2, itinStart = start, itinFinish = start.plusSeconds(60),
+                location = "Seoul", regionCode = "11", placeId = 7L, tourContentId = "abc", planUuid = uuid,
+            )
+            val back = mapper.readValue(mapper.writeValueAsString(original), CreatePartyRequest::class.java)
+            back shouldBe original
+        }
+        then("a client echoing the derived flag still deserializes") {
+            val json = """{"name":"T","capacity":2,"itinStart":"2030-01-01T00:00:00Z",
+                "itinFinish":"2030-01-02T00:00:00Z","location":"Seoul","itinStartAfterNow":true}"""
+            mapper.readValue(json, CreatePartyRequest::class.java).name shouldBe "T"
+        }
+    }
+})

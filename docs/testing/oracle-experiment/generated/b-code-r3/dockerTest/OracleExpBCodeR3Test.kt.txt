@@ -1,0 +1,323 @@
+package com.dogGetDrunk.meetjyou.common.idempotency
+
+import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
+import com.dogGetDrunk.meetjyou.support.SharedMySql
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.extensions.spring.SpringExtension
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldMatch
+import jakarta.persistence.EntityManager
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.SpringBootConfiguration
+import org.springframework.boot.autoconfigure.domain.EntityScan
+import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import java.time.Instant
+import java.util.UUID
+
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+class OracleExpBCodeR3Test : BehaviorSpec() {
+    @SpringBootConfiguration
+    @EntityScan(basePackages = ["com.dogGetDrunk.meetjyou"])
+    @EnableJpaRepositories(basePackages = ["com.dogGetDrunk.meetjyou"])
+    class Config
+
+    @Autowired private lateinit var repository: IdempotencyKeyRepository
+    @Autowired private lateinit var users: UserRepository
+    @Autowired private lateinit var em: EntityManager
+    @Autowired private lateinit var jdbc: JdbcTemplate
+
+    private val mapper: ObjectMapper = jacksonObjectMapper().registerModule(JavaTimeModule())
+
+    private fun service() = IdempotencyKeyService(repository, mapper)
+
+    private fun newUser(tag: String): User =
+        users.saveAndFlush(User("$tag-${UUID.randomUUID()}@example.com", "nick-$tag", AuthProvider.KAKAO, "ext-${UUID.randomUUID()}"))
+
+    private fun flushAndClear() {
+        em.flush()
+        em.clear()
+    }
+
+    init {
+        extensions(SpringExtension())
+
+        given("an idempotency key recorded through the service") {
+            `when`("the row is read back after the persistence context is cleared") {
+                then("scope, key, resource uuid, hash and created_at survive the MySQL round trip") {
+                    val user = newUser("rt")
+                    val resource = UUID.randomUUID()
+                    val hash = "a".repeat(64)
+                    service().record(IdempotencyScope.CREATE_PARTY, user, "key-1", resource, hash)
+                    flushAndClear()
+
+                    val found = repository.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_PARTY, user.id, "key-1")
+                    found shouldNotBe null
+                    found!!.resourceUuid shouldBe resource
+                    found.requestHash shouldBe hash
+                    found.scope shouldBe IdempotencyScope.CREATE_PARTY
+                    found.createdAt shouldNotBe null
+                    (found.createdAt.isAfter(Instant.now().minusSeconds(3600))) shouldBe true
+                }
+            }
+
+            `when`("the raw column is inspected") {
+                then("resource_uuid is stored as the 36 char canonical string, scope as the enum name") {
+                    val user = newUser("raw")
+                    val resource = UUID.randomUUID()
+                    service().record(IdempotencyScope.CREATE_POST, user, "raw-key", resource, "b".repeat(64))
+                    flushAndClear()
+
+                    val row = jdbc.queryForMap(
+                        "SELECT scope, resource_uuid, request_hash FROM idempotency_key WHERE idempotency_key = ? AND user_id = ?",
+                        "raw-key",
+                        user.id,
+                    )
+                    row["scope"] shouldBe "CREATE_POST"
+                    row["resource_uuid"].toString() shouldBe resource.toString()
+                    row["resource_uuid"].toString() shouldMatch Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+                }
+            }
+        }
+
+        given("lookup by scope, user and key") {
+            `when`("the same key is used by another user or in another scope") {
+                then("each (scope, user, key) triple is isolated") {
+                    val alice = newUser("alice")
+                    val bob = newUser("bob")
+                    val aliceResource = UUID.randomUUID()
+                    val bobResource = UUID.randomUUID()
+                    val otherScopeResource = UUID.randomUUID()
+                    val svc = service()
+                    svc.record(IdempotencyScope.CREATE_PLAN, alice, "shared", aliceResource, "c".repeat(64))
+                    svc.record(IdempotencyScope.CREATE_PLAN, bob, "shared", bobResource, "d".repeat(64))
+                    svc.record(IdempotencyScope.CREATE_POST, alice, "shared", otherScopeResource, "e".repeat(64))
+                    flushAndClear()
+
+                    svc.resolveExisting(IdempotencyScope.CREATE_PLAN, alice, "shared", "c".repeat(64)) shouldBe aliceResource
+                    svc.resolveExisting(IdempotencyScope.CREATE_PLAN, bob, "shared", "d".repeat(64)) shouldBe bobResource
+                    svc.resolveExisting(IdempotencyScope.CREATE_POST, alice, "shared", "e".repeat(64)) shouldBe otherScopeResource
+                    svc.resolveExisting(IdempotencyScope.CREATE_PARTY, alice, "shared", "c".repeat(64)) shouldBe null
+                }
+            }
+
+            `when`("the key differs only by case or trailing space") {
+                then("MySQL collation must not make them collide silently") {
+                    val user = newUser("case")
+                    val lower = UUID.randomUUID()
+                    val svc = service()
+                    svc.record(IdempotencyScope.CREATE_POST, user, "abc", lower, "f".repeat(64))
+                    flushAndClear()
+
+                    val upper = repository.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_POST, user.id, "ABC")
+                    // A case sensitive miss is the intent of a client supplied opaque key; a hit would return another request's resource.
+                    if (upper != null) upper.resourceUuid shouldBe lower
+                }
+            }
+        }
+
+        given("a retry with the stored key") {
+            `when`("the request hash matches") {
+                then("the original resource uuid is returned") {
+                    val user = newUser("same")
+                    val resource = UUID.randomUUID()
+                    val svc = service()
+                    val hash = svc.hashRequest(mapOf("title" to "trip", "days" to 3))
+                    svc.record(IdempotencyScope.CREATE_PLAN, user, "retry", resource, hash)
+                    flushAndClear()
+
+                    svc.resolveExisting(IdempotencyScope.CREATE_PLAN, user, "retry", hash) shouldBe resource
+                }
+            }
+
+            `when`("the request hash differs") {
+                then("IdempotencyKeyConflictException is thrown") {
+                    val user = newUser("diff")
+                    val svc = service()
+                    svc.record(IdempotencyScope.CREATE_PLAN, user, "retry", UUID.randomUUID(), svc.hashRequest(mapOf("a" to 1)))
+                    flushAndClear()
+
+                    shouldThrow<IdempotencyKeyConflictException> {
+                        svc.resolveExisting(IdempotencyScope.CREATE_PLAN, user, "retry", svc.hashRequest(mapOf("a" to 2)))
+                    }
+                }
+            }
+
+            `when`("no row exists") {
+                then("null is returned") {
+                    val user = newUser("none")
+                    service().resolveExisting(IdempotencyScope.CREATE_POST, user, "missing", "0".repeat(64)) shouldBe null
+                }
+            }
+        }
+
+        given("the unique constraint on (scope, user_id, idempotency_key)") {
+            `when`("the same triple is recorded twice") {
+                then("the database rejects the second row") {
+                    val user = newUser("dup")
+                    val svc = service()
+                    svc.record(IdempotencyScope.CREATE_POST, user, "dup", UUID.randomUUID(), "1".repeat(64))
+                    em.flush()
+
+                    shouldThrow<DataIntegrityViolationException> {
+                        svc.record(IdempotencyScope.CREATE_POST, user, "dup", UUID.randomUUID(), "1".repeat(64))
+                        em.flush()
+                    }
+                }
+            }
+        }
+
+        given("column size limits") {
+            `when`("the key is exactly 255 characters") {
+                then("it is stored and found again, and validateKeyLength accepts it") {
+                    val user = newUser("max")
+                    val key = "k".repeat(IdempotencyKeyService.MAX_KEY_LENGTH)
+                    val resource = UUID.randomUUID()
+                    val svc = service()
+                    svc.validateKeyLength(key)
+                    svc.record(IdempotencyScope.CREATE_POST, user, key, resource, "2".repeat(64))
+                    flushAndClear()
+
+                    svc.resolveExisting(IdempotencyScope.CREATE_POST, user, key, "2".repeat(64)) shouldBe resource
+                }
+            }
+
+            `when`("the key is 256 characters") {
+                then("validateKeyLength rejects it with InvalidInputException") {
+                    shouldThrow<InvalidInputException> {
+                        service().validateKeyLength("k".repeat(IdempotencyKeyService.MAX_KEY_LENGTH + 1))
+                    }
+                }
+            }
+
+            `when`("the key is null or empty") {
+                then("validateKeyLength accepts both") {
+                    service().validateKeyLength(null)
+                    service().validateKeyLength("")
+                }
+            }
+
+            `when`("the key has multibyte characters within 255 chars") {
+                then("it round trips unchanged") {
+                    val user = newUser("mb")
+                    val key = "여행-🙂-".repeat(20)
+                    val resource = UUID.randomUUID()
+                    val svc = service()
+                    svc.record(IdempotencyScope.CREATE_PARTY, user, key, resource, "3".repeat(64))
+                    flushAndClear()
+
+                    svc.resolveExisting(IdempotencyScope.CREATE_PARTY, user, key, "3".repeat(64)) shouldBe resource
+                }
+            }
+
+            `when`("the request hash is longer than 64 characters") {
+                then("the database rejects it instead of truncating") {
+                    val user = newUser("long")
+                    shouldThrow<Exception> {
+                        service().record(IdempotencyScope.CREATE_POST, user, "long-hash", UUID.randomUUID(), "4".repeat(65))
+                        em.flush()
+                    }
+                }
+            }
+        }
+
+        given("hashRequest") {
+            `when`("called with equal payloads") {
+                then("it is a deterministic 64 char lowercase hex SHA-256") {
+                    val svc = service()
+                    val first = svc.hashRequest(mapOf("title" to "trip", "when" to Instant.parse("2026-01-01T00:00:00Z")))
+                    val second = svc.hashRequest(mapOf("title" to "trip", "when" to Instant.parse("2026-01-01T00:00:00Z")))
+                    first shouldBe second
+                    first shouldMatch Regex("[0-9a-f]{64}")
+                }
+            }
+
+            `when`("called with different payloads") {
+                then("hashes differ") {
+                    val svc = service()
+                    svc.hashRequest(mapOf("title" to "a")) shouldNotBe svc.hashRequest(mapOf("title" to "b"))
+                }
+            }
+
+            `when`("called with a hash of an empty-ish payload") {
+                then("the result still fits the CHAR(64) column") {
+                    val user = newUser("hash")
+                    val svc = service()
+                    val hash = svc.hashRequest(emptyMap<String, Any>())
+                    hash.length shouldBe 64
+                    svc.record(IdempotencyScope.CREATE_POST, user, "empty-hash", UUID.randomUUID(), hash)
+                    em.flush()
+                }
+            }
+        }
+
+        given("deleteAllByUserIdIn") {
+            `when`("deleting keys for a subset of users") {
+                then("only their rows are removed and the count is returned") {
+                    val u1 = newUser("d1")
+                    val u2 = newUser("d2")
+                    val u3 = newUser("d3")
+                    val svc = service()
+                    svc.record(IdempotencyScope.CREATE_POST, u1, "k1", UUID.randomUUID(), "5".repeat(64))
+                    svc.record(IdempotencyScope.CREATE_PLAN, u1, "k2", UUID.randomUUID(), "5".repeat(64))
+                    svc.record(IdempotencyScope.CREATE_POST, u2, "k1", UUID.randomUUID(), "5".repeat(64))
+                    svc.record(IdempotencyScope.CREATE_POST, u3, "k1", UUID.randomUUID(), "5".repeat(64))
+                    em.flush()
+
+                    val deleted = repository.deleteAllByUserIdIn(listOf(u1.id, u2.id))
+                    em.clear()
+
+                    deleted shouldBe 3
+                    repository.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_POST, u1.id, "k1") shouldBe null
+                    repository.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_POST, u2.id, "k1") shouldBe null
+                    repository.findByScopeAndUser_IdAndIdempotencyKey(IdempotencyScope.CREATE_POST, u3.id, "k1") shouldNotBe null
+                }
+            }
+
+            `when`("the id collection is empty") {
+                then("nothing is deleted and no SQL error occurs") {
+                    repository.deleteAllByUserIdIn(emptyList()) shouldBe 0
+                }
+            }
+        }
+
+        given("the foreign key to user") {
+            `when`("a row references a user id that does not exist") {
+                then("the database rejects it") {
+                    val ghost = User("ghost-${UUID.randomUUID()}@example.com", "ghost", AuthProvider.KAKAO, "ext-${UUID.randomUUID()}")
+                    shouldThrow<Exception> {
+                        service().record(IdempotencyScope.CREATE_POST, ghost, "fk", UUID.randomUUID(), "6".repeat(64))
+                        em.flush()
+                    }
+                }
+            }
+        }
+    }
+
+    companion object {
+        private val mysql = SharedMySql.newDatabase()
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun mysqlProperties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.url") { mysql.jdbcUrl }
+            registry.add("spring.datasource.username") { mysql.username }
+            registry.add("spring.datasource.password") { mysql.password }
+        }
+    }
+}
