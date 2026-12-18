@@ -33,11 +33,7 @@ class PartyPlanNoticeService(
         val party = partyRepository.findByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         val partyPlan = partyPlanReader.find(partyUuid)
             ?: throw PlanNotFoundException(partyUuid, "Party $partyUuid has no plan")
-        val userUuid = currentUserProvider.uuid
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
-        if (membership?.isActiveMember() != true) {
-            throw PartyMemberAccessDeniedException(partyUuid, userUuid)
-        }
+        requireJoinedMember(partyUuid)
         return PartyNoticeResponse.of(party, partyPlan)
     }
 
@@ -57,5 +53,13 @@ class PartyPlanNoticeService(
             partyPlan.notice?.length ?: 0,
         )
         return PartyNoticeResponse.of(party, partyPlan)
+    }
+
+    private fun requireJoinedMember(partyUuid: UUID) {
+        val userUuid = currentUserProvider.uuid
+        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
+        if (membership?.isActiveMember() != true) {
+            throw PartyMemberAccessDeniedException(partyUuid, userUuid)
+        }
     }
 }
