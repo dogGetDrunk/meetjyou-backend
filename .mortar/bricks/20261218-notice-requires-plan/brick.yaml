@@ -1,0 +1,9 @@
+key: 20261218-notice-requires-plan
+title: 계획서가 없는 파티는 공지를 쓸 수 없게 하기
+size: M
+mode: single
+engine: 0.3.0
+created: '2026-12-18'
+links:
+  notion: https://app.notion.com/p/42f56d9a97d981a6aa2eea87d1979be0
+  issue: dogGetDrunk/meetjyou-backend#387
