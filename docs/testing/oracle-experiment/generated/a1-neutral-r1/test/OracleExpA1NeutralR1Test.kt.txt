@@ -1,0 +1,130 @@
+package com.dogGetDrunk.meetjyou.plan.dto
+
+import com.dogGetDrunk.meetjyou.place.Region
+import com.dogGetDrunk.meetjyou.place.TravelDestination
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.shouldBe
+import jakarta.validation.Validation
+import java.time.Instant
+
+class OracleExpA1NeutralR1Test : BehaviorSpec() {
+    private val validator = Validation.buildDefaultValidatorFactory().validator
+    private val start: Instant = Instant.parse("2026-12-01T00:00:00Z")
+    private val finish: Instant = Instant.parse("2026-12-05T00:00:00Z")
+
+    private fun request(
+        title: String = "trip",
+        itinStart: Instant = start,
+        itinFinish: Instant = finish,
+        location: String = "Seoul",
+        centerLat: Double = 37.5,
+        centerLng: Double = 127.0,
+        memo: String? = null,
+        regionCode: String? = null,
+    ) = CreatePlanRequest(
+        title = title,
+        itinStart = itinStart,
+        itinFinish = itinFinish,
+        location = location,
+        centerLat = centerLat,
+        centerLng = centerLng,
+        memo = memo,
+        regionCode = regionCode,
+    )
+
+    private fun violatedProperties(request: CreatePlanRequest): Set<String> =
+        validator.validate(request).map { it.propertyPath.toString() }.toSet()
+
+    init {
+        given("a valid request") {
+            then("it has no violations and defaults are applied") {
+                val req = request()
+                validator.validate(req).shouldBeEmpty()
+                req.markers shouldBe emptyList()
+                req.regionCode shouldBe null
+                req.placeId shouldBe null
+                req.tourContentId shouldBe null
+            }
+        }
+
+        given("itinerary times") {
+            then("finish after start is valid") {
+                request().isItinFinishAfterItinStart() shouldBe true
+            }
+            then("finish equal to start is invalid") {
+                val req = request(itinFinish = start)
+                req.isItinFinishAfterItinStart() shouldBe false
+                violatedProperties(req) shouldContain "itinFinishAfterItinStart"
+            }
+            then("finish before start is invalid") {
+                val req = request(itinFinish = start.minusSeconds(1))
+                req.isItinFinishAfterItinStart() shouldBe false
+                violatedProperties(req) shouldContain "itinFinishAfterItinStart"
+            }
+            then("finish one nano after start is valid") {
+                request(itinFinish = start.plusNanos(1)).isItinFinishAfterItinStart() shouldBe true
+            }
+        }
+
+        given("title") {
+            then("blank is rejected") {
+                violatedProperties(request(title = " ")) shouldContain "title"
+                violatedProperties(request(title = "")) shouldContain "title"
+            }
+            then("20 chars is accepted, 21 is rejected") {
+                violatedProperties(request(title = "a".repeat(20))).shouldBeEmpty()
+                violatedProperties(request(title = "a".repeat(21))) shouldContain "title"
+            }
+        }
+
+        given("location") {
+            then("blank is rejected") {
+                violatedProperties(request(location = "")) shouldContain "location"
+            }
+            then("max length is accepted, one over is rejected") {
+                val max = TravelDestination.NAME_MAX_LENGTH
+                violatedProperties(request(location = "a".repeat(max))).shouldBeEmpty()
+                violatedProperties(request(location = "a".repeat(max + 1))) shouldContain "location"
+            }
+        }
+
+        given("coordinates") {
+            then("boundary values are accepted") {
+                val minLat = CreateMarkerRequest.MIN_LAT.toDouble()
+                val maxLat = CreateMarkerRequest.MAX_LAT.toDouble()
+                val minLng = CreateMarkerRequest.MIN_LNG.toDouble()
+                val maxLng = CreateMarkerRequest.MAX_LNG.toDouble()
+                violatedProperties(request(centerLat = minLat, centerLng = minLng)).shouldBeEmpty()
+                violatedProperties(request(centerLat = maxLat, centerLng = maxLng)).shouldBeEmpty()
+            }
+            then("values just outside the range are rejected") {
+                val minLat = CreateMarkerRequest.MIN_LAT.toDouble()
+                val maxLat = CreateMarkerRequest.MAX_LAT.toDouble()
+                val minLng = CreateMarkerRequest.MIN_LNG.toDouble()
+                val maxLng = CreateMarkerRequest.MAX_LNG.toDouble()
+                violatedProperties(request(centerLat = minLat - 0.001)) shouldContain "centerLat"
+                violatedProperties(request(centerLat = maxLat + 0.001)) shouldContain "centerLat"
+                violatedProperties(request(centerLng = minLng - 0.001)) shouldContain "centerLng"
+                violatedProperties(request(centerLng = maxLng + 0.001)) shouldContain "centerLng"
+            }
+        }
+
+        given("memo") {
+            then("null and 500 chars are accepted, 501 is rejected") {
+                violatedProperties(request(memo = null)).shouldBeEmpty()
+                violatedProperties(request(memo = "m".repeat(500))).shouldBeEmpty()
+                violatedProperties(request(memo = "m".repeat(501))) shouldContain "memo"
+            }
+        }
+
+        given("regionCode") {
+            then("max length is accepted, one over is rejected") {
+                val max = Region.CODE_MAX_LENGTH
+                violatedProperties(request(regionCode = "r".repeat(max))).shouldBeEmpty()
+                violatedProperties(request(regionCode = "r".repeat(max + 1))) shouldContain "regionCode"
+            }
+        }
+    }
+}

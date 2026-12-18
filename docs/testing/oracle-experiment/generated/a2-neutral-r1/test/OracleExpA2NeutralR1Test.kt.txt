@@ -1,0 +1,127 @@
+package com.dogGetDrunk.meetjyou.party.dto
+
+import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.place.Region
+import com.dogGetDrunk.meetjyou.place.TravelDestination
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import jakarta.validation.Validation
+import jakarta.validation.Validator
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+
+class OracleExpA2NeutralR1Test : BehaviorSpec({
+    val validator: Validator = Validation.buildDefaultValidatorFactory().validator
+
+    fun valid(
+        name: String = "party",
+        capacity: Int = 4,
+        itinStart: Instant = Instant.now().plus(1, ChronoUnit.DAYS),
+        itinFinish: Instant = Instant.now().plus(2, ChronoUnit.DAYS),
+        location: String = "Seoul",
+        regionCode: String? = null,
+    ) = CreatePartyRequest(
+        name = name,
+        capacity = capacity,
+        itinStart = itinStart,
+        itinFinish = itinFinish,
+        location = location,
+        regionCode = regionCode,
+    )
+
+    fun invalidProperties(request: CreatePartyRequest): Set<String> =
+        validator.validate(request).map { it.propertyPath.toString() }.toSet()
+
+    given("a fully valid request") {
+        then("there are no violations") {
+            validator.validate(valid()).shouldBeEmpty()
+        }
+    }
+
+    given("name") {
+        then("blank name is rejected") {
+            invalidProperties(valid(name = "  ")) shouldBe setOf("name")
+        }
+        then("name of max length is accepted") {
+            validator.validate(valid(name = "a".repeat(Party.NAME_MAX_LENGTH))).shouldBeEmpty()
+        }
+        then("name over max length is rejected") {
+            invalidProperties(valid(name = "a".repeat(Party.NAME_MAX_LENGTH + 1))) shouldBe setOf("name")
+        }
+    }
+
+    given("capacity") {
+        then("0 is rejected") {
+            invalidProperties(valid(capacity = 0)) shouldBe setOf("capacity")
+        }
+        then("1 is accepted") {
+            validator.validate(valid(capacity = 1)).shouldBeEmpty()
+        }
+        then("max capacity is accepted") {
+            validator.validate(valid(capacity = PartyInfoLimits.MAX_CAPACITY.toInt())).shouldBeEmpty()
+        }
+        then("max capacity + 1 is rejected") {
+            invalidProperties(valid(capacity = PartyInfoLimits.MAX_CAPACITY.toInt() + 1)) shouldBe setOf("capacity")
+        }
+    }
+
+    given("location") {
+        then("blank location is rejected") {
+            invalidProperties(valid(location = "")) shouldBe setOf("location")
+        }
+        then("location over max length is rejected") {
+            invalidProperties(valid(location = "a".repeat(TravelDestination.NAME_MAX_LENGTH + 1))) shouldBe
+                setOf("location")
+        }
+    }
+
+    given("regionCode") {
+        then("null is accepted") {
+            validator.validate(valid(regionCode = null)).shouldBeEmpty()
+        }
+        then("code over max length is rejected") {
+            invalidProperties(valid(regionCode = "a".repeat(Region.CODE_MAX_LENGTH + 1))) shouldBe
+                setOf("regionCode")
+        }
+    }
+
+    given("itinerary times") {
+        then("finish equal to start is rejected") {
+            val start = Instant.now().plus(1, ChronoUnit.DAYS)
+            invalidProperties(valid(itinStart = start, itinFinish = start)) shouldBe
+                setOf("itinFinishAfterItinStart")
+        }
+        then("finish before start is rejected") {
+            val start = Instant.now().plus(2, ChronoUnit.DAYS)
+            invalidProperties(valid(itinStart = start, itinFinish = start.minus(1, ChronoUnit.HOURS))) shouldBe
+                setOf("itinFinishAfterItinStart")
+        }
+        then("start far in the past is rejected") {
+            val start = Instant.now().minus(1, ChronoUnit.DAYS)
+            invalidProperties(valid(itinStart = start, itinFinish = start.plus(2, ChronoUnit.DAYS))) shouldBe
+                setOf("itinStartAfterNow")
+        }
+        then("start within the 2 minute buffer is accepted") {
+            val start = Instant.now().minus(1, ChronoUnit.MINUTES)
+            validator.validate(valid(itinStart = start, itinFinish = start.plus(1, ChronoUnit.DAYS))).shouldBeEmpty()
+        }
+        then("start 5 minutes in the past is rejected") {
+            val start = Instant.now().minus(5, ChronoUnit.MINUTES)
+            invalidProperties(valid(itinStart = start, itinFinish = start.plus(1, ChronoUnit.DAYS))) shouldBe
+                setOf("itinStartAfterNow")
+        }
+    }
+
+    given("PartyInfoLimits.isStartInPast") {
+        then("now is not in the past") {
+            PartyInfoLimits.isStartInPast(Instant.now()) shouldBe false
+        }
+        then("one hour ago is in the past") {
+            PartyInfoLimits.isStartInPast(Instant.now().minus(1, ChronoUnit.HOURS)) shouldBe true
+        }
+        then("MAX_CAPACITY is 10") {
+            PartyInfoLimits.MAX_CAPACITY shouldBe 10L
+        }
+    }
+})

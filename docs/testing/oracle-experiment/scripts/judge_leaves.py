@@ -11,13 +11,14 @@ A file counts as "catches the defect" when it has at least one detecting leaf.
 Writes results/leaves.tsv and results/leaf-summary.md.
 """
 import collections
+import os
 import pathlib
 import re
 import xml.etree.ElementTree as ET
 
-RESULTS = pathlib.Path("docs/testing/oracle-experiment/results")
+RESULTS = pathlib.Path(os.environ.get("ORACLE_RESULTS", "docs/testing/oracle-experiment/results"))
 DEFECTS = ["a1", "a2", "b"]
-CONDITIONS = ["code", "spec", "both"]
+CONDITIONS = ["code", "spec", "both", "neutral"]
 
 
 MESSAGES = {}
@@ -70,6 +71,8 @@ out = ["| 결함 | 조건 | 결함을 잡은 파일 | " + " | ".join(kinds) + " 
 totals = collections.defaultdict(collections.Counter)
 for defect in DEFECTS:
     for condition in CONDITIONS:
+        if not files[(defect, condition)]:
+            continue
         c = per_cond[(defect, condition)]
         caught = sum(1 for v in files[(defect, condition)].values() if "detecting" in v)
         ran = len(files[(defect, condition)])
@@ -78,7 +81,7 @@ for defect in DEFECTS:
         totals[condition]["files"] += ran
         out.append(f"| {defect} | {condition} | {caught}/{ran} | " + " | ".join(str(c[k]) for k in kinds) + f" | {sum(c.values())} |")
 out += ["", "| 조건 | 결함을 잡은 파일 | " + " | ".join(kinds) + " | 전체 leaf |", "|---|---|" + "---|" * (len(kinds) + 1)]
-for condition in CONDITIONS:
+for condition in [c for c in CONDITIONS if totals[c]["files"]]:
     t = totals[condition]
     out.append(f"| {condition} | {t['caught']}/{t['files']} | " + " | ".join(str(t[k]) for k in kinds) + f" | {sum(t[k] for k in kinds)} |")
 (RESULTS / "leaf-summary.md").write_text("\n".join(out) + "\n")

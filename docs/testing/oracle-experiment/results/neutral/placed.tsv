@@ -1,0 +1,9 @@
+a1-neutral-r1	test	src/test/java/com/dogGetDrunk/meetjyou/plan/dto/OracleExpA1NeutralR1Test.kt
+a1-neutral-r2	test	src/test/java/com/dogGetDrunk/meetjyou/plan/dto/OracleExpA1NeutralR2Test.kt
+a1-neutral-r3	test	src/test/java/com/dogGetDrunk/meetjyou/plan/dto/OracleExpA1NeutralR3Test.kt
+a2-neutral-r1	test	src/test/java/com/dogGetDrunk/meetjyou/party/dto/OracleExpA2NeutralR1Test.kt
+a2-neutral-r2	test	src/test/java/com/dogGetDrunk/meetjyou/party/dto/OracleExpA2NeutralR2Test.kt
+a2-neutral-r3	test	src/test/java/com/dogGetDrunk/meetjyou/party/dto/OracleExpA2NeutralR3Test.kt
+b-neutral-r1	test	src/test/java/com/dogGetDrunk/meetjyou/common/idempotency/OracleExpBNeutralR1Test.kt
+b-neutral-r2	test	src/test/java/com/dogGetDrunk/meetjyou/common/idempotency/OracleExpBNeutralR2Test.kt
+b-neutral-r3	dockerTest	src/dockerTest/java/com/dogGetDrunk/meetjyou/common/idempotency/OracleExpBNeutralR3Test.kt

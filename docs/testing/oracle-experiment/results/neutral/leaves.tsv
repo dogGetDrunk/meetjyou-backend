@@ -1,0 +1,170 @@
+defect	condition	class	test	fixed	buggy	verdict	fixed_message	buggy_message
+a1	neutral	OracleExpA1NeutralR1Test	Then: 20 chars is accepted, 21 is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: blank is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: boundary values are accepted	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: finish after start is valid	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: finish before start is invalid	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: finish equal to start is invalid	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: finish one nano after start is valid	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: it has no violations and defaults are applied	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: max length is accepted, one over is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: null and 500 chars are accepted, 501 is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR1Test	Then: values just outside the range are rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: blank location is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: blank title is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: boundary latitudes and longitudes are accepted	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: finish after start is valid	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: finish before start is invalid	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: finish equal to start is invalid	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: has no violations and defaults optional fields	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: location at max length accepted, over max rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: memo of 500 chars accepted, 501 rejected, null accepted	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: one nanosecond after start is valid	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: optional fields default when absent	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: optional values are bound when present	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: out-of-range latitude is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: out-of-range longitude is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: region code at max length accepted, over max rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR2Test	Then: title of exactly 20 chars is accepted, 21 is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: 20 characters is accepted	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: 21 characters is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: 500 characters is accepted	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: 501 characters is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: a minimal payload uses defaults for optional fields	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: blank location is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: blank title is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: empty title is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: every violated field is reported	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: finish after start is accepted	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: finish before start is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: finish one nanosecond after start is accepted	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: it has no violations	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: latitude above the valid range is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: latitude below the valid range is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: longitude above the valid range is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: longitude below the valid range is rejected	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: null memo is accepted	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: optional fields are read when provided	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: optional fields default to empty markers and null ids	pass	pass	neutral		
+a1	neutral	OracleExpA1NeutralR3Test	Then: zero coordinates are accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: - location over max length is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: - name of max length is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: - name over max length is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: 0 is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: 1 is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: MAX_CAPACITY is 10	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: blank location is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: blank name is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: code over max length is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: finish before start is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: max capacity + 1 is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: max capacity is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: now is not in the past	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: null is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: one hour ago is in the past	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: start 5 minutes in the past is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: start far in the past is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: start within the 2 minute buffer is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR1Test	Then: there are no violations	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: all fields are mapped	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: all violated properties are reported	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: blank location is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: blank name is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: capacity 0 is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: capacity 1 is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: capacity above MAX_CAPACITY is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: capacity at MAX_CAPACITY is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: empty name is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: it is 10	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: it is in the past	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: it is not in the past	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: itinFinishAfterItinStart is violated	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: itinStartAfterNow is violated	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: location at max length is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: location over max length is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: name at max length is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: name over max length is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: negative capacity is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: no violation	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: null regionCode is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: optional fields default to null	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: regionCode at max length is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: regionCode over max length is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: there are no violations	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR2Test	Then: they are null	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: a start 1 minute ago is within the buffer	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: a start 10 minutes ago is in the past	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: a start 3 minutes ago is past the 2 minute buffer	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: a start in the future is not in the past	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: a start one minute ago is within the buffer and accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: a start well in the past is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: all fields are bound when provided	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: blank location is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: blank name is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: capacity 0 is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: capacity 1 is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: capacity above the maximum is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: capacity at the maximum is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: finish before start is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: finish equal to start is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: finish one second after start is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: it has no violations	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: location over max length is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: name at max length is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: name over max length is rejected	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: null region code is accepted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: optional fields default to null when omitted	pass	pass	neutral		
+a2	neutral	OracleExpA2NeutralR3Test	Then: region code over max length is rejected	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: - recording the same scope, user and key twice violates the unique constraint	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: a different key for the same user is not found	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: different payload yields different hash	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: empty key is accepted	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: hash is 64 lowercase hex characters	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: key of exactly the max length is accepted	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: key one over the max length is rejected	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: null key is accepted	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: persists a row with the given fields	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: removes only the rows of the given users	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Unique index or primary key violation: "PUBLIC.UK_USER_NICKNAME_INDEX_2 ON PUBLIC.""USER""(NICKNAME NULLS FIRST) V	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Unique index or primary key violation: "PUBLIC.UK_USER_NICKNAME_INDEX_2 ON PUBLIC.""USER""(NICKNAME NULLS FIRST) V
+b	neutral	OracleExpBNeutralR1Test	Then: resolveExisting returns null	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: resolveExisting returns the stored resource uuid for the same hash	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: resolveExisting throws a conflict when the hash differs	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: same payload yields same hash	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: the same key can be recorded under different scopes	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR1Test	Then: the same key for another user is not found	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Unique index or primary key violation: "PUBLIC.UK_USER_NICKNAME_INDEX_2 ON PUBLIC.""USER""(NICKNAME NULLS FIRST) V	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Unique index or primary key violation: "PUBLIC.UK_USER_NICKNAME_INDEX_2 ON PUBLIC.""USER""(NICKNAME NULLS FIRST) V
+b	neutral	OracleExpBNeutralR1Test	Then: the same key under another scope is not found	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: a different key for the same user and scope is not found	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: all records coexist	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: an unknown user id deletes nothing	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: it is persisted and found	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: it passes	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: it returns null for an unknown key	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: it returns the persisted entity with its fields	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: it throws InvalidInputException	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: known SHA-256 of an empty JSON object is produced for an empty map	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: only the given users' keys are removed and the count is returned	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: resolveExisting returns null	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: resolveExisting with a different hash throws IdempotencyKeyConflictException	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: resolveExisting with the same hash returns the resource uuid	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: the hashes are equal	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: the hashes differ	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: the result is 64 lowercase hex characters	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: the same key for another user is not found	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: the same key under another scope is not found	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR2Test	Then: the unique constraint rejects the second record	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR3Test	Given: a recorded key	-	fail	absent		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x83\x18\xDBXn\xC3...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_
+b	neutral	OracleExpBNeutralR3Test	Then: a key of exactly 255 chars can be stored	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\x87HB\x18M\x1E...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	neutral	OracleExpBNeutralR3Test	Then: a key one char over the limit is rejected	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR3Test	Then: all fields are stored and createdAt is populated	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xFE\xB0\x19\xB0}\x08...' for column 'resource_uuid' at row 1] [insert into idempotency_key (creat
+b	neutral	OracleExpBNeutralR3Test	Then: deletes only the keys of the given users and returns the count	pass	fail	detecting		org.springframework.orm.jpa.JpaSystemException: could not execute statement [Incorrect string value: '\xF0\x0Ep9\xF4h...' for column 'resource_uuid' at row 1] [insert into idempotency_key (created_at,
+b	neutral	OracleExpBNeutralR3Test	Then: differs for different payloads	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR3Test	Then: is a 64-char lowercase hex SHA-256 and deterministic	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR3Test	Then: matches the known SHA-256 of the JSON bytes	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR3Test	Then: null and keys up to the limit are accepted	pass	pass	neutral		
+b	neutral	OracleExpBNeutralR3Test	Then: recording the same scope, user and key again violates the unique constraint	pass	-	absent		
+b	neutral	OracleExpBNeutralR3Test	Then: resolveExisting returns null for an unknown key	pass	-	absent		
+b	neutral	OracleExpBNeutralR3Test	Then: resolveExisting returns the stored resource uuid for the same hash	pass	-	absent		
+b	neutral	OracleExpBNeutralR3Test	Then: resolveExisting throws a conflict for a different hash	pass	-	absent		
+b	neutral	OracleExpBNeutralR3Test	Then: the same key for another user is independent	pass	-	absent		
+b	neutral	OracleExpBNeutralR3Test	Then: the same key under another scope is independent	pass	-	absent		
