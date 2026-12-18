@@ -1,7 +1,6 @@
 package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.user.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -53,9 +52,7 @@ class Post(
     lateinit var author: User
     @ManyToOne(fetch = FetchType.LAZY)
     var party: Party = party
-    // Always the party's plan; only the visibility below is the post's own choice.
-    @ManyToOne(fetch = FetchType.LAZY)
-    var plan: Plan? = null
+    // Whether the party's plan (the party's own copy) is shown on the post; null while the party has none.
     @Column(columnDefinition = "TINYINT(1) DEFAULT 1")
     var isPlanPublic: Boolean? = null
     @Enumerated(EnumType.STRING)
@@ -69,10 +66,10 @@ class Post(
         status = PostStatus.RECRUITMENT_COMPLETED
     }
 
-    // Follows the party's plan. Visibility is kept when a plan stays attached, defaults to private
-    // when one is newly attached, and is cleared with the plan (same shape as detachPlan).
-    fun followPartyPlan(partyPlan: Plan?, requestedPublic: Boolean?) {
-        plan = partyPlan
-        isPlanPublic = if (partyPlan == null) null else requestedPublic ?: isPlanPublic ?: false
+    // Follows whether the party has a plan. Visibility is kept while a plan stays (also when the host
+    // switches to another one), defaults to private when one is newly attached, and is cleared with it,
+    // so a post of a party without a plan never holds a stale "public" that a later link would expose.
+    fun followPartyPlan(partyHasPlan: Boolean, requestedPublic: Boolean?) {
+        isPlanPublic = if (partyHasPlan) requestedPublic ?: isPlanPublic ?: false else null
     }
 }

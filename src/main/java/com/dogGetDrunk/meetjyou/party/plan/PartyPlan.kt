@@ -1,0 +1,31 @@
+package com.dogGetDrunk.meetjyou.party.plan
+
+import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.plan.PlanFields
+import jakarta.persistence.Entity
+import jakarta.persistence.FetchType
+import jakarta.persistence.JoinColumn
+import jakarta.persistence.OneToOne
+import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
+
+/**
+ * The party's own travel plan, part of the party aggregate (83rd weekly meeting, item 5): copied from a
+ * host's personal plan when it is linked, then independent of it. Every rule about it is the party's
+ * (current host edits, completed party is read-only, deleted with the party), so it is not a personal
+ * `Plan` row and no personal plan route can reach it. Its period is always the party's itinerary; it has
+ * no memo and no favorite.
+ */
+@Entity
+@Table(uniqueConstraints = [UniqueConstraint(name = "uk_party_plan_party", columnNames = ["party_id"])])
+class PartyPlan(
+    title: String,
+    destination: String,
+    centerLat: Double,
+    centerLng: Double,
+
+    // Owning side, so the party loads lazily; the party itself has no link back (lists batch-load plans).
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "party_id", nullable = false)
+    val party: Party,
+) : PlanFields(title, destination, centerLat, centerLng)

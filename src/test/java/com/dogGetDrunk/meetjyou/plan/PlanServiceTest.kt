@@ -7,9 +7,6 @@ import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDen
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
 import com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest
 import com.dogGetDrunk.meetjyou.plan.dto.UpdatePlanRequest
@@ -34,12 +31,10 @@ class PlanServiceTest : BehaviorSpec() {
     private val planRepository: PlanRepository = mockk(relaxed = true)
     private val markerRepository: MarkerRepository = mockk(relaxed = true)
     private val userRepository: UserRepository = mockk(relaxed = true)
-    private val postRepository: PostRepository = mockk(relaxed = true)
-    private val partyRepository: PartyRepository = mockk(relaxed = true)
     private val currentUserProvider: CurrentUserProvider = mockk(relaxed = true)
     private val idempotencyKeyService: IdempotencyKeyService = mockk(relaxed = true)
     private val sut = PlanService(
-        planRepository, markerRepository, userRepository, postRepository, partyRepository,
+        planRepository, markerRepository, userRepository,
         currentUserProvider, idempotencyKeyService,
             PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
@@ -107,13 +102,11 @@ class PlanServiceTest : BehaviorSpec() {
 
                     every { currentUserProvider.uuid } returns owner.uuid
                     every { planRepository.findAllByOwner_Uuid(owner.uuid, any()) } returns page
-                    every { postRepository.findAllByPlan_UuidIn(listOf(plan.uuid)) } returns emptyList()
 
                     val result = sut.getMyPlans(Pageable.unpaged())
 
                     result.totalElements shouldBe 1
                     result.content[0].uuid shouldBe plan.uuid
-                    result.content[0].status shouldBe null
                 }
             }
         }
@@ -260,12 +253,16 @@ class PlanServiceTest : BehaviorSpec() {
             val plan = PlanFixtures.plan(owner)
 
             `when`("소유자가 삭제하면") {
-                then("Marker와 Plan을 모두 삭제한다") {
+                then("마커를 지운 뒤 Plan을 삭제한다 (파티는 자기 사본을 가지므로 끊을 연결이 없다)") {
                     every { planRepository.findByUuid(plan.uuid) } returns plan
                     every { currentUserProvider.uuid } returns owner.uuid
 
                     sut.deletePlan(plan.uuid)
 
+                    verifyOrder {
+                        markerRepository.deleteAllByPlan(plan)
+                        planRepository.delete(plan)
+                    }
                     verify(exactly = 1) { markerRepository.deleteAllByPlan(plan) }
                     verify(exactly = 1) { planRepository.delete(plan) }
                 }
@@ -281,28 +278,6 @@ class PlanServiceTest : BehaviorSpec() {
                     shouldThrow<PlanUpdateAccessDeniedException> {
                         sut.deletePlan(plan.uuid)
                     }
-                }
-            }
-
-            `when`("파티와 모집글이 이 계획서를 참조하고 있으면") {
-                then("AT-007-1 파티 → 게시글 순으로 FK 참조를 해제한 뒤 Plan을 삭제한다") {
-                    every { planRepository.findByUuid(plan.uuid) } returns plan
-                    every { currentUserProvider.uuid } returns owner.uuid
-                    every { postRepository.detachPlan(plan, PartyProgressStatus.COMPLETED) } returns 1
-                    every { partyRepository.detachPlan(plan) } returns 1
-
-                    sut.deletePlan(plan.uuid)
-
-                    verifyOrder {
-                        partyRepository.detachPlan(plan)
-                        postRepository.detachPlan(plan, PartyProgressStatus.COMPLETED)
-                        markerRepository.deleteAllByPlan(plan)
-                        planRepository.delete(plan)
-                    }
-                    verify(exactly = 1) { partyRepository.detachPlan(plan) }
-                    verify(exactly = 1) { postRepository.detachPlan(plan, PartyProgressStatus.COMPLETED) }
-                    verify(exactly = 1) { markerRepository.deleteAllByPlan(plan) }
-                    verify(exactly = 1) { planRepository.delete(plan) }
                 }
             }
         }

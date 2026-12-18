@@ -8,8 +8,7 @@ import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
 import com.dogGetDrunk.meetjyou.post.dto.CompanionSpec
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
 import com.dogGetDrunk.meetjyou.preference.CompPreference
@@ -23,7 +22,6 @@ import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -56,8 +54,7 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
     @Autowired private lateinit var posts: PostRepository
-    @Autowired private lateinit var plans: PlanRepository
-    @Autowired private lateinit var markers: MarkerRepository
+    @Autowired private lateinit var partyPlanReader: PartyPlanReader
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var memberships: UserPartyRepository
     @Autowired private lateinit var partyApplications: PartyApplicationRepository
@@ -69,12 +66,12 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
     private val partyService by lazy {
-        PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
-            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true), ObjectMapper(),
+        PartyService(parties, posts, partyPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
+            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, parties, plans, markers, memberships,
+        PostService(posts, users, compPreferences, preferences, partyService, parties, partyPlanReader, memberships,
             mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
 

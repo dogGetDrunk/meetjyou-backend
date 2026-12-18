@@ -12,7 +12,11 @@ import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNoticeRequest
 import com.dogGetDrunk.meetjyou.party.dto.JoinPartyResponse
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNameRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyResponse
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanService
+import com.dogGetDrunk.meetjyou.party.plan.UpdatePartyPlanRequest
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
+import com.dogGetDrunk.meetjyou.plan.dto.MarkerResponse
+import com.dogGetDrunk.meetjyou.plan.dto.ReplaceMarkersRequest
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
@@ -45,6 +49,7 @@ class PartyController(
     private val partyService: PartyService,
     private val partyInfoService: PartyInfoService,
     private val partyExitService: PartyExitService,
+    private val partyPlanService: PartyPlanService,
 ) {
 
     @Operation(
@@ -182,11 +187,38 @@ class PartyController(
 
     @Operation(
         summary = "파티 여행 계획서 조회",
-        description = "소유자는 전체, 파티원과 계획 공개 모집글 열람자는 파티 일정 기간(첫날 = 1일차, 겹친 날 없으면 장소 없음). 종료 파티는 종료 시점.",
+        description = "파티 소유 계획서를 파티 일정 기간으로 보여 줍니다(첫날 = 1일차, 기간 밖 장소는 숨김). " +
+            "파티원과 계획 공개 모집글 열람자만 볼 수 있고 메모는 없습니다.",
     )
     @GetMapping("/{partyUuid}/plan")
     fun getPartyPlan(@PathVariable partyUuid: UUID): GetPlanResponse {
         return partyService.getPartyPlan(partyUuid)
+    }
+
+    @Operation(
+        summary = "파티 여행 계획서 수정",
+        description = "현재 파티장이 파티 계획서의 제목과 여행지를 수정합니다. 기간은 항상 파티 일정입니다. " +
+            "파티장이 아니면 403, 종료된 파티는 409, 계획서가 없으면 404.",
+    )
+    @PutMapping("/{partyUuid}/plan")
+    fun updatePartyPlan(
+        @PathVariable partyUuid: UUID,
+        @Valid @RequestBody request: UpdatePartyPlanRequest,
+    ): GetPlanResponse {
+        return partyPlanService.updatePlan(partyUuid, request)
+    }
+
+    @Operation(
+        summary = "파티 여행 계획서 장소 교체",
+        description = "현재 파티장이 파티 계획서의 장소 목록을 보낸 목록 그대로 바꿉니다(파티 일정 밖이라 숨은 장소도 사라짐). " +
+            "memo는 무시합니다. 파티장이 아니면 403, 종료된 파티는 409, 계획서가 없으면 404.",
+    )
+    @PutMapping("/{partyUuid}/plan/markers")
+    fun replacePartyPlanMarkers(
+        @PathVariable partyUuid: UUID,
+        @Valid @RequestBody request: ReplaceMarkersRequest,
+    ): List<MarkerResponse> {
+        return partyPlanService.replaceMarkers(partyUuid, request.markers)
     }
 
     @Operation(summary = "파티 공지 조회", description = "파티원(파티장 포함)이 파티 공지를 조회합니다. 공지가 없으면 content는 null입니다.")

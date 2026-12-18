@@ -6,7 +6,6 @@ import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
 import com.dogGetDrunk.meetjyou.party.PartyRecruitmentStatus
 import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
-import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import java.time.Instant
 import java.util.UUID
 
@@ -25,12 +24,12 @@ data class GetPartyResponse(
     val lastEditedAt: Instant,
     val progressStatus: PartyProgressStatus,
     val recruitmentStatus: PartyRecruitmentStatus,
+    // The party's own plan (its copy), read through GET /parties/{uuid}/plan.
     val planUuid: UUID?,
     val imageState: PartyImageState,
-    val planSnapshot: GetPlanResponse?,
 ) {
     companion object {
-        fun of(party: Party, region: RegionResponse, planSnapshot: GetPlanResponse? = null): GetPartyResponse {
+        fun of(party: Party, region: RegionResponse, planUuid: UUID?): GetPartyResponse {
             return GetPartyResponse(
                 uuid = party.uuid,
                 itinStart = party.itinStart,
@@ -46,9 +45,8 @@ data class GetPartyResponse(
                 lastEditedAt = party.lastEditedAt,
                 progressStatus = party.progressStatus,
                 recruitmentStatus = party.recruitmentStatus,
-                planUuid = party.plan?.uuid,
+                planUuid = planUuid,
                 imageState = party.imageState,
-                planSnapshot = planSnapshot,
             )
         }
     }

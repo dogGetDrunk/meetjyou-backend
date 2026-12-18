@@ -57,7 +57,7 @@ class WithdrawnUserPurgeService(
         // and post view logs (service usage records), both retained under the withdrawal policy.
         notificationPreferenceRepository.deleteAllByUserIdIn(targetIds)
         idempotencyKeyRepository.deleteAllByUserIdIn(targetIds)
-        activityPurger.deletePartyRecordsAndUnlinkedPlans(targetIds)
+        activityPurger.deletePartyRecordsAndPlans(targetIds)
         targets.forEach { it.anonymize() }
 
         log.info("Purged withdrawn users. count={}, uuids={}", targets.size, targets.map { it.uuid })

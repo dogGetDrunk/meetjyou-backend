@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
@@ -36,7 +37,7 @@ class PostHostAuthorizationTest : BehaviorSpec() {
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val sut = PostService(
         postRepository, userRepository, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-        mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, mockk(relaxed = true),
+        mockk(relaxed = true), PartyPlanTestDoubles.noPlanReader(), userPartyRepository, mockk(relaxed = true),
         currentUserProvider, mockk(relaxed = true), mockk(relaxed = true), PlaceTestDoubles.regionCatalog(),
     )
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)

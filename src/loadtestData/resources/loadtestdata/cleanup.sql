@@ -28,6 +28,12 @@ DELETE FROM post WHERE party_id IN (:list)
 -- name: party.user_party
 DELETE FROM user_party WHERE party_id IN (:list)
 
+-- name: party.party_plan_marker
+DELETE FROM party_plan_marker WHERE party_plan_id IN (SELECT id FROM party_plan WHERE party_id IN (:list))
+
+-- name: party.party_plan
+DELETE FROM party_plan WHERE party_id IN (:list)
+
 -- name: party.chat_room
 DELETE FROM chat_room WHERE room_id IN (:list)
 

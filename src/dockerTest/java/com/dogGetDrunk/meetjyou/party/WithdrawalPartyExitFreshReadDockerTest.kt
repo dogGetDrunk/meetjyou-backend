@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
@@ -7,9 +9,6 @@ import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.ConcurrentRequestConflictException
-import com.dogGetDrunk.meetjyou.place.PlaceRepository
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
@@ -64,10 +63,9 @@ class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
 
     @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var partyPlanRepository: PartyPlanRepository
+    @Autowired private lateinit var partyPlanMarkerRepository: PartyPlanMarkerRepository
     @Autowired private lateinit var postRepository: PostRepository
-    @Autowired private lateinit var placeRepository: PlaceRepository
-    @Autowired private lateinit var planRepository: PlanRepository
-    @Autowired private lateinit var markerRepository: MarkerRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var chatMessageRepository: ChatMessageRepository
     @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
@@ -90,12 +88,11 @@ class WithdrawalPartyExitFreshReadDockerTest : BehaviorSpec() {
         )
         val deleter = PartyBulkDeleter(
             chat, chatRoomRepository, compPreferenceRepository, postViewCountRepository,
-            postViewLogRepository, postRepository, partyApplicationRepository, userPartyRepository, partyRepository,
-            mockk(relaxed = true),
+            postViewLogRepository, postRepository, partyApplicationRepository, userPartyRepository,
+            partyPlanMarkerRepository, partyPlanRepository, partyRepository, mockk(relaxed = true),
         )
         val processor = PartyExitProcessor(
-            partyApplicationRepository, postRepository, chatRoomRepository, userRepository,
-            PartyPlanHandover(planRepository, markerRepository, placeRepository), deleter,
+            partyApplicationRepository, postRepository, chatRoomRepository, userRepository, deleter,
         )
         PartyExitService(
             partyRepository, userPartyRepository, partyApplicationRepository, processor,

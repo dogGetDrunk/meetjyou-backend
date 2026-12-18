@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
@@ -12,15 +13,12 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAcces
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyNameRequest
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.support.PlanFixtures
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -35,22 +33,21 @@ class UpdatePartyNameTest : BehaviorSpec() {
 
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
-    private val markerRepository = mockk<MarkerRepository>(relaxed = true)
+    private val partyPlanReader = PartyPlanTestDoubles.noPlanReader()
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val chatParticipantService = mockk<ChatParticipantService>(relaxed = true)
     private val chatRoomEventBroadcaster = mockk<ChatRoomEventBroadcaster>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val userRepository = mockk<UserRepository>(relaxed = true)
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
-    private val objectMapper = ObjectMapper().findAndRegisterModules()
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
     private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = PartyService(
-        partyRepository, postRepository, markerRepository, chatRoomRepository,
+        partyRepository, postRepository, partyPlanReader, chatRoomRepository,
         chatParticipantService, chatRoomEventBroadcaster, userPartyRepository, partyApplicationRepository,
         applicationInboxRepository,
-        userRepository, publisher, objectMapper, currentUserProvider,
+        userRepository, publisher, currentUserProvider,
             PlaceTestDoubles.regionCatalog(),
     )
 
@@ -62,8 +59,7 @@ class UpdatePartyNameTest : BehaviorSpec() {
         given("updatePartyName으로 파티 이름을 변경할 때") {
             val host = UserFixtures.user()
             val party = NotificationCenterFixtures.party(name = "Old name")
-            val plan = PlanFixtures.plan(owner = host)
-            party.plan = plan
+            val partyPlan = partyPlanReader.link(party)
 
             beforeEach {
                 every { partyRepository.lockByUuid(party.uuid) } returns party
@@ -89,7 +85,7 @@ class UpdatePartyNameTest : BehaviorSpec() {
                     party.itinFinish shouldBe itinFinish
                     party.capacity shouldBe capacity
                     party.destination shouldBe destination
-                    party.plan shouldBe plan
+                    response.planUuid shouldBe partyPlan.uuid
                     verify(exactly = 1) { partyRepository.lockByUuid(party.uuid) }
                     // No unlocked party read at all: one before the lock would leave a stale entity in the
                     // persistence context whose full-column flush could revert a concurrent `joined` change.

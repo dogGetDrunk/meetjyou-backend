@@ -1,6 +1,5 @@
 package com.dogGetDrunk.meetjyou.party
 
-import com.dogGetDrunk.meetjyou.plan.Plan
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
@@ -20,25 +19,21 @@ interface PartyRepository : JpaRepository<Party, Long>, PartyRowLock {
     @Query("DELETE FROM Party p WHERE p.id IN :ids")
     fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
 
-    // Bulk on purpose, same as PostRepository.detachPlan: skips a party re-linked after the caller's snapshot (#201).
-    @Modifying
-    @Query("UPDATE Party p SET p.plan = null WHERE p.plan = :plan")
-    fun detachPlan(@Param("plan") plan: Plan): Int
-
     // Scalar on purpose: resolves which party row to lock without loading the post or party into
     // the persistence context ahead of that lock.
     @Query("SELECT p.party.uuid FROM Post p WHERE p.uuid = :postUuid")
     fun findUuidByPostUuid(@Param("postUuid") postUuid: UUID): UUID?
 
+    // Admin lookup: the party that owns this party plan.
     @Query(
-        value = "SELECT p FROM Party p LEFT JOIN FETCH p.plan",
-        countQuery = "SELECT COUNT(p) FROM Party p",
+        value = """
+            SELECT p FROM Party p
+            WHERE EXISTS (SELECT 1 FROM PartyPlan pp WHERE pp.party = p AND pp.uuid = :planUuid)
+        """,
+        countQuery = """
+            SELECT COUNT(p) FROM Party p
+            WHERE EXISTS (SELECT 1 FROM PartyPlan pp WHERE pp.party = p AND pp.uuid = :planUuid)
+        """,
     )
-    fun findAllWithPlan(pageable: Pageable): Page<Party>
-
-    @Query(
-        value = "SELECT p FROM Party p LEFT JOIN FETCH p.plan WHERE p.plan.uuid = :planUuid",
-        countQuery = "SELECT COUNT(p) FROM Party p WHERE p.plan.uuid = :planUuid",
-    )
-    fun findAllByPlanUuidWithPlan(@Param("planUuid") planUuid: UUID, pageable: Pageable): Page<Party>
+    fun findAllByPartyPlanUuid(@Param("planUuid") planUuid: UUID, pageable: Pageable): Page<Party>
 }

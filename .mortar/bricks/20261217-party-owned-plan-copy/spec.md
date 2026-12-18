@@ -17,7 +17,7 @@ Approved intent: party-owned plan copy. Structure: human decision P1 in `decisio
     - `plan/PlanFields` (`@MappedSuperclass`): `title`, `destination`, `centerLat`, `centerLng`, `regionCode`, `place`, `tourContentId`, `id`, `uuid`, timestamps, `travelDestination()`, `applyTravelDestination()`. `Plan` (adds period, memo, favorite, owner) and `PartyPlan` (adds party) extend it
     - `MarkerFactory.build` resolves place refs once and builds through a constructor function, used for both kinds
     - `MarkerResponse.of(MarkerFields)`; memo read only from a `Marker`
-  - `Party.plan`, `Party.planSnapshot`, `Post.plan` removed from the entities (columns stay until the contract step). A party's plan is found by `PartyPlanRepository` (`findByParty_Uuid`, `findAllByParty_IdIn` for lists, `findForUpdateByParty_Uuid` for marker replace)
+  - `Party.plan`, `Party.planSnapshot`, `Post.plan` removed from the entities (columns stay until the contract step). A party's plan is read through the new `party/plan/PartyPlanReader` component (`find`, `exists`, `planUuidsByPartyId` and `plansByPartyId` for lists, `response`/`listedResponse` for the cut view), over `PartyPlanRepository` (`findByParty_Uuid`, `findAllByParty_IdIn`); writes lock with `findForUpdateByParty_Uuid`
 - 수용 기준:
   - V60 applies on MySQL; the old columns are still present and unmapped; `party_plan` rejects a second row for one party (`uk_party_plan_party`), a row without a party, and a row with both place refs; same place CHECK on `party_plan_marker`
   - A party plan's uuid on any `/plans` route → 404 (it is not a `plan` row); personal plan routes and their owner checks are unchanged
@@ -35,9 +35,9 @@ Approved intent: party-owned plan copy. Structure: human decision P1 in `decisio
   - `PartyInfoService.updatePartyInfo` (party row lock held, existing check order kept, plan step after `applyInfo`): `planUuid` is
     - the current party plan's uuid → keep it
     - null → delete the party plan (markers, then row); the post's `isPlanPublic` is cleared as today
-    - anything else → must be the caller's own personal plan (a party plan uuid is not a `plan` row → 404 `PlanNotFoundException`, another user's plan → 403); the old party plan is deleted (markers, then row) and a new copy over the party's new itinerary is saved; the post's `isPlanPublic` becomes private as when a plan is newly attached today
+    - anything else → must be the caller's own personal plan (a party plan uuid is not a `plan` row → 404 `PlanNotFoundException`, another user's plan → 403); the old party plan is deleted (markers, then row) and a new copy over the party's new itinerary is saved; the post's `isPlanPublic` is kept as it was (requested value, else the current one, else private), as a switch between two plans does today
   - The copy reads the source plan and its markers in one transaction (REPEATABLE READ snapshot), so a concurrent replace on the source is seen whole or not at all; the source is never written
-  - `Post.followPartyPlan` becomes `Post.onPartyPlanChanged(hasPlan: Boolean, requested: Boolean?)` with today's visibility rules (kept while a plan stays, private when newly attached, null when removed). `PostService.createPost` and `updatePost` both learn whether the party has a plan from `PartyPlanRepository.existsByParty_Uuid` (C-r1-04): a post of a party without a plan keeps `isPlanPublic` null whatever the request says
+  - `Post.followPartyPlan(partyHasPlan: Boolean, requestedPublic: Boolean?)` keeps its name and today's visibility rules (kept while a plan stays, private when newly attached, null when removed). `PostService.createPost` and `updatePost` both learn whether the party has a plan from `PartyPlanReader` (C-r1-04): a post of a party without a plan keeps `isPlanPublic` null whatever the request says
   - Party responses' `planUuid` (`GetPartyResponse`, `GetMyPartyResponse`, `CreatePartyResponse`, `UpdatePartyResponse`) and post responses' `planUuid` = the party plan's uuid; lists batch-load party plans by party ids (`findAllByParty_IdIn` + `associateBy`), never per row
 - 수용 기준:
   - After create or update with a personal `planUuid`: a `party_plan` row for the party with the source's header, markers = the source's markers inside the party's dates, no memos; party and post responses show its uuid; the source plan and markers unchanged
@@ -57,8 +57,8 @@ Approved intent: party-owned plan copy. Structure: human decision P1 in `decisio
 
 - 요구사항:
   - New `party/plan/PartyPlanService.kt` and routes on `PartyController`:
-    - `PUT /parties/{partyUuid}/plan` body `UpdatePartyPlanRequest(title, location, centerLat, centerLng, regionCode, placeId, tourContentId)` (same validation as those fields of `UpdatePlanRequest`) → `GetPlanResponse` of the party plan (party's period, `userUuid` null, no memo)
-    - `PUT /parties/{partyUuid}/plan/markers` body `List<CreateMarkerRequest>` (same limits as the personal route, 200 markers; a `memo` in the body is ignored) → `List<MarkerResponse>`
+    - `PUT /parties/{partyUuid}/plan` body `party/plan/UpdatePartyPlanRequest(title, location, centerLat, centerLng, regionCode, placeId, tourContentId)` (same validation as those fields of `UpdatePlanRequest`) → `GetPlanResponse` of the party plan (party's period, `userUuid` null, no memo)
+    - `PUT /parties/{partyUuid}/plan/markers` body `ReplaceMarkersRequest { markers: List<CreateMarkerRequest> }`, the personal route's own wrapper and limits (200 markers); a `memo` in the body is ignored → `List<MarkerResponse>`
   - Order in both: party row lock (`partyRepository.lockByUuid`) → current host (`UserParty.isCurrentHost`, else 403 `PartyUpdateAccessDeniedException`) → `Party.requireNotCompleted()` (409 `PARTY_COMPLETED`) → the party plan (else 404 `PlanNotFoundException`) → for markers, party plan row lock (`findForUpdateByParty_Uuid`) then build, delete, save. Lock order party → party plan; completion takes the same party lock, so no write lands on a completed party
   - Period and markers (C-r1-02, human decision): a party plan's period is the party's current itinerary; reads keep `PlanPartyWindow.cut` (shown day from the marker date, day 1 = the party's first KST day). A party date change never deletes markers; markers outside the new dates are hidden on read and shown again when the dates widen. Marker replace stores exactly the request's markers (like the personal route), so hidden markers are gone after a replace
   - `CompletedPartyWriteIntegrationTest` classifies both routes as blocked. `ApiErrorDocs` (C-r1-06): the "still allowed on a completed party" entry for plan edit, marker replace and plan delete is rewritten to say personal plan routes are not party writes (a party shows its own party plan), and the two party plan routes are listed as blocked with 409
@@ -71,7 +71,7 @@ Approved intent: party-owned plan copy. Structure: human decision P1 in `decisio
   - New `party/plan/PartyPlanServiceTest.kt` (Kotest BehaviorSpec, mockk): host, non-host, completed, no-plan for both routes. No existing test covers these routes
   - `party/CompletedPartyWriteIntegrationTest.kt` changed: two BLOCKED entries
   - `config/ApiErrorDocsIntegrationTest.kt` changed if it pins the allowed or blocked lists, otherwise as it is
-  - `party/PartyOwnedPlanIntegrationTest.kt` (REQ-002) also covers host edit over HTTP, the hand-over case, and the shrink / widen / replace sequence above
+  - `party/PartyOwnedPlanIntegrationTest.kt` (REQ-002) also covers host edit over HTTP and the shrink / widen / replace sequence above. The hand-over case (the new host edits at once, the old host gets 403, the party plan uuid stays) is in `party/PartyExitIntegrationTest.kt`, changed, which already runs the hand-over over HTTP
 
 ### REQ-004 Reads use the party plan; snapshot, hand-over and detach removed (SC5, SC6, SC9)
 

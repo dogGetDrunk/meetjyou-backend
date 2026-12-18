@@ -1,11 +1,14 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.support.FakePartyPlanReader
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.support.PlanFixtures
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -17,6 +20,7 @@ import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -32,10 +36,12 @@ class UpdatePartyPlanSyncTest : BehaviorSpec() {
     private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyPlanReader = FakePartyPlanReader()
+    private val partyPlanLinker = mockk<PartyPlanLinker>(relaxed = true)
     private val sut = PartyInfoService(
-        partyRepository, postRepository, planRepository, userPartyRepository, mockk<UserRepository>(relaxed = true),
-        mockk<ChatRoomRepository>(relaxed = true), currentUserProvider, mockk<IdempotencyKeyService>(relaxed = true),
-        PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
+        partyRepository, postRepository, planRepository, partyPlanReader, partyPlanLinker, userPartyRepository,
+        mockk<UserRepository>(relaxed = true), mockk<ChatRoomRepository>(relaxed = true), currentUserProvider,
+        mockk<IdempotencyKeyService>(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -60,78 +66,93 @@ class UpdatePartyPlanSyncTest : BehaviorSpec() {
             every { postRepository.lockByUuid(post.uuid) } returns post
         }
 
-        given("AT-003-4 파티 정보 수정에 planUuid가 오면") {
-            `when`("본인 계획서로 교체하면") {
-                then("파티를 잠근 뒤 모집글을 잠그고, 모집글 plan이 파티를 따른다") {
-                    val newPlan = PlanFixtures.plan(owner = host)
-                    every { planRepository.findByUuid(newPlan.uuid) } returns newPlan
+        // The linker copies into the party's plan; the fake reader then sees it, as the next read would.
+        fun stubCopy(source: Plan) {
+            every { planRepository.findByUuid(source.uuid) } returns source
+            every { partyPlanLinker.copyInto(party, source) } answers { partyPlanReader.link(party) }
+        }
 
-                    sut.updatePartyInfo(party.uuid, request(party, newPlan.uuid))
+        given("AT-003-4 파티 정보 수정에 planUuid가 오면") {
+            `when`("계획서 없는 파티에 본인 계획서를 연결하면") {
+                then("파티를 잠근 뒤 모집글을 잠그고, 사본을 만들어 응답하며 모집글은 비공개로 따라간다") {
+                    val source = PlanFixtures.plan(owner = host)
+                    stubCopy(source)
+
+                    val response = sut.updatePartyInfo(party.uuid, request(party, source.uuid))
 
                     verifyOrder {
                         partyRepository.lockByUuid(party.uuid)
+                        partyPlanLinker.copyInto(party, source)
                         postRepository.lockByUuid(post.uuid)
                     }
-                    party.plan shouldBe newPlan
-                    post.plan shouldBe newPlan
+                    response.planUuid shouldBe partyPlanReader.find(party.uuid)?.uuid
+                    response.planUuid shouldNotBe source.uuid
                     post.isPlanPublic shouldBe false
                 }
             }
 
-            `when`("모집글이 공개로 연결된 상태에서 다른 계획서로 바꾸면") {
-                then("공개 여부는 유지된다") {
-                    val oldPlan = PlanFixtures.plan(owner = host)
-                    val newPlan = PlanFixtures.plan(owner = host)
-                    party.plan = oldPlan
-                    post.plan = oldPlan
+            `when`("모집글이 공개인 상태에서 다른 본인 계획서로 바꾸면") {
+                then("이전 사본을 지운 뒤 새 사본을 만들고 공개 여부는 유지된다") {
+                    val oldCopy = partyPlanReader.link(party)
                     post.isPlanPublic = true
-                    every { planRepository.findByUuid(newPlan.uuid) } returns newPlan
+                    val source = PlanFixtures.plan(owner = host)
+                    stubCopy(source)
 
-                    sut.updatePartyInfo(party.uuid, request(party, newPlan.uuid))
+                    val response = sut.updatePartyInfo(party.uuid, request(party, source.uuid))
 
-                    post.plan shouldBe newPlan
+                    verifyOrder {
+                        partyPlanLinker.remove(oldCopy)
+                        partyPlanLinker.copyInto(party, source)
+                    }
+                    response.planUuid shouldNotBe oldCopy.uuid
                     post.isPlanPublic shouldBe true
                 }
             }
 
-            `when`("같은 계획서를 다시 보내면") {
-                then("모집글을 잠그지 않고 연결을 유지한다") {
-                    val existingPlan = PlanFixtures.plan(owner = host)
-                    party.plan = existingPlan
-                    post.plan = existingPlan
+            `when`("파티 계획서 uuid를 그대로 보내면") {
+                then("모집글을 잠그지 않고 사본을 지우지도 새로 만들지도 않는다") {
+                    val copy = partyPlanReader.link(party)
 
-                    sut.updatePartyInfo(party.uuid, request(party, existingPlan.uuid))
+                    val response = sut.updatePartyInfo(party.uuid, request(party, copy.uuid))
 
                     verify(exactly = 0) { postRepository.lockByUuid(any()) }
-                    party.plan shouldBe existingPlan
-                    post.plan shouldBe existingPlan
+                    verify(exactly = 0) { partyPlanLinker.remove(any()) }
+                    verify(exactly = 0) { partyPlanLinker.copyInto(any(), any()) }
+                    response.planUuid shouldBe copy.uuid
                 }
             }
 
             `when`("planUuid가 null이면") {
-                then("파티와 모집글의 plan이 함께 해제되고 공개 여부도 비운다") {
-                    val existingPlan = PlanFixtures.plan(owner = host)
-                    party.plan = existingPlan
-                    post.plan = existingPlan
+                then("사본을 지우고 모집글 공개 여부도 비운다") {
+                    val copy = partyPlanReader.link(party)
                     post.isPlanPublic = true
 
-                    sut.updatePartyInfo(party.uuid, request(party, null))
+                    val response = sut.updatePartyInfo(party.uuid, request(party, null))
 
-                    party.plan shouldBe null
-                    post.plan shouldBe null
+                    verify(exactly = 1) { partyPlanLinker.remove(copy) }
+                    response.planUuid shouldBe null
                     post.isPlanPublic shouldBe null
                 }
             }
 
+            `when`("계획서 없는 파티에 planUuid null이 오면") {
+                then("아무것도 지우지 않고 모집글도 잠그지 않는다") {
+                    sut.updatePartyInfo(party.uuid, request(party, null))
+
+                    verify(exactly = 0) { partyPlanLinker.remove(any()) }
+                    verify(exactly = 0) { postRepository.lockByUuid(any()) }
+                }
+            }
+
             `when`("파티에 모집글이 없으면") {
-                then("파티 plan만 바뀐다") {
-                    val newPlan = PlanFixtures.plan(owner = host)
-                    every { planRepository.findByUuid(newPlan.uuid) } returns newPlan
+                then("사본만 만들어진다") {
+                    val source = PlanFixtures.plan(owner = host)
+                    stubCopy(source)
                     every { postRepository.findUuidByPartyUuid(party.uuid) } returns null
 
-                    sut.updatePartyInfo(party.uuid, request(party, newPlan.uuid))
+                    sut.updatePartyInfo(party.uuid, request(party, source.uuid))
 
-                    party.plan shouldBe newPlan
+                    verify(exactly = 1) { partyPlanLinker.copyInto(party, source) }
                     verify(exactly = 0) { postRepository.lockByUuid(any()) }
                 }
             }

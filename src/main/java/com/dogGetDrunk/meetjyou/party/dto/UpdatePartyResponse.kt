@@ -26,7 +26,7 @@ data class UpdatePartyResponse(
     val planUuid: UUID?
 ) {
     companion object {
-        fun of(party: Party, region: RegionResponse): UpdatePartyResponse {
+        fun of(party: Party, region: RegionResponse, planUuid: UUID?): UpdatePartyResponse {
             return UpdatePartyResponse(
                 uuid = party.uuid,
                 itinStart = party.itinStart,
@@ -42,7 +42,7 @@ data class UpdatePartyResponse(
                 lastEditedAt = party.lastEditedAt,
                 progressStatus = party.progressStatus,
                 recruitmentStatus = party.recruitmentStatus,
-                planUuid = party.plan?.uuid,
+                planUuid = planUuid,
             )
         }
     }

@@ -40,6 +40,7 @@ data class CreatePostResponse(
             region: RegionResponse,
             companionSpec: CompanionSpec?,
             chatRoom: ChatRoomResponse,
+            planUuid: UUID?,
         ): CreatePostResponse {
             return CreatePostResponse(
                 uuid = post.uuid,
@@ -60,7 +61,7 @@ data class CreatePostResponse(
                 joined = post.party.joined,
                 companionSpec = companionSpec,
                 partyName = post.party.name,
-                planUuid = post.plan?.uuid,
+                planUuid = planUuid,
                 isPlanPublic = post.isPlanPublic,
                 chatRoom = chatRoom,
             )

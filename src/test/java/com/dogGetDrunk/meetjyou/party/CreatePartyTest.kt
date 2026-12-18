@@ -1,6 +1,9 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
@@ -20,6 +23,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -37,9 +41,10 @@ class CreatePartyTest : BehaviorSpec() {
     private val userRepository = mockk<UserRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    private val partyPlanLinker = mockk<PartyPlanLinker>(relaxed = true)
     private val sut = PartyInfoService(
-        partyRepository, mockk<PostRepository>(relaxed = true), planRepository, userPartyRepository, userRepository,
-        chatRoomRepository, currentUserProvider, mockk<IdempotencyKeyService>(relaxed = true),
+        partyRepository, mockk<PostRepository>(relaxed = true), planRepository, PartyPlanTestDoubles.noPlanReader(),
+        partyPlanLinker, userPartyRepository, userRepository, chatRoomRepository, currentUserProvider, mockk<IdempotencyKeyService>(relaxed = true),
         PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
 
@@ -72,7 +77,8 @@ class CreatePartyTest : BehaviorSpec() {
                     response.uuid shouldBe savedParty.captured.uuid
                     savedParty.captured.joined shouldBe 1
                     savedParty.captured.capacity shouldBe CAPACITY
-                    savedParty.captured.plan shouldBe null
+                    response.planUuid shouldBe null
+                    verify(exactly = 0) { partyPlanLinker.copyInto(any(), any()) }
                     savedMembership.captured.user shouldBe host
                     savedMembership.captured.role shouldBe PartyRole.HOST
                     savedMembership.captured.memberStatus shouldBe MemberStatus.JOINED
@@ -81,13 +87,18 @@ class CreatePartyTest : BehaviorSpec() {
             }
 
             `when`("본인 계획서를 고르면") {
-                then("파티에 그 계획서가 연결된다") {
+                then("저장한 파티에 그 계획서의 사본이 만들어지고 응답의 planUuid는 사본이다") {
                     val plan = PlanFixtures.plan(owner = host)
                     every { planRepository.findByUuid(plan.uuid) } returns plan
+                    every { partyPlanLinker.copyInto(any(), plan) } answers {
+                        PartyPlan(plan.title, plan.destination, plan.centerLat, plan.centerLng, party = firstArg())
+                    }
 
-                    sut.createParty(request(plan.uuid))
+                    val response = sut.createParty(request(plan.uuid))
 
-                    savedParty.captured.plan shouldBe plan
+                    verify(exactly = 1) { partyPlanLinker.copyInto(savedParty.captured, plan) }
+                    response.planUuid shouldNotBe null
+                    response.planUuid shouldNotBe plan.uuid
                 }
             }
 
@@ -102,6 +113,7 @@ class CreatePartyTest : BehaviorSpec() {
                     verify(exactly = 0) { partyRepository.save(any()) }
                     verify(exactly = 0) { userPartyRepository.save(any()) }
                     verify(exactly = 0) { chatRoomRepository.save(any<ChatRoom>()) }
+                    verify(exactly = 0) { partyPlanLinker.copyInto(any(), any()) }
                 }
             }
         }

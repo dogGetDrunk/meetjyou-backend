@@ -8,7 +8,6 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository
 import com.dogGetDrunk.meetjyou.party.Party
 import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
@@ -45,17 +44,6 @@ class ChatTestDataHelper(
                 externalId = "ext-chat-test",
             )
         )
-        val plan = planRepository.save(
-            Plan(
-                title = "Seoul Trip",
-                itinStart = Instant.now(),
-                itinFinish = Instant.now().plusSeconds(86400),
-                destination = "Seoul",
-                centerLat = 37.5665,
-                centerLng = 126.9780,
-                owner = user,
-            )
-        )
         val party = partyRepository.save(
             Party(
                 itinStart = Instant.now(),
@@ -64,7 +52,7 @@ class ChatTestDataHelper(
                 joined = 1,
                 capacity = 4,
                 name = "Test Party",
-            ).also { it.plan = plan }
+            )
         )
         val chatRoom = chatRoomRepository.save(ChatRoom(party = party))
         userPartyRepository.save(UserParty(party = party, user = user, role = PartyRole.MEMBER))

@@ -6,6 +6,7 @@ import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder
 import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder.Companion.kst
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.userparty.MemberStatus
@@ -50,6 +51,7 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var plans: PlanRepository
+    @Autowired private lateinit var partyPlans: PartyPlanRepository
     @Autowired private lateinit var purgeService: WithdrawnUserPurgeService
     @Autowired private lateinit var entityManagerFactory: EntityManagerFactory
 
@@ -60,8 +62,9 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
         val otherHost = seeder.user()
         val otherParties = List(copies * REMAINING_KINDS) { seeder.party(joinedCount = 1) }
         val completed = List(copies) { seeder.party(joinedCount = 1, PartyExitSeeder.PartyArgs(completed = true)) }
-        val linkedPlans = List(copies) { plan(user) }
+        val copiedPlans = List(copies) { plan(user) }
         val unlinkedPlans = List(copies) { plan(user) }
+        val partyPlanIds = mutableListOf<Long>()
 
         init {
             otherParties.forEachIndexed { idx, party ->
@@ -74,10 +77,10 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
                 // An accepted application stays behind a LEFT or BANNED membership.
                 if (idx % REMAINING_KINDS != 0) seeder.application(party, user, ApplicationStatus.ACCEPTED)
             }
-            completed.zip(linkedPlans).forEach { (party, plan) ->
+            completed.zip(copiedPlans).forEach { (party, plan) ->
                 seeder.member(party, user, PartyRole.HOST, MemberStatus.LEFT)
                 seeder.member(party, otherHost, PartyRole.MEMBER, MemberStatus.JOINED)
-                seeder.linkPlan(party, plan)
+                partyPlanIds += seeder.linkPlan(party, plan).id
                 seeder.post(party, user, isPlanPublic = true)
             }
         }
@@ -95,9 +98,6 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
     private fun count(sql: String, id: Long): Int =
         jdbc.queryForObject(sql, Int::class.javaObjectType, id) ?: 0
 
-    private fun planId(sql: String, id: Long): Long? =
-        jdbc.queryForList(sql, Long::class.javaObjectType, id).firstOrNull()
-
     private fun membershipCount(user: User): Int = count("select count(*) from user_party where user_id = ?", user.id)
 
     private fun applicationCount(user: User): Int =
@@ -105,18 +105,21 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
 
     private fun markerCount(plan: Plan): Int = count("select count(*) from marker where plan_id = ?", plan.id)
 
-    private fun partyPlanId(party: Party): Long? = planId("select plan_id from party where id = ?", party.id)
+    private fun partyPlanMarkerCount(partyPlanId: Long): Int =
+        count("select count(*) from party_plan_marker where party_plan_id = ?", partyPlanId)
 
-    private fun postPlanId(party: Party): Long? = planId("select plan_id from post where party_id = ?", party.id)
+    private fun postPlanPublic(party: Party): Boolean? = jdbc.queryForList(
+        "select is_plan_public from post where party_id = ?", Boolean::class.javaObjectType, party.id,
+    ).firstOrNull()
 
     private fun purge(user: User) = purgeService.purge(listOf(user.id), Instant.now())
 
     init {
         extensions(SpringExtension())
 
-        given("거절, 탈퇴, 강퇴 기록과 연결 안 된 계획서, 종료된 파티에 연결된 계획서가 남은 탈퇴 회원 (AT-001, AT-002)") {
+        given("거절, 탈퇴, 강퇴 기록과 계획서, 종료된 파티에 사본을 연결했던 계획서가 남은 탈퇴 회원 (AT-001, AT-002)") {
             `when`("유예 기간이 끝나 정리하면") {
-                then("멤버십 행 전부와 미연결 계획서와 장소만 지우고 연결 계획서와 다른 회원 데이터는 남긴다") {
+                then("멤버십 행 전부와 회원의 계획서 전부를 지우고 파티 소유 계획서와 다른 회원 데이터는 남긴다") {
                     val target = Leftovers(withdrawnUser(Instant.now().minus(EXPIRED)), copies = 1)
                     val inGrace = Leftovers(withdrawnUser(Instant.now()), copies = 1)
 
@@ -124,21 +127,20 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
 
                     membershipCount(target.user) shouldBe 0
                     applicationCount(target.user) shouldBe 0
-                    target.unlinkedPlans.forEach {
+                    (target.unlinkedPlans + target.copiedPlans).forEach {
                         plans.existsById(it.id) shouldBe false
                         markerCount(it) shouldBe 0
                     }
-                    target.completed.zip(target.linkedPlans).forEach { (party, plan) ->
-                        plans.existsById(plan.id) shouldBe true
-                        markerCount(plan) shouldBe MARKERS_PER_PLAN
-                        partyPlanId(party) shouldBe plan.id
-                        postPlanId(party) shouldBe plan.id
+                    target.completed.zip(target.partyPlanIds).forEach { (party, partyPlanId) ->
+                        partyPlans.existsById(partyPlanId) shouldBe true
+                        partyPlanMarkerCount(partyPlanId) shouldBe PARTY_PLAN_MARKERS
+                        postPlanPublic(party) shouldBe true
                     }
                     membershipCount(target.otherHost) shouldBe target.otherParties.size + target.completed.size
                     membershipCount(inGrace.user) shouldBe inGrace.otherParties.size * 2 / REMAINING_KINDS +
                         inGrace.completed.size
                     applicationCount(inGrace.user) shouldBe inGrace.otherParties.size
-                    (inGrace.unlinkedPlans + inGrace.linkedPlans).forEach {
+                    (inGrace.unlinkedPlans + inGrace.copiedPlans).forEach {
                         plans.existsById(it.id) shouldBe true
                         markerCount(it) shouldBe MARKERS_PER_PLAN
                     }
@@ -187,6 +189,9 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
         const val REMAINING_KINDS = 3
         val EXPIRED = User.WITHDRAWAL_GRACE_PERIOD.plusDays(1)
         const val MARKERS_PER_PLAN = 2
+
+        // The copy keeps only the 11/1 marker: 11/4 falls after the party's last day (11/3).
+        const val PARTY_PLAN_MARKERS = 1
         const val MEASURE_ATTEMPTS = 3
     }
 }

@@ -15,18 +15,10 @@ interface PlanRepository : JpaRepository<Plan, Long> {
     fun findAllByOwner_Uuid(ownerUuid: UUID, pageable: Pageable): Page<Plan>
     fun existsByUuid(uuid: UUID): Boolean
 
-    // One query for the plans a host hands over; place is read by the plan response.
-    @Query("SELECT p FROM Plan p LEFT JOIN FETCH p.place WHERE p.id IN :ids")
-    fun findAllWithPlaceByIdIn(@Param("ids") ids: Collection<Long>): List<Plan>
-
-    // Purge job: plans of these owners that no party and no post links to (linked ones are kept).
-    @Query("""
-        SELECT p.id FROM Plan p
-        WHERE p.owner.id IN :ownerIds
-          AND NOT EXISTS (SELECT 1 FROM Party pa WHERE pa.plan = p)
-          AND NOT EXISTS (SELECT 1 FROM Post po WHERE po.plan = p)
-    """)
-    fun findUnlinkedIdsByOwnerIdIn(@Param("ownerIds") ownerIds: Collection<Long>): List<Long>
+    // Purge job: every plan of these owners. No party or post links a personal plan (a party keeps its
+    // own copy), so all of them go.
+    @Query("SELECT p.id FROM Plan p WHERE p.owner.id IN :ownerIds")
+    fun findIdsByOwnerIdIn(@Param("ownerIds") ownerIds: Collection<Long>): List<Long>
 
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM Plan p WHERE p.id IN :ids")

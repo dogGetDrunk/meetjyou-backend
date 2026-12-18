@@ -2,7 +2,9 @@ package com.dogGetDrunk.meetjyou.plan.dto
 
 import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
-import com.dogGetDrunk.meetjyou.plan.Marker
+import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
+import com.dogGetDrunk.meetjyou.plan.MarkerFields
 import com.dogGetDrunk.meetjyou.plan.Plan
 import java.time.Instant
 import java.util.UUID
@@ -17,16 +19,16 @@ data class GetPlanResponse(
     val centerLng: Double,
     val memo: String?,
     val favorite: Boolean,
-    val userUuid: UUID,
+    // The owner of a personal plan; null for a party's plan, which belongs to no user.
+    val userUuid: UUID?,
     val markers: List<MarkerResponse>,
-    // Nullable with defaults: party.planSnapshot stores this as JSON, and snapshots written before
-    // travel destinations (or tour places) existed lack these fields.
+    // Nullable with defaults so a plan without a destination reads the same in every response.
     val region: RegionResponse? = null,
     val place: PlaceSummaryResponse? = null,
     val tourContentId: String? = null,
 ) {
     companion object {
-        fun of(plan: Plan, markers: List<Marker>, region: RegionResponse?) = GetPlanResponse(
+        fun of(plan: Plan, markers: List<MarkerFields>, region: RegionResponse?) = GetPlanResponse(
             uuid = plan.uuid,
             title = plan.title,
             itinStart = plan.itinStart,
@@ -37,6 +39,29 @@ data class GetPlanResponse(
             memo = plan.memo,
             favorite = plan.favorite,
             userUuid = plan.owner.uuid,
+            markers = markers.map { MarkerResponse.of(it) },
+            region = region,
+            place = plan.place?.let { PlaceSummaryResponse.of(it) },
+            tourContentId = plan.tourContentId,
+        )
+
+        /** A party's plan: its period is the party's itinerary, and it has no owner, memo or favorite. */
+        fun ofParty(
+            plan: PartyPlan,
+            party: Party,
+            markers: List<MarkerFields>,
+            region: RegionResponse?,
+        ) = GetPlanResponse(
+            uuid = plan.uuid,
+            title = plan.title,
+            itinStart = party.itinStart,
+            itinFinish = party.itinFinish,
+            destination = plan.destination,
+            centerLat = plan.centerLat,
+            centerLng = plan.centerLng,
+            memo = null,
+            favorite = false,
+            userUuid = null,
             markers = markers.map { MarkerResponse.of(it) },
             region = region,
             place = plan.place?.let { PlaceSummaryResponse.of(it) },

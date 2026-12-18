@@ -1,6 +1,8 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
@@ -35,7 +37,7 @@ class CreatePartyIdempotencyTest : BehaviorSpec() {
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val sut = PartyInfoService(
-        partyRepository, mockk<PostRepository>(relaxed = true), mockk<PlanRepository>(relaxed = true),
+        partyRepository, mockk<PostRepository>(relaxed = true), mockk<PlanRepository>(relaxed = true), PartyPlanTestDoubles.noPlanReader(), mockk<PartyPlanLinker>(relaxed = true),
         userPartyRepository, userRepository, chatRoomRepository, currentUserProvider,
         idempotencyKeyService, PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )

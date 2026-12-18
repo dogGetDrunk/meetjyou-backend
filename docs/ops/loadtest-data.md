@@ -10,7 +10,7 @@
 - 가짜 사용자: 소셜 계정 제공자가 KAKAO이고 외부 ID가 `loadtest-` 로 시작하는 계정. 실제 카카오 ID는 숫자라 겹치지 않음. 고정 부하 테스트 계정 `loadtest-synthetic`, 계정 묶음 발급 계정, 적재 도구가 만든 `loadtest-seed-<번호>` 가 모두 여기에 속함
 - 가짜 데이터: 가짜 사용자가 소유한 행과, 그 행에 딸린 행 전부
   - 파티는 방장 칸이 없어서, HOST 멤버십이 가짜 사용자인 파티와 작성자가 가짜 사용자인 모집글의 파티를 가짜로 봄
-  - 가짜 파티의 채팅방, 메시지, 참여자, 멤버십, 신청, 모집글과 모집글에 딸린 행(동행 조건, 조회 수, 조회 기록)
+  - 가짜 파티의 채팅방, 메시지, 참여자, 멤버십, 신청, 파티 계획서와 그 장소(파티가 가진 사본, `party_plan` 과 `party_plan_marker`), 모집글과 모집글에 딸린 행(동행 조건, 조회 수, 조회 기록)
   - 가짜 사용자의 계획서와 마커, 계정 행(소셜 계정, 선호도, 약관 동의, 알림 설정, 리프레시 토큰, 푸시 토큰, 알림, 알림 outbox, 멱등 키), 사용자 행 자체
   - 가짜 사용자가 실제 파티, 방, 글에 남긴 행(신청, 나간 멤버십, 메시지, 참여자, 조회 기록)
 - 실제 사용자가 가짜 파티에 남긴 행(신청, 메시지 등)도 가짜 부모와 함께 지워짐. `plan` 과 `cleanup` 이 표별로 따로 세어 보여 줌(`real-owned` 칸). 0이 아니면 측정 중 팀 공지가 지켜지지 않은 것
@@ -58,7 +58,7 @@ export LOADTEST_DB_PASSWORD='<password>'
 
 - `schema guard: undeclared foreign key ...`: 정리 대상 표를 가리키는 외래키가 새로 생김. 도구의 `SchemaGuard` 에 선언하고 정리 순서와 테스트를 고친 뒤 다시 실행
 - `blocker: ... synthetic user is a JOINED member of a real party`: 가짜 사용자가 실제 파티에 참여 중. 지우면 그 파티의 인원 수가 틀어지므로 사람이 처리 방법을 정함(예: 앱으로 탈퇴 처리)
-- `blocker: ... real party links a synthetic plan`, `... real post links a synthetic plan`: 실제 파티나 글이 가짜 계획서를 가리킴. 사람이 연결을 정리한 뒤 다시 실행
+- `blocker: ... real party links a synthetic plan`, `... real post links a synthetic plan`: 실제 파티나 글의 옛 연결 칸(`party.plan_id`, `post.plan_id`)이 가짜 계획서를 가리킴. 앱은 이제 이 칸을 쓰지 않으니(파티는 자기 사본을 가짐) 사본 전환 전의 잔여 행. 사람이 연결을 정리한 뒤 다시 실행. 옛 칸을 지우는 마이그레이션 때 이 두 검사도 같이 없앰
 
 ### 중간에 끊겼을 때
 

@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
@@ -10,8 +11,6 @@ import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.post.view.PostViewService
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
@@ -38,9 +37,7 @@ class CreatePostIdempotencyTest : BehaviorSpec() {
     private val compPreferenceRepository = mockk<CompPreferenceRepository>(relaxed = true)
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
     private val partyService = mockk<PartyService>(relaxed = true)
-    private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
-    private val markerRepository = mockk<MarkerRepository>(relaxed = true)
     private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
     private val postViewService = mockk<PostViewService>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
@@ -48,7 +45,7 @@ class CreatePostIdempotencyTest : BehaviorSpec() {
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, partyRepository, planRepository, markerRepository, userPartyRepository, postViewService,
+        partyService, partyRepository, PartyPlanTestDoubles.noPlanReader(), userPartyRepository, postViewService,
         currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
 

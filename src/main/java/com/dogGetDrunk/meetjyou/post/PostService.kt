@@ -15,14 +15,12 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.chat.room.dto.ChatRoomResponse
 import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
 import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.party.PartyService
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
-import com.dogGetDrunk.meetjyou.plan.Plan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
-import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.dto.CompanionSpec
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
@@ -62,8 +60,7 @@ class PostService(
     private val preferenceRepository: PreferenceRepository,
     private val partyService: PartyService,
     private val partyRepository: PartyRepository,
-    private val planRepository: PlanRepository,
-    private val markerRepository: MarkerRepository,
+    private val partyPlanReader: PartyPlanReader,
     private val userPartyRepository: UserPartyRepository,
     private val postViewService: PostViewService,
     private val currentUserProvider: CurrentUserProvider,
@@ -99,7 +96,8 @@ class PostService(
                 ?.let { return buildCreatePostResponse(it, host) }
         }
         validatePostCreatable(party, host.uuid)
-        val post = buildPost(host, party, request)
+        val partyPlan = partyPlanReader.find(party.uuid)
+        val post = buildPost(host, party, request, partyHasPlan = partyPlan != null)
         postRepository.save(post)
         if (request.companionSpec != null) saveCompPreference(post, request.companionSpec)
 
@@ -109,6 +107,7 @@ class PostService(
         log.info("New post created: uuid={}, partyUuid={}", post.uuid, party.uuid)
         return CreatePostResponse.of(
             post, host, regionCatalog.response(party.regionCode), request.companionSpec, requireChatRoom(party),
+            partyPlan?.uuid,
         )
     }
 
@@ -142,7 +141,8 @@ class PostService(
         val companionSpec = compPreferenceRepository.findAllByPost(post).toCompanionSpec()
         val region = regionCatalog.response(post.party.regionCode)
         val host = findCurrentHost(post) ?: requester
-        return CreatePostResponse.of(post, host, region, companionSpec, requireChatRoom(post.party))
+        val planUuid = partyPlanReader.find(post.party.uuid)?.uuid
+        return CreatePostResponse.of(post, host, region, companionSpec, requireChatRoom(post.party), planUuid)
     }
 
     private fun requireChatRoom(party: Party): ChatRoomResponse {
@@ -206,9 +206,8 @@ class PostService(
 
     @Transactional
     fun updatePost(postUuid: UUID, request: UpdatePostRequest): UpdatePostResponse {
-        // Party row first, then the post row: the same order as completeParty, updatePostStatus,
-        // updatePartyInfo and deletePlan, so these writers queue on the party row instead of
-        // deadlocking. The locked reads make the completed-party check below current.
+        // Party row first, then the post row: the same order as completeParty, updatePostStatus and
+        // updatePartyInfo, so these writers queue on the party row instead of deadlocking. The locked reads make the completed-party check below current.
         partyService.lockPartyOfPost(postUuid)
         val post = postRepository.lockByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         val host = requireCurrentUser()
@@ -218,7 +217,9 @@ class PostService(
         post.title = request.title
         post.content = request.content
         post.isInstant = request.isInstant
-        post.followPartyPlan(post.party.plan, request.isPlanPublic)
+        // The party plan is created and removed only under the party row lock held above.
+        val partyPlan = partyPlanReader.find(post.party.uuid)
+        post.followPartyPlan(partyPlan != null, request.isPlanPublic)
 
         if (request.companionSpec != null) {
             // delete-then-insert instead of update — consider optimizing to an upsert
@@ -227,7 +228,8 @@ class PostService(
         }
 
         log.info("Post updated: ${post.uuid}")
-        return UpdatePostResponse.of(post, host, regionCatalog.response(post.party.regionCode), request.companionSpec)
+        val region = regionCatalog.response(post.party.regionCode)
+        return UpdatePostResponse.of(post, host, region, request.companionSpec, partyPlan?.uuid)
     }
 
     @Transactional
@@ -297,6 +299,7 @@ class PostService(
         val myStatusMap: Map<UUID, PostApplicationStatus>,
         val viewCountMap: Map<Long, Long>,
         val hostMap: Map<UUID, User>,
+        val partyPlanMap: Map<Long, PartyPlan>,
         val viewerUuid: UUID,
     )
 
@@ -307,6 +310,7 @@ class PostService(
             myStatusMap = partyService.viewerApplicationStatuses(partyUuids, currentUserUuid),
             viewCountMap = postViewService.getViewCounts(posts.map { it.id }),
             hostMap = findCurrentHosts(partyUuids),
+            partyPlanMap = partyPlanReader.plansByPartyId(posts.map { it.party }),
             viewerUuid = currentUserUuid,
         )
     }
@@ -339,56 +343,48 @@ class PostService(
 
     private fun buildGetPostResponse(post: Post, views: Long): GetPostResponse {
         val companionSpec = compPreferenceRepository.findAllByPost(post).toCompanionSpec()
-        val plan = resolvePlanView(post, currentUserProvider.uuid) { resolvePlanResponse(it.uuid) }
+        val partyPlan = partyPlanReader.find(post.party.uuid)
+        val plan = resolvePlanView(post, partyPlan) { partyPlanReader.response(post.party, it) }
         val myApplicationStatus = partyService
             .viewerApplicationStatuses(listOf(post.party.uuid), currentUserProvider.uuid)[post.party.uuid]
         val region = regionCatalog.response(post.party.regionCode)
         val host = findCurrentHost(post)
-        return GetPostResponse.of(post, host, region, companionSpec, views, plan, myApplicationStatus)
+        return GetPostResponse.of(
+            post, host, region, companionSpec, views, partyPlan?.uuid, plan, myApplicationStatus,
+        )
     }
 
     private fun buildGetPostResponse(post: Post, ctx: PostContextMaps): GetPostResponse {
         val companionSpec = (ctx.compPrefsMap[post.id] ?: emptyList()).toCompanionSpec()
         // Lists carry no markers (each one would add its store summary); the plan screen reads them through
-        // the party. A completed party's snapshot has them stored, so they are dropped after the view too.
-        val plan = resolvePlanView(post, ctx.viewerUuid) { listedPlanResponse(it) }?.copy(markers = emptyList())
+        // the party.
+        val partyPlan = ctx.partyPlanMap[post.party.id]
+        val plan = resolvePlanView(post, partyPlan) { partyPlanReader.listedResponse(post.party, it) }
         val myApplicationStatus = ctx.myStatusMap[post.party.uuid]
         val views = ctx.viewCountMap[post.id] ?: 0L
         val region = regionCatalog.response(post.party.regionCode)
         val host = ctx.hostMap[post.party.uuid]
-        return GetPostResponse.of(post, host, region, companionSpec, views, plan, myApplicationStatus)
+        return GetPostResponse.of(
+            post, host, region, companionSpec, views, partyPlan?.uuid, plan, myApplicationStatus,
+        )
     }
 
     /**
-     * A public plan as this viewer may see it: the owner gets it whole, anyone else the post's party's
-     * itinerary with day 1 = the party's first day ([PlanPartyWindow]), an empty plan when they share no
-     * day. A COMPLETED party shows its completion snapshot, not edits made afterwards.
+     * The party's plan when the post shows it publicly, cut to the party's itinerary for every viewer
+     * ([PlanPartyWindow]): day 1 = the party's first day, an empty plan when no marker falls on its days.
+     * A completed party shows the same plan; writes to it stop at completion.
      */
-    private fun resolvePlanView(post: Post, viewerUuid: UUID, live: (Plan) -> GetPlanResponse?): GetPlanResponse? {
-        if (post.isPlanPublic != true) return null
-        val party = post.party
-        return resolvePlanBase(post, live)
-            ?.let { PlanPartyWindow.forViewer(it, viewerUuid, party.itinStart, party.itinFinish) }
+    private fun resolvePlanView(
+        post: Post,
+        partyPlan: PartyPlan?,
+        build: (PartyPlan) -> GetPlanResponse,
+    ): GetPlanResponse? {
+        if (post.isPlanPublic != true || partyPlan == null) return null
+        return PlanPartyWindow.cut(build(partyPlan), post.party.itinStart, post.party.itinFinish)
     }
-
-    private fun resolvePlanBase(post: Post, live: (Plan) -> GetPlanResponse?): GetPlanResponse? =
-        if (post.party.progressStatus == PartyProgressStatus.COMPLETED) {
-            partyService.readPlanSnapshot(post.party)
-        } else {
-            post.plan?.let(live)
-        }
-
-    private fun resolvePlanResponse(planUuid: UUID): GetPlanResponse? {
-        val markers = markerRepository.findAllByPlan_UuidOrderByDayNumAscIdxAsc(planUuid)
-        val plan = planRepository.findByUuid(planUuid) ?: return null
-        return GetPlanResponse.of(plan, markers, regionCatalog.response(plan.regionCode))
-    }
-
-    private fun listedPlanResponse(plan: Plan): GetPlanResponse =
-        GetPlanResponse.of(plan, emptyList(), regionCatalog.response(plan.regionCode))
 
     // The plan is the party's; the post records its writer and whether that plan is shown.
-    private fun buildPost(author: User, party: Party, request: CreatePostRequest): Post {
+    private fun buildPost(author: User, party: Party, request: CreatePostRequest, partyHasPlan: Boolean): Post {
         val post = Post(
             party = party,
             isInstant = request.isInstant,
@@ -396,7 +392,7 @@ class PostService(
             content = request.content,
         )
         post.author = author
-        post.followPartyPlan(party.plan, request.isPlanPublic)
+        post.followPartyPlan(partyHasPlan, request.isPlanPublic)
         return post
     }
 
@@ -431,7 +427,7 @@ class PostService(
     }
 
     private companion object {
-        // Sort.Order property "plan.title": a path through an association, not a post column.
+        // Sort.Order property "party.name": a path through an association, not a post column.
         const val PROPERTY_PATH_SEPARATOR = '.'
     }
 }

@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.party
 
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
+import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
@@ -9,12 +10,10 @@ import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.partyapplication.PostApplicationStatus
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
@@ -30,10 +29,10 @@ class ViewerApplicationStatusesTest : BehaviorSpec() {
     private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
     private val sut = PartyService(
         mockk<PartyRepository>(relaxed = true), mockk<PostRepository>(relaxed = true),
-        mockk<MarkerRepository>(relaxed = true), mockk<ChatRoomRepository>(relaxed = true),
+        PartyPlanTestDoubles.noPlanReader(), mockk<ChatRoomRepository>(relaxed = true),
         mockk<ChatParticipantService>(relaxed = true), mockk<ChatRoomEventBroadcaster>(relaxed = true),
         userPartyRepository, partyApplicationRepository, mockk<ApplicationInboxRepository>(relaxed = true),
-        mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true), ObjectMapper(),
+        mockk<UserRepository>(relaxed = true), mockk<ApplicationEventPublisher>(relaxed = true),
         mockk<CurrentUserProvider>(relaxed = true), PlaceTestDoubles.regionCatalog(),
     )
 

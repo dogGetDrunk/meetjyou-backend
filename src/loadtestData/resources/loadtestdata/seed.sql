@@ -38,18 +38,29 @@ SELECT uuid, id FROM plan WHERE uuid IN (:list)
 INSERT INTO marker (uuid, lat, lng, date, day_num, idx, place, memo, plan_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 
 -- name: insert.party
-INSERT INTO party (uuid, itin_start, itin_finish, destination, joined, capacity, name, created_at, plan_id, image_state, region_code)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'NONE', ?)
+INSERT INTO party (uuid, itin_start, itin_finish, destination, joined, capacity, name, created_at, image_state, region_code)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'NONE', ?)
 
 -- name: ids.party
 SELECT uuid, id FROM party WHERE uuid IN (:list)
+
+-- A party keeps its own plan (party_plan), not a link to the host's personal plan.
+-- name: insert.party_plan
+INSERT INTO party_plan (uuid, title, destination, center_lat, center_lng, party_id, region_code)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+
+-- name: ids.party_plan
+SELECT uuid, id FROM party_plan WHERE uuid IN (:list)
+
+-- name: insert.party_plan_marker
+INSERT INTO party_plan_marker (uuid, lat, lng, date, day_num, idx, place, party_plan_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 
 -- name: insert.chat_room
 INSERT INTO chat_room (room_id, uuid) VALUES (?, ?)
 
 -- name: insert.post
-INSERT INTO post (uuid, title, content, created_at, last_edited_at, is_plan_public, author_id, party_id, plan_id)
-VALUES (?, ?, ?, ?, ?, TRUE, ?, ?, ?)
+INSERT INTO post (uuid, title, content, created_at, last_edited_at, is_plan_public, author_id, party_id)
+VALUES (?, ?, ?, ?, ?, TRUE, ?, ?)
 
 -- name: ids.post
 SELECT uuid, id FROM post WHERE uuid IN (:list)

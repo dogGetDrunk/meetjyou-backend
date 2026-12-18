@@ -1,5 +1,10 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
+import com.dogGetDrunk.meetjyou.place.PlaceRepository
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
@@ -26,7 +31,6 @@ import com.dogGetDrunk.meetjyou.userparty.MemberStatus
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
@@ -62,6 +66,9 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
 
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var partyPlanRepository: PartyPlanRepository
+    @Autowired private lateinit var partyPlanMarkerRepository: PartyPlanMarkerRepository
+    @Autowired private lateinit var placeRepository: PlaceRepository
     @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var plans: PlanRepository
     @Autowired private lateinit var markers: MarkerRepository
@@ -75,18 +82,22 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
     private val current = ThreadLocal<UUID>()
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
+    private val partyPlanReader by lazy {
+        PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
+    }
     private val partyService by lazy {
-        PartyService(parties, posts, markers, rooms, mockk(relaxed = true), mockk(relaxed = true),
-            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true), ObjectMapper().findAndRegisterModules(), provider,
-                PlaceTestDoubles.regionCatalog())
+        PartyService(parties, posts, partyPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
+            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true), provider,
+            PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, parties, plans, markers, memberships,
+        PostService(posts, users, compPreferences, preferences, partyService, parties, partyPlanReader, memberships,
             mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
     private val partyInfoService by lazy {
-        PartyInfoService(parties, posts, plans, memberships, users, rooms, provider, mockk(relaxed = true),
-            PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
+        PartyInfoService(parties, posts, plans, partyPlanReader,
+            PartyPlanLinker(markers, placeRepository, partyPlanRepository, partyPlanMarkerRepository), memberships, users,
+            rooms, provider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
     }
     private data class Seed(val host: UUID, val applicant: UUID, val party: UUID, val post: UUID)
     private fun user(): User {

@@ -45,6 +45,7 @@ data class GetMyPartyResponse(
             region: RegionResponse,
             chatRoom: ChatRoom,
             appliedAt: Instant,
+            planUuid: UUID?,
         ): GetMyPartyResponse {
             val party = userParty.party
             return GetMyPartyResponse(
@@ -65,7 +66,7 @@ data class GetMyPartyResponse(
                 appliedAt = appliedAt,
                 createdAt = party.createdAt,
                 lastEditedAt = party.lastEditedAt,
-                planUuid = party.plan?.uuid,
+                planUuid = planUuid,
             )
         }
     }

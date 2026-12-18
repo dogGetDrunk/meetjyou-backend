@@ -22,7 +22,6 @@ import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import jakarta.persistence.EntityManagerFactory
 import org.hibernate.SessionFactory
 import org.springframework.beans.factory.annotation.Autowired
@@ -91,13 +90,14 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
         val completed = seeder.party(joinedCount = 2, PartyExitSeeder.PartyArgs(completed = true))
         val applied = seeder.party(joinedCount = 1)
         val memberRoomId: Long
+        val partyPlanUuid: String
 
         init {
             seeder.member(delegated, leaver, PartyRole.HOST, MemberStatus.JOINED, ACCEPTED)
             seeder.member(delegated, successor, PartyRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusSeconds(1))
             seeder.application(delegated, seeder.user())
             seeder.room(delegated, listOf(leaver, successor))
-            seeder.linkPlan(delegated, plan)
+            partyPlanUuid = seeder.linkPlan(delegated, plan).uuid.toString()
             seeder.post(delegated, leaver, isPlanPublic = true)
 
             seeder.member(solo, leaver, PartyRole.HOST, MemberStatus.JOINED)
@@ -186,9 +186,8 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     roleAndStatus(m.delegated, m.leaver) shouldBe ("MEMBER" to "LEFT")
                     roleAndStatus(m.delegated, m.successor) shouldBe ("HOST" to "JOINED")
                     probe.joined(m.delegated) shouldBe 1
-                    val copyId = probe.partyPlanId(m.delegated) ?: error("copy expected")
-                    copyId shouldNotBe m.plan.id
-                    probe.plansOwnedBy(m.successor) shouldBe 1
+                    probe.partyPlanUuid(m.delegated) shouldBe m.partyPlanUuid
+                    probe.plansOwnedBy(m.successor) shouldBe 0
                     probe.outbox("host_delegated", m.delegated.uuid).map { it.userId } shouldContainExactly
                         listOf(m.successor.id)
                     tx.execute { inbox.countUnreadPendingForHost(m.successor.uuid) } shouldBe 1L
@@ -205,7 +204,6 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
 
                     roleAndStatus(m.completed, m.leaver) shouldBe ("HOST" to "LEFT")
                     exists(m.completed) shouldBe true
-                    probe.planSnapshot(m.completed) shouldBe PartyExitSeeder.PLAN_SNAPSHOT
 
                     probe.applications(m.applied, m.leaver).shouldBeEmpty()
                     probe.revokedFor(m.leaver).shouldBeEmpty()
@@ -232,34 +230,35 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
             }
         }
 
-        given("파티와 하루도 겹치지 않는 자기 계획서를 붙인 파티의 파티장") {
+        given("자기 계획서를 붙인 파티의 파티장") {
             `when`("회원 탈퇴하면") {
-                then("탈퇴 API와 같이 장소 없는 새 파티장 사본이 파티와 모집글에 연결된다") {
+                then("파티 계획서와 그 장소, 모집글 공개 여부가 그대로이고 떠난 사람의 원본은 정리 때까지 남는다") {
                     val leaver = seeder.user()
                     val successor = seeder.user()
                     val party = seeder.party(joinedCount = 2)
-                    val plan = seeder.plan(leaver, kst(12, 1), kst(12, 3), listOf(kst(12, 2) to null))
+                    val plan = seeder.plan(leaver, kst(10, 30), kst(11, 5), listOf(kst(11, 1) to null))
                     seeder.member(party, leaver, PartyRole.HOST, MemberStatus.JOINED, ACCEPTED)
                     seeder.member(party, successor, PartyRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusSeconds(1))
                     seeder.room(party, listOf(leaver, successor))
-                    seeder.linkPlan(party, plan)
+                    val partyPlan = seeder.linkPlan(party, plan)
                     val post = seeder.post(party, leaver, isPlanPublic = true)
+                    val markersSql = "SELECT COUNT(*) FROM party_plan_marker WHERE party_plan_id = ?"
+                    val markers = probe.count(markersSql, partyPlan.id)
 
                     probe.ok(withdraw(leaver))
 
-                    val copyId = probe.partyPlanId(party) ?: error("copy expected")
-                    copyId shouldNotBe plan.id
-                    probe.postPlanId(post.id) shouldBe copyId
+                    probe.partyPlanUuid(party) shouldBe partyPlan.uuid.toString()
+                    probe.count(markersSql, partyPlan.id) shouldBe markers
                     probe.postPlanPublic(post.id) shouldBe true
-                    probe.plansOwnedBy(successor) shouldBe 1
-                    probe.count("SELECT COUNT(*) FROM marker WHERE plan_id = ?", copyId) shouldBe 0
+                    probe.plansOwnedBy(leaver) shouldBe 1
+                    probe.plansOwnedBy(successor) shouldBe 0
                 }
             }
         }
 
         given("모든 쓰기가 끝난 뒤 마지막 단계(채팅 방 브로드캐스트)가 실패하는 회원 탈퇴 (AT-006 롤백)") {
             `when`("회원 탈퇴하면") {
-                then("요청은 실패하고 계정, 대기 신청, 사본, 삭제될 파티, 멤버십이 모두 그대로다") {
+                then("요청은 실패하고 계정, 대기 신청, 파티 계획서, 삭제될 파티, 멤버십이 모두 그대로다") {
                     val m = Mix(seeder.user())
                     failBroadcastFor += m.leaver.uuid
 
@@ -268,7 +267,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     statusOf(m.leaver) shouldBe UserStatus.NORMAL
                     probe.applications(m.applied, m.leaver) shouldBe listOf("PENDING")
                     probe.plansOwnedBy(m.successor) shouldBe 0
-                    probe.partyPlanId(m.delegated) shouldBe m.plan.id
+                    probe.partyPlanUuid(m.delegated) shouldBe m.partyPlanUuid
                     exists(m.solo) shouldBe true
                     roleAndStatus(m.delegated, m.leaver) shouldBe ("HOST" to "JOINED")
                     roleAndStatus(m.joinedAsMember, m.leaver) shouldBe ("MEMBER" to "JOINED")

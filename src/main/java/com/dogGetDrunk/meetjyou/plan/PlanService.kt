@@ -7,19 +7,14 @@ import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessD
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
-import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
 import com.dogGetDrunk.meetjyou.place.TravelDestinationResolver
-import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest
 import com.dogGetDrunk.meetjyou.plan.dto.CreatePlanResponse
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.plan.dto.PlanSummaryResponse
 import com.dogGetDrunk.meetjyou.plan.dto.UpdatePlanRequest
 import com.dogGetDrunk.meetjyou.plan.dto.UpdatePlanResponse
-import com.dogGetDrunk.meetjyou.post.Post
-import com.dogGetDrunk.meetjyou.post.PostStatus
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Page
@@ -33,8 +28,6 @@ class PlanService(
     private val planRepository: PlanRepository,
     private val markerRepository: MarkerRepository,
     private val userRepository: UserRepository,
-    private val postRepository: PostRepository,
-    private val partyRepository: PartyRepository,
     private val currentUserProvider: CurrentUserProvider,
     private val idempotencyKeyService: IdempotencyKeyService,
     private val travelDestinationResolver: TravelDestinationResolver,
@@ -141,22 +134,7 @@ class PlanService(
     @Transactional(readOnly = true)
     fun getMyPlans(pageable: Pageable): Page<PlanSummaryResponse> {
         val plans = planRepository.findAllByOwner_Uuid(currentUserProvider.uuid, pageable)
-        val statusByPlanUuid = resolveRecruitStatuses(plans.content.map { it.uuid })
-
-        return plans.map { PlanSummaryResponse.of(it, statusByPlanUuid[it.uuid]) }
-    }
-
-    private fun resolveRecruitStatuses(planUuids: List<UUID>): Map<UUID, PlanRecruitStatus> {
-        if (planUuids.isEmpty()) return emptyMap()
-        return postRepository.findAllByPlan_UuidIn(planUuids)
-            .mapNotNull { post -> post.plan?.let { it.uuid to post.toRecruitStatus() } }
-            .toMap()
-    }
-
-    private fun Post.toRecruitStatus(): PlanRecruitStatus = when {
-        status == PostStatus.RECRUITMENT_COMPLETED -> PlanRecruitStatus.RECRUITMENT_COMPLETED
-        isInstant -> PlanRecruitStatus.INSTANT
-        else -> PlanRecruitStatus.RECRUITING
+        return plans.map { PlanSummaryResponse.of(it) }
     }
 
     @Transactional
@@ -200,15 +178,7 @@ class PlanService(
             throw PlanUpdateAccessDeniedException(planUuid, currentUserUuid)
         }
 
-        // party.plan_id and post.plan_id reference plan without ON DELETE CASCADE, so linked rows
-        // are detached first. Bulk UPDATEs match on the latest row, not this transaction's snapshot,
-        // so a link switched to another plan meanwhile survives (#201). Party goes first: updatePost
-        // locks the party row before the post row, so waiting on the party row keeps the same order.
-        // An edit that switches plans can still deadlock here on the party plan_id index entry;
-        // that rare overlap is accepted and surfaces as a 409 (see party rules).
-        partyRepository.detachPlan(plan)
-        postRepository.detachPlan(plan, PartyProgressStatus.COMPLETED)
-
+        // No party or post links a personal plan (a party keeps its own copy), so nothing to detach.
         markerRepository.deleteAllByPlan(plan)
         planRepository.delete(plan)
         log.info("Plan deleted: uuid=$planUuid")

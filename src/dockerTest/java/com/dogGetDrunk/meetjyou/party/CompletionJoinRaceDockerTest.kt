@@ -1,12 +1,14 @@
 package com.dogGetDrunk.meetjyou.party
 
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
 import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
@@ -17,7 +19,6 @@ import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.dogGetDrunk.meetjyou.userparty.UserParty
 import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.nulls.shouldBeNull
@@ -62,8 +63,9 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
 
     @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var partyPlanRepository: PartyPlanRepository
+    @Autowired private lateinit var partyPlanMarkerRepository: PartyPlanMarkerRepository
     @Autowired private lateinit var postRepository: PostRepository
-    @Autowired private lateinit var markerRepository: MarkerRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var userPartyRepository: UserPartyRepository
     @Autowired private lateinit var partyApplications: PartyApplicationRepository
@@ -74,11 +76,14 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
     private val currentUserProvider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(transactionManager) }
 
+    private val partyPlanReader by lazy {
+        PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
+    }
     private val partyService by lazy {
         PartyService(
-            partyRepository, postRepository, markerRepository, chatRoomRepository,
+            partyRepository, postRepository, partyPlanReader, chatRoomRepository,
             mockk(relaxed = true), mockk(relaxed = true), userPartyRepository, partyApplications, applicationInbox, userRepository,
-            mockk(relaxed = true), ObjectMapper().findAndRegisterModules(),
+            mockk(relaxed = true),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
         )
     }

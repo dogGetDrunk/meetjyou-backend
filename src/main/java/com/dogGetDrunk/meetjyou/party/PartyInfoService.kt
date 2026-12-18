@@ -20,6 +20,9 @@ import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.party.dto.UpdatePartyResponse
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
 import com.dogGetDrunk.meetjyou.place.TravelDestinationResolver
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanLinker
+import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -40,12 +43,14 @@ import java.util.UUID
  */
 @Service
 // One entry point for the party's own fields (create and info update): splitting it would duplicate
-// the plan ownership check and the host lookup. Same suppression as UserAuthService/TermsService.
+// the source plan ownership check and the host lookup. Same suppression as UserAuthService/TermsService.
 @Suppress("LongParameterList", "TooManyFunctions")
 class PartyInfoService(
     private val partyRepository: PartyRepository,
     private val postRepository: PostRepository,
     private val planRepository: PlanRepository,
+    private val partyPlanReader: PartyPlanReader,
+    private val partyPlanLinker: PartyPlanLinker,
     private val userPartyRepository: UserPartyRepository,
     private val userRepository: UserRepository,
     private val chatRoomRepository: ChatRoomRepository,
@@ -66,8 +71,11 @@ class PartyInfoService(
                 ?.let { return buildCreatePartyResponse(it) }
         }
 
-        val party = buildParty(request, host)
+        // Checked before anything is written: only the caller's own personal plan can be copied in.
+        val source = request.planUuid?.let { findOwnedPlan(it, host.uuid) }
+        val party = buildParty(request)
         partyRepository.save(party)
+        val partyPlan = source?.let { partyPlanLinker.copyInto(party, it) }
         userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
         val chatRoom = chatRoomRepository.save(ChatRoom(party = party))
 
@@ -75,7 +83,7 @@ class PartyInfoService(
             idempotencyKeyService.record(IdempotencyScope.CREATE_PARTY, host, idempotencyKey, party.uuid, requestHash)
         }
         log.info("Party created: uuid={}, host={}, roomUuid={}", party.uuid, host.uuid, chatRoom.uuid)
-        return CreatePartyResponse.of(party, regionCatalog.response(party.regionCode), chatRoom)
+        return CreatePartyResponse.of(party, regionCatalog.response(party.regionCode), chatRoom, partyPlan?.uuid)
     }
 
     /**
@@ -103,23 +111,21 @@ class PartyInfoService(
         party.requireNotCompleted()
         validateItinStart(party, request.itinStart)
         validateCapacity(party, request.capacity)
-        val plan = resolvePlanChange(party, request.planUuid, userUuid)
+        val currentPlan = partyPlanReader.find(partyUuid)
+        val planChange = resolvePlanChange(currentPlan, request.planUuid, userUuid)
         val destination = travelDestinationResolver.resolve(
             request.regionCode, request.placeId, request.tourContentId, party.travelDestination(),
         )
 
         party.applyInfo(request.capacity, request.itinStart, request.itinFinish, request.location, destination)
-        if (party.plan?.uuid != plan?.uuid) {
-            party.plan = plan
-            syncPostPlan(party, plan)
-        }
+        // After applyInfo: a new copy is cut to the party's new itinerary.
+        val partyPlan = applyPlanChange(party, currentPlan, planChange)
         log.info("Party info updated: uuid={}", partyUuid)
-        return UpdatePartyResponse.of(party, regionCatalog.response(party.regionCode))
+        return UpdatePartyResponse.of(party, regionCatalog.response(party.regionCode), partyPlan?.uuid)
     }
 
-    private fun buildParty(request: CreatePartyRequest, host: User): Party {
+    private fun buildParty(request: CreatePartyRequest): Party {
         val destination = travelDestinationResolver.resolve(request.regionCode, request.placeId, request.tourContentId)
-        val plan = request.planUuid?.let { findOwnedPlan(it, host.uuid) }
         val party = Party(
             itinStart = request.itinStart,
             itinFinish = request.itinFinish,
@@ -128,7 +134,6 @@ class PartyInfoService(
             capacity = request.capacity,
             name = request.name,
         )
-        party.plan = plan
         party.applyTravelDestination(destination)
         return party
     }
@@ -137,7 +142,8 @@ class PartyInfoService(
         val party = partyRepository.findByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         val chatRoom = chatRoomRepository.findByParty_Uuid(partyUuid)
             ?: throw ChatRoomNotFoundException(partyUuid.toString())
-        return CreatePartyResponse.of(party, regionCatalog.response(party.regionCode), chatRoom)
+        val planUuid = partyPlanReader.find(partyUuid)?.uuid
+        return CreatePartyResponse.of(party, regionCatalog.response(party.regionCode), chatRoom, planUuid)
     }
 
     private fun validateCurrentHost(partyUuid: UUID, userUuid: UUID) {
@@ -161,14 +167,37 @@ class PartyInfoService(
         }
     }
 
-    // Re-sending the stored plan skips the owner check, so a host who does not own the plan (e.g.
-    // after delegation) can still edit the other fields. A different plan must be the caller's own:
-    // a public post would otherwise expose someone else's plan.
-    private fun resolvePlanChange(party: Party, planUuid: UUID?, userUuid: UUID): Plan? = when {
-        planUuid == null -> null
-        party.plan?.uuid == planUuid -> party.plan
-        else -> findOwnedPlan(planUuid, userUuid)
+    private sealed interface PlanChange {
+        data object Keep : PlanChange
+        data object Remove : PlanChange
+        class CopyFrom(val source: Plan) : PlanChange
     }
+
+    // Re-sending the party's plan uuid keeps it, so any current host (also after a hand-over) can edit
+    // the other fields. Anything else to link must be the caller's own personal plan: it is copied, and
+    // a public post would otherwise expose someone else's plan.
+    private fun resolvePlanChange(current: PartyPlan?, planUuid: UUID?, userUuid: UUID): PlanChange = when {
+        planUuid == null -> if (current == null) PlanChange.Keep else PlanChange.Remove
+        current?.uuid == planUuid -> PlanChange.Keep
+        else -> PlanChange.CopyFrom(findOwnedPlan(planUuid, userUuid))
+    }
+
+    // The party row is locked. The old copy goes before the new one is saved (one plan per party).
+    private fun applyPlanChange(party: Party, current: PartyPlan?, change: PlanChange): PartyPlan? =
+        when (change) {
+            PlanChange.Keep -> current
+            PlanChange.Remove -> {
+                current?.let { partyPlanLinker.remove(it) }
+                syncPostPlan(party, partyHasPlan = false)
+                null
+            }
+            is PlanChange.CopyFrom -> {
+                current?.let { partyPlanLinker.remove(it) }
+                val copy = partyPlanLinker.copyInto(party, change.source)
+                syncPostPlan(party, partyHasPlan = true)
+                copy
+            }
+        }
 
     private fun findOwnedPlan(planUuid: UUID, userUuid: UUID): Plan {
         val plan = planRepository.findByUuid(planUuid) ?: throw PlanNotFoundException(planUuid)
@@ -180,11 +209,11 @@ class PartyInfoService(
 
     // Party row is already locked; the post row is locked second (party -> post, the order every
     // post writer uses) and re-read fresh before its plan link follows the party's.
-    private fun syncPostPlan(party: Party, plan: Plan?) {
+    private fun syncPostPlan(party: Party, partyHasPlan: Boolean) {
         val postUuid = postRepository.findUuidByPartyUuid(party.uuid) ?: return
         val post = postRepository.lockByUuid(postUuid) ?: return
-        post.followPartyPlan(plan, null)
-        log.info("Post plan synced with party. postUuid={}, planUuid={}", postUuid, plan?.uuid)
+        post.followPartyPlan(partyHasPlan, null)
+        log.info("Post plan visibility synced with party. postUuid={}, partyHasPlan={}", postUuid, partyHasPlan)
     }
 
     private fun requireCurrentUser(): User {

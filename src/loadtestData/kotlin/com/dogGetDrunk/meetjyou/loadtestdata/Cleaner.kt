@@ -19,7 +19,7 @@ private val BLOCKERS = listOf(
 
 private val PARTY_PHASE = listOf(
     "chat_message", "chat_participant", "party_application", "post_view_logs", "post_view_counts",
-    "comp_preference", "post", "user_party", "chat_room", "party",
+    "comp_preference", "post", "user_party", "party_plan_marker", "party_plan", "chat_room", "party",
 ).map { "party.$it" }
 
 private val USER_PHASE = listOf(

@@ -32,7 +32,13 @@ data class UpdatePostResponse(
     val isPlanPublic: Boolean?,
 ) {
     companion object {
-        fun of(post: Post, host: User, region: RegionResponse, companionSpec: CompanionSpec?): UpdatePostResponse {
+        fun of(
+            post: Post,
+            host: User,
+            region: RegionResponse,
+            companionSpec: CompanionSpec?,
+            planUuid: UUID?,
+        ): UpdatePostResponse {
             return UpdatePostResponse(
                 uuid = post.uuid,
                 title = post.title,
@@ -52,7 +58,7 @@ data class UpdatePostResponse(
                 joined = post.party.joined,
                 companionSpec = companionSpec,
                 partyName = post.party.name,
-                planUuid = post.plan?.uuid,
+                planUuid = planUuid,
                 isPlanPublic = post.isPlanPublic,
             )
         }
