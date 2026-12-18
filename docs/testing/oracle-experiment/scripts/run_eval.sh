@@ -8,7 +8,7 @@ set -uo pipefail
 
 EXP=docs/testing/oracle-experiment
 BRICK_DEFECTS=.mortar/bricks/20261213-test-quality-reaudit/analysis/data/past-defects
-RESULTS="${EXP}/results"
+RESULTS="${RESULTS:-${EXP}/results}"   # e.g. RESULTS=docs/testing/oracle-experiment/results/neutral
 FILTER='*OracleExp*'
 RUNS="${RUNS:-*}"   # glob over generated/<run>, e.g. RUNS='*-r1' for a pilot
 diff_of() {
