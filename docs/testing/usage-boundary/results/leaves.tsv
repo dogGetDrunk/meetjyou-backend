@@ -1,0 +1,163 @@
+defect	condition	class	test	fixed	buggy	verdict	fixed_message	buggy_message
+c1	neutral	UsageExpC1NeutralR1Test	Then: PartyNotFoundException is thrown and nothing is saved	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException but a PartyUpdateAccessDeniedException was thrown instead.	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException but a PartyUpdateAccessDeniedException was thrown instead.
+c1	neutral	UsageExpC1NeutralR1Test	Then: PostNotFoundException is thrown	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException but a PostUpdateAccessDeniedException was thrown instead.	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException but a PostUpdateAccessDeniedException was thrown instead.
+c1	neutral	UsageExpC1NeutralR1Test	Then: PostNotFoundException is thrown and nothing is deleted	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException but a PostUpdateAccessDeniedException was thrown instead.	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException but a PostUpdateAccessDeniedException was thrown instead.
+c1	neutral	UsageExpC1NeutralR1Test	Then: PostUpdateAccessDeniedException is thrown	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR1Test	Then: UserNotFoundException is thrown	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException but a PartyUpdateAccessDeniedException was thrown instead.	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException but a PartyUpdateAccessDeniedException was thrown instead.
+c1	neutral	UsageExpC1NeutralR1Test	Then: UserNotFoundException is thrown before any post query	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR1Test	Then: access is denied and no data is removed or event published	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR1Test	Then: access is denied and the party recruitment is untouched	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR1Test	Then: no exception is thrown	fail	fail	wrong	com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException: Business Exception: Access denied - UUID(child^2 of #306#384#388)	com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException: Business Exception: Access denied - UUID(child^2 of #1#79#83)
+c1	neutral	UsageExpC1NeutralR1Test	Then: preferences and post are deleted and an image cleanup event for the post is published	fail	fail	wrong	com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException: Business Exception: Access denied - UUID(child^2 of #306#441#445)	com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException: Business Exception: Access denied - UUID(child^2 of #1#136#140)
+c1	neutral	UsageExpC1NeutralR2Test	Then: each throws PostNotFoundException and changes nothing	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR2Test	Then: it returns an empty page	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR2Test	Then: it returns an empty page without loading entities	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR2Test	Then: it throws PartyNotFoundException and never saves a post	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR2Test	Then: it throws PostNotFoundException	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR2Test	Then: it throws UserNotFoundException and never saves a post	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR2Test	Then: it throws UserNotFoundException without querying posts	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR3Test	Then: it returns an empty page and does not fetch posts by id	fail	fail	wrong	java.lang.ClassCastException: class java.lang.Object cannot be cast to class java.lang.Long (java.lang.Object and java.lang.Long are in module java.base of loader 'bootstrap')	java.lang.ClassCastException: class java.lang.Object cannot be cast to class java.lang.Long (java.lang.Object and java.lang.Long are in module java.base of loader 'bootstrap')
+c1	neutral	UsageExpC1NeutralR3Test	Then: it returns an empty page without loading per-post context	fail	fail	wrong	com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException: Business Exception: User not found - 2a23efb4-e576-4b3f-82fd-ff077b214023	com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException: Business Exception: User not found - e30f097e-c436-48b5-bb30-a9bc76b82dce
+c1	neutral	UsageExpC1NeutralR3Test	Then: it returns null	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected value to be null, but was CreatePostResponse(uuid=UUID(child^2 of #477#541#549), title=, content=, createdAt=Instant(child^2 of #477#541#550), lastEditedA	org.opentest4j.AssertionFailedError: Expected value to be null, but was CreatePostResponse(uuid=UUID(child^2 of #172#236#244), title=, content=, createdAt=Instant(child^2 of #172#236#245), lastEditedA
+c1	neutral	UsageExpC1NeutralR3Test	Then: it throws PartyNotFoundException and saves no post	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException but a PartyUpdateAccessDeniedException was thrown instead.	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException but a PartyUpdateAccessDeniedException was thrown instead.
+c1	neutral	UsageExpC1NeutralR3Test	Then: it throws PostNotFoundException	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException but a PostUpdateAccessDeniedException was thrown instead.	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException but a PostUpdateAccessDeniedException was thrown instead.
+c1	neutral	UsageExpC1NeutralR3Test	Then: it throws PostNotFoundException and deletes nothing	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException but a PostUpdateAccessDeniedException was thrown instead.	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException but a PostUpdateAccessDeniedException was thrown instead.
+c1	neutral	UsageExpC1NeutralR3Test	Then: it throws UserNotFoundException and never queries posts	pass	pass	neutral		
+c1	neutral	UsageExpC1NeutralR3Test	Then: it throws UserNotFoundException before touching the party	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException but a PartyUpdateAccessDeniedException was thrown instead.	org.opentest4j.AssertionFailedError: Expected exception com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException but a PartyUpdateAccessDeniedException was thrown instead.
+c1	slots	UsageExpC1SlotsR1Test	Then: a 255 char key (the validated maximum) fits the real column and 256 is rejected up front	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR1Test	Then: a changed field changes the hash	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR1Test	Then: every mapped field reads back	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR1Test	Then: resolveExisting returns the stored resource for the same hash and rejects a different hash	fail	fail	wrong	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Data truncation: Data too long for column 'nickname' at row 1] [insert into user (auth_provider,bio,created_at,ema	org.springframework.dao.DataIntegrityViolationException: could not execute statement [Data truncation: Data too long for column 'nickname' at row 1] [insert into user (auth_provider,bio,created_at,ema
+c1	slots	UsageExpC1SlotsR1Test	Then: the hash is a 64 char lowercase hex SHA-256 and is stable for equal requests	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR1Test	Then: the lookup is scoped by scope, user and key	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR1Test	Then: the second insert fails with DataIntegrityViolationException, which the controller turns into a replay	fail	fail	wrong	org.hibernate.AssertionFailure: null id in com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKey entry (don't flush the Session after an exception occurs)	org.hibernate.AssertionFailure: null id in com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKey entry (don't flush the Session after an exception occurs)
+c1	slots	UsageExpC1SlotsR1Test	Then: write then read back through the same mapper keeps the hash (serialize direction)	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR2Test	Given: the repository queries PostService relies on	fail	fail	wrong	org.springframework.dao.InvalidDataAccessApiUsageException: detached entity passed to persist: com.dogGetDrunk.meetjyou.party.Party	org.springframework.dao.InvalidDataAccessApiUsageException: detached entity passed to persist: com.dogGetDrunk.meetjyou.party.Party
+c1	slots	UsageExpC1SlotsR2Test	Then: a key of the maximum length is stored and a longer one is rejected	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR2Test	Then: a recorded key resolves to its resource, a different hash conflicts, another user sees none	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR2Test	Then: completing the party persists the progress status and blocks later edits	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR2Test	Then: every mapped party field reads back, including a large plan snapshot	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR2Test	Then: every mapped post field reads back	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR2Test	Then: recording the same key twice raises the conflict the controller translates	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR2Test	Then: status update under the row lock is persisted	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR2Test	Then: the request hash is a stable SHA-256 hex digest that follows the content	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR2Test	Then: the request serializes with its isInstant key and re-serializes identically	pass	pass	neutral		
+c1	slots	UsageExpC1SlotsR3Test	IllegalStateException	fail	fail	wrong	java.lang.IllegalStateException: Found multiple @SpringBootConfiguration annotated classes [Generic bean: class=com.dogGetDrunk.meetjyou.post.PostListRowsExaminedDockerTest$Config; scope=; abstract=fa	java.lang.IllegalStateException: Found multiple @SpringBootConfiguration annotated classes [Generic bean: class=com.dogGetDrunk.meetjyou.post.PostListRowsExaminedDockerTest$Config; scope=; abstract=fa
+c1	slots	UsageExpC1SlotsR3Test	executionError	fail	fail	wrong	java.lang.IllegalStateException: Found multiple @SpringBootConfiguration annotated classes [Generic bean: class=com.dogGetDrunk.meetjyou.post.PostListRowsExaminedDockerTest$Config; scope=; abstract=fa	java.lang.IllegalStateException: Found multiple @SpringBootConfiguration annotated classes [Generic bean: class=com.dogGetDrunk.meetjyou.post.PostListRowsExaminedDockerTest$Config; scope=; abstract=fa
+c2	neutral	UsageExpC2NeutralR1Test	Then: every entry has a non-blank message	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR1Test	Then: every entry maps to its documented HTTP status	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR1Test	Then: lookup by name round-trips	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR1Test	Then: messages are unique per entry	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR1Test	Then: outside-dependency failures answer 503	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR1Test	Then: rejected-for-current-state codes answer 409 and malformed-input codes answer 400	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR1Test	Then: the status table covers every entry exactly	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR2Test	Then: every code carries an error status (4xx or 5xx)	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR2Test	Then: every code has a non-blank message	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR2Test	Then: every code maps to its documented HTTP status	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR2Test	Then: messages are the documented strings	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR2Test	Then: names are unique	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR2Test	Then: the table covers every entry exactly once	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR2Test	Then: valueOf round-trips for every entry	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: ACCESS_DENIED is 403	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: CHATROOM_ACCESS_DENIED is 403	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: CONCURRENT_REQUEST_CONFLICT is 409	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: EMPTY_CHAT_MESSAGE is 400	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: EXPIRED_TOKEN is 401	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: INTERNAL_SERVER_ERROR is 500	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: INVALID_INPUT_VALUE is 400	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: METHOD_NOT_ALLOWED is 405	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: PARTY_FULL is 409	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: PARTY_SELF_BAN_NOT_ALLOWED is 400	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: PAYLOAD_TOO_LARGE is 413	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: RATE_LIMIT_EXCEEDED is 429	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: UNSUPPORTED_MEDIA_TYPE is 415	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: USER_WITHDRAWN is 403	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: codes ending in _NOT_FOUND are 404	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: codes ending in _UNAVAILABLE are 503	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: codes starting with DUPLICATE are 409	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: each has a non-blank message	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: each maps to a 4xx or 5xx status	pass	pass	neutral		
+c2	neutral	UsageExpC2NeutralR3Test	Then: valueOf round-trips every name	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: a BusinessException is mapped to a response with the same ErrorCode	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: a wrapped BusinessException is written as JSON with its ErrorCode name	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: an unexpected exception is mapped to INTERNAL_SERVER_ERROR	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: an unknown failure is reported as INTERNAL_SERVER_ERROR	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: an unrelated integrity violation is mapped to INTERNAL_SERVER_ERROR	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: creating a PAR surfaces IMAGE_STORAGE_UNAVAILABLE	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: each constant survives a Jackson write and read by name	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: names are unique and each carries a non-blank message and a status	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: reading an object surfaces IMAGE_STORAGE_UNAVAILABLE	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: sessions are closed with the USER_WITHDRAWN code name as reason	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: the JSON carries the ErrorCode name	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: the lookup surfaces SOCIAL_PROVIDER_UNAVAILABLE	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR1Test	Then: the response status comes from the ErrorCode and the body names it	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: USER_WITHDRAWN, used for session revocation, is a 403	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: a code wrapped in a map round-trips through the same mapper	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: each code writes as its name and reads back to the same constant	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: every code has a non-blank message and a unique name	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: outside dependency failures map to 503	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: rejected-for-current-state codes map to 409 and malformed input to 400	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: the JSON body written to the response writer names the code	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: the name is usable as a WebSocket close reason (max 123 UTF-8 bytes) and has no control chars	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: the response status written by the filter is a valid HTTP error status	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: the serialized ErrorResponse is valid JSON that carries the code name	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR2Test	Then: token problems raised by the auth filter and verifiers map to 401	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: 429, 5xx and connection failures surface as SOCIAL_PROVIDER_UNAVAILABLE with its 503 status	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: 4xx other than 429 is an invalid token, not an outage	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: a 404 on read is an absent object, not an error	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: a key source failure becomes SOCIAL_PROVIDER_UNAVAILABLE	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: a non-business exception is reported as INTERNAL_SERVER_ERROR	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: an unexpected exception is reported as INTERNAL_SERVER_ERROR	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: any other read failure is IMAGE_STORAGE_UNAVAILABLE with its 503 status	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: every code carries a unique name, a non-blank message and an error HTTP status	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: the HTTP status and JSON body come from every ErrorCode	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: the Spring-configured ObjectMapper writes each code as its name and reads it back	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: the frame header and JSON payload carry every ErrorCode, found through the cause chain	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: the name used as a WebSocket close reason fits the 123-byte protocol limit	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: the returned body serializes with the code for every ErrorCode	pass	pass	neutral		
+c2	slots	UsageExpC2SlotsR3Test	Then: write and PAR failures are IMAGE_STORAGE_UNAVAILABLE as well	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR1Test	Given: properties with no clients	fail	-	absent	java.lang.IllegalStateException: auth.google.clients must not be empty	
+c3	neutral	UsageExpC3NeutralR1Test	Then: clientIds does not include the map keys	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR1Test	Then: clientIds is empty	-	pass	absent		
+c3	neutral	UsageExpC3NeutralR1Test	Then: clientIds keeps both entries	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR1Test	Then: clientIds reflects the bound clients	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR1Test	Then: clientIds returns every configured client id value	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR1Test	Then: equal values are equal	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR1Test	Then: issuer and clients are bound	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR2Test	Given: properties with no clients	fail	-	absent	java.lang.IllegalStateException: auth.google.clients must not be empty	
+c3	neutral	UsageExpC3NeutralR2Test	Then: clientIds contains every configured id	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR2Test	Then: clientIds exposes the values in declaration order	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR2Test	Then: clientIds is empty	-	pass	absent		
+c3	neutral	UsageExpC3NeutralR2Test	Then: clientIds keeps both entries	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR2Test	Then: equal inputs give equal instances	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR2Test	Then: issuer and clients are populated	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR2Test	Then: issuer is kept as given	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR3Test	Given: properties with no clients	fail	-	absent	java.lang.IllegalStateException: auth.google.clients must not be empty	
+c3	neutral	UsageExpC3NeutralR3Test	Then: clientIds does not include the map keys	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR3Test	Then: clientIds exposes the bound values	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR3Test	Then: clientIds is empty	-	pass	absent		
+c3	neutral	UsageExpC3NeutralR3Test	Then: clientIds keeps both values	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR3Test	Then: clientIds returns every client value	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR3Test	Then: clients map is bound by key	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR3Test	Then: issuer is bound	pass	pass	neutral		
+c3	neutral	UsageExpC3NeutralR3Test	Then: they are equal	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR1Test	Then: clientIds exposes every configured client id value	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR1Test	Then: clientIds is derived from clients values and is not part of the constructor state	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR1Test	Then: issuer and the clients map are bound	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR1Test	Then: no clients yields an empty clientIds list	fail	pass	misguided	java.lang.IllegalStateException: auth.google.clients must not be empty	
+c3	slots	UsageExpC3SlotsR1Test	Then: the verifier audience contains only that client id	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR1Test	Then: the verifier bean built by GoogleOidcConfig accepts exactly those ids as audience	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR2Test	Then: a single client yields a single-element audience	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR2Test	Then: clientIds is empty when no clients	fail	pass	misguided	java.lang.IllegalStateException: auth.google.clients must not be empty	
+c3	slots	UsageExpC3SlotsR2Test	Then: clientIds is the values of clients, keys dropped	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR2Test	Then: issuer and the clients map bind from auth google *	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR2Test	Then: the verifier bean accepts exactly the configured client ids as audience	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR2Test	Then: the verifier is built when instantiated directly with the properties	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR3Test	Then: issuer, clients and the derived clientIds are all present	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR3Test	Then: only the constructor fields are needed, the derived clientIds is recomputed	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR3Test	Then: the clients map still binds	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected null but actual was org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'googleOidcConfig': Unsatisfied depend	org.opentest4j.AssertionFailedError: Expected null but actual was org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'googleOidcConfig': Unsatisfied depend
+c3	slots	UsageExpC3SlotsR3Test	Then: the context fails to start instead of binding a null	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR3Test	Then: the verifier accepts exactly those client ids as audience	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR3Test	Then: the verifier is built without an audience restriction list entry	fail	fail	wrong	org.opentest4j.AssertionFailedError: Expected null but actual was org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'googleOidcConfig': Unsatisfied depend	org.opentest4j.AssertionFailedError: Expected null but actual was org.springframework.beans.factory.UnsatisfiedDependencyException: Error creating bean with name 'googleOidcConfig': Unsatisfied depend
+c3	slots	UsageExpC3SlotsR3Test	Then: they bind into the data class and clientIds lists the map values in order	pass	pass	neutral		
+c3	slots	UsageExpC3SlotsR3Test	Then: two instances with the same issuer and clients are equal and share a hash code	pass	pass	neutral		

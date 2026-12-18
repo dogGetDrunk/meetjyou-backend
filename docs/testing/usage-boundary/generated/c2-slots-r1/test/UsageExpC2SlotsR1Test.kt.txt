@@ -1,0 +1,173 @@
+package com.dogGetDrunk.meetjyou.common.exception
+
+import com.dogGetDrunk.meetjyou.auth.jwt.AuthenticatedUserCache
+import com.dogGetDrunk.meetjyou.auth.jwt.JwtAuthFilter
+import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.auth.social.apple.AppleJwksCache
+import com.dogGetDrunk.meetjyou.chat.ChatController
+import com.dogGetDrunk.meetjyou.chat.ChatService
+import com.dogGetDrunk.meetjyou.chat.connection.ChatSessionTracker
+import com.dogGetDrunk.meetjyou.chat.connection.ChatStompErrorHandler
+import com.dogGetDrunk.meetjyou.chat.connection.ChatSessionRevocationListener
+import com.dogGetDrunk.meetjyou.chat.connection.ChatWebSocketSessionRegistry
+import com.dogGetDrunk.meetjyou.cloud.oracle.OracleObjectStorageService
+import com.dogGetDrunk.meetjyou.common.exception.business.ExternalServiceException
+import com.dogGetDrunk.meetjyou.config.OracleProps
+import com.dogGetDrunk.meetjyou.user.UserSessionsRevokedEvent
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.nimbusds.jose.KeySourceException
+import com.nimbusds.jose.jwk.source.JWKSetSource
+import com.nimbusds.jose.proc.SecurityContext
+import com.oracle.bmc.model.BmcException
+import com.oracle.bmc.objectstorage.ObjectStorageClient
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.runs
+import io.mockk.verify
+import jakarta.servlet.FilterChain
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.http.HttpStatus
+import org.springframework.mock.web.MockHttpServletRequest
+import org.springframework.mock.web.MockHttpServletResponse
+import org.springframework.security.core.context.SecurityContextHolder
+import java.time.Duration
+import java.util.UUID
+
+class UsageExpC2SlotsR1Test : BehaviorSpec({
+
+    val mapper: ObjectMapper = jacksonObjectMapper()
+
+    given("every ErrorCode constant") {
+        then("names are unique and each carries a non-blank message and a status") {
+            ErrorCode.entries.map { it.name }.toSet().size shouldBe ErrorCode.entries.size
+            ErrorCode.entries.forEach {
+                (it.message.isNotBlank()) shouldBe true
+                (it.status.value() in 400..599) shouldBe true
+            }
+        }
+        then("each constant survives a Jackson write and read by name") {
+            ErrorCode.entries.forEach {
+                val json = mapper.writeValueAsString(it)
+                json shouldBe "\"${it.name}\""
+                mapper.readValue(json, ErrorCode::class.java) shouldBe it
+            }
+        }
+    }
+
+    given("ErrorResponse serialized with the application ObjectMapper") {
+        then("the JSON carries the ErrorCode name") {
+            val json = mapper.writeValueAsString(ErrorResponse(ErrorCode.INTERNAL_SERVER_ERROR))
+            json shouldContain "INTERNAL_SERVER_ERROR"
+        }
+    }
+
+    given("JwtAuthFilter rejecting an unknown or withdrawn user") {
+        val jwtProvider = mockk<JwtProvider>()
+        val cache = mockk<AuthenticatedUserCache>()
+        val userUuid = UUID.randomUUID()
+        every { jwtProvider.extractToken(any()) } returns "token"
+        every { jwtProvider.validateAccessTokenOrThrow(any()) } just runs
+        every { jwtProvider.getUserUuid(any()) } returns userUuid
+        every { cache.findActive(userUuid) } returns null
+        val filter = JwtAuthFilter(jwtProvider, mapper, cache)
+
+        then("the response status comes from the ErrorCode and the body names it") {
+            SecurityContextHolder.clearContext()
+            val request = MockHttpServletRequest("POST", "/api/v1/private-resource")
+            request.requestURI = "/api/v1/private-resource"
+            val response = MockHttpServletResponse()
+            val chain = mockk<FilterChain>(relaxed = true)
+
+            filter.doFilter(request, response, chain)
+
+            response.status shouldBe ErrorCode.USER_WITHDRAWN.status.value()
+            response.status shouldBe HttpStatus.FORBIDDEN.value()
+            response.contentAsString shouldContain "USER_WITHDRAWN"
+            verify(exactly = 0) { chain.doFilter(any(), any()) }
+        }
+    }
+
+    given("ChatStompErrorHandler turning a BusinessException into an ERROR frame") {
+        val handler = ChatStompErrorHandler(mapper)
+        then("a wrapped BusinessException is written as JSON with its ErrorCode name") {
+            val business = ExternalServiceException(
+                ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE,
+                "google",
+                IllegalStateException("down"),
+            )
+            val frame = handler.handleClientMessageProcessingError(null, RuntimeException("wrapped", business))
+            val body = String(frame!!.payload)
+            body shouldContain "SOCIAL_PROVIDER_UNAVAILABLE"
+        }
+        then("an unknown failure is reported as INTERNAL_SERVER_ERROR") {
+            val frame = handler.handleClientMessageProcessingError(null, IllegalStateException("boom"))
+            String(frame!!.payload) shouldContain "INTERNAL_SERVER_ERROR"
+        }
+    }
+
+    given("ChatController error handlers") {
+        val controller = ChatController(mockk<ChatService>(relaxed = true))
+        then("a BusinessException is mapped to a response with the same ErrorCode") {
+            val e = ExternalServiceException(ErrorCode.IMAGE_STORAGE_UNAVAILABLE, "k", IllegalStateException("x"))
+            mapper.writeValueAsString(controller.handleBusinessException(e)) shouldContain "IMAGE_STORAGE_UNAVAILABLE"
+        }
+        then("an unexpected exception is mapped to INTERNAL_SERVER_ERROR") {
+            val json = mapper.writeValueAsString(controller.handleUnexpectedException(IllegalStateException("x")))
+            json shouldContain "INTERNAL_SERVER_ERROR"
+        }
+        then("an unrelated integrity violation is mapped to INTERNAL_SERVER_ERROR") {
+            val response = controller.handleDataIntegrityViolation(DataIntegrityViolationException("other"))
+            mapper.writeValueAsString(response) shouldContain "INTERNAL_SERVER_ERROR"
+        }
+    }
+
+    given("ChatSessionRevocationListener on user session revocation") {
+        val registry = mockk<ChatWebSocketSessionRegistry>(relaxed = true)
+        val tracker = mockk<ChatSessionTracker>(relaxed = true)
+        val listener = ChatSessionRevocationListener(registry, tracker)
+        then("sessions are closed with the USER_WITHDRAWN code name as reason") {
+            val userUuid = UUID.randomUUID()
+            val event = mockk<UserSessionsRevokedEvent>()
+            every { event.userUuid } returns userUuid
+            listener.on(event)
+            verify { registry.closeSessions(userUuid, null, ErrorCode.USER_WITHDRAWN.name) }
+        }
+    }
+
+    given("OracleObjectStorageService when the storage client fails") {
+        val client = mockk<ObjectStorageClient>()
+        val props = mockk<OracleProps>(relaxed = true)
+        every { props.parExpirationMinutes } returns 15L
+        val service = OracleObjectStorageService(client, props)
+        every { client.getObject(any()) } throws BmcException(500, "InternalError", "boom", "req-1")
+        every { client.createPreauthenticatedRequest(any()) } throws BmcException(500, "InternalError", "boom", "req-2")
+
+        then("reading an object surfaces IMAGE_STORAGE_UNAVAILABLE") {
+            val e = shouldThrow<ExternalServiceException> { service.getObjectContent("a/b.jpg") }
+            e.errorCode shouldBe ErrorCode.IMAGE_STORAGE_UNAVAILABLE
+            e.errorCode.status shouldBe HttpStatus.SERVICE_UNAVAILABLE
+        }
+        then("creating a PAR surfaces IMAGE_STORAGE_UNAVAILABLE") {
+            val e = shouldThrow<ExternalServiceException> { service.createUploadPar("a/b.jpg") }
+            e.errorCode shouldBe ErrorCode.IMAGE_STORAGE_UNAVAILABLE
+        }
+    }
+
+    given("AppleJwksCache when the JWKS origin is down") {
+        val origin = mockk<JWKSetSource<SecurityContext>>(relaxed = true)
+        every { origin.getJWKSet(any(), any(), any()) } throws KeySourceException("origin down")
+        val cache = AppleJwksCache.create(origin, Duration.ofMinutes(5))
+        then("the lookup surfaces SOCIAL_PROVIDER_UNAVAILABLE") {
+            val e = shouldThrow<ExternalServiceException> { cache.getRsaKeyByKid("kid-1") }
+            e.errorCode shouldBe ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE
+            listOf(HttpStatus.SERVICE_UNAVAILABLE) shouldContain e.errorCode.status
+        }
+    }
+})

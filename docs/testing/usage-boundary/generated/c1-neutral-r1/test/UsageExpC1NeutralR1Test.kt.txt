@@ -1,0 +1,249 @@
+package com.dogGetDrunk.meetjyou.post
+
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
+import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.place.RegionCatalog
+import com.dogGetDrunk.meetjyou.plan.MarkerRepository
+import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
+import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
+import com.dogGetDrunk.meetjyou.post.view.PostViewService
+import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
+import org.springframework.context.ApplicationEventPublisher
+import org.springframework.data.domain.PageRequest
+import java.util.UUID
+
+class UsageExpC1NeutralR1Test : BehaviorSpec({
+
+    val postRepository = mockk<PostRepository>(relaxed = true)
+    val userRepository = mockk<UserRepository>(relaxed = true)
+    val compPreferenceRepository = mockk<CompPreferenceRepository>(relaxed = true)
+    val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
+    val partyService = mockk<PartyService>(relaxed = true)
+    val partyRepository = mockk<PartyRepository>(relaxed = true)
+    val planRepository = mockk<PlanRepository>(relaxed = true)
+    val markerRepository = mockk<MarkerRepository>(relaxed = true)
+    val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
+    val postViewService = mockk<PostViewService>(relaxed = true)
+    val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
+    val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
+    val regionCatalog = mockk<RegionCatalog>(relaxed = true)
+    val eventPublisher = mockk<ApplicationEventPublisher>(relaxed = true)
+
+    val service = PostService(
+        postRepository = postRepository,
+        userRepository = userRepository,
+        compPreferenceRepository = compPreferenceRepository,
+        preferenceRepository = preferenceRepository,
+        partyService = partyService,
+        partyRepository = partyRepository,
+        planRepository = planRepository,
+        markerRepository = markerRepository,
+        userPartyRepository = userPartyRepository,
+        postViewService = postViewService,
+        currentUserProvider = currentUserProvider,
+        chatRoomRepository = chatRoomRepository,
+        idempotencyKeyService = idempotencyKeyService,
+        regionCatalog = regionCatalog,
+    )
+    service.eventPublisher = eventPublisher
+
+    val currentUserUuid = UUID.randomUUID()
+    val postUuid = UUID.randomUUID()
+    val partyUuid = UUID.randomUUID()
+
+    fun newPost(party: Party): Post {
+        val post = mockk<Post>(relaxed = true)
+        every { post.uuid } returns postUuid
+        every { post.party } returns party
+        return post
+    }
+
+    fun newParty(): Party {
+        val party = mockk<Party>(relaxed = true)
+        every { party.uuid } returns partyUuid
+        return party
+    }
+
+    beforeEach {
+        io.mockk.clearAllMocks()
+        every { currentUserProvider.uuid } returns currentUserUuid
+    }
+
+    given("createPost with a party that does not exist") {
+        val request = mockk<CreatePostRequest>(relaxed = true)
+        every { request.partyUuid } returns partyUuid
+
+        `when`("the current user exists but the party lock finds nothing") {
+            every { userRepository.findByUuid(currentUserUuid) } returns mockk<User>(relaxed = true)
+            every { partyRepository.lockByUuid(partyUuid) } returns null
+
+            then("PartyNotFoundException is thrown and nothing is saved") {
+                shouldThrow<PartyNotFoundException> { service.createPost(request) }
+                verify(exactly = 0) { postRepository.save(any()) }
+            }
+        }
+    }
+
+    given("createPost when the current user is not stored") {
+        val request = mockk<CreatePostRequest>(relaxed = true)
+        every { request.partyUuid } returns partyUuid
+
+        `when`("the user lookup returns null") {
+            every { userRepository.findByUuid(currentUserUuid) } returns null
+
+            then("UserNotFoundException is thrown") {
+                shouldThrow<UserNotFoundException> { service.createPost(request) }
+                verify(exactly = 0) { postRepository.save(any()) }
+            }
+        }
+    }
+
+    given("getPostsByHostUuid for an unknown host") {
+        val hostUuid = UUID.randomUUID()
+
+        `when`("the host does not exist") {
+            every { userRepository.existsByUuid(hostUuid) } returns false
+
+            then("UserNotFoundException is thrown before any post query") {
+                shouldThrow<UserNotFoundException> {
+                    service.getPostsByHostUuid(hostUuid, PageRequest.of(0, 10))
+                }
+                verify(exactly = 0) { postRepository.findAllByHost(any(), any(), any(), any()) }
+            }
+        }
+    }
+
+    given("assertCurrentUserIsPostHost") {
+        `when`("the post does not exist") {
+            every { postRepository.findByUuid(postUuid) } returns null
+
+            then("PostNotFoundException is thrown") {
+                shouldThrow<PostNotFoundException> { service.assertCurrentUserIsPostHost(postUuid) }
+            }
+        }
+
+        `when`("the caller has no membership in the party") {
+            every { postRepository.findByUuid(postUuid) } returns newPost(newParty())
+            every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, currentUserUuid) } returns null
+
+            then("PostUpdateAccessDeniedException is thrown") {
+                shouldThrow<PostUpdateAccessDeniedException> { service.assertCurrentUserIsPostHost(postUuid) }
+            }
+        }
+
+        `when`("the caller is a member but not the current host") {
+            every { postRepository.findByUuid(postUuid) } returns newPost(newParty())
+            every {
+                userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, currentUserUuid)
+            } returns mockk { every { isCurrentHost() } returns false }
+
+            then("PostUpdateAccessDeniedException is thrown") {
+                shouldThrow<PostUpdateAccessDeniedException> { service.assertCurrentUserIsPostHost(postUuid) }
+            }
+        }
+
+        `when`("the caller is the current host") {
+            every { postRepository.findByUuid(postUuid) } returns newPost(newParty())
+            every {
+                userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, currentUserUuid)
+            } returns mockk { every { isCurrentHost() } returns true }
+
+            then("no exception is thrown") {
+                service.assertCurrentUserIsPostHost(postUuid)
+            }
+        }
+    }
+
+    given("updatePostStatus") {
+        val request = mockk<UpdatePostStatusRequest>(relaxed = true)
+        every { request.status } returns PostStatus.RECRUITMENT_COMPLETED
+
+        `when`("the post cannot be locked") {
+            every { postRepository.lockByUuid(postUuid) } returns null
+
+            then("PostNotFoundException is thrown") {
+                shouldThrow<PostNotFoundException> { service.updatePostStatus(postUuid, request) }
+            }
+        }
+
+        `when`("the caller is not the host") {
+            val party = newParty()
+            val post = newPost(party)
+            every { postRepository.lockByUuid(postUuid) } returns post
+            every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, currentUserUuid) } returns null
+
+            then("access is denied and the party recruitment is untouched") {
+                shouldThrow<PostUpdateAccessDeniedException> { service.updatePostStatus(postUuid, request) }
+                verify(exactly = 0) { party.closeRecruitment() }
+                verify(exactly = 0) { party.openRecruitment() }
+            }
+        }
+    }
+
+    given("deletePost") {
+        `when`("the post cannot be locked") {
+            every { postRepository.lockByUuid(postUuid) } returns null
+
+            then("PostNotFoundException is thrown and nothing is deleted") {
+                shouldThrow<PostNotFoundException> { service.deletePost(postUuid) }
+                verify(exactly = 0) { postRepository.delete(any()) }
+            }
+        }
+
+        `when`("the caller is not the host") {
+            every { postRepository.lockByUuid(postUuid) } returns newPost(newParty())
+            every { userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, currentUserUuid) } returns null
+
+            then("access is denied and no data is removed or event published") {
+                shouldThrow<PostUpdateAccessDeniedException> { service.deletePost(postUuid) }
+                verify(exactly = 0) { postRepository.delete(any()) }
+                verify(exactly = 0) { compPreferenceRepository.deleteAllByPost(any()) }
+                verify(exactly = 0) { eventPublisher.publishEvent(any<Any>()) }
+            }
+        }
+
+        `when`("the caller is the host") {
+            val party = newParty()
+            val post = newPost(party)
+            every { postRepository.lockByUuid(postUuid) } returns post
+            every {
+                userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, currentUserUuid)
+            } returns mockk { every { isCurrentHost() } returns true }
+            val published = slot<Any>()
+            every { eventPublisher.publishEvent(capture(published)) } returns Unit
+
+            then("preferences and post are deleted and an image cleanup event for the post is published") {
+                service.deletePost(postUuid)
+
+                verify(exactly = 1) { party.requireNotCompleted() }
+                verify(exactly = 1) { compPreferenceRepository.deleteAllByPost(post) }
+                verify(exactly = 1) { postRepository.delete(post) }
+                val event = published.captured as DeletedImageOwnersEvent
+                event.postUuids shouldBe setOf(postUuid)
+                event.partyUuids shouldBe emptySet()
+            }
+        }
+    }
+})

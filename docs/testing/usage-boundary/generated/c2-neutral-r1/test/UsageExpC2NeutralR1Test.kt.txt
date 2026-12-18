@@ -1,0 +1,119 @@
+package com.dogGetDrunk.meetjyou.common.exception
+
+import io.kotest.assertions.withClue
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotBeBlank
+import org.springframework.http.HttpStatus
+
+class UsageExpC2NeutralR1Test : BehaviorSpec({
+
+    val expectedStatuses: Map<ErrorCode, HttpStatus> = mapOf(
+        ErrorCode.DUPLICATE to HttpStatus.CONFLICT,
+        ErrorCode.NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.INVALID_INPUT_VALUE to HttpStatus.BAD_REQUEST,
+        ErrorCode.METHOD_NOT_ALLOWED to HttpStatus.METHOD_NOT_ALLOWED,
+        ErrorCode.UNSUPPORTED_MEDIA_TYPE to HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+        ErrorCode.PAYLOAD_TOO_LARGE to HttpStatus.PAYLOAD_TOO_LARGE,
+        ErrorCode.DUPLICATE_USER to HttpStatus.CONFLICT,
+        ErrorCode.DUPLICATE_NICKNAME to HttpStatus.CONFLICT,
+        ErrorCode.USER_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.PROFILE_IMAGE_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.SOCIAL_ACCOUNT_ALREADY_LINKED to HttpStatus.CONFLICT,
+        ErrorCode.SOCIAL_PROVIDER_ALREADY_LINKED to HttpStatus.CONFLICT,
+        ErrorCode.SOCIAL_ACCOUNT_NOT_LINKED to HttpStatus.NOT_FOUND,
+        ErrorCode.LAST_SOCIAL_ACCOUNT_UNLINK to HttpStatus.CONFLICT,
+        ErrorCode.TOKEN_COMMON to HttpStatus.UNAUTHORIZED,
+        ErrorCode.EXPIRED_TOKEN to HttpStatus.UNAUTHORIZED,
+        ErrorCode.INCORRECT_TOKEN_SUBJECT to HttpStatus.UNAUTHORIZED,
+        ErrorCode.MISSING_AUTHORIZATION_HEADER to HttpStatus.UNAUTHORIZED,
+        ErrorCode.INVALID_JWT to HttpStatus.UNAUTHORIZED,
+        ErrorCode.USER_WITHDRAWN to HttpStatus.FORBIDDEN,
+        ErrorCode.AUTHENTICATION_FAILED to HttpStatus.UNAUTHORIZED,
+        ErrorCode.ACCESS_DENIED to HttpStatus.FORBIDDEN,
+        ErrorCode.UNAUTHENTICATED to HttpStatus.UNAUTHORIZED,
+        ErrorCode.VERSION_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.DUPLICATE_VERSION to HttpStatus.CONFLICT,
+        ErrorCode.NOTICE_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.POST_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.PLAN_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.PARTY_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.PARTY_RECRUITMENT_CLOSED to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_FULL to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_CAPACITY_BELOW_JOINED to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_POST_ALREADY_EXISTS to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_JOIN_NOT_ALLOWED to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_SELF_BAN_NOT_ALLOWED to HttpStatus.BAD_REQUEST,
+        ErrorCode.PARTY_HOST_BAN_NOT_ALLOWED to HttpStatus.BAD_REQUEST,
+        ErrorCode.PARTY_INACTIVE_MEMBER_BAN to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_INACTIVE_MEMBER_LEAVE to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_JOIN_ALREADY_MEMBER to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_JOIN_BANNED to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_JOIN_REQUEST_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.PARTY_JOIN_REJECTED_COOLDOWN to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_JOIN_CANCEL_NOT_ALLOWED to HttpStatus.CONFLICT,
+        ErrorCode.PARTY_COMPLETED to HttpStatus.CONFLICT,
+        ErrorCode.CHATROOM_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.CHATROOM_ACCESS_DENIED to HttpStatus.FORBIDDEN,
+        ErrorCode.EMPTY_CHAT_MESSAGE to HttpStatus.BAD_REQUEST,
+        ErrorCode.CHAT_MESSAGE_TOO_LONG to HttpStatus.BAD_REQUEST,
+        ErrorCode.CHAT_MESSAGE_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.PUSH_TOKEN_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.PREFERENCE_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.INVALID_TERMS_UUID to HttpStatus.BAD_REQUEST,
+        ErrorCode.TERMS_NOT_FOUND to HttpStatus.NOT_FOUND,
+        ErrorCode.INACTIVE_TERMS_ACCESS to HttpStatus.CONFLICT,
+        ErrorCode.INVALID_TERMS_AGREEMENT to HttpStatus.BAD_REQUEST,
+        ErrorCode.MISSING_REQUIRED_TERMS_AGREEMENT to HttpStatus.BAD_REQUEST,
+        ErrorCode.TERMS_CONTENT_VERIFICATION_FAILED to HttpStatus.BAD_REQUEST,
+        ErrorCode.TERMS_EFFECTIVE_AT_BEFORE_CURRENT to HttpStatus.BAD_REQUEST,
+        ErrorCode.DUPLICATE_TERMS_VERSION to HttpStatus.CONFLICT,
+        ErrorCode.TERMS_RECONSENT_NOT_APPLICABLE to HttpStatus.CONFLICT,
+        ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE to HttpStatus.SERVICE_UNAVAILABLE,
+        ErrorCode.IMAGE_STORAGE_UNAVAILABLE to HttpStatus.SERVICE_UNAVAILABLE,
+        ErrorCode.BROADCAST_ALREADY_SENT to HttpStatus.CONFLICT,
+        ErrorCode.PLACE_IMPORT_IN_PROGRESS to HttpStatus.CONFLICT,
+        ErrorCode.IDEMPOTENCY_KEY_REUSED to HttpStatus.CONFLICT,
+        ErrorCode.CONCURRENT_REQUEST_CONFLICT to HttpStatus.CONFLICT,
+        ErrorCode.INTERNAL_SERVER_ERROR to HttpStatus.INTERNAL_SERVER_ERROR,
+        ErrorCode.RATE_LIMIT_EXCEEDED to HttpStatus.TOO_MANY_REQUESTS,
+    )
+
+    given("the ErrorCode enum") {
+        then("the status table covers every entry exactly") {
+            expectedStatuses.keys shouldContainExactlyInAnyOrder ErrorCode.entries
+        }
+
+        then("every entry maps to its documented HTTP status") {
+            ErrorCode.entries.forEach { code ->
+                withClue(code.name) { code.status shouldBe expectedStatuses.getValue(code) }
+            }
+        }
+
+        then("every entry has a non-blank message") {
+            ErrorCode.entries.forEach { code -> code.message.shouldNotBeBlank() }
+        }
+
+        then("messages are unique per entry") {
+            ErrorCode.entries.map { it.message }.toSet().size shouldBe ErrorCode.entries.size
+        }
+
+        then("rejected-for-current-state codes answer 409 and malformed-input codes answer 400") {
+            ErrorCode.PARTY_FULL.status shouldBe HttpStatus.CONFLICT
+            ErrorCode.PARTY_JOIN_ALREADY_MEMBER.status shouldBe HttpStatus.CONFLICT
+            ErrorCode.PARTY_RECRUITMENT_CLOSED.status shouldBe HttpStatus.CONFLICT
+            ErrorCode.INVALID_INPUT_VALUE.status shouldBe HttpStatus.BAD_REQUEST
+            ErrorCode.EMPTY_CHAT_MESSAGE.status shouldBe HttpStatus.BAD_REQUEST
+        }
+
+        then("outside-dependency failures answer 503") {
+            ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE.status shouldBe HttpStatus.SERVICE_UNAVAILABLE
+            ErrorCode.IMAGE_STORAGE_UNAVAILABLE.status shouldBe HttpStatus.SERVICE_UNAVAILABLE
+        }
+
+        then("lookup by name round-trips") {
+            ErrorCode.entries.forEach { code -> ErrorCode.valueOf(code.name) shouldBe code }
+        }
+    }
+})

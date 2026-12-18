@@ -1,0 +1,178 @@
+package com.dogGetDrunk.meetjyou.post
+
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
+import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.place.RegionCatalog
+import com.dogGetDrunk.meetjyou.plan.MarkerRepository
+import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
+import com.dogGetDrunk.meetjyou.post.view.PostViewService
+import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
+import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
+import java.util.UUID
+
+class UsageExpC1NeutralR3Test : BehaviorSpec({
+
+    val postRepository = mockk<PostRepository>(relaxed = true)
+    val userRepository = mockk<UserRepository>(relaxed = true)
+    val partyRepository = mockk<PartyRepository>(relaxed = true)
+    val partyService = mockk<PartyService>(relaxed = true)
+    val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
+    val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
+
+    val service = PostService(
+        postRepository = postRepository,
+        userRepository = userRepository,
+        compPreferenceRepository = mockk<CompPreferenceRepository>(relaxed = true),
+        preferenceRepository = mockk<PreferenceRepository>(relaxed = true),
+        partyService = partyService,
+        partyRepository = partyRepository,
+        planRepository = mockk<PlanRepository>(relaxed = true),
+        markerRepository = mockk<MarkerRepository>(relaxed = true),
+        userPartyRepository = mockk<UserPartyRepository>(relaxed = true),
+        postViewService = mockk<PostViewService>(relaxed = true),
+        currentUserProvider = currentUserProvider,
+        chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true),
+        idempotencyKeyService = idempotencyKeyService,
+        regionCatalog = mockk<RegionCatalog>(relaxed = true),
+    )
+
+    val pageable = PageRequest.of(0, 10)
+
+    beforeEach {
+        io.mockk.clearAllMocks()
+    }
+
+    given("getPostsByHostUuid") {
+        `when`("the host user does not exist") {
+            val hostUuid = UUID.randomUUID()
+            every { userRepository.existsByUuid(hostUuid) } returns false
+
+            then("it throws UserNotFoundException and never queries posts") {
+                shouldThrow<UserNotFoundException> { service.getPostsByHostUuid(hostUuid, pageable) }
+                verify(exactly = 0) { postRepository.findAllByHost(any(), any(), any(), any()) }
+            }
+        }
+
+        `when`("the host exists but has no joined-host posts") {
+            val hostUuid = UUID.randomUUID()
+            every { userRepository.existsByUuid(hostUuid) } returns true
+            every {
+                postRepository.findAllByHost(hostUuid, PartyRole.HOST, MemberStatus.JOINED, pageable)
+            } returns PageImpl<Post>(emptyList(), pageable, 0L)
+
+            then("it returns an empty page without loading per-post context") {
+                val result = service.getPostsByHostUuid(hostUuid, pageable)
+                result.content.size shouldBe 0
+                result.totalElements shouldBe 0L
+                verify(exactly = 0) { partyService.viewerApplicationStatuses(any(), any()) }
+            }
+        }
+    }
+
+    given("getAllPosts") {
+        `when`("the id page is empty") {
+            every { postRepository.findPageIds(pageable) } returns PageImpl<Long>(emptyList(), pageable, 0L)
+
+            then("it returns an empty page and does not fetch posts by id") {
+                val result = service.getAllPosts(pageable)
+                result.content.size shouldBe 0
+                result.totalElements shouldBe 0L
+                verify(exactly = 0) { postRepository.findAllWithAuthorByIdIn(any()) }
+            }
+        }
+    }
+
+    given("assertCurrentUserIsPostHost") {
+        `when`("the post does not exist") {
+            val postUuid = UUID.randomUUID()
+            every { postRepository.findByUuid(postUuid) } returns null
+
+            then("it throws PostNotFoundException") {
+                shouldThrow<PostNotFoundException> { service.assertCurrentUserIsPostHost(postUuid) }
+            }
+        }
+    }
+
+    given("deletePost") {
+        `when`("the post does not exist") {
+            val postUuid = UUID.randomUUID()
+            every { postRepository.lockByUuid(postUuid) } returns null
+
+            then("it throws PostNotFoundException and deletes nothing") {
+                shouldThrow<PostNotFoundException> { service.deletePost(postUuid) }
+                verify(exactly = 0) { postRepository.delete(any()) }
+            }
+        }
+    }
+
+    given("createPost") {
+        val currentUuid = UUID.randomUUID()
+        val host = User("host@example.com", "host", AuthProvider.KAKAO, "ext-host")
+
+        `when`("the party to attach the post to does not exist") {
+            val partyUuid = UUID.randomUUID()
+            val request = mockk<CreatePostRequest>(relaxed = true)
+            every { request.partyUuid } returns partyUuid
+            every { currentUserProvider.uuid } returns currentUuid
+            every { userRepository.findByUuid(currentUuid) } returns host
+            every { partyRepository.lockByUuid(partyUuid) } returns null
+
+            then("it throws PartyNotFoundException and saves no post") {
+                shouldThrow<PartyNotFoundException> { service.createPost(request) }
+                verify(exactly = 0) { postRepository.save(any()) }
+            }
+        }
+
+        `when`("the current user cannot be resolved") {
+            val request = mockk<CreatePostRequest>(relaxed = true)
+            every { currentUserProvider.uuid } returns currentUuid
+            every { userRepository.findByUuid(currentUuid) } returns null
+
+            then("it throws UserNotFoundException before touching the party") {
+                shouldThrow<UserNotFoundException> { service.createPost(request) }
+                verify(exactly = 0) { partyRepository.lockByUuid(any()) }
+            }
+        }
+    }
+
+    given("resolveAfterConflict") {
+        `when`("no earlier request is recorded for the idempotency key") {
+            val currentUuid = UUID.randomUUID()
+            val host = User("host2@example.com", "host2", AuthProvider.KAKAO, "ext-host2")
+            val request = mockk<CreatePostRequest>(relaxed = true)
+            every { currentUserProvider.uuid } returns currentUuid
+            every { userRepository.findByUuid(currentUuid) } returns host
+            every { idempotencyKeyService.hashRequest(request) } returns "hash"
+            every {
+                idempotencyKeyService.resolveExisting(IdempotencyScope.CREATE_POST, host, "key-1", "hash")
+            } returns null
+
+            then("it returns null") {
+                service.resolveAfterConflict(request, "key-1").shouldBeNull()
+            }
+        }
+    }
+})

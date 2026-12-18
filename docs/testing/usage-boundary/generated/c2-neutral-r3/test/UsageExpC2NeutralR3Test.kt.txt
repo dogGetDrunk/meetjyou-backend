@@ -1,0 +1,71 @@
+package com.dogGetDrunk.meetjyou.common.exception
+
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import org.springframework.http.HttpStatus
+
+class UsageExpC2NeutralR3Test : BehaviorSpec({
+    given("every ErrorCode") {
+        val all = ErrorCode.entries
+
+        then("each maps to a 4xx or 5xx status") {
+            all.filter { !it.status.isError }.shouldBeEmpty()
+        }
+
+        then("each has a non-blank message") {
+            all.filter { it.message.isBlank() }.shouldBeEmpty()
+        }
+
+        then("valueOf round-trips every name") {
+            all.filter { ErrorCode.valueOf(it.name) != it }.shouldBeEmpty()
+        }
+    }
+
+    given("naming conventions") {
+        then("codes ending in _NOT_FOUND are 404") {
+            ErrorCode.entries
+                .filter { it.name.endsWith("_NOT_FOUND") }
+                .filter { it.status != HttpStatus.NOT_FOUND }
+                .shouldBeEmpty()
+        }
+
+        then("codes starting with DUPLICATE are 409") {
+            ErrorCode.entries
+                .filter { it.name.startsWith("DUPLICATE") }
+                .filter { it.status != HttpStatus.CONFLICT }
+                .shouldBeEmpty()
+        }
+
+        then("codes ending in _UNAVAILABLE are 503") {
+            ErrorCode.entries
+                .filter { it.name.endsWith("_UNAVAILABLE") }
+                .filter { it.status != HttpStatus.SERVICE_UNAVAILABLE }
+                .shouldBeEmpty()
+        }
+    }
+
+    given("representative codes") {
+        val expected = mapOf(
+            ErrorCode.INVALID_INPUT_VALUE to HttpStatus.BAD_REQUEST,
+            ErrorCode.METHOD_NOT_ALLOWED to HttpStatus.METHOD_NOT_ALLOWED,
+            ErrorCode.UNSUPPORTED_MEDIA_TYPE to HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+            ErrorCode.PAYLOAD_TOO_LARGE to HttpStatus.PAYLOAD_TOO_LARGE,
+            ErrorCode.EXPIRED_TOKEN to HttpStatus.UNAUTHORIZED,
+            ErrorCode.USER_WITHDRAWN to HttpStatus.FORBIDDEN,
+            ErrorCode.ACCESS_DENIED to HttpStatus.FORBIDDEN,
+            ErrorCode.PARTY_FULL to HttpStatus.CONFLICT,
+            ErrorCode.PARTY_SELF_BAN_NOT_ALLOWED to HttpStatus.BAD_REQUEST,
+            ErrorCode.CHATROOM_ACCESS_DENIED to HttpStatus.FORBIDDEN,
+            ErrorCode.EMPTY_CHAT_MESSAGE to HttpStatus.BAD_REQUEST,
+            ErrorCode.CONCURRENT_REQUEST_CONFLICT to HttpStatus.CONFLICT,
+            ErrorCode.INTERNAL_SERVER_ERROR to HttpStatus.INTERNAL_SERVER_ERROR,
+            ErrorCode.RATE_LIMIT_EXCEEDED to HttpStatus.TOO_MANY_REQUESTS,
+        )
+        expected.forEach { (code, status) ->
+            then("${code.name} is ${status.value()}") {
+                code.status shouldBe status
+            }
+        }
+    }
+})

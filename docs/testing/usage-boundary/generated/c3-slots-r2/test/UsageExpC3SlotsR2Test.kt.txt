@@ -1,0 +1,89 @@
+package com.dogGetDrunk.meetjyou.auth.social.google
+
+import com.dogGetDrunk.meetjyou.config.GoogleOidcConfig
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier
+import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.context.properties.bind.Bindable
+import org.springframework.boot.context.properties.bind.Binder
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource
+import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.context.annotation.Configuration
+
+class UsageExpC3SlotsR2Test : BehaviorSpec() {
+
+    @Configuration
+    @EnableConfigurationProperties(GoogleOidcProperties::class)
+    class PropsConfig
+
+    private val runner = ApplicationContextRunner()
+        .withUserConfiguration(PropsConfig::class.java, GoogleOidcConfig::class.java)
+
+    init {
+        given("the unit's own derived view") {
+            then("clientIds is the values of clients, keys dropped") {
+                val props = GoogleOidcProperties(
+                    issuer = "https://accounts.google.com",
+                    clients = mapOf("ios" to "ios-id", "android" to "android-id"),
+                )
+                props.clientIds shouldContainExactlyInAnyOrder listOf("ios-id", "android-id")
+            }
+            then("clientIds is empty when no clients") {
+                GoogleOidcProperties("i", emptyMap()).clientIds.shouldBeEmpty()
+            }
+        }
+
+        given("property sources bound through the Spring Binder (the real configuration entry point)") {
+            then("issuer and the clients map bind from auth.google.*") {
+                val source = MapConfigurationPropertySource(
+                    mapOf(
+                        "auth.google.issuer" to "https://accounts.google.com",
+                        "auth.google.clients.ios" to "ios-id",
+                        "auth.google.clients.android" to "android-id",
+                    ),
+                )
+                val bound = Binder(source)
+                    .bind("auth.google", Bindable.of(GoogleOidcProperties::class.java))
+                    .get()
+
+                bound.issuer shouldBe "https://accounts.google.com"
+                bound.clients shouldBe mapOf("ios" to "ios-id", "android" to "android-id")
+                bound.clientIds shouldContainExactlyInAnyOrder listOf("ios-id", "android-id")
+            }
+        }
+
+        given("GoogleOidcConfig consuming the properties (as the Spring context wires it)") {
+            then("the verifier bean accepts exactly the configured client ids as audience") {
+                runner
+                    .withPropertyValues(
+                        "auth.google.issuer=https://accounts.google.com",
+                        "auth.google.clients.ios=ios-id",
+                        "auth.google.clients.android=android-id",
+                    )
+                    .run { ctx ->
+                        ctx.getBean(GoogleIdTokenVerifier::class.java).audience
+                            .shouldContainExactlyInAnyOrder("ios-id", "android-id")
+                    }
+            }
+            then("a single client yields a single-element audience") {
+                runner
+                    .withPropertyValues(
+                        "auth.google.issuer=https://accounts.google.com",
+                        "auth.google.clients.web=web-id",
+                    )
+                    .run { ctx ->
+                        ctx.getBean(GoogleIdTokenVerifier::class.java).audience
+                            .shouldContainExactlyInAnyOrder("web-id")
+                    }
+            }
+            then("the verifier is built when instantiated directly with the properties") {
+                val props = GoogleOidcProperties("i", mapOf("a" to "client-a"))
+                GoogleOidcConfig(props).googleIdTokenVerifier().audience
+                    .shouldContainExactlyInAnyOrder("client-a")
+            }
+        }
+    }
+}
