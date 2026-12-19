@@ -1,0 +1,9 @@
+key: 20261219-lounge-party-search
+title: 라운지 파티 검색 API (모집글 없는 파티 가입용)
+size: M
+mode: single
+engine: 0.3.0
+created: '2026-12-19'
+links:
+  notion: https://app.notion.com/p/42f56d9a97d9818f998cffec067204d3
+  issue: dogGetDrunk/meetjyou-backend#369
