@@ -21,3 +21,4 @@
 
 - r5 (PR CI 실패 반영, 2026-12-22)
   - REQ-004: 삭제가 모집글 행을 모집글 uuid가 아니라 옛 파티 uuid 인덱스로 잠금. 승인과 다른 인덱스로 잠가 CI의 MySQL 테스트에서 AC15가 실패(삭제가 앞선 순서에서 승인이 403이나 404가 아닌 응답)
+  - 확인: 사람이 Docker로 실행한 `CompanionRouteRaceAcceptanceDockerTest` 10개와 `PostUpdatePartyCompleteDeadlockDockerTest` 3개 통과(18:29 KST). 같은 테스트가 수정 전 CI에서는 3개 실패
