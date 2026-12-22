@@ -25,9 +25,9 @@ class SeedReferences(val preferences: Map<String, List<Long>>, val regions: List
 class SeedIds(users: Int, groups: Int) {
     val user = LongArray(users + 1)
     val plan = LongArray(users + 1)
-    val party = LongArray(groups)
     val companionPlan = LongArray(groups)
     val post = LongArray(groups)
+    val room = LongArray(groups)
 }
 
 /** Everything a chunk writer needs to build rows. */
@@ -71,7 +71,9 @@ class Seeder(
         val started = System.nanoTime()
         var rows = 0L
         for (chunk in (0 until options.groups).chunked(options.groupsPerTx)) {
-            rows += connection.inTransaction { AccountWriter(context).write(chunk) + PartyWriter(context).write(chunk) }
+            rows += connection.inTransaction {
+                AccountWriter(context).write(chunk) + CompanionWriter(context).write(chunk)
+            }
             out.println("seeded groups ${chunk.last() + 1}/${options.groups}")
         }
         printSummary(rows, (System.nanoTime() - started) / NANOS_PER_SECOND, sizeBefore)

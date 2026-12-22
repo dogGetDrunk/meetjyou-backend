@@ -21,12 +21,12 @@ class LoadtestSchemaGuardDockerTest : BehaviorSpec({
         val changes = mapOf(
             "loadtest_probe.user_id -> user" to
                 "CREATE TABLE loadtest_probe (id INT PRIMARY KEY, user_id INT NOT NULL, FOREIGN KEY (user_id) REFERENCES `user` (id))",
-            "loadtest_probe.party_id -> party" to
-                "CREATE TABLE loadtest_probe (id INT PRIMARY KEY, party_id INT NOT NULL, FOREIGN KEY (party_id) REFERENCES party (id))",
+            "loadtest_probe.post_id -> post" to
+                "CREATE TABLE loadtest_probe (id INT PRIMARY KEY, post_id INT NOT NULL, FOREIGN KEY (post_id) REFERENCES post (id))",
             "loadtest_probe.room_id -> chat_room" to
                 "CREATE TABLE loadtest_probe (id INT PRIMARY KEY, room_id INT NOT NULL, FOREIGN KEY (room_id) REFERENCES chat_room (room_id))",
-            "notification.party_id -> party" to
-                "ALTER TABLE notification ADD COLUMN party_id INT NULL, ADD FOREIGN KEY (party_id) REFERENCES party (id)",
+            "notification.post_id -> post" to
+                "ALTER TABLE notification ADD COLUMN post_id INT NULL, ADD FOREIGN KEY (post_id) REFERENCES post (id)",
         )
         for ((edge, ddl) in changes) {
             When("$edge 이면") {

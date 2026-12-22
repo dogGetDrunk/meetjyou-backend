@@ -49,7 +49,7 @@ class LoadtestCleanupDockerTest : BehaviorSpec({
                     withClue("synthetic rows left in $table") { now.intersect(data.fixture.fake.of(table)).shouldBeEmpty() }
                     withClue("real rows of $table") { now shouldBe data.baseline.getValue(table) + data.fixture.real.of(table) }
                 }
-                data.fixture.realOwned.byTable.keys shouldContainAll listOf("chat_message", "party_application", "user_party")
+                data.fixture.realOwned.byTable.keys shouldContainAll listOf("chat_message", "companion_application", "companion_member")
                 data.connection.queryLong("SELECT COUNT(*) FROM user_social_account WHERE external_id LIKE 'loadtest-%'") shouldBe 0
             }
         }
@@ -94,15 +94,9 @@ class LoadtestCleanupDockerTest : BehaviorSpec({
 
     Given("실제 데이터를 망가뜨릴 상태가 있으면") {
         val blockers = mapOf(
-            "JOINED member of a real party" to { data: MixedData ->
-                // crossRows left the synthetic user as a LEFT member of the real party.
-                data.fixture.execute("UPDATE user_party SET member_status = 'JOINED' WHERE party_id = ? AND user_id = ?", data.real.party, data.fake.user)
-            },
-            "real party links a synthetic plan" to { data: MixedData ->
-                data.fixture.execute("UPDATE party SET plan_id = ? WHERE id = ?", data.fake.plan, data.real.party)
-            },
-            "real post links a synthetic plan" to { data: MixedData ->
-                data.fixture.execute("UPDATE post SET plan_id = ? WHERE id = ?", data.fake.plan, data.real.post)
+            "JOINED member of a real companion" to { data: MixedData ->
+                // crossRows left the synthetic user as a LEFT member of the real companion.
+                data.fixture.execute("UPDATE companion_member SET member_status = 'JOINED' WHERE post_id = ? AND user_id = ?", data.real.post, data.fake.user)
             },
         )
         for ((message, makeBlocker) in blockers) {
@@ -126,11 +120,11 @@ class LoadtestCleanupDockerTest : BehaviorSpec({
         val db = LoadtestDb.migrated()
         val data = MixedData(db)
         val removed = data.fixture.real.of("notification").single()
-        // Stands in for live traffic: fires while cleanup deletes the synthetic party.
+        // Stands in for live traffic: fires while cleanup deletes the synthetic post.
         db.rootConnection().use { root ->
             root.update(
                 """
-                CREATE TRIGGER live_traffic AFTER DELETE ON party FOR EACH ROW
+                CREATE TRIGGER live_traffic AFTER DELETE ON post FOR EACH ROW
                 BEGIN
                     DELETE FROM notification WHERE id = $removed;
                     INSERT INTO notification (uuid, type, message, reference_id, user_id) VALUES (UUID(), 1, 'live', 0, ${data.real.user});

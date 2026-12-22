@@ -6,8 +6,8 @@ import com.dogGetDrunk.meetjyou.loadtestdata.SeedShape.uuid
 private const val HOST_MEMBER = 0
 
 /**
- * Seeds each party's own plan (the app copies a linked plan into the party), shaped like the host's
- * personal plan: same header, markers on the trip's first day. Needs the parties' ids. Returns rows inserted.
+ * Seeds each companion's own plan (the app copies a linked plan onto the post), shaped like the host's
+ * personal plan: same header, markers on the trip's first day. Needs the posts' ids. Returns rows inserted.
  */
 class CompanionPlanWriter(private val context: SeedContext) {
     private val connection = context.connection
@@ -18,11 +18,11 @@ class CompanionPlanWriter(private val context: SeedContext) {
         val rows = groups.map { group ->
             listOf(
                 uuids[group], SeedShape.PLAN_TITLE, SeedShape.DESTINATION, SeedShape.CENTER_LAT,
-                SeedShape.CENTER_LNG, context.ids.party[group], context.references.region(host(group)),
+                SeedShape.CENTER_LNG, context.ids.post[group], context.references.region(host(group)),
             )
         }
-        connection.batchInsert(sql["insert.party_plan"], rows)
-        val ids = context.idsByUuid("ids.party_plan", uuids.values.toList())
+        connection.batchInsert(sql["insert.companion_plan"], rows)
+        val ids = context.idsByUuid("ids.companion_plan", uuids.values.toList())
         uuids.forEach { (group, uuid) -> context.ids.companionPlan[group] = ids.getValue(uuid) }
         return rows.size + insertMarkers(groups)
     }
@@ -40,6 +40,6 @@ class CompanionPlanWriter(private val context: SeedContext) {
                 )
             }
         }
-        return connection.batchInsert(sql["insert.party_plan_marker"], rows).toLong()
+        return connection.batchInsert(sql["insert.companion_plan_marker"], rows).toLong()
     }
 }

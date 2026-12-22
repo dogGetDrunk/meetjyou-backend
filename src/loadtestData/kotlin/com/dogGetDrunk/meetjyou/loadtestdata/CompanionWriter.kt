@@ -13,52 +13,46 @@ private const val PREVIOUS_GROUP_APPLICANT = 1
 private val COMP_TYPES = listOf("GENDER", "AGE", "TRAVEL_STYLE")
 
 /**
- * Seeds the party side of a chunk of groups (accounts already written by [AccountWriter]): the party
- * and its chat room, its own plan ([CompanionPlanWriter]), the post, memberships with their ACCEPTED
- * applications, one PENDING application from the previous group, the messages, and post views of earlier
- * groups. Returns rows inserted.
+ * Seeds the companion side of a chunk of groups (accounts already written by [AccountWriter]): the post
+ * and its chat room, its own plan ([CompanionPlanWriter]), memberships with their ACCEPTED applications,
+ * one PENDING application from the previous group, the messages, and post views of earlier groups.
+ * Returns rows inserted.
  */
-class PartyWriter(private val context: SeedContext) {
+class CompanionWriter(private val context: SeedContext) {
     private val connection = context.connection
     private val sql = context.sql
     private val members = 0 until SeedShape.GROUP_SIZE
 
     fun write(groups: List<Int>): Long =
-        insertParties(groups) + CompanionPlanWriter(context).write(groups) + insertPosts(groups) +
+        insertPosts(groups) + insertRooms(groups) + CompanionPlanWriter(context).write(groups) +
             insertMemberships(groups) + insertPendingApplications(groups) + insertMessages(groups) + insertViews(groups)
 
     private fun host(group: Int): Int = context.userIndex(group, HOST_MEMBER)
 
-    private fun insertParties(groups: List<Int>): Long {
+    private fun insertPosts(groups: List<Int>): Long {
         val uuids = groups.associateWith { uuid() }
         val start = context.now.plus(SeedShape.TRIP_OFFSET)
         val rows = groups.map { group ->
-            listOf(
-                uuids[group], timestamp(start), timestamp(start.plus(SeedShape.TRIP_LENGTH)), SeedShape.DESTINATION,
-                SeedShape.GROUP_SIZE, SeedShape.PARTY_CAPACITY, SeedShape.PARTY_NAME,
-                timestamp(context.createdAt(group)), context.references.region(group),
-            )
-        }
-        connection.batchInsert(sql["insert.party"], rows)
-        val ids = context.idsByUuid("ids.party", uuids.values.toList())
-        uuids.forEach { (group, uuid) -> context.ids.party[group] = ids.getValue(uuid) }
-        val rooms = groups.map { listOf(context.ids.party[it], uuid()) }
-        return rows.size + connection.batchInsert(sql["insert.chat_room"], rooms).toLong()
-    }
-
-    private fun insertPosts(groups: List<Int>): Long {
-        val uuids = groups.associateWith { uuid() }
-        val rows = groups.map { group ->
             val createdAt = timestamp(context.createdAt(group))
             listOf(
-                uuids[group], SeedShape.POST_TITLE, SeedShape.POST_CONTENT, createdAt, createdAt,
-                context.ids.user[host(group)], context.ids.party[group],
+                uuids[group], uuid(), SeedShape.POST_TITLE, SeedShape.POST_CONTENT, createdAt, createdAt,
+                context.ids.user[host(group)], timestamp(start), timestamp(start.plus(SeedShape.TRIP_LENGTH)),
+                SeedShape.DESTINATION, SeedShape.GROUP_SIZE, SeedShape.CAPACITY, context.references.region(group),
             )
         }
         connection.batchInsert(sql["insert.post"], rows)
         val ids = context.idsByUuid("ids.post", uuids.values.toList())
         uuids.forEach { (group, uuid) -> context.ids.post[group] = ids.getValue(uuid) }
         return rows.size + insertPostChildren(groups)
+    }
+
+    private fun insertRooms(groups: List<Int>): Long {
+        val uuids = groups.associateWith { uuid() }
+        val rows = groups.map { listOf(context.ids.post[it], uuids[it]) }
+        connection.batchInsert(sql["insert.chat_room"], rows)
+        val ids = context.idsByUuid("ids.chat_room", uuids.values.toList())
+        uuids.forEach { (group, uuid) -> context.ids.room[group] = ids.getValue(uuid) }
+        return rows.size.toLong()
     }
 
     private fun insertPostChildren(groups: List<Int>): Long {
@@ -76,22 +70,22 @@ class PartyWriter(private val context: SeedContext) {
         val participants = mutableListOf<List<Any?>>()
         val applications = mutableListOf<List<Any?>>()
         for (group in groups) {
-            val party = context.ids.party[group]
+            val post = context.ids.post[group]
             val joinedAt = context.createdAt(group)
             for (member in members) {
                 val user = context.ids.user[context.userIndex(group, member)]
                 val role = if (member == HOST_MEMBER) HOST else MEMBER
-                memberships += listOf(role, timestamp(joinedAt), party, user, timestamp(joinedAt))
-                participants += listOf(user, party)
+                memberships += listOf(role, timestamp(joinedAt), post, user, timestamp(joinedAt))
+                participants += listOf(user, context.ids.room[group])
                 if (member != HOST_MEMBER) {
                     val appliedAt = joinedAt.minus(SeedShape.APPLICATION_LEAD)
-                    applications += listOf(party, user, ACCEPTED, timestamp(appliedAt), timestamp(joinedAt))
+                    applications += listOf(post, user, ACCEPTED, timestamp(appliedAt), timestamp(joinedAt))
                 }
             }
         }
-        return connection.batchInsert(sql["insert.user_party"], memberships).toLong() +
+        return connection.batchInsert(sql["insert.companion_member"], memberships).toLong() +
             connection.batchInsert(sql["insert.chat_participant"], participants) +
-            connection.batchInsert(sql["insert.party_application"], applications)
+            connection.batchInsert(sql["insert.companion_application"], applications)
     }
 
     // The applicant comes from the previous group, which an earlier statement or transaction committed.
@@ -99,20 +93,20 @@ class PartyWriter(private val context: SeedContext) {
         val rows = groups.filter { it > 0 }.map { group ->
             val appliedAt = timestamp(context.createdAt(group))
             val applicant = context.ids.user[context.userIndex(group - 1, PREVIOUS_GROUP_APPLICANT)]
-            listOf(context.ids.party[group], applicant, PENDING, appliedAt, appliedAt)
+            listOf(context.ids.post[group], applicant, PENDING, appliedAt, appliedAt)
         }
-        return connection.batchInsert(sql["insert.party_application"], rows).toLong()
+        return connection.batchInsert(sql["insert.companion_application"], rows).toLong()
     }
 
     private fun insertMessages(groups: List<Int>): Long {
-        val perParty = context.options.messagesPerParty
+        val perRoom = context.options.messagesPerParty
         val rows = groups.flatMap { group ->
             val start = context.createdAt(group)
-            val step = Duration.between(start, context.now).dividedBy(perParty.toLong().coerceAtLeast(1))
-            (0 until perParty).map { message ->
+            val step = Duration.between(start, context.now).dividedBy(perRoom.toLong().coerceAtLeast(1))
+            (0 until perRoom).map { message ->
                 val sender = context.ids.user[context.userIndex(group, message % SeedShape.GROUP_SIZE)]
                 val sentAt = timestamp(start.plus(step.multipliedBy(message.toLong())))
-                listOf(uuid(), context.ids.party[group], sender, SeedShape.MESSAGE_BODY, sentAt)
+                listOf(uuid(), context.ids.room[group], sender, SeedShape.MESSAGE_BODY, sentAt)
             }
         }
         return connection.batchInsert(sql["insert.chat_message"], rows).toLong()
