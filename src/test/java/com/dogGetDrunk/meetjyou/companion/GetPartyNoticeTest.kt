@@ -24,6 +24,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -47,7 +48,8 @@ class GetPartyNoticeTest : BehaviorSpec() {
     private val host = UserFixtures.user()
     private val member = UserFixtures.user(email = "member@test.com", nickname = "member", externalId = "ext2")
     private val post = NotificationCenterFixtures.party()
-    private val companionPlan: CompanionPlan = companionPlanReader.link(post).also { it.notice = NOTICE }
+    private val companionPlan: CompanionPlan =
+        companionPlanReader.link(post).also { it.changeNotice(NOTICE, Instant.now()) }
 
     private fun membership(
         user: User,
@@ -95,7 +97,7 @@ class GetPartyNoticeTest : BehaviorSpec() {
             }
             `when`("공지가 없으면") {
                 then("content는 null") {
-                    companionPlan.notice = null
+                    companionPlan.changeNotice(null, Instant.now())
                     actAs(member, membership(member))
                     sut.getNotice(post.legacyPartyUuid).content.shouldBeNull()
                 }

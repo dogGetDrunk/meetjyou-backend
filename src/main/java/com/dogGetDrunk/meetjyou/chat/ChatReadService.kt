@@ -104,6 +104,7 @@ class ChatReadService(
         return GetChatMessagesResponse(
             messages = messageResponses,
             nextCursor = nextCursor,
+            noticeUpdatedAt = chatRoomRepository.findNoticeUpdatedAt(roomUuid),
         )
     }
 

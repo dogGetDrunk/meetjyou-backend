@@ -28,3 +28,5 @@
 
 에이전트 결정: 응답 키 이름은 두 응답 모두 `noticeUpdatedAt`. 앱이 같은 값끼리 비교하므로 이름을 맞춤
 에이전트 결정: 이전 메시지 페이지에도 수정 시각을 넣음. 그 페이지에서만 null이면 앱이 공지가 없다고 읽음
+에이전트 결정: acceptance-tests-r1 Q1 V63 전에 쓴 공지의 시각은 채우지 않음(null 유지). V62가 `companion_plan` 을 빈 테이블로 만들고 두 migration이 한 배포에서 함께 돌아 그런 공지가 생길 수 없음
+에이전트 결정: 메시지 내역의 수정 시각은 `ChatRoomRepository` 의 한 칸 조회로 읽음. `ChatReadService` 에 저장소를 더 주입하면 생성자 인자 수 정적 검사에 걸림
