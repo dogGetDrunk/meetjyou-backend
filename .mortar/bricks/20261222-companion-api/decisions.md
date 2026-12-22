@@ -5,6 +5,14 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 삭제 관문의 호스트 확인이 평문 읽기로 멤버십을 먼저 올리면 뒤의 일괄 잠금(갱신 없음)이 그 엔티티를 돌려줘 낡은 값으로 판정할 수 있음. 평문 읽기를 없애고 호스트 확인과 다른 멤버 확인을 잠근 행에서 함. 순서는 비평의 제안(모집글 → 신청 → 멤버십, 탈퇴의 순서)이 아니라 지금 나가기 API의 실제 순서(모집글 → JOINED 멤버십 → 대기 신청, `CompanionExitService.leaveParty`)를 따름: 둘 다 모집글 잠금을 먼저 잡아 승인과 직렬화되고, 탈퇴만 평문 스냅샷으로 고른 모집글을 잠그느라 다른 순서가 필요함. spec 문장을 고치고 규칙 갱신에 순서를 적음 | claude-opus-5-5 | |
+| 1 | C-r1-02 | 수용 | 승인, 거절, 강퇴, 나가기, 완료는 옛 경로도 204 본문 없음(`PartyController` 의 `@ResponseStatus(NO_CONTENT)`). spec 표에 204로 적고, 신청 응답의 형제 메서드 `requestJoinCompanion` 을 명시, 새 경로마다 응답 JSON에 `partyUuid`, `partyName`, `imageState`, `name` 키가 없음을 테스트에 추가 | claude-opus-5-5 | |
+| 1 | C-r1-03 | 기각-오판 | `PARTY_CREATED` 를 보내는 코드가 없음(`grep PARTY_CREATED src/main` 은 유형 정의와 템플릿 공장뿐). 옛 두 단계 생성도 생성 알림을 보내지 않으므로 한 번 생성에서 빠진 부수 효과가 아님. 템플릿 문구만 바꿈 | claude-opus-5-5 | |
+| 1 | C-r1-04 | 수용 | `CompanionListIntegrationTest` 에 모집 상태 변경 뒤 새 목록의 `recruitmentStatus` 확인을 더함 | claude-opus-5-5 | |
+| 1 | C-r1-05 | 수용 | 앞 브릭의 잠긴 수용 테스트가 이 브릭 목표와 어긋나면 이의 표로 다루는 것이 정해진 절차(mission 스킬 "An earlier brick's acceptance test that contradicts this brick's goal or a case is disputed like any other"). 지금 확인된 대상은 `HiddenPostAcceptanceTest`(삭제 = 숨김). 두 폴더에서 '파티' 문구와 접속 해제 사유를 확인하는 잠긴 테스트는 없음(`grep` 결과 0). 구현 전, 테스터 첫 실행 직후 이의를 올리고, 실행에서 더 드러나면 같은 절차 | claude-opus-5-5 | |
+| 1 | C-r1-06 | 수용 | `./gradlew dockerTest` 는 CI의 필수 검사(`.github/workflows/ci.yml`, data-move result "required in CI"). 로컬에 Docker가 있으면 직접 돌려 결과를 result에 적고, 없으면 PR의 CI 결과로 확인했다고 적음. spec REQ-009에 명시 | claude-opus-5-5 | |
+| 1 | C-r1-07 | 기각-오판 | 조회수 쓰기는 `PostService.getPostByUuid` 에서 `runCatching { postViewService.incrementIfEligible(...) }.onFailure { log.warn }` 로 감싸져 실패해도 응답은 그대로라 500이 되지 않음. 다른 쓰기: 신청, 승인, 수정, 상태 변경, 이미지, 계획서 쓰기는 모두 모집글 잠금을 먼저 잡아 삭제 뒤 404. 채팅 보내기가 삭제와 겹치는 경우는 보낼 수 있는 사람이 지우는 호스트 자신뿐이고, 혼자 남은 호스트 나가기에도 이미 있던 경우라 새로 생기지 않음 | claude-opus-5-5 | |
+| 1 | C-r1-08 | 수용 | REQ-003, REQ-005에 `ApiErrorDocs` 와 `@Operation` 갱신과 새 오류 목록을 더함 | claude-opus-5-5 | |
 
 ## 구현 후 검증 결정
 

@@ -21,15 +21,15 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
 
   | New route | Old route | Service | Response |
   |---|---|---|---|
-  | `POST /join-requests` | `POST /parties/{partyUuid}/join-requests` | `requestJoinParty` | `JoinCompanionResponse(postUuid, status)` (new) |
+  | `POST /join-requests` | `POST /parties/{partyUuid}/join-requests` | `requestJoinCompanion` (new sibling of `requestJoinParty`) | `JoinCompanionResponse(postUuid, status)` (new) |
   | `DELETE /join-requests/me` | `DELETE .../join-requests/me` | `cancelJoinRequest` | 204 |
   | `GET /join-requests` | `GET .../join-requests` | `getCompanionJoinRequests` (new sibling) | `CompanionJoinRequestsResponse(postUuid, requests: List<CompanionJoinRequest>)` (new, no `partyUuid`, no `requestedAt`) |
-  | `POST /join-requests/{applicantUuid}/approve` | same | `approveJoinRequest` | same as old |
-  | `POST /join-requests/{applicantUuid}/reject` | same | `rejectJoinRequest` | same as old |
+  | `POST /join-requests/{applicantUuid}/approve` | same | `approveJoinRequest` | 204, no body (as old) |
+  | `POST /join-requests/{applicantUuid}/reject` | same | `rejectJoinRequest` | 204, no body (as old) |
   | `GET /members` | `GET .../members` | `getCompanionMembers` (new sibling) | `List<CompanionMemberResponse>` (new, no deprecated `joinedAt` alias) |
-  | `POST /members/{targetUserUuid}/ban` | same | `banMember` | same as old |
-  | `POST /leave` | `POST .../leave` | `CompanionExitService.leaveParty` | same as old |
-  | `POST /complete` | `POST .../complete` | `completeParty` | same as old |
+  | `POST /members/{targetUserUuid}/ban` | same | `banMember` | 204, no body (as old) |
+  | `POST /leave` | `POST .../leave` | `CompanionExitService.leaveParty` | 204, no body (as old) |
+  | `POST /complete` | `POST .../complete` | `completeParty` | 204, no body (as old) |
   | `GET /plan` | `GET .../plan` | `getPartyPlan` | `GetPlanResponse` |
   | `PUT /plan` | `PUT .../plan` | `CompanionPlanService.updatePlan` | `GetPlanResponse` |
   | `PUT /plan/markers` | `PUT .../plan/markers` | `replaceMarkers` | `List<MarkerResponse>` |
@@ -42,7 +42,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - `ApiErrorDocs` and `@Operation` text for every new route, worded with '동행' and '호스트'
 - 수용 기준: AC7, AC8, AC9, AC10, AC11, AC16
 - 수용 테스트 ID: AT-002
-- 테스트: AC16 existing `T/companion/CompletedPartyWriteIntegrationTest` changed (new entries in `BLOCKED`/`ALLOWED`; its route-set equality already fails until they exist). AC7, AC8, AC10, AC11 the new `CompanionRouteIntegrationTest`: one case per route group runs the same scenario through the old and the new route on two identical companions and compares status, error code and the resulting rows and notifications (the old-route behavior itself stays pinned by the existing tests). New because no existing test calls the new paths. AC9 new `D/companion/CompanionRouteRaceDockerTest`: complete and join request at once through the new routes, both orders (MySQL; H2 is READ COMMITTED). Existing `JoinRequestRaceDockerTest` stays as it is for the old route
+- 테스트: AC16 existing `T/companion/CompletedPartyWriteIntegrationTest` changed (new entries in `BLOCKED`/`ALLOWED`; its route-set equality already fails until they exist). AC7, AC8, AC10, AC11 the new `CompanionRouteIntegrationTest`: one case per route group runs the same scenario through the old and the new route on two identical companions and compares status, error code and the resulting rows and notifications (the old-route behavior itself stays pinned by the existing tests). Every new route with a body is also checked to have no `partyUuid`, `partyName`, `name` or `imageState` key anywhere in its JSON (C-r1-02). New because no existing test calls the new paths. AC9 new `D/companion/CompanionRouteRaceDockerTest`: complete and join request at once through the new routes, both orders (MySQL; H2 is READ COMMITTED). Existing `JoinRequestRaceDockerTest` stays as it is for the old route
 
 ### REQ-003 One-request create on `POST /posts` (AC1, AC2, AC3, AC4)
 
@@ -51,6 +51,8 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - `partyUuid` present → today's publish flow, unchanged
   - `companion` present → `PostService.createCompanionPost` in one transaction: validate key length → current user → key replay (scope `CREATE_POST`, resource = post uuid) → start not in the past (`PartyInfoLimits.isStartInPast` → 400, same message as `POST /parties`) → owned plan (`PlanNotFoundException` 404 / `PlanUpdateAccessDeniedException` 403, before any write) → save a **visible** post (`Post` built like `CompanionInfoService.buildParty` but title/content/isInstant from the request, `hidden = false`) → plan copy (`CompanionPlanLinker.copyInto`) → HOST member → chat room → `followPlan(hasPlan, isPlanPublic)` → companion spec → key record. Building the post, plan copy, member and room moves into one shared `CompanionCreator` used by both `CompanionInfoService.createParty` (hidden) and this path (visible), so the two cannot drift
   - Response: `CreatePostResponse`, 200, same JSON as today (shared response keeps `partyUuid`/`partyName`, intent)
+  - No notification: neither old create step sends one today (`PARTY_CREATED` has no sender, C-r1-03)
+  - Docs: `ApiErrorDocs` and `@Operation` for `POST /posts` list both body shapes and the errors 400 (both or neither of `partyUuid`/`companion`, invalid companion fields, start in the past), 403 and 404 for the plan, plus today's (C-r1-08)
   - Same-key race: no lock (a new row); the loser fails on the key's unique index and `PostController` resolves it through `resolveAfterConflict` as today (scope `CREATE_POST`, post uuid)
 - 수용 기준: AC1, AC2, AC3, AC4
 - 수용 테스트 ID: AT-003
@@ -60,11 +62,12 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
 
 - 요구사항: `CompanionExitService.deleteCompanion(postUuid)`, `@Transactional`, called by `PostController.deletePost` (replaces `PostService.deletePost`):
   1. `postRepository.lockVisibleByUuid(postUuid) ?: throw PostNotFoundException` — the transaction's first read
-  2. current host (`CompanionMember.isCurrentHost` by plain read) else 403 `PostUpdateAccessDeniedException` (today's DELETE gate)
-  3. `post.requireNotCompleted()` → 409 `PARTY_COMPLETED`
-  4. `companionMemberRepository.lockAllByPartyUuidInAndMemberStatus([legacy], JOINED)`; any member other than the caller → 409 new `COMPANION_HAS_MEMBERS` (`CompanionHasMembersException`, message "동행에 다른 멤버가 있어 삭제할 수 없어요")
-  5. `processor.exit(host, [post], joined)` (classifies it as a deletion: in-progress host alone) and `events.finish(host, outcome, ChatAccessRevocationReason.COMPANION_DELETED)`
-  - Same lock order as the leave API (post → JOINED memberships → pending applications). A concurrent approve queues on the post lock and then finds no post or no host membership (AC15)
+  2. `companionMemberRepository.lockAllByPartyUuidInAndMemberStatus([legacy], JOINED)` — the transaction's first read of those memberships (the batch lock takes no refresh, so no plain membership read may come before it, C-r1-01)
+  3. the caller is not a current host among the locked rows → 403 `PostUpdateAccessDeniedException` (today's DELETE gate, now decided on locked rows)
+  4. `post.requireNotCompleted()` → 409 `PARTY_COMPLETED`
+  5. any locked JOINED member other than the caller → 409 new `COMPANION_HAS_MEMBERS` (`CompanionHasMembersException`, message "동행에 다른 멤버가 있어 삭제할 수 없어요")
+  6. `processor.exit(host, [post], joined)` (classifies it as a deletion: in-progress host alone) and `events.finish(host, outcome, ChatAccessRevocationReason.COMPANION_DELETED)`
+  - Same lock order as the leave API's actual code (`CompanionExitService.leaveParty`: post → JOINED memberships → pending applications inside `CompanionExitProcessor`). Every step after the post lock waits behind it, so a concurrent approve (post → application → membership insert) is serialized on the post row and then finds no post or no host membership (AC15). The withdrawal's different order exists because it locks posts chosen from a plain snapshot; the delete locks its one post first
   - `CompanionExitEvents.finish(leaver, outcome, revokeChatAccess: Boolean)` becomes `finish(leaver, outcome, revocation: ChatAccessRevocationReason?)`: leave passes `MEMBER_LEFT`, withdrawal `null`, delete `COMPANION_DELETED`. New enum value `COMPANION_DELETED` in `ChatAccessRevocationReason`
   - Removed: `PostService.deletePost`, `Post.hide`, anything only they used. `Post.publish` and `hidden` stay for the old two-step create
   - `ErrorCodeStatusTest` gets `COMPANION_HAS_MEMBERS` → 409; `ApiErrorDocs` for `DELETE /posts/{postUuid}` lists 403, 404, 409 `PARTY_COMPLETED`, 409 `COMPANION_HAS_MEMBERS`
@@ -78,6 +81,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - The party-info steps move from `CompanionInfoService.updatePartyInfo` into a shared `CompanionInfoApplier.apply(post, info, userUuid): CompanionPlan?` (post already locked, host and completed already checked by the caller). `updatePartyInfo` keeps its own lock and checks and calls it, so the old route's order and error codes stay. `UpdatePartyInfoRequest` and `CompanionInfoRequest` map to one internal `CompanionInfo` value
   - A partial `companion` object fails bean validation → 400, nothing written. `planUuid` absent or null in a present `companion` → the copy is removed (the party-info update's rule)
   - Response `UpdatePostResponse` (shared, same JSON); `planUuid` reflects the plan change
+  - Docs: `ApiErrorDocs` and `@Operation` for `PUT /posts/{postUuid}` list the `companion` object and its errors: 400 (partial object, finish before start, changed start in the past), 409 `PARTY_CAPACITY_BELOW_JOINED`, 403 and 404 for the plan, plus today's (C-r1-08)
 - 수용 기준: AC5, AC6
 - 수용 테스트 ID: AT-005
 - 테스트: existing `UpdatePartyInfoTest`, `UpdatePartyPlanSyncTest`, `PostPartySyncIntegrationTest` as they are (old route through the shared applier). AC6 old body: existing `UpdatePostCompPreferenceIntegrationTest`/`PostHostAuthorizationTest` as they are plus one new case in the new `T/post/UpdatePostCompanionInfoIntegrationTest`, which also covers AC5 (each gate) and the partial body. New because no test sends companion fields to `PUT /posts`
@@ -90,7 +94,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - New repository variants filter `hidden = false` in the query (count included), never in memory
 - 수용 기준: AC18, AC25
 - 수용 테스트 ID: AT-006
-- 테스트: new `T/companion/CompanionListIntegrationTest` (same companions and order as the old route, a hidden draft absent, no party keys, admin-only 403). AC25 existing `WithdrawalCompanionExitIntegrationTest`, `WithdrawnUserPurgeIntegrationTest`, `PostAuthorSummaryIntegrationTest`, `ChatConnectEntryIntegrationTest` as they are
+- 테스트: new `T/companion/CompanionListIntegrationTest` (same companions and order as the old route, a hidden draft absent, no party keys, admin-only 403, and after `PATCH /posts/{uuid}/status` the changed `recruitmentStatus` in the new lists: AC28, C-r1-04). AC25 existing `WithdrawalCompanionExitIntegrationTest`, `WithdrawnUserPurgeIntegrationTest`, `PostAuthorSummaryIntegrationTest`, `ChatConnectEntryIntegrationTest` as they are
 
 ### REQ-007 Post uuid in chat responses and events (AC20, AC29)
 
@@ -117,10 +121,12 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
 - 수용 기준: AC17, AC24, AC26, AC27, AC28
 - 수용 테스트 ID: AT-009
 - 테스트: existing, as they are: AC17 `ChatIntegrationTest` completed-room case; AC26 `PostDetailConnectionIntegrationTest`, `GetAllPostsPlanResolutionTest`; AC27 `ImageParConnectionIntegrationTest` and post image route cases in `CompletedPartyWriteIntegrationTest`; AC28 `UpdatePostStatusServiceTest`, `PostPartySyncIntegrationTest`; AC24 the full `./gradlew test` and `dockerTest` suites with the changed-test list in result
+- dockerTest: the gate runs `./gradlew test build` only. AC9, AC15 and the dockerTest half of AC24 are checked by `./gradlew dockerTest` run locally when Docker is available, and always by the required CI check on the PR; result names which (C-r1-06)
+- Locked acceptance tests of `20261222-companion-data-move` that pin the old DELETE meaning (`HiddenPostAcceptanceTest`) are disputed in `decisions.md` right after this brick's tester run, before code; any other locked test the run shows red against an intent case follows the same path (C-r1-05)
 
 ### REQ-010 Rules and docs
 
-- 요구사항: `.claude/rules/party.md` and `post-plan.md`: delete meaning (DELETE = companion deleted with the gate; `Post.hide` gone; a companion is hard-deleted by `CompanionBulkDeleter` through leave, withdrawal or DELETE), the new route family and its resolver, hidden = draft only. `chat.md`: `COMPANION_DELETED` close reason. No line-number references
+- 요구사항: `.claude/rules/party.md` and `post-plan.md`: delete meaning (DELETE = companion deleted with the gate; `Post.hide` gone; a companion is hard-deleted by `CompanionBulkDeleter` through leave, withdrawal or DELETE) and the delete's lock order (post → JOINED memberships → pending applications, no plain membership read first), the new route family and its resolver, hidden = draft only. `chat.md`: `COMPANION_DELETED` close reason. No line-number references
 
 ## 확정 인터페이스
 
