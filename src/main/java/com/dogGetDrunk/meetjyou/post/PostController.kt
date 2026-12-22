@@ -37,6 +37,11 @@ import org.springframework.web.bind.annotation.RequestMapping
 import java.util.UUID
 
 
+private const val POST_VISIBILITY_NOTE =
+    "isPublic이 false면 모집글이 라운지 목록과 검색, 다른 사람이 보는 호스트의 모집글 목록에서만 빠집니다. " +
+        "접근을 막는 값이 아니라서 uuid를 아는 사용자는 상세를 볼 수 있습니다. " +
+        "비공개 모집글은 계획서도 비공개가 되고, isPlanPublic을 true로 보내면 400입니다. 다시 공개해도 계획서는 비공개로 남습니다."
+
 private const val POST_LIST_FILTER_NOTE =
     "조건은 모두 선택이며 함께 보내면 모두 맞는 글만 나옵니다. 한 항목에 값을 여러 개 보내면 하나만 맞아도 되고, " +
         "글이 비워 둔 동행자 조건은 상관없음으로 봅니다. 정렬(sort)은 createdAt,desc(기본), createdAt,asc, joined,desc, " +
@@ -59,7 +64,8 @@ class PostController(
         summary = "모집글 생성",
         description = "모집글과 동행(호스트 멤버십, 채팅방, 계획서 사본)을 한 번에 만듭니다. companion에 정원, 일정, 여행지, 계획서를 보냅니다. " +
             "옛 방식으로 `POST /parties` 뒤에 partyUuid를 보내면 그 파티의 모집글을 공개합니다. " +
-            "companion과 partyUuid는 정확히 하나만 보냅니다(둘 다 있거나 없으면 400).",
+            "companion과 partyUuid는 정확히 하나만 보냅니다(둘 다 있거나 없으면 400). $POST_VISIBILITY_NOTE " +
+            "isPublic을 안 보내면 공개입니다.",
     )
     @ApiResponses(
         value = [
@@ -104,7 +110,7 @@ class PostController(
 
     @Operation(
         summary = "모든 모집글 조회하기",
-        description = "등록된 모든 모집글을 페이지네이션하여 조회합니다. $POST_LIST_FILTER_NOTE $POST_LIST_MARKERS_NOTE",
+        description = "공개된 모든 모집글을 페이지네이션하여 조회합니다. $POST_LIST_FILTER_NOTE $POST_LIST_MARKERS_NOTE",
     )
     @ApiResponses(
         value = [
@@ -129,7 +135,8 @@ class PostController(
 
     @Operation(
         summary = "파티장 기준 모집글 조회",
-        description = "특정 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다. $POST_LIST_MARKERS_NOTE",
+        description = "특정 사용자가 현재 파티장인 파티의 모집글 목록을 조회합니다. 모집글은 작성자가 아니라 파티 소유입니다. " +
+            "비공개 모집글은 본인이 조회할 때만 나옵니다. $POST_LIST_MARKERS_NOTE",
     )
     @ApiResponses(
         value = [
@@ -179,7 +186,7 @@ class PostController(
         summary = "모집글 수정",
         description = "현재 호스트가 모집글을 수정합니다. companion을 보내면 정원, 일정, 여행지, 계획서를 통째로 바꾸고, " +
             "안 보내면 그대로 둡니다. companion에 planUuid가 없으면 계획서를 뗍니다. " +
-            "이 값들을 companion 밖에 보내면 400입니다.",
+            "이 값들을 companion 밖에 보내면 400입니다. $POST_VISIBILITY_NOTE isPublic을 안 보내면 그대로 둡니다.",
     )
     @ApiResponses(
         value = [
@@ -219,8 +226,10 @@ class PostController(
     }
 
     @Operation(
-        summary = "모집글 모집 상태 변경",
-        description = "모집글의 모집 상태(RECRUITING / RECRUITMENT_COMPLETED)를 변경합니다. 현재 파티장만 변경할 수 있습니다.",
+        summary = "모집글 진행 상태 변경",
+        description = "모집글의 진행 상태(RECRUITING 모집 중, RECRUITMENT_COMPLETED 모집 마감, COMPLETED 완료)를 변경합니다. " +
+            "현재 호스트만 변경할 수 있습니다. 완료하면 대기 중인 신청이 자동으로 거절되고 되돌릴 수 없습니다. " +
+            "완료된 모집글에 다른 상태를 보내면 409, 완료를 다시 보내면 200입니다.",
     )
     @ApiResponses(
         value = [

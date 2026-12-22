@@ -50,6 +50,7 @@ import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
+import com.dogGetDrunk.meetjyou.companion.plan.canViewPlan
 import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
@@ -66,6 +67,7 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Duration
 import java.time.Instant
@@ -109,18 +111,10 @@ class CompanionService(
         val companionPlan = companionPlanReader.find(partyUuid)
             ?: throw PlanNotFoundException(partyUuid, "Party $partyUuid has no plan")
         val viewerUuid = currentUserProvider.uuid
-        if (!canViewCompanionPlan(post, viewerUuid)) {
+        if (!companionMemberRepository.canViewPlan(post, viewerUuid)) {
             throw PlanReadAccessDeniedException(companionPlan.uuid, viewerUuid)
         }
         return PlanPartyWindow.cut(companionPlanReader.response(post, companionPlan), post.itinStart, post.itinFinish)
-    }
-
-    // JOINED member, or the visible post shows its plan publicly.
-    private fun canViewCompanionPlan(post: Post, viewerUuid: UUID): Boolean {
-        val membership =
-            companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, viewerUuid)
-        if (membership?.memberStatus == MemberStatus.JOINED) return true
-        return post.showsPlan
     }
 
     @Transactional(readOnly = true)
@@ -603,7 +597,7 @@ class CompanionService(
 
         // Locked so a concurrent PostService.updatePostStatus (which takes the same lock) can't
         // pass its "not completed" check on a stale read and flip the post back to RECRUITING
-        // after this completes it — @DynamicUpdate doesn't help there, both write `status`.
+        // after this completes it: @DynamicUpdate doesn't help there, both write `status`.
         val post = postRepository.lockByLegacyPartyUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         val hostMembership = requireActiveHostMembership(partyUuid, userUuid)
 
@@ -611,15 +605,22 @@ class CompanionService(
             throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
         }
 
-        if (post.progressStatus == CompanionProgressStatus.COMPLETED) {
-            return
-        }
+        completeLocked(post, userUuid)
+    }
+
+    /**
+     * What completing means, for the complete routes and the post status route. The caller holds the post
+     * row lock and has checked that [hostUuid] is the current host. A retry changes and sends nothing.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun completeLocked(post: Post, hostUuid: UUID) {
+        if (post.status == PostStatus.COMPLETED) return
 
         post.complete()
         rejectPendingRequests(post, NotificationType.PARTY_JOIN_AUTO_REJECTED)
-        broadcastPartyCompleted(post, userUuid)
+        broadcastPartyCompleted(post, hostUuid)
 
-        log.info("Party completed. partyUuid={}, userUuid={}", partyUuid, userUuid)
+        log.info("Party completed. partyUuid={}, userUuid={}", post.legacyPartyUuid, hostUuid)
     }
 
     @Transactional

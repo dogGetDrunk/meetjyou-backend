@@ -33,22 +33,22 @@ class CompanionPlanNoticeService(
     /** Same order as the party plan read: party, then plan (404), then access (403). Completed parties too. */
     @Transactional(readOnly = true)
     fun getNotice(partyUuid: UUID): PartyNoticeResponse {
-        val (post, companionPlan) = readAsMember(partyUuid)
+        val (post, companionPlan) = readAsViewer(partyUuid)
         return PartyNoticeResponse.of(post, companionPlan)
     }
 
     /** [getNotice] for the post routes. */
     @Transactional(readOnly = true)
     fun getCompanionNotice(partyUuid: UUID): CompanionNoticeResponse {
-        val (post, companionPlan) = readAsMember(partyUuid)
+        val (post, companionPlan) = readAsViewer(partyUuid)
         return CompanionNoticeResponse.of(post, companionPlan)
     }
 
-    private fun readAsMember(partyUuid: UUID): Pair<Post, CompanionPlan> {
+    private fun readAsViewer(partyUuid: UUID): Pair<Post, CompanionPlan> {
         val post = postRepository.findByLegacyPartyUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         val companionPlan = companionPlanReader.find(partyUuid)
             ?: throw PlanNotFoundException(partyUuid, "Party $partyUuid has no plan")
-        requireJoinedMember(partyUuid)
+        requireViewer(post)
         return post to companionPlan
     }
 
@@ -82,11 +82,10 @@ class CompanionPlanNoticeService(
         return post to companionPlan
     }
 
-    private fun requireJoinedMember(partyUuid: UUID) {
+    private fun requireViewer(post: Post) {
         val userUuid = currentUserProvider.uuid
-        val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, userUuid)
-        if (membership?.isActiveMember() != true) {
-            throw PartyMemberAccessDeniedException(partyUuid, userUuid)
+        if (!companionMemberRepository.canViewPlan(post, userUuid)) {
+            throw PartyMemberAccessDeniedException(post.legacyPartyUuid, userUuid)
         }
     }
 }

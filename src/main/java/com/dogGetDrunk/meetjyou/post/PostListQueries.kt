@@ -10,13 +10,13 @@ import org.springframework.data.repository.query.Param
 /** The all-posts list in two reads: one page of ids, then those posts. Part of [PostRepository]. */
 @NoRepositoryBean
 interface PostListQueries : Repository<Post, Long> {
-    // One page of visible post ids, sorted and cut on the post table alone, so the default order reads the
-    // (hidden, created_at) index backwards. Joining place and author in the same query leaves that choice to
+    // One page of public post ids, sorted and cut on the post table alone, so the default order reads the
+    // (hidden, is_public, created_at) index backwards. Joining place and author in the same query leaves that choice to
     // the optimizer: MySQL 8.0 once read and sorted every post to return ten. Load the page with
     // findAllWithAuthorByIdIn.
     @Query(
-        value = "SELECT p.id FROM Post p WHERE p.hidden = false",
-        countQuery = "SELECT COUNT(p) FROM Post p WHERE p.hidden = false",
+        value = "SELECT p.id FROM Post p WHERE p.hidden = false AND p.isPublic = true",
+        countQuery = "SELECT COUNT(p) FROM Post p WHERE p.hidden = false AND p.isPublic = true",
     )
     fun findPageIds(pageable: Pageable): Page<Long>
 
@@ -27,9 +27,9 @@ interface PostListQueries : Repository<Post, Long> {
         value = """
             SELECT p.id FROM Post p LEFT JOIN p.place
             LEFT JOIN p.author
-            WHERE p.hidden = false
+            WHERE p.hidden = false AND p.isPublic = true
         """,
-        countQuery = "SELECT COUNT(p) FROM Post p WHERE p.hidden = false",
+        countQuery = "SELECT COUNT(p) FROM Post p WHERE p.hidden = false AND p.isPublic = true",
     )
     fun findPageIdsSortedByAssociation(pageable: Pageable): Page<Long>
 

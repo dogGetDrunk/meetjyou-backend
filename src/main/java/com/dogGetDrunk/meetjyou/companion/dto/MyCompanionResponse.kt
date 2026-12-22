@@ -6,6 +6,7 @@ import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
+import com.dogGetDrunk.meetjyou.post.PostStatus
 import java.time.Instant
 import java.util.UUID
 
@@ -20,6 +21,8 @@ data class MyCompanionResponse(
     val tourContentId: String?,
     val joined: Int,
     val capacity: Int,
+    val isPublic: Boolean,
+    val status: PostStatus,
     val progressStatus: CompanionProgressStatus,
     val recruitmentStatus: PartyRecruitmentStatus,
     val createdAt: Instant,
@@ -52,6 +55,8 @@ data class MyCompanionResponse(
                 tourContentId = post.tourContentId,
                 joined = post.joined,
                 capacity = post.capacity,
+                isPublic = post.isPublic,
+                status = post.status,
                 progressStatus = post.progressStatus,
                 recruitmentStatus = PartyRecruitmentStatus.of(post.status),
                 createdAt = post.createdAt,

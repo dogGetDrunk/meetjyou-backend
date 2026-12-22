@@ -202,11 +202,11 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
         }
 
         given("계획을 공개한 모집글의 파티") {
-            then("파티원이 아닌 열람자는 계획서는 보지만 공지는 403이고, 계획서와 모집글 응답에 공지가 없다") {
+            then("파티원이 아닌 열람자도 공지를 전용 주소에서 보고, 계획서와 모집글 응답에는 공지가 없다") {
                 val host = user()
                 val viewer = user()
                 val partyUuid = createParty(host, createPlan(host))
-                ok(put(partyUuid, host, "파티원만 보는 공지"))
+                ok(put(partyUuid, host, "모두 보는 공지"))
                 val postBody = mapOf(
                     "partyUuid" to partyUuid, "title" to "모집", "content" to "같이 가요", "isInstant" to false,
                     "isPlanPublic" to true,
@@ -214,9 +214,10 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
                 val postUuid = ok(call(HttpMethod.POST, "/posts", host, postBody)).get("uuid").asText()
 
                 val plan = ok(call(HttpMethod.GET, "/parties/$partyUuid/plan", viewer))
-                call(HttpMethod.GET, "/parties/$partyUuid/plan/notice", viewer).statusCode shouldBe HttpStatus.FORBIDDEN
+                val notice = ok(call(HttpMethod.GET, "/parties/$partyUuid/plan/notice", viewer))
                 val post = ok(call(HttpMethod.GET, "/posts/$postUuid", viewer))
 
+                notice.get("content").asText() shouldBe "모두 보는 공지"
                 post.get("plan").isNull shouldBe false
                 fieldNames(plan) shouldNotContain "notice"
                 fieldNames(post) shouldNotContain "notice"

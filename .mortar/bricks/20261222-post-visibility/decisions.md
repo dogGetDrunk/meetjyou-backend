@@ -27,9 +27,12 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
+| X-1 | `acceptance/visibility/PrivatePostReachAcceptanceTest.kt` 의 `hostSeesAll` (AC6) | `hostLists(...) + api.ok(...)` 에서 `JsonNode` 는 `Iterable<JsonNode>` 라 Kotlin이 원소 추가가 아닌 묶음 추가를 골라, 응답 대신 그 안의 값들(`content` 배열, 페이지 정보)이 목록에 들어감. 그 값에는 `content` 가 없어 실제 값이 빈 맵으로 나옴. 실패 위치는 `pages.forEach` 의 비교, 같은 서비스 메서드를 쓰는 앞의 두 목록은 통과. `listOf(...)` 로 감싸야 함 | | |
+| X-2 | `acceptance/companionapi/CompanionListAcceptanceTest.kt` 의 `ListPair` 생성자 | 이번에 `added` 가 더해져 인자가 7개가 됐고 detekt `LongParameterList` (한도 7) 위반으로 `./gradlew build` 가 실패함. 검사 내용은 그대로 두고 인자 수만 줄이거나 이유를 적은 `@Suppress` 가 필요함 | | |
 
 에이전트 결정: 공개 여부는 모집글 작성과 수정 요청으로만 바꾸고 전용 주소는 만들지 않음. 계획서 공개 여부가 같은 방식이고 전용 주소를 요구한 사람이 없음
 에이전트 결정: 새 칸 이름은 `isPublic` 과 `status`. 기존 `isInstant`, `isPlanPublic` 과 같은 방식이고 `postStatus` 는 지금 앱이 써서 뜻을 바꿀 수 없음
 에이전트 결정: 관리자 동행 목록 응답은 바꾸지 않음. 이슈가 목록, 상세, 내 동행 목록만 요구함
 에이전트 결정: 라운지 조회용 인덱스를 더하고 기존 인덱스는 남김. 관리자 목록이 기존 인덱스 순서를 씀
 에이전트 결정: 진행 상태는 상태 변경 요청으로 바꾸고 수정 요청에는 넣지 않음. 지금 상태 변경 요청이 이미 따로 있음
+에이전트 결정: 옛 상태 이름으로 정렬할 때만 마지막 기준으로 id를 더함. 상태와 출발일이 같은 글의 순서가 페이지마다 달라 빠지거나 두 번 나오는 문제가 구현 전 코드에도 있었고(빨간불 실행에서 관리자 목록 3건 실패), 다른 정렬은 인덱스 순서를 쓰므로 그대로 둠

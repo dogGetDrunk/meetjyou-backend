@@ -103,8 +103,10 @@ class PostService(
         findCreated(host, idempotencyKey, requestHash)?.let { return it }
         // After the replay: a retry stays a success even when the start has passed since.
         validateStart(info)
+        val isPublic = resolveVisibility(request.isPublic, Post.PUBLIC_BY_DEFAULT, request.isPlanPublic)
         val (post, chatRoom, companionPlan) = companionInfoService.createCompanion(info, request.title, host) {
             it.publish(host, request.title, request.content, request.isInstant)
+            it.isPublic = isPublic
         }
         post.followPlan(hasPlan = companionPlan != null, requestedPublic = request.isPlanPublic)
         if (request.companionSpec != null) saveCompPreference(post, request.companionSpec)
@@ -122,6 +124,15 @@ class PostService(
                 value = info.itinStart.toString(), message = "itinStart must not be in the past.",
             )
         }
+    }
+
+    // Refused rather than stored as private: the app would show a plan as public that nobody can read.
+    private fun resolveVisibility(requested: Boolean?, stored: Boolean, planPublic: Boolean?): Boolean {
+        val isPublic = requested ?: stored
+        if (!isPublic && planPublic == true) {
+            throw InvalidInputException(value = "true", message = "isPlanPublic must not be true on a private post.")
+        }
+        return isPublic
     }
 
     private fun findCreated(host: User, idempotencyKey: String?, requestHash: String?): CreatePostResponse? {
@@ -150,8 +161,10 @@ class PostService(
         val requestHash = idempotencyKey?.let { idempotencyKeyService.hashRequest(request) }
         findCreated(host, idempotencyKey, requestHash)?.let { return it }
         validatePublishable(post, host.uuid)
+        val isPublic = resolveVisibility(request.isPublic, post.isPublic, request.isPlanPublic)
         val companionPlan = companionPlanReader.find(post.legacyPartyUuid)
         post.publish(host, request.title, request.content, request.isInstant)
+        post.isPublic = isPublic
         post.followPlan(hasPlan = companionPlan != null, requestedPublic = request.isPlanPublic)
         if (request.companionSpec != null) saveCompPreference(post, request.companionSpec)
 
@@ -225,13 +238,16 @@ class PostService(
 
     private data class PostDetail(val response: GetPostResponse, val postId: Long, val viewerId: Long?)
 
-    // Posts the user currently hosts: a post belongs to its companion, not its writer.
+    // Posts the user currently hosts: a post belongs to its companion, not its writer. The host also finds
+    // the private ones.
     @Transactional(readOnly = true)
     fun getPostsByHostUuid(hostUuid: UUID, pageable: Pageable): Page<GetPostResponse> {
         if (!userRepository.existsByUuid(hostUuid)) throw UserNotFoundException(hostUuid)
 
         val posts = postRepository.findAllByHost(
-            hostUuid, CompanionRole.HOST, MemberStatus.JOINED, LegacyPartySort.ofPostList(pageable),
+            hostUuid, CompanionRole.HOST, MemberStatus.JOINED,
+            includePrivate = hostUuid == currentUserProvider.uuid,
+            pageable = LegacyPartySort.ofPostList(pageable),
         )
         if (posts.content.isEmpty()) return posts.map { buildGetPostResponse(it, 0L) }
 
@@ -266,6 +282,7 @@ class PostService(
         val host = requireCurrentUser()
         validateCurrentHost(post, host.uuid)
         post.requireNotCompleted()
+        val isPublic = resolveVisibility(request.isPublic, post.isPublic, request.isPlanPublic)
         // The plan copy is created and removed only under the post row lock held above.
         val companionPlan = when (val companion = request.companion) {
             null -> companionPlanReader.find(post.legacyPartyUuid)
@@ -275,6 +292,7 @@ class PostService(
         post.title = request.title
         post.content = request.content
         post.isInstant = request.isInstant
+        post.isPublic = isPublic
         post.followPlan(hasPlan = companionPlan != null, requestedPublic = request.isPlanPublic)
 
         if (request.companionSpec != null) {
@@ -290,13 +308,18 @@ class PostService(
 
     @Transactional
     fun updatePostStatus(postUuid: UUID, request: UpdatePostStatusRequest): UpdatePostStatusResponse {
-        // Locked read: completeParty writes this same `status` column under the lock, so a stale
-        // "not completed" read would let a completed companion's post go back to RECRUITING.
+        // Locked read: completeParty writes this same column under the lock, so a stale "not completed"
+        // read would take a completed companion back to RECRUITING.
         val post = postRepository.lockVisibleByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
-        validateCurrentHost(post, currentUserProvider.uuid)
-        post.requireNotCompleted()
+        val hostUuid = currentUserProvider.uuid
+        validateCurrentHost(post, hostUuid)
 
-        post.status = request.status
+        if (request.status == PostStatus.COMPLETED) {
+            companionService.completeLocked(post, hostUuid)
+        } else {
+            post.requireNotCompleted()
+            post.status = request.status
+        }
         log.info("Post status updated: uuid={} status={}", postUuid, request.status)
         return UpdatePostStatusResponse.of(post)
     }
