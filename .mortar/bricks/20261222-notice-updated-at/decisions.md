@@ -24,7 +24,7 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
-| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/companionapi/PlanRouteAcceptanceTest.kt` | `samePlan` 과 `writesNotice` 가 새 경로 공지 응답의 키를 `postUuid`, `content` 둘로 고정함. 이 브릭의 승인된 intent AC1(미션 기준 G9)은 같은 응답에 `noticeUpdatedAt` 을 더하므로 두 확인이 목표와 모순됨. 옛 경로 응답 키를 고정한 `OldContractAcceptanceTest` 는 맞음 | | |
+| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/companionapi/PlanRouteAcceptanceTest.kt` | `samePlan` 과 `writesNotice` 가 새 경로 공지 응답의 키를 `postUuid`, `content` 둘로 고정함. 이 브릭의 승인된 intent AC1(미션 기준 G9)은 같은 응답에 `noticeUpdatedAt` 을 더하므로 두 확인이 목표와 모순됨. 옛 경로 응답 키를 고정한 `OldContractAcceptanceTest` 는 맞음 | test-defect | acceptance-tests-r1 |
 
 에이전트 결정: 응답 키 이름은 두 응답 모두 `noticeUpdatedAt`. 앱이 같은 값끼리 비교하므로 이름을 맞춤
 에이전트 결정: 이전 메시지 페이지에도 수정 시각을 넣음. 그 페이지에서만 null이면 앱이 공지가 없다고 읽음
