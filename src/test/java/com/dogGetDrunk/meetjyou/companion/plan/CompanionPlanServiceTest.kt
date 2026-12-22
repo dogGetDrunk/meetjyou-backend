@@ -19,7 +19,9 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
@@ -67,7 +69,8 @@ class CompanionPlanServiceTest : BehaviorSpec() {
         itinStart = kst("2026-11-15"), itinFinish = kst("2026-11-17"), destination = "제주",
         joined = 2, capacity = 4, title = "b",
     )
-    private val companionPlan = CompanionPlan("11월", "제주", 33.0, 126.0, post = post).also { it.notice = OLD_NOTICE }
+    private val companionPlan = CompanionPlan("11월", "제주", 33.0, 126.0, post = post)
+        .also { it.changeNotice(OLD_NOTICE, OLD_NOTICE_TIME) }
 
     private val planRequest =
         UpdatePartyPlanRequest(title = "새 계획", location = "서귀포", centerLat = 33.2, centerLng = 126.5)
@@ -104,6 +107,7 @@ class CompanionPlanServiceTest : BehaviorSpec() {
 
     private companion object {
         const val OLD_NOTICE = "기존 공지"
+        val OLD_NOTICE_TIME: Instant = Instant.parse("2026-01-01T00:00:00Z")
     }
 
     init {
@@ -163,15 +167,24 @@ class CompanionPlanServiceTest : BehaviorSpec() {
                     companionPlan.notice shouldBe "준비물: 우산"
                     response.partyUuid shouldBe post.legacyPartyUuid
                     response.content shouldBe "준비물: 우산"
+                    companionPlan.noticeUpdatedAt.shouldNotBeNull() shouldBeGreaterThan OLD_NOTICE_TIME
+                }
+            }
+            `when`("저장된 것과 같은 공지를 저장하면") {
+                then("수정 시각이 그대로다") {
+                    arrangeHost()
+                    noticeService.updateNotice(post.legacyPartyUuid, UpdatePartyNoticeRequest(OLD_NOTICE))
+                    companionPlan.noticeUpdatedAt shouldBe OLD_NOTICE_TIME
                 }
             }
             listOf(null, "", "   \n").forEach { blank ->
                 `when`("빈 값(${blank?.let { "\"${it.replace("\n", "\\n")}\"" } ?: "null"})으로 공지를 저장하면") {
-                    then("공지를 비운다") {
+                    then("공지와 수정 시각을 비운다") {
                         arrangeHost()
                         noticeService.updateNotice(post.legacyPartyUuid, UpdatePartyNoticeRequest(blank))
                             .content.shouldBeNull()
                         companionPlan.notice.shouldBeNull()
+                        companionPlan.noticeUpdatedAt.shouldBeNull()
                     }
                 }
             }

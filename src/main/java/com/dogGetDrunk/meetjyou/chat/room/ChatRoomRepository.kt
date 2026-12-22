@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
+import java.time.Instant
 import java.util.UUID
 
 @Repository
@@ -81,4 +82,10 @@ interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
     @Modifying(flushAutomatically = true)
     @Query("delete from ChatRoom cr where cr.id in :ids")
     fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
+
+    // Null when the companion has no plan or the plan has no notice.
+    @Query(
+        "SELECT p.noticeUpdatedAt FROM CompanionPlan p JOIN ChatRoom r ON r.post = p.post WHERE r.uuid = :roomUuid",
+    )
+    fun findNoticeUpdatedAt(@Param("roomUuid") roomUuid: UUID): Instant?
 }
