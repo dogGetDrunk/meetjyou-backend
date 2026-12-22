@@ -41,6 +41,6 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
-| X-1 | src/test/java/com/dogGetDrunk/meetjyou/acceptance/companion/LegacyPartyValuesAcceptanceTest.kt | 198번 줄: 한 줄이 120자를 넘어 `./gradlew build` 의 detekt 검사(MaxLineLength)가 실패하고, 그래서 게이트가 어떤 구현으로도 통과할 수 없음. 해당 줄만 나누면 되고 확인하는 내용은 그대로 두면 됨 | | |
-| X-2 | src/test/java/com/dogGetDrunk/meetjyou/acceptance/companion/CompanionChatAcceptanceTest.kt | 104번 줄: 한 줄이 120자를 넘어 `./gradlew build` 의 detekt 검사(MaxLineLength)가 실패하고, 그래서 게이트가 어떤 구현으로도 통과할 수 없음. 해당 줄만 나누면 되고 확인하는 내용은 그대로 두면 됨 | | |
-| X-3 | src/test/java/com/dogGetDrunk/meetjyou/acceptance/companion/CompanionExitAcceptanceTest.kt | 97번 줄: 한 줄이 120자를 넘어 `./gradlew build` 의 detekt 검사(MaxLineLength)가 실패하고, 그래서 게이트가 어떤 구현으로도 통과할 수 없음. 해당 줄만 나누면 되고 확인하는 내용은 그대로 두면 됨 | | |
+| X-1 | src/test/java/com/dogGetDrunk/meetjyou/acceptance/companion/LegacyPartyValuesAcceptanceTest.kt | 198번 줄: 한 줄이 120자를 넘어 `./gradlew build` 의 detekt 검사(MaxLineLength)가 실패하고, 그래서 게이트가 어떤 구현으로도 통과할 수 없음. 해당 줄만 나누면 되고 확인하는 내용은 그대로 두면 됨 | test-defect | acceptance-tests-r2 |
+| X-2 | src/test/java/com/dogGetDrunk/meetjyou/acceptance/companion/CompanionChatAcceptanceTest.kt | 104번 줄: 한 줄이 120자를 넘어 `./gradlew build` 의 detekt 검사(MaxLineLength)가 실패하고, 그래서 게이트가 어떤 구현으로도 통과할 수 없음. 해당 줄만 나누면 되고 확인하는 내용은 그대로 두면 됨 | test-defect | acceptance-tests-r2 |
+| X-3 | src/test/java/com/dogGetDrunk/meetjyou/acceptance/companion/CompanionExitAcceptanceTest.kt | 97번 줄: 한 줄이 120자를 넘어 `./gradlew build` 의 detekt 검사(MaxLineLength)가 실패하고, 그래서 게이트가 어떤 구현으로도 통과할 수 없음. 해당 줄만 나누면 되고 확인하는 내용은 그대로 두면 됨 | test-defect | acceptance-tests-r2 |

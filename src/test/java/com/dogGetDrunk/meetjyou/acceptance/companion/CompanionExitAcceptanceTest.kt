@@ -93,8 +93,10 @@ class CompanionExitAcceptanceTest : BehaviorSpec() {
         api.ok(exit(host, party))
 
         val members = api.ok(api.get(first, "/parties/$party/members")).toList()
-        members.single { it.path("userUuid").asText() == first.uuid.toString() }.path("role").asText() shouldBe "HOST"
-        members.single { it.path("userUuid").asText() == second.uuid.toString() }.path("role").asText() shouldBe "MEMBER"
+        members.single { it.path("userUuid").asText() == first.uuid.toString() }
+            .path("role").asText() shouldBe "HOST"
+        members.single { it.path("userUuid").asText() == second.uuid.toString() }
+            .path("role").asText() shouldBe "MEMBER"
         api.outbox(first).map { it.type } shouldContain "PARTY_HOST_DELEGATED"
         api.postRow(party).shouldNotBeNull()
     }

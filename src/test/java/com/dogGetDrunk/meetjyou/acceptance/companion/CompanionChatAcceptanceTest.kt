@@ -101,7 +101,8 @@ class CompanionChatAcceptanceTest : BehaviorSpec() {
         val headers = StompHeaders()
         headers.add("roomUuid", room)
         headers.add("Authorization", "Bearer ${api.token(user)}")
-        return client.connectAsync("ws://localhost:$port/ws-chat", null, headers, object : StompSessionHandlerAdapter() {})
+        val handler = object : StompSessionHandlerAdapter() {}
+        return client.connectAsync("ws://localhost:$port/ws-chat", null, headers, handler)
             .get(WAIT_SECONDS, TimeUnit.SECONDS)
     }
 

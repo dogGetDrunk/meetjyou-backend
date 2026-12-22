@@ -191,11 +191,12 @@ class LegacyPartyValuesAcceptanceTest : BehaviorSpec() {
         val closed = created[1]
         val closedPost = api.postRow(closed)?.uuid ?: error("no post row for $closed")
         api.ok(api.patch(host, "/posts/$closedPost/status", mapOf("status" to "RECRUITMENT_COMPLETED")))
+        val byStatus = "/parties/user/${host.uuid}?sort=party.recruitmentStatus"
 
-        val ascending = api.items(api.ok(api.get(admin, "/parties/user/${host.uuid}?sort=party.recruitmentStatus,asc")))
+        val ascending = api.items(api.ok(api.get(admin, "$byStatus,asc")))
         api.texts(ascending, "recruitmentStatus") shouldBe listOf("CLOSED", "OPEN", "OPEN")
         ascending.first().path("uuid").asText() shouldBe closed.toString()
-        val descending = api.items(api.ok(api.get(admin, "/parties/user/${host.uuid}?sort=party.recruitmentStatus,desc")))
+        val descending = api.items(api.ok(api.get(admin, "$byStatus,desc")))
         api.texts(descending, "recruitmentStatus") shouldBe listOf("OPEN", "OPEN", "CLOSED")
         val mine = created.map { it.toString() }
         val all = api.items(api.ok(api.get(admin, "/parties?sort=recruitmentStatus,asc&size=$BIG_PAGE")))

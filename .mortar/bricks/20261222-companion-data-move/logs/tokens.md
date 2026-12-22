@@ -2,3 +2,4 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-12-22T03:00:11.753635+00:00 | sub_designer:critique-r1 | sub_designer | claude-opus-5-5 | high | d-20261222-companion-data-move-critique-r1-1 | 14 | 899650 | 87069 | 26676 |
 | 2026-12-22T03:28:01.790645+00:00 | tester:test-r1 | tester | claude-opus-5-5 | high | d-20261222-companion-data-move-test-r1-1 | 218 | 21183492 | 353955 | 188814 |
+| 2026-12-22T03:38:05.895549+00:00 | tester:test-r2 | tester | claude-opus-5-5 | high | d-20261222-companion-data-move-test-r2-1 | 30 | 1267738 | 79233 | 20088 |
