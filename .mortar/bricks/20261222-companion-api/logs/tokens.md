@@ -7,3 +7,4 @@
 | 2026-12-22T08:34:45.510875+00:00 | tester:test-r3 | tester | claude-opus-5-6 | high | d-20261222-companion-api-test-r3-1 | 40 | 3708021 | 324227 | 30044 |
 | 2026-12-22T09:04:17.598626+00:00 | verifier:verify-r1 | verifier | claude-opus-5-6 | high | d-20261222-companion-api-verify-r1-1 | 24 | 1768912 | 229928 | 16131 |
 | 2026-12-22T09:09:37.771657+00:00 | verifier:verify-r2 | verifier | claude-opus-5-6 | high | d-20261222-companion-api-verify-r2-1 | 18 | 1202930 | 114537 | 8276 |
+| 2026-12-22T09:46:03.263424+00:00 | verifier:verify-r3 | verifier | claude-opus-5-6 | high | d-20261222-companion-api-verify-r3-1 | 14 | 784439 | 92335 | 4375 |
