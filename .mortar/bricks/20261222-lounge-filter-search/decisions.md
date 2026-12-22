@@ -33,7 +33,7 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
-| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/lounge/LoungeSortAcceptanceTest.kt` | The `val shelf = lounge.shelf("둘째" ..., "셋째" ..., "첫째" ...)` line is 134 characters, over the detekt MaxLineLength limit, so `./gradlew test build` stops at `:detekt`. Only the formatting is disputed: wrap that line, keep every check | | |
+| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/lounge/LoungeSortAcceptanceTest.kt` | The `val shelf = lounge.shelf("둘째" ..., "셋째" ..., "첫째" ...)` line is 134 characters, over the detekt MaxLineLength limit, so `./gradlew test build` stops at `:detekt`. Only the formatting is disputed: wrap that line, keep every check | test-defect | acceptance-tests-r2 |
 
 에이전트 결정: acceptance-tests-r1 Q1 값 없이 이름만 보낸 조건은 안 보낸 것과 같음. 화면에서 선택을 지운 요청이 400이 되지 않게 함
 에이전트 결정: acceptance-tests-r1 Q2 이모지는 UTF-16 단위로 셈. 제목과 내용의 길이 제한(@Size)이 세는 방식과 같음

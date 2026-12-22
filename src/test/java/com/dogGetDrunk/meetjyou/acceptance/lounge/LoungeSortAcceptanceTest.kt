@@ -142,7 +142,11 @@ class LoungeSortAcceptanceTest : BehaviorSpec() {
 
     private fun creationOrder() {
         val tag = lounge.tag()
-        val shelf = lounge.shelf("둘째" to Draft(content = tag), "셋째" to Draft(content = tag), "첫째" to Draft(content = tag))
+        val shelf = lounge.shelf(
+            "둘째" to Draft(content = tag),
+            "셋째" to Draft(content = tag),
+            "첫째" to Draft(content = tag),
+        )
         lounge.setCreatedAt(shelf["첫째"], "2026-01-03 00:00:01")
         lounge.setCreatedAt(shelf["둘째"], "2026-01-03 00:00:02")
         lounge.setCreatedAt(shelf["셋째"], "2026-01-03 00:00:03")
