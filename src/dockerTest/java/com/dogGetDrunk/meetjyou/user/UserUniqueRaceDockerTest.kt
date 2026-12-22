@@ -26,13 +26,13 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
 import org.springframework.context.annotation.Bean
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.PlatformTransactionManager
@@ -60,12 +60,14 @@ import javax.sql.DataSource
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
+@ContextConfiguration(classes = [UserUniqueRaceDockerTest.Config::class])
 class UserUniqueRaceDockerTest : BehaviorSpec() {
 
     // Every entity (preference entities reference post ones), but only the repositories these
     // services use: the application class's @ConfigurationPropertiesScan would bind properties
     // classes this slice has no values for.
-    @SpringBootConfiguration
+    // Plain class named by @ContextConfiguration, not a @Configuration: component scanning of the full
+    // application contexts in this source set would pick that up and swap in the mocked services below.
     @EntityScan(basePackages = [ROOT_PACKAGE])
     @EnableJpaRepositories(basePackageClasses = [UserRepository::class, PreferenceRepository::class, RefreshTokenRepository::class])
     class Config {

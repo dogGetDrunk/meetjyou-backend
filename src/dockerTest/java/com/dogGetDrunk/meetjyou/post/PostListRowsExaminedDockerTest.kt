@@ -157,7 +157,8 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
             `when`("전체 모집글 목록 한 페이지를 읽으면") {
                 then("글 쿼리가 읽는 행이 페이지 크기만큼으로 묶인다") {
                     val examined = rowsExamined(mysql) { read { service.getAllPosts(page(0)) } }
-                    examined shouldBeLessThanOrEqual MAX_ROWS_ALL_POSTS
+                    examined.page shouldBeLessThanOrEqual MAX_ROWS_ALL_POSTS
+                    examined.count shouldBeLessThanOrEqual newestFirst.size.toLong()
                 }
             }
         }
@@ -166,7 +167,7 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
             `when`("그 파티장의 모집글 목록 한 페이지를 읽으면") {
                 then("글 쿼리가 읽는 행이 페이지 크기만큼으로 묶인다") {
                     val examined = rowsExamined(mysql) { read { service.getPostsByHostUuid(busyHost, page(0)) } }
-                    examined shouldBeLessThanOrEqual MAX_ROWS_HOST_LIST
+                    (examined.page + examined.count) shouldBeLessThanOrEqual MAX_ROWS_HOST_LIST
                 }
             }
         }
@@ -233,7 +234,8 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
         private const val BUSY_HOST_POSTS = 15
         private const val PAGE_SIZE = 10
         // Per statement: id page <= page size + 1 index entries, fetch <= 5 rows per item (post, party,
-        // author, place, party plan), the all-posts count examines none.
+        // author, place, party plan). The all-posts count has its own limit, one index entry per post: it
+        // filters on hidden, so MySQL reports the entries it reads (an unfiltered COUNT reports none).
         private const val MAX_ROWS_ALL_POSTS = 6L * 10
         // Id page <= 1 user + k memberships + k posts, fetch <= 5 per item, count <= 1 + 2k (k = 15 parties).
         private const val MAX_ROWS_HOST_LIST = 5L * 10 + 4 * 15 + 2
@@ -247,27 +249,34 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
 }
 
 private const val POST_STATEMENT_TOTALS = """
-    SELECT COALESCE(SUM(COUNT_STAR), 0), COALESCE(SUM(SUM_ROWS_EXAMINED), 0)
+    SELECT COALESCE(SUM(COUNT_STAR), 0),
+        COALESCE(SUM(IF(DIGEST_TEXT LIKE 'SELECT COUNT %', 0, SUM_ROWS_EXAMINED)), 0),
+        COALESCE(SUM(IF(DIGEST_TEXT LIKE 'SELECT COUNT %', SUM_ROWS_EXAMINED, 0)), 0)
     FROM performance_schema.events_statements_summary_by_digest
     WHERE SCHEMA_NAME = ? AND DIGEST_TEXT LIKE '%FROM `post` %'
 """
 
 private const val RESET_DIGESTS = "TRUNCATE performance_schema.events_statements_summary_by_digest"
 
-private data class StatementTotals(val statements: Long, val rowsExamined: Long)
+private data class StatementTotals(val statements: Long, val examined: RowsExamined)
+
+private data class RowsExamined(val page: Long, val count: Long)
 
 // Rows examined by statements reading the post table in this spec's database while [block] runs.
 // Fails when no such statement was counted, so a filter that stops matching can't pass by measuring 0.
 // The digest table holds a fixed number of digests for the whole server and every spec's database adds
 // its own, so late in a full run it is full and new digests are not counted: it is emptied first. Specs
 // run one at a time, and the only other reader (JdbcSessionStateRoundTripDockerTest) empties it too.
-private fun rowsExamined(mysql: MySqlDatabase, block: () -> Unit): Long {
+private fun rowsExamined(mysql: MySqlDatabase, block: () -> Unit): RowsExamined {
     mysql.rootConnection().use { connection -> connection.createStatement().use { it.execute(RESET_DIGESTS) } }
     val before = postStatementTotals(mysql)
     block()
     val after = postStatementTotals(mysql)
     (after.statements - before.statements) shouldBeGreaterThan 0L
-    return after.rowsExamined - before.rowsExamined
+    return RowsExamined(
+        page = after.examined.page - before.examined.page,
+        count = after.examined.count - before.examined.count,
+    )
 }
 
 private fun postStatementTotals(mysql: MySqlDatabase): StatementTotals =
@@ -276,7 +285,7 @@ private fun postStatementTotals(mysql: MySqlDatabase): StatementTotals =
             statement.setString(1, mysql.name)
             statement.executeQuery().use { rows ->
                 rows.next()
-                StatementTotals(rows.getLong(1), rows.getLong(2))
+                StatementTotals(rows.getLong(1), RowsExamined(rows.getLong(2), rows.getLong(3)))
             }
         }
     }

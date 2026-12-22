@@ -324,6 +324,6 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
         private const val APPROVE_GRACE_SECONDS = 5L
 
         // Hibernate's alias for CompanionApplication: the withdrawal's first statement on that table is its lock.
-        private const val APPLICATION_LOCK_SQL_PREFIX = "select pa1_0."
+        private const val APPLICATION_LOCK_SQL_PREFIX = "select ca1_0."
     }
 }

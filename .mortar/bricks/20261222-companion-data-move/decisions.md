@@ -50,3 +50,7 @@
 
 사람 결정: X-4 이관 때 지운 파티(어디에도 없는 파티 uuid)의 `GET /parties/{uuid}/members` 는 지금처럼 403(멤버 아님)을 유지. 나머지 옛 경로는 404 민석, "3번은 추천대로"
 사람 결정: acceptance-tests-r3 Q1 X-4와 같은 질문. 403 유지 민석, "3번은 추천대로"
+
+에이전트 결정: 모집글 목록의 읽은 행 수 테스트(`PostListRowsExaminedDockerTest`)는 페이지 쿼리 상한 60을 그대로 두고, 전체 개수 쿼리는 "글 수 이하"라는 상한을 따로 둠. 숨은 글을 빼는 조건이 생겨 MySQL이 개수 쿼리가 읽은 인덱스 행을 보고하기 때문(조건 없는 COUNT는 0으로 보고). 실측(글 315개): 페이지 쿼리는 `idx_post_hidden_created_at` 으로 10행, 개수 쿼리는 315행 0.06ms로 옛 형태 0.05ms와 비슷
+
+에이전트 결정: `UserUniqueRaceDockerTest` 와 `RefreshTokenRotationConcurrencyDockerTest` 의 설정 클래스에서 `@SpringBootConfiguration` 을 떼고 `@ContextConfiguration` 으로 직접 가리킴. 앱 전체를 띄우는 dockerTest가 이 설정을 스캔해 가짜 탈퇴 부품이 든 `userService` 를 쓰고 있었고, 그래서 승인과 탈퇴 경합 수용 테스트가 진짜 탈퇴를 실행하지 못함
