@@ -79,9 +79,10 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
 
 - 요구사항: `UpdatePostRequest` gains `companion: CompanionInfoRequest?` (`@field:Valid`). `PostService.updatePost` after its existing post lock → current host → not completed: when `companion != null`, run the same steps as the party-info update, in the same order (changed start not in the past → `capacity >= joined` → plan change → destination → apply), then the post fields, then `followPlan(hasPlan, isPlanPublic)`. Absent → today's behavior (post fields only)
   - The party-info steps move from `CompanionInfoService.updatePartyInfo` into a shared `CompanionInfoApplier.apply(post, info, userUuid): CompanionPlan?` (post already locked, host and completed already checked by the caller). `updatePartyInfo` keeps its own lock and checks and calls it, so the old route's order and error codes stay. `UpdatePartyInfoRequest` and `CompanionInfoRequest` map to one internal `CompanionInfo` value
+  - A companion field at the top level of the body (any of `capacity`, `itinStart`, `itinFinish`, `location`, `regionCode`, `placeId`, `tourContentId`, `planUuid` present as a key, a null value included, with or without `companion`) → 400 `INVALID_INPUT_VALUE`, nothing written, so a misplaced value never looks saved. Every other unknown key stays ignored as today. This holds for `PUT /posts/{postUuid}` only (human decision, acceptance-tests-r1 Q1)
   - A partial `companion` object fails bean validation → 400, nothing written. `planUuid` absent or null in a present `companion` → the copy is removed (the party-info update's rule)
   - Response `UpdatePostResponse` (shared, same JSON); `planUuid` reflects the plan change
-  - Docs: `ApiErrorDocs` and `@Operation` for `PUT /posts/{postUuid}` list the `companion` object and its errors: 400 (partial object, finish before start, changed start in the past), 409 `PARTY_CAPACITY_BELOW_JOINED`, 403 and 404 for the plan, plus today's (C-r1-08)
+  - Docs: `ApiErrorDocs` and `@Operation` for `PUT /posts/{postUuid}` list the `companion` object and its errors: 400 (partial object, a companion field outside `companion`, finish before start, changed start in the past), 409 `PARTY_CAPACITY_BELOW_JOINED`, 403 and 404 for the plan, plus today's (C-r1-08)
 - 수용 기준: AC5, AC6
 - 수용 테스트 ID: AT-005
 - 테스트: existing `UpdatePartyInfoTest`, `UpdatePartyPlanSyncTest`, `PostPartySyncIntegrationTest` as they are (old route through the shared applier). AC6 old body: existing `UpdatePostCompPreferenceIntegrationTest`/`PostHostAuthorizationTest` as they are plus one new case in the new `T/post/UpdatePostCompanionInfoIntegrationTest`, which also covers AC5 (each gate) and the partial body. New because no test sends companion fields to `PUT /posts`
@@ -133,7 +134,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
 ### API 시그니처·DTO
 
 - `POST /posts` body: `{ partyUuid?: UUID, companion?: CompanionInfoRequest, title, content, isInstant, companionSpec?, isPlanPublic? }`, exactly one of `partyUuid`/`companion`. Header `Idempotency-Key` optional. 200 `CreatePostResponse` (unchanged JSON)
-- `PUT /posts/{postUuid}` body: `UpdatePostRequest` + `companion?: CompanionInfoRequest`. 200 `UpdatePostResponse` (unchanged JSON)
+- `PUT /posts/{postUuid}` body: `UpdatePostRequest` + `companion?: CompanionInfoRequest`. 200 `UpdatePostResponse` (unchanged JSON). A `CompanionInfoRequest` field name as a top-level key → 400 `INVALID_INPUT_VALUE`
 - `CompanionInfoRequest { capacity: Int, itinStart: Instant, itinFinish: Instant, location: String, regionCode?: String, placeId?: Long, tourContentId?: String, planUuid?: UUID }`
 - `DELETE /posts/{postUuid}`: 200 with an empty body (as today). 403 not current host, 404 unknown/hidden, 409 `PARTY_COMPLETED`, 409 `COMPANION_HAS_MEMBERS`
 - `/posts/{postUuid}/...` routes and DTOs: REQ-002 table

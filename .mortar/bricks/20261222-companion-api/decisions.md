@@ -39,3 +39,5 @@
 에이전트 결정: 새 목록은 옛 목록과 같은 정렬 번역(`LegacyPartySort`)을 씀. 정렬 키를 새로 정하는 일은 이 브릭의 목표(같은 동작)와 무관해 후속으로 남김
 에이전트 결정: 관리자 목록 경로는 기존 관리자 경로 관례(`/admin/...`)를 따라 `/admin/companions`, `/admin/users/{userUuid}/companions`, `/admin/plans/{planUuid}/companions`
 에이전트 결정: 한 번 생성의 멱등 범위는 새 값을 두지 않고 `CREATE_POST` 를 씀. 자원이 모집글 uuid로 같고, 충돌 복구 경로(`resolveAfterConflict`)를 그대로 쓸 수 있음
+사람 결정: acceptance-tests-r1 Q1 모집글 수정의 동행 정보는 `companion` 객체로 묶어 받고(승인된 intent가 제목 옆에 펼치는 것으로 읽히던 모양을 바꿈), 동행 칸이 객체 바깥에 있으면 400으로 거절 민석, "ㅇㅇ" (2026-12-22, "1번대로 `companion` 객체로 묶고, 동행 칸이 바깥에 있으면 400으로 거절할까요?" 에 대한 답)
+에이전트 결정: 바깥 칸 거절은 값이 null이어도 적용하고 `PUT /posts/{postUuid}` 에만 둠. 생성은 `partyUuid` 와 `companion` 중 정확히 하나라는 규칙이 이미 있고, 질문과 답이 수정 요청에 대한 것이었음
