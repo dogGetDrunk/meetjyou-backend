@@ -69,7 +69,7 @@ val uuid = currentUserProvider.uuid   // UUID only, no DB hit
 ### Null safety & exceptions
 `?: throw` Elvis operator exclusively. No `requireNotNull()`, no `if (x == null) throw`, no `!!`.
 ```kotlin
-val party = partyRepository.findByUuid(uuid) ?: throw PartyNotFoundException(uuid)
+val post = postRepository.findVisibleByUuid(uuid) ?: throw PostNotFoundException(uuid)
 ```
 
 ### Error responses
@@ -79,7 +79,7 @@ val party = partyRepository.findByUuid(uuid) ?: throw PartyNotFoundException(uui
 ### DTO conversion
 Service returns DTOs via companion `.of()` factory. Controllers never call `.of()` themselves.
 ```kotlin
-return GetPartyResponse.of(party)   // in service
+return GetPostResponse.of(post)   // in service
 ```
 
 ### Method length
@@ -97,7 +97,7 @@ Read-only methods require `@Transactional(readOnly = true)`. Write methods use `
 
 ### Concurrency bugs
 - Rare races from unnatural request overlaps (e.g. lock-order deadlocks) → handle after the fact, don't restructure locking: full rollback + 409 `CONCURRENT_REQUEST_CONFLICT` (`PessimisticLockingFailureException` in `GlobalExceptionHandler`), Discord alert kept to measure frequency
-- Structural prevention (e.g. party-row-first lock) only once alerts show it actually happens — #199, accepted cases in `.claude/rules/party.md`
+- Structural prevention (e.g. post-row-first lock) only once alerts show it actually happens — #199, accepted cases in `.claude/rules/party.md`
 - Lost unique-index races on paths without their own translation → `UniqueConstraintConflicts` (constraint name → `ErrorCode`, 409 + observation alert); an unmapped name stays a 500. A new unique index on such a path needs an entry
 - Not covered by this: races that corrupt data without an error (lost update, stale-snapshot overwrite) — a 409 never fires for them, so judge those separately
 
@@ -113,9 +113,8 @@ Every entity UUID column (business key or FK) carries `@JdbcTypeCode(Types.VARCH
 com.dogGetDrunk.meetjyou/
 ├── auth/               # JWT, social login (Kakao/Google/Apple), dev bypass filter
 ├── user/               # accounts, profiles
-├── party/              # group parties + applications
-├── userparty/          # user↔party membership (role, member status)
-├── post/               # travel listings
+├── companion/          # 동행: members, applications, plan copy, exit; also the old /parties API shell
+├── post/               # listings, the root of a 동행 (itinerary, capacity, progress); hidden ones back /parties
 ├── plan/               # trip planning + markers
 ├── chat/               # WebSocket chat (room, message, participant, connection, event)
 ├── notification/       # push notifications, transactional outbox
