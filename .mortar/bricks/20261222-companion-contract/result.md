@@ -11,7 +11,7 @@
 
 - `OrphanImageSweepScheduler`: 파티 이미지를 훑던 부분과 그 설명 제거
 - `ImageTarget`: 쓰는 곳이 없어진 `PARTY_ORIGINAL`, `PARTY_THUMBNAIL` 제거. `grep -rn "PARTY_ORIGINAL\|PARTY_THUMBNAIL\|image/party" src/main` 결과 없음
-- `.claude/rules/party.md`: 이미지 정리 줄에서 `image/party/` 설명 제거
+- `.claude/rules/party.md`: 이미지 정리 줄에서 `image/party/` 설명 제거(이 세션은 쓸 수 없는 경로라 사람이 `mortar lock-write` 로 반영)
 - 테스트 수(base와 비교, 없으면 0): 추가 16, 고침 7, 합침 0, 삭제 0
   - 추가 16은 전부 테스터가 쓴 `PartyImageRetirementAcceptanceTest`
   - 고침 7: `OrphanImageSweepSchedulerTest` 의 6개 중 5개는 표본을 파티 이미지에서 모집글 이미지로 바꾸거나 파티 접두어 준비 줄을 지움(검사는 유지), 1개는 조회 접두어 기대값을 모집글 하나로 바꿈. `DeletedImageCleanupIntegrationTest` 의 일일 정리 1개는 옛 파티 파일이 남는다로 바꿈
@@ -42,6 +42,7 @@
 - 구현 전(빨간불 확인): `20261222T080421Z-74e37f9c`, 152초. 1389개 중 4개 실패, 전부 옛 파티 이미지를 건드리지 않는다는 수용 테스트
 - 구현 후 1차: `20261222T080818Z-ea06feb4`, 160초. 1389개 중 2개 실패(`NoticeBroadcastApiIntegrationTest`, HTTP 응답 코드 불일치)
 - 구현 후 2차: `20261222T081207Z-b78cbf63`, 171초. 1389개 전부 통과, 건너뜀 0. 1차와 같은 코드
+- 최종(규칙 문서 반영 뒤, 커밋 `3280c52`): `20261222T083349Z-3ef22bde`, 6초, 통과. 바뀐 것이 `.claude/rules/party.md` 한 줄뿐이라 Gradle이 테스트를 다시 돌리지 않고 2차 결과를 씀(UP-TO-DATE). 문서를 읽는 `LineReferenceConventionTest` 만 따로 강제 실행해 통과 확인
 
 ## 핵심 결정과 기각한 대안
 
