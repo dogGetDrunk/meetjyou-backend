@@ -42,7 +42,10 @@ class CompanionListAcceptanceTest : BehaviorSpec() {
     private val scenes by lazy { CompanionScenes(context) }
     private val api get() = scenes.api
 
-    /** One old list and its new counterpart; {user} stands for the host's uuid. */
+    /**
+     * One old list and its new counterpart; {user} stands for the host's uuid. [added] are the keys only
+     * the new list has, with the value each of the shelf's companions shows there.
+     */
     private class ListPair(
         val name: String,
         val oldPath: String,
@@ -50,6 +53,7 @@ class CompanionListAcceptanceTest : BehaviorSpec() {
         val newPath: String,
         val sorts: List<String>,
         val keys: Set<String>,
+        val added: Map<String, String> = emptyMap(),
     ) {
         val adminOnly: Boolean get() = newPath.startsWith("/admin")
     }
@@ -125,11 +129,12 @@ class CompanionListAcceptanceTest : BehaviorSpec() {
         shelf.listed.forEach { scene ->
             val before = old.getValue(scene.party.toString())
             val item = new.getValue(scene.post.toString())
-            scenes.keys(item) shouldBe pair.keys
+            scenes.keys(item) shouldBe pair.keys + pair.added.keys
             item.path("title").asText() shouldBe before.path("name").asText()
             (pair.keys - setOf("postUuid", "title")).forEach { key ->
                 withClue(key) { item.path(key).toString() shouldBe before.path(key).toString() }
             }
+            pair.added.forEach { (key, value) -> withClue(key) { item.path(key).asText() shouldBe value } }
         }
     }
 
@@ -197,10 +202,12 @@ class CompanionListAcceptanceTest : BehaviorSpec() {
             "joined", "capacity", "progressStatus", "recruitmentStatus", "createdAt", "lastEditedAt", "planUuid",
         )
         val MY_KEYS = SUMMARY_KEYS + setOf("roomUuid", "role", "appliedAt")
+        val MY_ADDED = mapOf("isPublic" to "true", "status" to "RECRUITING")
         val MEMBERSHIP_SORTS = listOf("", "party.itinStart,asc", "party.name,desc")
         val LISTS = listOf(
             ListPair(
                 "내 동행 목록", "/users/me/parties", "partyUuid", "/users/me/companions", MEMBERSHIP_SORTS, MY_KEYS,
+                MY_ADDED,
             ),
             ListPair(
                 "사용자별 동행 목록", "/parties/user/{user}", "uuid", "/admin/users/{user}/companions",

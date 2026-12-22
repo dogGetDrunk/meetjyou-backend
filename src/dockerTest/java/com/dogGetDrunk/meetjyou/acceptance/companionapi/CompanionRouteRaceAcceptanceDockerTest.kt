@@ -215,7 +215,7 @@ class CompanionRouteRaceAcceptanceDockerTest : BehaviorSpec() {
                 join.status shouldBe CONFLICT
                 join.errorCode shouldBe "PARTY_COMPLETED"
             }
-            long("SELECT COUNT(*) FROM post WHERE id = ? AND progress_status = 'COMPLETED'", scene.postId) shouldBe 1L
+            long("SELECT COUNT(*) FROM post WHERE id = ? AND status = 'COMPLETED'", scene.postId) shouldBe 1L
             long(APPLICATIONS_SQL, scene.postId, "PENDING") shouldBe 0L
             long(APPLICATIONS_SQL, scene.postId, "REJECTED") shouldBe if (join.success) 1L else 0L
         }

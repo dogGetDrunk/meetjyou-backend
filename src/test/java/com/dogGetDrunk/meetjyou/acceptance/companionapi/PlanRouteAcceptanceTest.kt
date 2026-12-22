@@ -47,8 +47,8 @@ class PlanRouteAcceptanceTest : BehaviorSpec() {
             }
         }
         given("AC11 계획서와 공지의 조회 권한") {
-            then("AC11 계획을 공개하면 비멤버도 계획서를 보지만 공지는 403이다") {
-                reads(isPlanPublic = true) shouldBe listOf(OK, OK, OK, FORBIDDEN)
+            then("AC11 계획을 공개하면 비멤버도 계획서와 그 안의 공지를 본다") {
+                reads(isPlanPublic = true) shouldBe listOf(OK, OK, OK, OK)
             }
             then("AC11 계획을 공개하지 않으면 비멤버는 계획서와 공지 모두 403이다") {
                 reads(isPlanPublic = false) shouldBe listOf(OK, OK, FORBIDDEN, FORBIDDEN)

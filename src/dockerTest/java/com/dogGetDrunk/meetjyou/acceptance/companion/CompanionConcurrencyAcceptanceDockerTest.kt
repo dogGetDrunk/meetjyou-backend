@@ -143,7 +143,7 @@ class CompanionConcurrencyAcceptanceDockerTest : BehaviorSpec() {
         withClue("join ${join.status} ${join.body}") {
             (join.success || (join.status == CONFLICT && join.errorCode == "PARTY_COMPLETED")) shouldBe true
         }
-        text(PROGRESS_SQL, party) shouldBe "COMPLETED"
+        text(STATUS_SQL, party) shouldBe "COMPLETED"
         long(PENDING_SQL, party.toString()) shouldBe 0L
     }
 
@@ -171,8 +171,7 @@ class CompanionConcurrencyAcceptanceDockerTest : BehaviorSpec() {
         withClue("update ${update.status} ${update.body}") {
             (update.success || (update.status == CONFLICT && update.errorCode == "PARTY_COMPLETED")) shouldBe true
         }
-        text(PROGRESS_SQL, party) shouldBe "COMPLETED"
-        text("SELECT status FROM post WHERE legacy_party_uuid = ?", party) shouldBe "RECRUITMENT_COMPLETED"
+        text(STATUS_SQL, party) shouldBe "COMPLETED"
     }
 
     private fun approveVersusWithdraw() {
@@ -205,7 +204,7 @@ class CompanionConcurrencyAcceptanceDockerTest : BehaviorSpec() {
         given("AC19 모집글 행 → 신청 → 멤버십 순서의 경합") {
             then("AC19 완료와 신청: 대기 신청이 완료된 동행에 남지 않는다") { repeat(ROUNDS) { completeVersusJoin() } }
             then("AC19 같은 쌍의 동시 신청: 둘 다 성공하고 대기 신청은 하나다") { repeat(ROUNDS) { samePairJoins() } }
-            then("AC19 모집글 수정과 완료: 교착 없이 완료되고 모집글이 마감된다") { repeat(ROUNDS) { updateVersusComplete() } }
+            then("AC19 모집글 수정과 완료: 교착 없이 완료되고 완료 상태로 남는다") { repeat(ROUNDS) { updateVersusComplete() } }
             then("AC19 승인과 탈퇴: 인원 수가 멤버십과 맞고 탈퇴한 신청자는 멤버가 아니다") {
                 repeat(ROUNDS) { approveVersusWithdraw() }
             }
@@ -223,7 +222,7 @@ class CompanionConcurrencyAcceptanceDockerTest : BehaviorSpec() {
         private const val CONFLICT = 409
         private const val SERVER_ERROR = 500
         private const val RETRY_CODE = "CONCURRENT_REQUEST_CONFLICT"
-        private const val PROGRESS_SQL = "SELECT progress_status FROM post WHERE legacy_party_uuid = ?"
+        private const val STATUS_SQL = "SELECT status FROM post WHERE legacy_party_uuid = ?"
         private const val PENDING_SQL = """SELECT COUNT(*) FROM companion_application a JOIN post p ON p.id = a.post_id
             WHERE p.legacy_party_uuid = ? AND a.status = 'PENDING'"""
         private const val APPLICATIONS_OF_SQL = """SELECT COUNT(*) FROM companion_application a

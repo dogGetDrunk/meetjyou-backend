@@ -174,13 +174,16 @@ class LegacyTwoStepCreateAcceptanceTest : BehaviorSpec() {
     private fun valuesOnPostRow() {
         val (created, postId) = twoStepCompanion()
         val row = api.jdbc.queryForMap(
-            "SELECT destination, capacity, joined, progress_status FROM post WHERE id = ?", postId,
+            "SELECT destination, capacity, joined, status FROM post WHERE id = ?", postId,
         )
 
         row["destination"] shouldBe LOCATION
         (row["capacity"] as Number).toInt() shouldBe CAPACITY
         (row["joined"] as Number).toInt() shouldBe 1
-        row["progress_status"] shouldBe created.path("progressStatus").asText()
+        // One column holds the whole progress; the old response derives its two values from it.
+        row["status"].toString() shouldBe "RECRUITING"
+        created.path("progressStatus").asText() shouldBe "PLANNING"
+        created.path("recruitmentStatus").asText() shouldBe "OPEN"
         val start = api.epochOf("SELECT EXTRACT(EPOCH FROM itin_start) FROM post WHERE id = ?", postId)
         val finish = api.epochOf("SELECT EXTRACT(EPOCH FROM itin_finish) FROM post WHERE id = ?", postId)
         api.sameInstant(start, Instant.parse(created.path("itinStart").asText())) shouldBe true

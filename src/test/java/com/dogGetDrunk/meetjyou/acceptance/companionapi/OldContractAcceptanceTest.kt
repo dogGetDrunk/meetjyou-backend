@@ -66,7 +66,7 @@ class OldContractAcceptanceTest : BehaviorSpec() {
         val reply = api.publish(draft.host, draft.party, TITLE)
 
         reply.status shouldBe HttpStatus.OK.value()
-        scenes.keys(reply.json) shouldBe CREATE_POST_KEYS
+        scenes.keys(reply.json) shouldBe CREATE_POST_KEYS + ADDED_POST_KEYS
         reply.json.path("uuid").asText() shouldBe draft.post.toString()
         reply.json.path("partyName").asText() shouldBe TITLE
         reply.json.path("joined").asInt() shouldBe 1
@@ -174,5 +174,8 @@ class OldContractAcceptanceTest : BehaviorSpec() {
             "itinStart", "itinFinish", "location", "region", "place", "tourContentId", "capacity", "joined",
             "companionSpec", "partyName", "planUuid", "isPlanPublic", "chatRoom",
         )
+
+        // Added for the new app; the old one ignores keys it does not know.
+        val ADDED_POST_KEYS = setOf("isPublic", "status")
     }
 }
