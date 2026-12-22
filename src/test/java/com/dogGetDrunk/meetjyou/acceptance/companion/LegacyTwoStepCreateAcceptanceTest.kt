@@ -234,6 +234,8 @@ class LegacyTwoStepCreateAcceptanceTest : BehaviorSpec() {
         api.ok(api.get(applicant, "/posts/$post")).path("postStatus").asText() shouldBe "RECRUITMENT_COMPLETED"
     }
 
+    // The members list is left out on purpose: whether an unknown party answers 404 there (AC17) or
+    // the membership-first 403 it gave before the move (G3) is an open question of this brick.
     private fun unknownPartyIsNotFound() {
         val user = api.user()
         val admin = api.user(Role.ADMIN)
@@ -241,7 +243,6 @@ class LegacyTwoStepCreateAcceptanceTest : BehaviorSpec() {
 
         api.shouldFail(api.get(admin, "/parties/$gone"), HttpStatus.NOT_FOUND, "PARTY_NOT_FOUND")
         api.shouldFail(api.publish(user, gone), HttpStatus.NOT_FOUND, "PARTY_NOT_FOUND")
-        api.get(user, "/parties/$gone/members").status shouldBe HttpStatus.NOT_FOUND.value()
         api.get(user, "/parties/$gone/plan").status shouldBe HttpStatus.NOT_FOUND.value()
         api.requestJoin(user, gone).status shouldBe HttpStatus.NOT_FOUND.value()
         api.post(user, "/parties/$gone/img/original/par/download").status shouldBe HttpStatus.NOT_FOUND.value()
