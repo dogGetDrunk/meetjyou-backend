@@ -1,13 +1,13 @@
 package com.dogGetDrunk.meetjyou.common.idempotency
 
-import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.companion.CompanionService
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
+import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.PlanService
@@ -20,7 +20,6 @@ import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
 import io.kotest.assertions.throwables.shouldThrow
@@ -55,12 +54,11 @@ class IdempotencyKeyLengthServiceTest : BehaviorSpec() {
     private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val postViewService = mockk<PostViewService>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
 
     private val postService = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        companionService, partyRepository, CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, postViewService,
+        companionService, CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, postViewService,
         currentUserProvider, chatRoomRepository, keyService, PlaceTestDoubles.regionCatalog(),
     )
     private val planService = PlanService(
@@ -107,7 +105,7 @@ class IdempotencyKeyLengthServiceTest : BehaviorSpec() {
         verify(exactly = 0) { postRepository.save(any()) }
         verify(exactly = 0) { planRepository.save(any()) }
         verify(exactly = 0) { markerRepository.saveAll(any<List<com.dogGetDrunk.meetjyou.plan.Marker>>()) }
-        verify(exactly = 0) { partyRepository.lockByUuid(any()) }
+        verify(exactly = 0) { postRepository.lockByLegacyPartyUuid(any()) }
     }
 
     init {

@@ -4,6 +4,9 @@ import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyRepository
 import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
@@ -11,9 +14,6 @@ import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -54,7 +54,7 @@ class CreatePartyIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var jwtProvider: JwtProvider
     @Autowired private lateinit var objectMapper: ObjectMapper
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var memberships: CompanionMemberRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var posts: PostRepository
@@ -68,7 +68,8 @@ class CreatePartyIntegrationTest : BehaviorSpec() {
 
     private data class Result(val status: HttpStatus, val json: JsonNode)
 
-    private fun counts() = Counts(parties.count(), memberships.count(), rooms.count(), posts.count())
+    private fun counts() =
+        Counts(parties.count(), memberships.count(), rooms.count(), posts.findAll().count { !it.hidden }.toLong())
 
     private fun user(): User {
         val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
@@ -99,7 +100,6 @@ class CreatePartyIntegrationTest : BehaviorSpec() {
 
     private fun cleanup() {
         keys.deleteAll()
-        posts.deleteAll()
         memberships.deleteAll()
         rooms.deleteAll()
         parties.deleteAll()
@@ -123,8 +123,8 @@ class CreatePartyIntegrationTest : BehaviorSpec() {
                     result.json["chatRoom"].isNull shouldBe false
                     counts() shouldBe Counts(before.parties + 1, before.memberships + 1, before.rooms + 1, before.posts)
                     val partyUuid = UUID.fromString(result.json["uuid"].asText())
-                    parties.findByUuid(partyUuid)?.joined shouldBe 1
-                    val membership = memberships.findByParty_UuidAndUser_Uuid(partyUuid, host.uuid)
+                    parties.findByLegacyPartyUuid(partyUuid)?.joined shouldBe 1
+                    val membership = memberships.findByPostLegacyPartyUuidAndUserUuid(partyUuid, host.uuid)
                     membership?.role shouldBe CompanionRole.HOST
                     membership?.memberStatus shouldBe MemberStatus.JOINED
                 }

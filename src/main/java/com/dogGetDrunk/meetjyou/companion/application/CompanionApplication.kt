@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.companion.application
 
-import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -26,16 +26,16 @@ import java.time.Instant
 @Entity
 @DynamicUpdate
 @Table(
-    name = "party_application",
+    name = "companion_application",
     indexes = [
-        Index(name = "idx_party_application_party_status", columnList = "party_id, status"),
-        Index(name = "idx_party_application_applicant_party", columnList = "applicant_id, party_id"),
+        Index(name = "idx_companion_application_post_status", columnList = "post_id, status"),
+        Index(name = "idx_companion_application_applicant_post", columnList = "applicant_id, post_id"),
     ],
 )
 class CompanionApplication private constructor(
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "party_id", nullable = false)
-    val party: Party,
+    @JoinColumn(name = "post_id", nullable = false)
+    val post: Post,
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "applicant_id", nullable = false)
@@ -88,7 +88,7 @@ class CompanionApplication private constructor(
         const val NOTE_MAX_LENGTH = 500
         private const val STATUS_MAX_LENGTH = 10
 
-        fun submit(party: Party, applicant: User, note: String?, now: Instant = Instant.now()): CompanionApplication =
-            CompanionApplication(party, applicant, note, now)
+        fun submit(post: Post, applicant: User, note: String?, now: Instant = Instant.now()): CompanionApplication =
+            CompanionApplication(post, applicant, note, now)
     }
 }

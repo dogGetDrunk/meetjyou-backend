@@ -1,6 +1,11 @@
 package com.dogGetDrunk.meetjyou.companion
 
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.SharedMySql
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
@@ -22,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 
 /**
- * Guards #172: the party row lock must hand back the committed row even when the party was already
+ * Guards #172: the post row lock must hand back the committed row even when the party was already
  * loaded earlier in the same transaction. Hibernate returns the managed instance for a re-query, and
  * under REPEATABLE READ a plain re-read sees the transaction's old snapshot — so only a locking
  * re-read gives the fresh `joined`. Needs real MySQL: H2 runs READ COMMITTED and can't tell them apart.
@@ -37,7 +42,8 @@ class PartyLockFreshReadDockerTest : BehaviorSpec() {
     @EnableJpaRepositories(basePackages = [BASE_PACKAGE])
     class Config
 
-    @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var postRepository: PostRepository
+    @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
     private val tx by lazy { TransactionTemplate(transactionManager) }
@@ -47,12 +53,14 @@ class PartyLockFreshReadDockerTest : BehaviorSpec() {
 
     private fun seedParty(): UUID = tx.execute {
         val now = Instant.now()
-        partyRepository.save(
-            Party(
+        val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
+        val host = userRepository.save(User(null, "h$tag", AuthProvider.KAKAO, "ext-$tag"))
+        postRepository.save(
+            Post(
                 itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-                destination = LOCATION, joined = INITIAL_JOINED, capacity = CAPACITY, name = "Party",
-            )
-        ).uuid
+                destination = LOCATION, joined = INITIAL_JOINED, capacity = CAPACITY, title = "Party",
+            ).also { it.author = host }
+        ).legacyPartyUuid
     } ?: error("seed failed")
 
     companion object {
@@ -66,6 +74,7 @@ class PartyLockFreshReadDockerTest : BehaviorSpec() {
             registry.add("spring.datasource.password") { mysql.password }
         }
 
+        private const val TAG_LENGTH = 8
         private const val BASE_PACKAGE = "com.dogGetDrunk.meetjyou"
         private const val INITIAL_JOINED = 2
         private const val CAPACITY = 4
@@ -82,12 +91,12 @@ class PartyLockFreshReadDockerTest : BehaviorSpec() {
                     val partyUuid = seedParty()
 
                     val lockedJoined = tx.execute {
-                        partyRepository.findByUuid(partyUuid) ?: error("party missing")
+                        postRepository.findByLegacyPartyUuid(partyUuid) ?: error("party missing")
                         newTx.executeWithoutResult {
-                            val other = partyRepository.findByUuid(partyUuid) ?: error("party missing")
+                            val other = postRepository.findByLegacyPartyUuid(partyUuid) ?: error("party missing")
                             other.joined = CAPACITY
                         }
-                        val locked = partyRepository.lockByUuid(partyUuid) ?: error("party missing")
+                        val locked = postRepository.lockByLegacyPartyUuid(partyUuid) ?: error("party missing")
                         locked.joined
                     }
 

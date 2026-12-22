@@ -4,16 +4,18 @@ import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundE
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyMemberAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanNoticeService
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanWriteLock
 import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
+import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -31,28 +33,35 @@ import java.util.UUID
  */
 class GetPartyNoticeTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
+    private val postRepository = mockk<PostRepository>(relaxed = true)
     private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val companionPlanReader = CompanionPlanTestDoubles.noPlanReader()
     private val sut = CompanionPlanNoticeService(
-        mockk<CompanionPlanWriteLock>(), partyRepository, companionPlanReader, companionMemberRepository, currentUserProvider,
+        mockk<CompanionPlanWriteLock>(), postRepository,
+        companionPlanReader, companionMemberRepository, currentUserProvider,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private val host = UserFixtures.user()
     private val member = UserFixtures.user(email = "member@test.com", nickname = "member", externalId = "ext2")
-    private val party = NotificationCenterFixtures.party()
-    private val companionPlan: CompanionPlan = companionPlanReader.link(party).also { it.notice = NOTICE }
+    private val post = NotificationCenterFixtures.party()
+    private val companionPlan: CompanionPlan = companionPlanReader.link(post).also { it.notice = NOTICE }
 
-    private fun membership(user: User, role: CompanionRole = CompanionRole.MEMBER, change: CompanionMember.() -> Unit = {}) =
-        CompanionMember(party, user, role).apply(change)
+    private fun membership(
+        user: User,
+        role: CompanionRole = CompanionRole.MEMBER,
+        change: CompanionMember.() -> Unit = {},
+    ) =
+        CompanionMember(post, user, role).apply(change)
 
-    private fun actAs(user: User, membership: CompanionMember?, target: Party = party) {
+    private fun actAs(user: User, membership: CompanionMember?, target: Post = post) {
         every { currentUserProvider.uuid } returns user.uuid
-        every { partyRepository.findByUuid(target.uuid) } returns target
-        every { companionMemberRepository.findByParty_UuidAndUser_Uuid(target.uuid, user.uuid) } returns membership
+        every { postRepository.findByLegacyPartyUuid(target.legacyPartyUuid) } returns target
+        every {
+            companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(target.legacyPartyUuid, user.uuid)
+        } returns membership
     }
 
     private companion object {
@@ -66,35 +75,35 @@ class GetPartyNoticeTest : BehaviorSpec() {
             `when`("JOINED 파티원이면") {
                 then("공지를 받는다") {
                     actAs(member, membership(member))
-                    val result = sut.getNotice(party.uuid)
-                    result.partyUuid shouldBe party.uuid
+                    val result = sut.getNotice(post.legacyPartyUuid)
+                    result.partyUuid shouldBe post.legacyPartyUuid
                     result.content shouldBe NOTICE
                 }
             }
             `when`("파티장이면") {
                 then("공지를 받는다") {
                     actAs(host, membership(host, CompanionRole.HOST))
-                    sut.getNotice(party.uuid).content shouldBe NOTICE
+                    sut.getNotice(post.legacyPartyUuid).content shouldBe NOTICE
                 }
             }
             `when`("완료된 파티의 파티원이면") {
                 then("공지를 받는다") {
-                    party.complete()
+                    post.complete()
                     actAs(member, membership(member))
-                    sut.getNotice(party.uuid).content shouldBe NOTICE
+                    sut.getNotice(post.legacyPartyUuid).content shouldBe NOTICE
                 }
             }
             `when`("공지가 없으면") {
                 then("content는 null") {
                     companionPlan.notice = null
                     actAs(member, membership(member))
-                    sut.getNotice(party.uuid).content.shouldBeNull()
+                    sut.getNotice(post.legacyPartyUuid).content.shouldBeNull()
                 }
             }
             `when`("멤버십이 없으면") {
                 then("PartyMemberAccessDeniedException") {
                     actAs(member, null)
-                    shouldThrow<PartyMemberAccessDeniedException> { sut.getNotice(party.uuid) }
+                    shouldThrow<PartyMemberAccessDeniedException> { sut.getNotice(post.legacyPartyUuid) }
                 }
             }
             listOf<Pair<String, CompanionMember.() -> Unit>>(
@@ -104,7 +113,7 @@ class GetPartyNoticeTest : BehaviorSpec() {
                 `when`("멤버십이 $status 이면") {
                     then("PartyMemberAccessDeniedException") {
                         actAs(member, membership(member, change = change))
-                        shouldThrow<PartyMemberAccessDeniedException> { sut.getNotice(party.uuid) }
+                        shouldThrow<PartyMemberAccessDeniedException> { sut.getNotice(post.legacyPartyUuid) }
                     }
                 }
             }
@@ -125,7 +134,7 @@ class GetPartyNoticeTest : BehaviorSpec() {
             `when`("파티가 없으면") {
                 then("PartyNotFoundException") {
                     val unknown = UUID.randomUUID()
-                    every { partyRepository.findByUuid(unknown) } returns null
+                    every { postRepository.findByLegacyPartyUuid(unknown) } returns null
                     shouldThrow<PartyNotFoundException> { sut.getNotice(unknown) }
                 }
             }

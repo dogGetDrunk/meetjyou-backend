@@ -1,8 +1,8 @@
 package com.dogGetDrunk.meetjyou.companion.dto
 
-import com.dogGetDrunk.meetjyou.companion.Party
 import com.dogGetDrunk.meetjyou.place.Region
 import com.dogGetDrunk.meetjyou.place.TravelDestination
+import com.dogGetDrunk.meetjyou.post.Post
 import com.fasterxml.jackson.annotation.JsonIgnore
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.AssertTrue
@@ -15,7 +15,7 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 data class CreatePartyRequest(
-    @field:Size(max = Party.NAME_MAX_LENGTH)
+    @field:Size(max = Post.NAME_MAX_LENGTH)
     @field:NotBlank
     val name: String,
     @field:Min(1)

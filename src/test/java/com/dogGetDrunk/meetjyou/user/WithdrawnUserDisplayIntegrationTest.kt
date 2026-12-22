@@ -1,19 +1,19 @@
 package com.dogGetDrunk.meetjyou.user
 
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
-import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
+import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -65,7 +65,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
     private lateinit var userRepository: UserRepository
 
     @Autowired
-    private lateinit var partyRepository: PartyRepository
+    private lateinit var postRepository: PostRepository
 
     @Autowired
     private lateinit var chatRoomRepository: ChatRoomRepository
@@ -91,7 +91,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
     private class Trio(val active: User, val graced: User, val purged: User)
 
     // members.active is the host, who reads every endpoint.
-    private class Scene(val party: Party, val room: ChatRoom, val members: Trio, val applicants: Trio)
+    private class Scene(val post: Post, val room: ChatRoom, val members: Trio, val applicants: Trio)
 
     private fun url(path: String) = "http://localhost:$port/api/v1$path"
 
@@ -131,14 +131,14 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
     private fun buildSceneInTransaction(): Scene {
         val members = listOf(saveUser("host"), saveUser("gm"), saveUser("pm"))
         val applicants = listOf(saveUser("aa"), saveUser("ga"), saveUser("pa"))
-        val party = partyRepository.save(NotificationCenterFixtures.party())
-        val room = chatRoomRepository.save(ChatRoom(party = party))
-        companionMemberRepository.save(NotificationCenterFixtures.hostCompanionMember(party, members[0]))
-        members.drop(1).forEach { companionMemberRepository.save(CompanionMember(party, it, CompanionRole.MEMBER)) }
-        applicants.forEach { companionApplicationRepository.save(CompanionApplication.submit(party, it, "hi")) }
+        val post = postRepository.save(NotificationCenterFixtures.party())
+        val room = chatRoomRepository.save(ChatRoom(post = post))
+        companionMemberRepository.save(NotificationCenterFixtures.hostCompanionMember(post, members[0]))
+        members.drop(1).forEach { companionMemberRepository.save(CompanionMember(post, it, CompanionRole.MEMBER)) }
+        applicants.forEach { companionApplicationRepository.save(CompanionApplication.submit(post, it, "hi")) }
         members.forEach { saveMessage(room, it) }
         return Scene(
-            party = party,
+            post = post,
             room = room,
             members = Trio(members[0], withdraw(members[1]), purge(members[2])),
             applicants = Trio(applicants[0], withdraw(applicants[1]), purge(applicants[2])),
@@ -179,7 +179,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
             companionApplicationRepository.deleteAll()
             companionMemberRepository.deleteAll()
             chatRoomRepository.deleteAll()
-            partyRepository.deleteAll()
+            postRepository.deleteAll()
             userRepository.deleteAll()
         }
 
@@ -198,7 +198,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
                 then("유예 중과 완전 탈퇴한 멤버가 가려지고 호스트는 그대로다") {
                     val scene = buildScene()
 
-                    val body = getJson("/parties/${scene.party.uuid}/members", scene.members.active)
+                    val body = getJson("/parties/${scene.post.legacyPartyUuid}/members", scene.members.active)
 
                     assertTrio(body, scene.members, "userUuid", "nickname", hasImage = true)
                 }
@@ -208,7 +208,7 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
                 then("유예 중과 완전 탈퇴한 신청자가 가려진다") {
                     val scene = buildScene()
 
-                    val body = getJson("/parties/${scene.party.uuid}/join-requests", scene.members.active)
+                    val body = getJson("/parties/${scene.post.legacyPartyUuid}/join-requests", scene.members.active)
 
                     assertTrio(body.get("requests"), scene.applicants, "userUuid", "nickname", hasImage = true)
                 }

@@ -6,6 +6,9 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
@@ -25,9 +28,6 @@ import com.dogGetDrunk.meetjyou.support.SqlPausePoint
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.nulls.shouldBeNull
@@ -36,11 +36,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.every
 import io.mockk.mockk
-import java.time.Instant
-import java.time.temporal.ChronoUnit
-import java.util.UUID
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
@@ -54,6 +49,11 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * A host links their personal plan to a party while deleting that same plan. Linking copies the plan
@@ -74,7 +74,6 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
     class Config
 
     @Autowired private lateinit var userRepository: UserRepository
-    @Autowired private lateinit var partyRepository: PartyRepository
     @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var planRepository: PlanRepository
     @Autowired private lateinit var markerRepository: MarkerRepository
@@ -93,7 +92,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
 
     private val companionInfoService by lazy {
         CompanionInfoService(
-            partyRepository, postRepository, planRepository,
+            postRepository, planRepository,
             CompanionPlanReader(companionPlanRepository, companionPlanMarkerRepository, PlaceTestDoubles.regionCatalog()),
             CompanionPlanLinker(markerRepository, placeRepository, companionPlanRepository, companionPlanMarkerRepository),
             companionMemberRepository, userRepository, chatRoomRepository, currentUserProvider, mockk(relaxed = true),
@@ -119,15 +118,15 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
         val member = userRepository.save(buildUser())
         val source = planRepository.save(buildPlan(host))
         val marker = markerRepository.save(Marker(0.0, 0.0, source.itinStart, 1, 0, "Marker", plan = source))
-        val party = partyRepository.save(buildParty())
-        val oldCompanionPlan = companionPlanRepository.save(CompanionPlan("Plan", LOCATION, 0.0, 0.0, party = party))
+        val party = postRepository.save(buildParty(host))
+        val oldCompanionPlan = companionPlanRepository.save(CompanionPlan("Plan", LOCATION, 0.0, 0.0, post = party))
         companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
         companionMemberRepository.save(CompanionMember(party, member, CompanionRole.MEMBER))
-        val room = chatRoomRepository.save(ChatRoom(party = party))
+        val room = chatRoomRepository.save(ChatRoom(post = party))
         chatParticipantRepository.save(ChatParticipant(user = host, room = room))
         chatParticipantRepository.save(ChatParticipant(user = member, room = room))
         val post = postRepository.save(buildPost(party, host))
-        Seed(host, party.uuid, post.uuid, oldCompanionPlan.uuid, source.uuid, marker.id)
+        Seed(host, party.legacyPartyUuid, post.uuid, oldCompanionPlan.uuid, source.uuid, marker.id)
     } ?: error("seed failed")
 
     private fun buildUser(): User {
@@ -143,23 +142,22 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
         )
     }
 
-    private fun buildParty(): Party {
+    private fun buildParty(host: User): Post {
         val now = Instant.now()
-        return Party(
+        return Post(
             itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-            destination = LOCATION, joined = 2, capacity = CAPACITY, name = "Party",
-        )
+            destination = LOCATION, joined = 2, capacity = CAPACITY, title = "Party",
+        ).also { it.author = host }
     }
 
-    private fun buildPost(party: Party, author: User): Post {
-        val post = Post(party = party, isInstant = false, title = "Title", content = "content")
-        post.author = author
+    private fun buildPost(party: Post, author: User): Post {
+        val post = party.also { it.publish(author, "Title", "content", isInstant = false) }
         post.isPlanPublic = true
         return post
     }
 
     private fun switchToSource(seed: Seed): () -> Unit {
-        val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
+        val party = postRepository.findByLegacyPartyUuid(seed.partyUuid) ?: error("party missing")
         val request = UpdatePartyInfoRequest(
             capacity = party.capacity, itinStart = party.itinStart, itinFinish = party.itinFinish,
             location = party.destination, planUuid = seed.source,
@@ -197,7 +195,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
 
     // The party now holds one copy with the source's marker; the old party plan, the source and its marker are gone.
     private fun assertCopiedAndSourceDeleted(seed: Seed) {
-        val companionPlan = tx.execute { companionPlanRepository.findByPartyUuid(seed.partyUuid) }.shouldNotBeNull()
+        val companionPlan = tx.execute { companionPlanRepository.findByPostLegacyPartyUuid(seed.partyUuid) }.shouldNotBeNull()
         companionPlan.uuid shouldNotBe seed.oldCompanionPlan
         companionPlan.uuid shouldNotBe seed.source
         companionPlanRepository.findByUuid(seed.oldCompanionPlan).shouldBeNull()
@@ -205,7 +203,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
             companionPlanMarkerRepository.findAllByCompanionPlanUuidOrderByDayNumAscIdxAsc(companionPlan.uuid).map { it.place }
         }
         copied shouldBe listOf("Marker")
-        tx.execute { postRepository.findByUuid(seed.postUuid)?.isPlanPublic } shouldBe true
+        tx.execute { postRepository.findVisibleByUuid(seed.postUuid)?.isPlanPublic } shouldBe true
         planRepository.findByUuid(seed.source).shouldBeNull()
         markerRepository.existsById(seed.sourceMarkerId) shouldBe false
     }
@@ -231,7 +229,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
         private const val TRIP_DAYS = 3L
         private const val LOCATION = "Busan"
         private const val TIMEOUT_SECONDS = 30L
-        private const val INSERT_PARTY_PLAN = "insert into party_plan "
+        private const val INSERT_COMPANION_PLAN = "insert into companion_plan "
         private const val DELETE_PLAN = "delete from plan "
     }
 
@@ -251,7 +249,7 @@ class PartyAggregateDeadlockDockerTest : BehaviorSpec() {
                     val seed = seed()
                     // The switch has read the source and its markers but written no copy yet.
                     val (switchResult, deleteResult) = interleave(
-                        pauseBeforeSql = INSERT_PARTY_PLAN,
+                        pauseBeforeSql = INSERT_COMPANION_PLAN,
                         holder = seed.host to switchToSource(seed),
                         intruder = seed.host to { planService.deletePlan(seed.source) },
                     )

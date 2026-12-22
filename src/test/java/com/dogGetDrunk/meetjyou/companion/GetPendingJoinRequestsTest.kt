@@ -1,27 +1,28 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import io.mockk.MockKMatcherScope
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.companion.dto.JoinRequestStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
+import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import io.mockk.MockKMatcherScope
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -33,7 +34,6 @@ import java.time.temporal.ChronoUnit
 
 class GetPendingJoinRequestsTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val chatParticipantService = mockk<ChatParticipantService>(relaxed = true)
@@ -45,7 +45,7 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
     private val companionApplicationRepository = mockk<CompanionApplicationRepository>(relaxed = true)
     private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = CompanionService(
-        partyRepository, postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
+        postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
         chatParticipantService, chatRoomEventBroadcaster, companionMemberRepository, companionApplicationRepository,
         applicationInboxRepository,
         userRepository, publisher, currentUserProvider,
@@ -68,11 +68,13 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                     val hostMembership = NotificationCenterFixtures.hostCompanionMember(party, host)
                     val pending = NotificationCenterFixtures.pendingApplication(party, applicant, "Hi!")
                     every { currentUserProvider.uuid } returns host.uuid
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, host.uuid)
+                    } returns hostMembership
                     every { pendingQuery() } returns listOf(pending)
-                    every { postRepository.findByParty_Uuid(party.uuid) } returns post
+                    every { postRepository.findByLegacyPartyUuid(party.legacyPartyUuid) } returns party
 
-                    val result = sut.getPendingJoinRequests(party.uuid)
+                    val result = sut.getPendingJoinRequests(party.legacyPartyUuid)
 
                     result.postUuid shouldBe post.uuid
                     result.requests.size shouldBe 1
@@ -90,10 +92,12 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                     val tiedEarlier = pendingAt(party, "tied-earlier", base, id = 3L)
                     val oldest = pendingAt(party, "oldest", base.minus(1, ChronoUnit.HOURS), id = 9L)
                     every { currentUserProvider.uuid } returns host.uuid
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, host.uuid)
+                    } returns hostMembership
                     every { pendingQuery() } returns listOf(latest, tiedLater, oldest, tiedEarlier)
 
-                    val requests = sut.getPendingJoinRequests(party.uuid).requests
+                    val requests = sut.getPendingJoinRequests(party.legacyPartyUuid).requests
 
                     val expected = listOf(oldest, tiedEarlier, tiedLater, latest)
                     requests.map { it.userUuid } shouldBe expected.map { it.applicant.uuid }
@@ -108,15 +112,16 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                     val purged = UserFixtures.purgedUser(5)
                     val hostMembership = NotificationCenterFixtures.hostCompanionMember(party, host)
                     every { currentUserProvider.uuid } returns host.uuid
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, host.uuid)
+                    } returns hostMembership
                     every { pendingQuery() } returns listOf(
                         NotificationCenterFixtures.pendingApplication(party, applicant, "Hi!"),
                         NotificationCenterFixtures.pendingApplication(party, graced, "Hi!"),
                         NotificationCenterFixtures.pendingApplication(party, purged, "Hi!"),
                     )
-                    every { postRepository.findByParty_Uuid(party.uuid) } returns post
 
-                    val byUuid = sut.getPendingJoinRequests(party.uuid).requests.associateBy { it.userUuid }
+                    val byUuid = sut.getPendingJoinRequests(party.legacyPartyUuid).requests.associateBy { it.userUuid }
 
                     byUuid.getValue(applicant.uuid).nickname shouldBe "applicant"
                     byUuid.getValue(applicant.uuid).isWithdrawn shouldBe false
@@ -139,7 +144,6 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                 then("각각 올바른 JoinRequestStatus로 매핑된다") {
                     val pending = NotificationCenterFixtures.pendingApplication(party, user, "note")
                     val party2 = NotificationCenterFixtures.party("Party 2")
-                    val post2 = NotificationCenterFixtures.post(party2, user)
                     val accepted = NotificationCenterFixtures.pendingApplication(party2, user)
                     accepted.accept()
 
@@ -147,7 +151,6 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
                     every { currentUserProvider.uuid } returns user.uuid
                     every { applicationInboxRepository.findAllSentByApplicantUuid(user.uuid, pageable) } returns
                         PageImpl(listOf(pending, accepted))
-                    every { postRepository.findAllByParty_UuidIn(listOf(party.uuid, party2.uuid)) } returns listOf(post, post2)
 
                     val result = sut.getMyApplications(pageable)
 
@@ -160,7 +163,7 @@ class GetPendingJoinRequestsTest : BehaviorSpec() {
         }
     }
 
-    private fun pendingAt(party: Party, name: String, appliedAt: Instant, id: Long): CompanionApplication {
+    private fun pendingAt(party: Post, name: String, appliedAt: Instant, id: Long): CompanionApplication {
         val user = UserFixtures.user(email = "$name@test.com", nickname = name, externalId = "ext-$name")
         return NotificationCenterFixtures.pendingApplication(party, user, id = id, appliedAt = appliedAt)
     }

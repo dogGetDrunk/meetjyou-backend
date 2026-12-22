@@ -6,14 +6,17 @@ import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipant
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.CompanionProgressStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.plan.Marker
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
@@ -35,10 +38,6 @@ import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.springframework.context.ApplicationContext
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -64,15 +63,15 @@ class CompanionExitSeeder(private val context: ApplicationContext) {
     }
 
     /** [joinedCount] keeps the hand-maintained counter equal to the JOINED rows the test adds. */
-    fun party(joinedCount: Int, args: PartyArgs = PartyArgs()): Party {
-        val party = Party(args.start, args.finish, "제주", joinedCount, CAPACITY, PARTY_NAME)
+    fun party(joinedCount: Int, args: PartyArgs = PartyArgs()): Post {
+        val party = Post(args.start, args.finish, "제주", joinedCount, CAPACITY, PARTY_NAME)
         if (args.completed) party.complete()
-        return bean<PartyRepository>().save(party)
+        return bean<PostRepository>().save(party)
     }
 
     /** [acceptedAt] is the join time, which picks the successor when the host leaves. */
     fun member(
-        party: Party, user: User, role: CompanionRole, status: MemberStatus, acceptedAt: Instant? = null,
+        party: Post, user: User, role: CompanionRole, status: MemberStatus, acceptedAt: Instant? = null,
     ): CompanionMember {
         val membership = CompanionMember(party, user, role, acceptedAt ?: Instant.now())
         when (status) {
@@ -84,7 +83,7 @@ class CompanionExitSeeder(private val context: ApplicationContext) {
     }
 
     fun application(
-        party: Party, user: User, status: ApplicationStatus = ApplicationStatus.PENDING,
+        party: Post, user: User, status: ApplicationStatus = ApplicationStatus.PENDING,
     ): CompanionApplication {
         val application = CompanionApplication.submit(party, user, null)
         when (status) {
@@ -95,10 +94,9 @@ class CompanionExitSeeder(private val context: ApplicationContext) {
         return bean<CompanionApplicationRepository>().save(application)
     }
 
-    // ChatRoom takes its id from the party (@MapsId), so it is saved with a managed party in one transaction.
-    fun room(party: Party, participants: List<User>, messageFrom: User? = null): ChatRoom = tx.execute {
-        val managed = bean<PartyRepository>().findById(party.id).orElseThrow()
-        val room = bean<ChatRoomRepository>().save(ChatRoom(party = managed))
+    fun room(party: Post, participants: List<User>, messageFrom: User? = null): ChatRoom = tx.execute {
+        val managed = bean<PostRepository>().findById(party.id).orElseThrow()
+        val room = bean<ChatRoomRepository>().save(ChatRoom(post = managed))
         participants.forEach { bean<ChatParticipantRepository>().save(ChatParticipant(user = it, room = room)) }
         messageFrom?.let { bean<ChatMessageRepository>().save(ChatMessage(room = room, sender = it, body = "hi")) }
         room
@@ -118,18 +116,20 @@ class CompanionExitSeeder(private val context: ApplicationContext) {
     }
 
     /** Links [plan] the way the party-info update does: the party gets its own copy. */
-    fun linkPlan(party: Party, plan: Plan): CompanionPlan = tx.execute {
-        val managedParty = bean<PartyRepository>().findById(party.id).orElseThrow()
+    fun linkPlan(party: Post, plan: Plan): CompanionPlan = tx.execute {
+        val managedParty = bean<PostRepository>().findById(party.id).orElseThrow()
         val managedPlan = bean<PlanRepository>().findById(plan.id).orElseThrow()
         bean<CompanionPlanLinker>().copyInto(managedParty, managedPlan)
     } ?: error("party plan not saved")
 
     /** A post with a companion preference, a view count and a view log, so a party delete must clear them. */
-    fun post(party: Party, author: User, isPlanPublic: Boolean? = null): Post {
-        val post = Post(party, isInstant = false, title = "모집", content = "같이 가요")
-        post.author = author
-        post.followCompanionPlan(bean<CompanionPlanRepository>().existsByPartyUuid(party.uuid), isPlanPublic)
-        val saved = bean<PostRepository>().save(post)
+    fun post(party: Post, author: User, isPlanPublic: Boolean? = null): Post {
+        party.publish(author, "모집", "같이 가요", isInstant = false)
+        if (party.progressStatus == CompanionProgressStatus.COMPLETED) party.completeRecruitment()
+        party.followPlan(
+            bean<CompanionPlanRepository>().existsByPostLegacyPartyUuid(party.legacyPartyUuid), isPlanPublic,
+        )
+        val saved = bean<PostRepository>().save(party)
         // A real Gender name: the post lists (shared test DB) map it back to the enum.
         val preferences = bean<PreferenceRepository>()
         val preference = preferences.findAllByTypeAndNameIn(PreferenceType.GENDER, listOf(Gender.M.name)).firstOrNull()

@@ -7,10 +7,10 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
@@ -37,7 +37,8 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
     private val chatReadCursorStore = mockk<ChatReadCursorStore>(relaxed = true)
 
     private val sut = ChatReadService(
-        chatMessageRepository, chatRoomRepository, companionMemberRepository, chatRoomEventBroadcaster, currentUserProvider,
+        chatMessageRepository, chatRoomRepository,
+        companionMemberRepository, chatRoomEventBroadcaster, currentUserProvider,
         chatReadCursorStore,
     )
 
@@ -51,27 +52,33 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
             `when`("본인이 가입한 파티가 있으면") {
                 then("본인 멤버십을 한 번만 조회하고 unread count 계산에 그대로 재사용한다") {
                     val requester = UserFixtures.user()
-                    val party = NotificationCenterFixtures.party()
-                    val membership = NotificationCenterFixtures.hostCompanionMember(party, requester)
-                    val room = ChatRoom(party = party)
+                    val post = NotificationCenterFixtures.party()
+                    val membership = NotificationCenterFixtures.hostCompanionMember(post, requester)
+                    val room = ChatRoom(post = post)
 
                     every { currentUserProvider.uuid } returns requester.uuid
                     every {
-                        companionMemberRepository.findAllWithPartyByUserUuidAndMemberStatus(requester.uuid, MemberStatus.JOINED)
+                        companionMemberRepository.findAllWithPostByUserUuidAndMemberStatus(
+                            requester.uuid, MemberStatus.JOINED,
+                        )
                     } returns listOf(membership)
-                    every { chatRoomRepository.findAllWithPartyByPartyUuidIn(setOf(party.uuid)) } returns listOf(room)
+                    every {
+                        chatRoomRepository.findAllWithPostByPartyUuidIn(setOf(post.legacyPartyUuid))
+                    } returns listOf(room)
 
                     sut.getChatRooms()
 
                     verify(exactly = 1) {
-                        companionMemberRepository.findAllWithPartyByUserUuidAndMemberStatus(requester.uuid, MemberStatus.JOINED)
+                        companionMemberRepository.findAllWithPostByUserUuidAndMemberStatus(
+                            requester.uuid, MemberStatus.JOINED,
+                        )
                     }
                 }
             }
         }
 
         given("markMessageAsReadForMembers 호출 시") {
-            val party = NotificationCenterFixtures.party()
+            val post = NotificationCenterFixtures.party()
             val roomUuid = UUID.randomUUID()
             val userA = UserFixtures.user(email = "a@example.com", nickname = "a")
             val userB = UserFixtures.user(email = "b@example.com", nickname = "b")
@@ -82,16 +89,17 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
                         mapOf(MEMBERSHIP_A to null, MEMBERSHIP_B to AHEAD_CURSOR)
 
                     sut.markMessageAsReadForMembers(
-                        roomUuid, party.uuid, mapOf(MEMBERSHIP_A to userA.uuid, MEMBERSHIP_B to userB.uuid), MESSAGE_ID,
+                        roomUuid, post.legacyPartyUuid,
+                        mapOf(MEMBERSHIP_A to userA.uuid, MEMBERSHIP_B to userB.uuid), MESSAGE_ID,
                     )
 
                     verify(exactly = 0) { chatRoomRepository.findPartyUuidByRoomUuid(any()) }
-                    verify(exactly = 0) { companionMemberRepository.findByParty_UuidAndUser_Uuid(any(), any()) }
+                    verify(exactly = 0) { companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(any(), any()) }
                     verify(exactly = 1) { chatReadCursorStore.lockCursors(any()) }
                     verify(exactly = 1) { chatReadCursorStore.advance(setOf(MEMBERSHIP_A), MESSAGE_ID) }
                     verify(exactly = 1) {
                         chatRoomEventBroadcaster.broadcastChatReadUpdated(
-                            roomUuid, party.uuid, userA.uuid, null, MESSAGE_ID,
+                            roomUuid, post.legacyPartyUuid, userA.uuid, null, MESSAGE_ID,
                         )
                     }
                     verify(exactly = 0) {
@@ -102,7 +110,7 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
 
             `when`("대상 멤버가 없으면") {
                 then("AT-004-3 커서 저장소를 호출하지 않는다") {
-                    sut.markMessageAsReadForMembers(roomUuid, party.uuid, emptyMap(), MESSAGE_ID)
+                    sut.markMessageAsReadForMembers(roomUuid, post.legacyPartyUuid, emptyMap(), MESSAGE_ID)
 
                     verify(exactly = 0) { chatReadCursorStore.lockCursors(any()) }
                     verify(exactly = 0) { chatReadCursorStore.advance(any(), any()) }
@@ -114,7 +122,9 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
                     every { chatReadCursorStore.lockCursors(setOf(MEMBERSHIP_A)) } returns
                         mapOf(MEMBERSHIP_A to MESSAGE_ID)
 
-                    sut.markMessageAsReadForMembers(roomUuid, party.uuid, mapOf(MEMBERSHIP_A to userA.uuid), MESSAGE_ID)
+                    sut.markMessageAsReadForMembers(
+                        roomUuid, post.legacyPartyUuid, mapOf(MEMBERSHIP_A to userA.uuid), MESSAGE_ID,
+                    )
 
                     verify(exactly = 1) { chatReadCursorStore.lockCursors(any()) }
                     verify(exactly = 0) { chatReadCursorStore.advance(any(), any()) }
@@ -137,7 +147,7 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
 
                     sut.markLatestMessageAsReadOnEntry(access)
 
-                    verify(exactly = 0) { companionMemberRepository.findByParty_UuidAndUser_Uuid(any(), any()) }
+                    verify(exactly = 0) { companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(any(), any()) }
                     verify(exactly = 0) { chatReadCursorStore.lockCursors(any()) }
                     verify(exactly = 1) { chatReadCursorStore.advance(setOf(MEMBERSHIP_A), MESSAGE_ID) }
                     verify(exactly = 1) {

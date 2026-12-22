@@ -101,17 +101,19 @@ class GlobalExceptionHandlerTest : BehaviorSpec({
             ConstraintViolationException("Duplicate entry", SQLIntegrityConstraintViolationException(), constraint),
         )
 
-        `when`("매핑된 제약(참가 신청 중복 uk_user_party)이면") {
+        `when`("매핑된 제약(참가 신청 중복 uk_companion_member_user_post)이면") {
             then("500이 아닌 409 CONCURRENT_REQUEST_CONFLICT와 빈도 관측 알림을 보낸다") {
                 clearMocks(discordAlertService)
 
-                val response = sut.handleDataIntegrityViolation(violation("user_party.uk_user_party"), request)
+                val response = sut.handleDataIntegrityViolation(
+                    violation("companion_member.uk_companion_member_user_post"), request,
+                )
 
                 response.statusCode shouldBe HttpStatus.CONFLICT
                 response.body?.errorCode shouldBe ErrorCode.CONCURRENT_REQUEST_CONFLICT.name
                 verify(exactly = 1) {
                     discordAlertService.sendObservationAlert(
-                        any(), HttpStatus.CONFLICT.value(), any(), any(), "uk_user_party",
+                        any(), HttpStatus.CONFLICT.value(), any(), any(), "uk_companion_member_user_post",
                     )
                 }
             }

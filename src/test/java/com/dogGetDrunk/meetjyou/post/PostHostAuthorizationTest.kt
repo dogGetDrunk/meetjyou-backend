@@ -1,9 +1,12 @@
 package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
@@ -11,13 +14,11 @@ import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
@@ -37,7 +38,7 @@ class PostHostAuthorizationTest : BehaviorSpec() {
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val sut = PostService(
         postRepository, userRepository, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
-        mockk(relaxed = true), CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, mockk(relaxed = true),
+        CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, mockk(relaxed = true),
         currentUserProvider, mockk(relaxed = true), mockk(relaxed = true), PlaceTestDoubles.regionCatalog(),
     )
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
@@ -59,14 +60,16 @@ class PostHostAuthorizationTest : BehaviorSpec() {
         fun actAs(user: User, role: CompanionRole?) {
             every { currentUserProvider.uuid } returns user.uuid
             every { userRepository.findByUuid(user.uuid) } returns user
-            every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, user.uuid) } returns
+            every {
+                companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, user.uuid)
+            } returns
                 role?.let { CompanionMember(party, user, it) }
         }
 
         beforeEach {
             clearAllMocks()
-            every { postRepository.lockByUuid(post.uuid) } returns post
-            every { postRepository.findByUuid(post.uuid) } returns post
+            every { postRepository.lockVisibleByUuid(post.uuid) } returns post
+            every { postRepository.findVisibleByUuid(post.uuid) } returns post
         }
 
         given("AT-004-1 작성자 A는 파티원이고 B가 현재 파티장일 때") {
@@ -84,7 +87,7 @@ class PostHostAuthorizationTest : BehaviorSpec() {
                     val response = sut.updatePost(post.uuid, edit)
                     post.title shouldBe "Edited"
                     response.authorUuid shouldBe host.uuid
-                    response.partyName shouldBe post.party.name
+                    response.partyName shouldBe post.title
                 }
             }
 
@@ -92,19 +95,19 @@ class PostHostAuthorizationTest : BehaviorSpec() {
                 then("403이고 지우지 않는다") {
                     actAs(writer, CompanionRole.MEMBER)
                     shouldThrow<PostUpdateAccessDeniedException> { sut.deletePost(post.uuid) }
-                    verify(exactly = 0) { postRepository.delete(any()) }
+                    post.hidden shouldBe false
                     verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                 }
             }
 
             `when`("B가 삭제하면") {
-                then("지우고, 커밋 뒤 이미지 정리용 이벤트를 모집글 uuid로 낸다") {
+                then("숨기고, 커밋 뒤 이미지 정리용 이벤트를 숨기기 전 uuid로 낸다") {
                     actAs(host, CompanionRole.HOST)
-                    sut.deletePost(post.uuid)
-                    verifyOrder {
-                        postRepository.delete(post)
-                        publisher.publishEvent(DeletedImageOwnersEvent(emptySet(), setOf(post.uuid)))
-                    }
+                    val listedUuid = post.uuid
+                    sut.deletePost(listedUuid)
+                    post.hidden shouldBe true
+                    post.uuid shouldNotBe listedUuid
+                    verify(exactly = 1) { publisher.publishEvent(DeletedImageOwnersEvent(setOf(listedUuid))) }
                 }
             }
         }
@@ -130,7 +133,7 @@ class PostHostAuthorizationTest : BehaviorSpec() {
                     actAs(host, CompanionRole.HOST)
                     party.complete()
                     shouldThrow<PartyCompletedException> { sut.deletePost(post.uuid) }
-                    verify(exactly = 0) { postRepository.delete(any()) }
+                    post.hidden shouldBe false
                     verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                 }
             }

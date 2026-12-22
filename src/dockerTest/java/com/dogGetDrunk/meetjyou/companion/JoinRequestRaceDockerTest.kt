@@ -1,13 +1,17 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
@@ -15,22 +19,12 @@ import com.dogGetDrunk.meetjyou.support.assertWaitedOnLock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
-import java.time.Instant
-import java.time.temporal.ChronoUnit
-import java.util.UUID
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.Future
-import java.util.concurrent.TimeUnit
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -43,9 +37,16 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 /**
- * Join requests read the applicant's latest application without a row lock. The party lock is the
+ * Join requests read the applicant's latest application without a row lock. The post lock is the
  * request's first read, so a same-pair duplicate waits on it and then sees the PENDING row the first
  * one committed (one PENDING, no unique index needed). And because nothing locks an empty match on the
  * applicant index, one user's first applications to two parties never wait on each other: a
@@ -63,10 +64,9 @@ class JoinRequestRaceDockerTest : BehaviorSpec() {
     class Config
 
     @Autowired private lateinit var userRepository: UserRepository
-    @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var companionPlanRepository: CompanionPlanRepository
     @Autowired private lateinit var companionPlanMarkerRepository: CompanionPlanMarkerRepository
-    @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var companionMemberRepository: CompanionMemberRepository
     @Autowired private lateinit var companionApplications: CompanionApplicationRepository
@@ -82,7 +82,7 @@ class JoinRequestRaceDockerTest : BehaviorSpec() {
     }
     private val companionService by lazy {
         CompanionService(
-            partyRepository, postRepository, companionPlanReader, chatRoomRepository,
+            postRepository, companionPlanReader, chatRoomRepository,
             mockk(relaxed = true), mockk(relaxed = true), companionMemberRepository, companionApplications, applicationInbox,
             userRepository, mockk(relaxed = true),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
@@ -98,14 +98,15 @@ class JoinRequestRaceDockerTest : BehaviorSpec() {
 
     private fun hostedParty(): UUID = tx.execute {
         val now = Instant.now()
-        val party = partyRepository.save(
-            Party(
+        val host = newUser()
+        val post = postRepository.save(
+            Post(
                 itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-                destination = LOCATION, joined = 1, capacity = CAPACITY, name = "Party",
-            )
+                destination = LOCATION, joined = 1, capacity = CAPACITY, title = "Party",
+            ).also { it.author = host }
         )
-        companionMemberRepository.save(CompanionMember(party, newUser(), CompanionRole.HOST))
-        party.uuid
+        companionMemberRepository.save(CompanionMember(post, host, CompanionRole.HOST))
+        post.legacyPartyUuid
     } ?: error("party not saved")
 
     private fun request(partyUuid: UUID): () -> Unit = { companionService.requestJoinParty(partyUuid, "hi") }
@@ -146,7 +147,7 @@ class JoinRequestRaceDockerTest : BehaviorSpec() {
 
     private fun statuses(partyUuid: UUID, user: User): List<ApplicationStatus> = tx.execute {
         companionApplications.findAll()
-            .filter { it.party.uuid == partyUuid && it.applicant.id == user.id }
+            .filter { it.post.legacyPartyUuid == partyUuid && it.applicant.id == user.id }
             .map { it.status }
     } ?: emptyList()
 

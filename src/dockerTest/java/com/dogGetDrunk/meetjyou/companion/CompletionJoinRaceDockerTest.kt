@@ -1,14 +1,18 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
@@ -16,9 +20,6 @@ import com.dogGetDrunk.meetjyou.support.assertWaitedOnLock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.nulls.shouldBeNull
@@ -26,12 +27,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
-import java.time.Instant
-import java.time.temporal.ChronoUnit
-import java.util.UUID
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -44,10 +39,16 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * AT-005: a join request and a party completion that overlap never leave a PENDING row on a
- * completed party (G11). Both take the party row lock, so whichever comes second waits and then
+ * completed party (G11). Both take the post row lock, so whichever comes second waits and then
  * sees the other's committed result: a late request is refused as completed, a late completion rejects
  * the request that got in first. MySQL only: H2 is READ COMMITTED and shows no lock wait.
  */
@@ -62,10 +63,9 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
     class Config
 
     @Autowired private lateinit var userRepository: UserRepository
-    @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var companionPlanRepository: CompanionPlanRepository
     @Autowired private lateinit var companionPlanMarkerRepository: CompanionPlanMarkerRepository
-    @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var companionMemberRepository: CompanionMemberRepository
     @Autowired private lateinit var companionApplications: CompanionApplicationRepository
@@ -81,7 +81,7 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
     }
     private val companionService by lazy {
         CompanionService(
-            partyRepository, postRepository, companionPlanReader, chatRoomRepository,
+            postRepository, companionPlanReader, chatRoomRepository,
             mockk(relaxed = true), mockk(relaxed = true), companionMemberRepository, companionApplications, applicationInbox, userRepository,
             mockk(relaxed = true),
             currentUserProvider, PlaceTestDoubles.regionCatalog(),
@@ -96,14 +96,14 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
         val host = userRepository.save(buildUser())
         val applicant = userRepository.save(buildUser())
         val now = Instant.now()
-        val party = partyRepository.save(
-            Party(
+        val post = postRepository.save(
+            Post(
                 itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-                destination = LOCATION, joined = 1, capacity = CAPACITY, name = "Party",
-            )
+                destination = LOCATION, joined = 1, capacity = CAPACITY, title = "Party",
+            ).also { it.author = host }
         )
-        companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
-        Seed(host, applicant, party.uuid)
+        companionMemberRepository.save(CompanionMember(post, host, CompanionRole.HOST))
+        Seed(host, applicant, post.legacyPartyUuid)
     } ?: error("seed failed")
 
     private fun buildUser(): User {
@@ -159,7 +159,7 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
     }
 
     private fun applicationStatus(seed: Seed): ApplicationStatus? =
-        companionApplications.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(seed.partyUuid, seed.applicant.uuid)
+        companionApplications.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(seed.partyUuid, seed.applicant.uuid)
             ?.status
 
     private fun pendingCount(seed: Seed): Int =
@@ -200,7 +200,7 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
                     outcome.second.exceptionOrNull().shouldBeNull()
                     applicationStatus(seed) shouldBe ApplicationStatus.REJECTED
                     pendingCount(seed) shouldBe 0
-                    tx.execute { partyRepository.findByUuid(seed.partyUuid)?.progressStatus } shouldBe
+                    tx.execute { postRepository.findByLegacyPartyUuid(seed.partyUuid)?.progressStatus } shouldBe
                         CompanionProgressStatus.COMPLETED
                 }
             }

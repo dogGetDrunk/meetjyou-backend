@@ -1,21 +1,23 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository
 import com.dogGetDrunk.meetjyou.notificationcenter.NotificationCenterService
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -33,8 +35,8 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
-import org.springframework.test.context.ActiveProfiles
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.sql.Timestamp
@@ -71,7 +73,7 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
     private lateinit var userRepository: UserRepository
 
     @Autowired
-    private lateinit var partyRepository: PartyRepository
+    private lateinit var postRepository: PostRepository
 
     @Autowired
     private lateinit var companionMemberRepository: CompanionMemberRepository
@@ -201,7 +203,9 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
                         listOf("ACCEPTED")
 
                     inTransaction {
-                        companionMemberRepository.findByParty_UuidAndUser_Uuid(scene.partyUuid, scene.reapplicant.uuid)
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(
+                            scene.partyUuid, scene.reapplicant.uuid,
+                        )
                             ?.leave()
                             ?: error("membership missing")
                     }
@@ -222,7 +226,8 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
 
                     val myParties = companionService.getMyParties(myPartiesPage()).content
 
-                    myParties.map { it.partyUuid } shouldBe listOf(scene.first.uuid, scene.second.uuid)
+                    myParties.map { it.partyUuid } shouldBe
+                        listOf(scene.first.legacyPartyUuid, scene.second.legacyPartyUuid)
                     myParties.map { it.appliedAt } shouldBe listOf(scene.firstApplied, scene.secondApplied)
                 }
 
@@ -231,7 +236,8 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
 
                     val listed = companionService.getPartiesByUserUuid(scene.user.uuid, myPartiesPage()).content
 
-                    listed.map { it.uuid }.toSet() shouldBe setOf(scene.first.uuid, scene.second.uuid)
+                    listed.map { it.uuid }.toSet() shouldBe
+                        setOf(scene.first.legacyPartyUuid, scene.second.legacyPartyUuid)
                 }
             }
         }
@@ -239,8 +245,8 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
 
     private class JoinOrderScene(
         val user: User,
-        val first: Party,
-        val second: Party,
+        val first: Post,
+        val second: Post,
         val firstApplied: Instant,
         val secondApplied: Instant,
     )
@@ -263,10 +269,10 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
             parties[0] to parties[1]
         }
         actAs(host)
-        companionService.approveJoinRequest(first.uuid, user.uuid)
-        companionService.approveJoinRequest(second.uuid, user.uuid)
+        companionService.approveJoinRequest(first.legacyPartyUuid, user.uuid)
+        companionService.approveJoinRequest(second.legacyPartyUuid, user.uuid)
         jdbc.update(
-            "UPDATE user_party SET joined_at = ? WHERE party_id = ? AND user_id = ?",
+            "UPDATE companion_member SET joined_at = ? WHERE post_id = ? AND user_id = ?",
             Timestamp.from(now.minus(1, ChronoUnit.HOURS)), second.id, user.id,
         )
         return JoinOrderScene(user, first, second, firstApplied, secondApplied)
@@ -279,35 +285,35 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         val other = createUser("other")
         val partyUuid = inTransaction {
             val now = Instant.now()
-            val party = saveHostedParty(host, now)
+            val post = saveHostedParty(host, now)
             val rejected = CompanionApplication.submit(
-                party, reapplicant, FIRST_NOTE, now.minus(FIRST_APPLIED_HOURS_AGO, ChronoUnit.HOURS),
+                post, reapplicant, FIRST_NOTE, now.minus(FIRST_APPLIED_HOURS_AGO, ChronoUnit.HOURS),
             )
             rejected.reject(now.minus(REJECTED_HOURS_AGO, ChronoUnit.HOURS))
             companionApplicationRepository.save(rejected)
             companionApplicationRepository.save(
-                CompanionApplication.submit(party, other, null, now.minus(OTHER_APPLIED_HOURS_AGO, ChronoUnit.HOURS)),
+                CompanionApplication.submit(post, other, null, now.minus(OTHER_APPLIED_HOURS_AGO, ChronoUnit.HOURS)),
             )
-            party.uuid
+            post.legacyPartyUuid
         }
         return Scene(partyUuid, host, reapplicant, other)
     }
 
     // Party with its host membership and chat room, as createParty leaves it (my parties needs the room).
-    private fun saveHostedParty(host: User, now: Instant): Party {
-        val party = partyRepository.save(
-            Party(
+    private fun saveHostedParty(host: User, now: Instant): Post {
+        val post = postRepository.save(
+            Post(
                 itinStart = now.plus(1, ChronoUnit.DAYS),
                 itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
                 destination = "Busan",
                 joined = 1,
                 capacity = CAPACITY,
-                name = "Party",
+                title = "Party",
             )
         )
-        companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
-        chatRoomRepository.save(ChatRoom(party = party))
-        return party
+        companionMemberRepository.save(CompanionMember(post, host, CompanionRole.HOST))
+        chatRoomRepository.save(ChatRoom(post = post))
+        return post
     }
 
     private fun createUser(prefix: String): User {
@@ -325,7 +331,7 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
     private fun applicationsOf(scene: Scene, user: User): List<Triple<ApplicationStatus, String?, Instant>> =
         inTransaction {
             companionApplicationRepository.findAll()
-                .filter { it.party.uuid == scene.partyUuid && it.applicant.id == user.id }
+                .filter { it.post.legacyPartyUuid == scene.partyUuid && it.applicant.id == user.id }
                 .sortedBy { it.id }
                 .map { Triple(it.status, it.note, it.appliedAt) }
         }
@@ -339,7 +345,9 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
     }
 
     private fun storedApplicationTime(scene: Scene, user: User): Instant =
-        companionApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(scene.partyUuid, user.uuid)
+        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+            scene.partyUuid, user.uuid,
+        )
             ?.appliedAt
             ?: error("application missing")
 
@@ -347,13 +355,14 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
     // sourced the acceptance (join) time instead of the application time shows up.
     private fun approveHoursLater(scene: Scene): Pair<Instant, Instant> {
         jdbc.update(
-            "UPDATE party_application SET applied_at = ? WHERE applicant_id = ? AND status = 'PENDING'",
+            "UPDATE companion_application SET applied_at = ? WHERE applicant_id = ? AND status = 'PENDING'",
             Timestamp.from(Instant.now().minus(APPROVED_HOURS_LATER, ChronoUnit.HOURS)), scene.reapplicant.id,
         )
         val appliedAt = storedApplicationTime(scene, scene.reapplicant)
         actAs(scene.host)
         companionService.approveJoinRequest(scene.partyUuid, scene.reapplicant.uuid)
-        val joinedAt = companionMemberRepository.findByParty_UuidAndUser_Uuid(scene.partyUuid, scene.reapplicant.uuid)
+        val joinedAt =
+            companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(scene.partyUuid, scene.reapplicant.uuid)
             ?.joinedAt
             ?: error("membership missing")
         return appliedAt to joinedAt
@@ -396,7 +405,7 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         chatRoomRepository.deleteAll()
         companionApplicationRepository.deleteAll()
         companionMemberRepository.deleteAll()
-        partyRepository.deleteAll()
+        postRepository.deleteAll()
         userRepository.deleteAll()
     }
 

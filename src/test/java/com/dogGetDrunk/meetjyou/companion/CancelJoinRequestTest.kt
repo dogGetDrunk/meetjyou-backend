@@ -1,10 +1,5 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -12,12 +7,17 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedEx
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRequestNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -30,7 +30,6 @@ import org.springframework.context.ApplicationEventPublisher
 
 class CancelJoinRequestTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val chatParticipantService = mockk<ChatParticipantService>(relaxed = true)
@@ -42,7 +41,7 @@ class CancelJoinRequestTest : BehaviorSpec() {
     private val companionApplicationRepository = mockk<CompanionApplicationRepository>(relaxed = true)
     private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = CompanionService(
-        partyRepository, postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
+        postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
         chatParticipantService, chatRoomEventBroadcaster, companionMemberRepository, companionApplicationRepository,
         applicationInboxRepository,
         userRepository, publisher, currentUserProvider,
@@ -56,39 +55,41 @@ class CancelJoinRequestTest : BehaviorSpec() {
 
         given("cancelJoinRequest 호출 시") {
             val user = UserFixtures.user()
-            val party = NotificationCenterFixtures.party()
-            val partyUuid = party.uuid
+            val post = NotificationCenterFixtures.party()
+            val partyUuid = post.legacyPartyUuid
             val userUuid = user.uuid
 
             beforeEach {
                 every { currentUserProvider.uuid } returns userUuid
-                every { partyRepository.lockByUuid(partyUuid) } returns party
+                every { postRepository.lockByLegacyPartyUuid(partyUuid) } returns post
             }
 
             fun givenLatest(application: CompanionApplication?) {
                 every {
-                    companionApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
+                    companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+                        partyUuid, userUuid,
+                    )
                 } returns application
                 every { companionApplicationRepository.lockById(APPLICATION_ID) } returns application
             }
 
             `when`("PENDING 상태인 신청이 존재하는 경우") {
                 then("그 신청 행이 삭제된다") {
-                    givenLatest(NotificationCenterFixtures.pendingApplication(party, user, id = APPLICATION_ID))
+                    givenLatest(NotificationCenterFixtures.pendingApplication(post, user, id = APPLICATION_ID))
 
                     sut.cancelJoinRequest(partyUuid)
 
                     verify(exactly = 1) { companionApplicationRepository.deleteAllByIdIn(listOf(APPLICATION_ID)) }
                 }
                 then("파티 잠금을 신청 읽기보다 먼저 잡는다") {
-                    givenLatest(NotificationCenterFixtures.pendingApplication(party, user, id = APPLICATION_ID))
+                    givenLatest(NotificationCenterFixtures.pendingApplication(post, user, id = APPLICATION_ID))
 
                     sut.cancelJoinRequest(partyUuid)
 
                     verifyOrder {
-                        partyRepository.lockByUuid(partyUuid)
+                        postRepository.lockByLegacyPartyUuid(partyUuid)
                         companionApplicationRepository
-                            .findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
+                            .findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
                         companionApplicationRepository.lockById(APPLICATION_ID)
                     }
                 }
@@ -97,7 +98,7 @@ class CancelJoinRequestTest : BehaviorSpec() {
             `when`("파티가 종료된 경우") {
                 then("PartyCompletedException을 던지고 신청을 읽지 않는다") {
                     val completed = NotificationCenterFixtures.party().also { it.complete() }
-                    every { partyRepository.lockByUuid(partyUuid) } returns completed
+                    every { postRepository.lockByLegacyPartyUuid(partyUuid) } returns completed
 
                     shouldThrow<PartyCompletedException> {
                         sut.cancelJoinRequest(partyUuid)
@@ -109,7 +110,7 @@ class CancelJoinRequestTest : BehaviorSpec() {
 
             `when`("파티가 없는 경우") {
                 then("지금처럼 PartyJoinRequestNotFoundException을 던진다") {
-                    every { partyRepository.lockByUuid(partyUuid) } returns null
+                    every { postRepository.lockByLegacyPartyUuid(partyUuid) } returns null
 
                     shouldThrow<PartyJoinRequestNotFoundException> {
                         sut.cancelJoinRequest(partyUuid)
@@ -129,7 +130,7 @@ class CancelJoinRequestTest : BehaviorSpec() {
 
             `when`("신청을 읽은 뒤 동시 취소로 잠글 때 이미 지워진 경우") {
                 then("PartyJoinRequestNotFoundException을 던진다") {
-                    givenLatest(NotificationCenterFixtures.pendingApplication(party, user, id = APPLICATION_ID))
+                    givenLatest(NotificationCenterFixtures.pendingApplication(post, user, id = APPLICATION_ID))
                     every { companionApplicationRepository.lockById(APPLICATION_ID) } returns null
 
                     shouldThrow<PartyJoinRequestNotFoundException> {
@@ -141,7 +142,7 @@ class CancelJoinRequestTest : BehaviorSpec() {
             `when`("신청이 이미 수락된 경우") {
                 then("PartyJoinCancelNotAllowedException을 던지고 지우지 않는다") {
                     givenLatest(
-                        NotificationCenterFixtures.pendingApplication(party, user, id = APPLICATION_ID)
+                        NotificationCenterFixtures.pendingApplication(post, user, id = APPLICATION_ID)
                             .also { it.accept() },
                     )
 

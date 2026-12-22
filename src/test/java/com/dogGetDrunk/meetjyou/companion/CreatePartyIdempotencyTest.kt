@@ -1,22 +1,22 @@
 package com.dogGetDrunk.meetjyou.companion
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
+import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -30,14 +30,14 @@ import java.time.Instant
 /** AT-001-3: sequential retries with the same key, and a different body under one key. */
 class CreatePartyIdempotencyTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
+    private val postRepository = mockk<PostRepository>(relaxed = true)
     private val userRepository = mockk<UserRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val sut = CompanionInfoService(
-        partyRepository, mockk<PostRepository>(relaxed = true), mockk<PlanRepository>(relaxed = true),
+        postRepository, mockk<PlanRepository>(relaxed = true),
         CompanionPlanTestDoubles.noPlanReader(), mockk<CompanionPlanLinker>(relaxed = true),
         companionMemberRepository, userRepository, chatRoomRepository, currentUserProvider,
         idempotencyKeyService, PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
@@ -52,13 +52,13 @@ class CreatePartyIdempotencyTest : BehaviorSpec() {
     init {
         val user = UserFixtures.user()
         val party = NotificationCenterFixtures.party()
-        val chatRoom = ChatRoom(party = party)
+        val chatRoom = ChatRoom(post = party)
 
         beforeEach {
             clearAllMocks()
             every { currentUserProvider.uuid } returns user.uuid
             every { userRepository.findByUuid(user.uuid) } returns user
-            every { partyRepository.save(any()) } answers { firstArg() }
+            every { postRepository.save(any()) } answers { firstArg() }
             every { chatRoomRepository.save(any<ChatRoom>()) } answers { firstArg() }
             every { companionMemberRepository.save(any<CompanionMember>()) } answers { firstArg() }
         }
@@ -68,7 +68,7 @@ class CreatePartyIdempotencyTest : BehaviorSpec() {
                 then("생성하고 키 서비스와는 상호작용하지 않는다") {
                     sut.createParty(request(), null)
 
-                    verify(exactly = 1) { partyRepository.save(any()) }
+                    verify(exactly = 1) { postRepository.save(any()) }
                     verify(exactly = 0) { idempotencyKeyService.resolveExisting(any(), any(), any(), any()) }
                     verify(exactly = 0) { idempotencyKeyService.record(any(), any(), any(), any(), any()) }
                 }
@@ -96,13 +96,13 @@ class CreatePartyIdempotencyTest : BehaviorSpec() {
                     every { idempotencyKeyService.hashRequest(any()) } returns "hash-2"
                     every {
                         idempotencyKeyService.resolveExisting(IdempotencyScope.CREATE_PARTY, user, "key-2", "hash-2")
-                    } returns party.uuid
-                    every { partyRepository.findByUuid(party.uuid) } returns party
-                    every { chatRoomRepository.findByParty_Uuid(party.uuid) } returns chatRoom
+                    } returns party.legacyPartyUuid
+                    every { postRepository.findByLegacyPartyUuid(party.legacyPartyUuid) } returns party
+                    every { chatRoomRepository.findByPostLegacyPartyUuid(party.legacyPartyUuid) } returns chatRoom
 
-                    sut.createParty(request(), "key-2").uuid shouldBe party.uuid
+                    sut.createParty(request(), "key-2").uuid shouldBe party.legacyPartyUuid
 
-                    verify(exactly = 0) { partyRepository.save(any()) }
+                    verify(exactly = 0) { postRepository.save(any()) }
                     verify(exactly = 0) { idempotencyKeyService.record(any(), any(), any(), any(), any()) }
                 }
             }
@@ -116,7 +116,7 @@ class CreatePartyIdempotencyTest : BehaviorSpec() {
 
                     shouldThrow<IdempotencyKeyConflictException> { sut.createParty(request(), "key-3") }
 
-                    verify(exactly = 0) { partyRepository.save(any()) }
+                    verify(exactly = 0) { postRepository.save(any()) }
                 }
             }
         }

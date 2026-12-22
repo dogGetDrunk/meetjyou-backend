@@ -7,7 +7,7 @@ import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Repository
 
 /**
- * The only writer of `user_party.last_read_message_id`. A read cursor must only move forward, and
+ * The only writer of `companion_member.last_read_message_id`. A read cursor must only move forward, and
  * a plain load-compare-flush lets two overlapping writes land the smaller value last, so callers
  * lock the rows with [lockCursors], decide which ones move, then write them with [advance].
  */
@@ -69,7 +69,7 @@ class ChatReadCursorStore(
         const val LOCK_MEMBERSHIP_JPQL =
             "SELECT up.lastReadMessageId, up.memberStatus FROM CompanionMember up WHERE up.id = :$ID_PARAM"
         const val LOCK_CURSORS_SQL =
-            "SELECT id, last_read_message_id FROM user_party WHERE id IN (:$IDS_PARAM) ORDER BY id FOR UPDATE"
+            "SELECT id, last_read_message_id FROM companion_member WHERE id IN (:$IDS_PARAM) ORDER BY id FOR UPDATE"
         const val ADVANCE_JPQL = """
             UPDATE CompanionMember up SET up.lastReadMessageId = :$MESSAGE_ID_PARAM
             WHERE up.id IN :$IDS_PARAM

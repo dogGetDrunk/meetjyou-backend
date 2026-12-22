@@ -5,6 +5,7 @@ import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
@@ -25,11 +26,11 @@ class CompanionExitEvents(
      */
     fun finish(leaver: User, outcome: CompanionExitProcessor.Outcome, revokeChatAccess: Boolean) {
         chatParticipantService.removeParticipantRows(leaver.uuid, outcome.leftRooms.map { it.uuid })
-        outcome.delegations.forEach { (party, newHost) ->
-            notify(newHost, party, NotificationType.PARTY_HOST_DELEGATED, DELEGATED_KEY)
+        outcome.delegations.forEach { (post, newHost) ->
+            notify(newHost, post, NotificationType.PARTY_HOST_DELEGATED, DELEGATED_KEY)
         }
-        outcome.deletionApplicants.forEach { (party, applicants) ->
-            applicants.forEach { notify(it, party, NotificationType.PARTY_DELETED, DELETED_KEY) }
+        outcome.deletionApplicants.forEach { (post, applicants) ->
+            applicants.forEach { notify(it, post, NotificationType.PARTY_DELETED, DELETED_KEY) }
         }
         if (revokeChatAccess) {
             val rooms = (outcome.leftRooms + outcome.deletedRooms).map { it.uuid }
@@ -38,22 +39,24 @@ class CompanionExitEvents(
         outcome.leftRooms.forEach {
             chatRoomEventBroadcaster.broadcastMemberLeft(
                 roomUuid = it.uuid,
-                partyUuid = it.party.uuid,
+                partyUuid = it.post.legacyPartyUuid,
                 targetUserUuid = leaver.uuid,
             )
         }
     }
 
-    private fun notify(recipient: User, party: Party, type: NotificationType, keyPrefix: String) {
+    private fun notify(recipient: User, post: Post, type: NotificationType, keyPrefix: String) {
         publisher.publishEvent(
             NotificationEvent(
                 userUuid = recipient.uuid,
                 payload = NotificationPayload(
                     type = type,
-                    bodyArgs = mapOf(PARTY_NAME to party.name),
-                    data = mapOf(TYPE to type.name, PARTY_UUID to party.uuid.toString(), PARTY_NAME to party.name),
+                    bodyArgs = mapOf(PARTY_NAME to post.title),
+                    data = mapOf(
+                        TYPE to type.name, PARTY_UUID to post.legacyPartyUuid.toString(), PARTY_NAME to post.title,
+                    ),
                     // One per (party, recipient): a member who left can't rejoin, so neither repeats.
-                    dedupKey = "$keyPrefix:${party.uuid}:${recipient.uuid}",
+                    dedupKey = "$keyPrefix:${post.legacyPartyUuid}:${recipient.uuid}",
                 ),
             )
         )

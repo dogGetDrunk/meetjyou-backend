@@ -1,14 +1,18 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
@@ -17,10 +21,6 @@ import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -37,7 +37,6 @@ import java.time.Instant
 /** AT-001: completing a party rejects its pending requests and notifies only those applicants (G11). */
 class CompletePartyAutoRejectTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val chatParticipantService = mockk<ChatParticipantService>(relaxed = true)
@@ -49,7 +48,7 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
     private val companionApplicationRepository = mockk<CompanionApplicationRepository>(relaxed = true)
     private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = CompanionService(
-        partyRepository, postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
+        postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
         chatParticipantService, chatRoomEventBroadcaster, companionMemberRepository, companionApplicationRepository,
         applicationInboxRepository,
         userRepository, publisher, currentUserProvider,
@@ -81,9 +80,9 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
             val applicantA = user(APPLICANT_A_ID)
             val applicantB = user(APPLICANT_B_ID)
             val rejectedUser = user(REJECTED_ID)
-            val party = NotificationCenterFixtures.party()
-            val hostMembership = CompanionMember(party, host, CompanionRole.HOST)
-            val memberMembership = CompanionMember(party, member, CompanionRole.MEMBER)
+            val post = NotificationCenterFixtures.party()
+            val hostMembership = CompanionMember(post, host, CompanionRole.HOST)
+            val memberMembership = CompanionMember(post, member, CompanionRole.MEMBER)
             lateinit var pendingA: CompanionApplication
             lateinit var pendingB: CompanionApplication
             lateinit var rejected: CompanionApplication
@@ -92,16 +91,20 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
             // Fresh rows per leaf: the spec instance is reused, and these rows are mutated by the run.
             beforeEach {
                 pendingA =
-                    NotificationCenterFixtures.pendingApplication(party, applicantA, id = 31, appliedAt = pendingSince)
+                    NotificationCenterFixtures.pendingApplication(post, applicantA, id = 31, appliedAt = pendingSince)
                 pendingB =
-                    NotificationCenterFixtures.pendingApplication(party, applicantB, id = 32, appliedAt = pendingSince)
+                    NotificationCenterFixtures.pendingApplication(post, applicantB, id = 32, appliedAt = pendingSince)
                 rejected =
-                    NotificationCenterFixtures.pendingApplication(party, rejectedUser, id = 33).also { it.reject() }
+                    NotificationCenterFixtures.pendingApplication(post, rejectedUser, id = 33).also { it.reject() }
                 every { currentUserProvider.uuid } returns host.uuid
-                every { partyRepository.lockByUuid(party.uuid) } returns party
-                every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
+                every { postRepository.lockByLegacyPartyUuid(post.legacyPartyUuid) } returns post
                 every {
-                    companionApplicationRepository.lockAllByPartyUuidAndStatus(party.uuid, ApplicationStatus.PENDING)
+                    companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, host.uuid)
+                } returns hostMembership
+                every {
+                    companionApplicationRepository.lockAllByPartyUuidAndStatus(
+                        post.legacyPartyUuid, ApplicationStatus.PENDING,
+                    )
                 } returns listOf(pendingA, pendingB)
                 every { userRepository.findAllById(any()) } returns listOf(applicantA, applicantB)
             }
@@ -111,7 +114,7 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
                     pendingA.markApplicantRead()
                     pendingB.markApplicantRead()
 
-                    sut.completeParty(party.uuid)
+                    sut.completeParty(post.legacyPartyUuid)
 
                     pendingA.status shouldBe ApplicationStatus.REJECTED
                     pendingB.status shouldBe ApplicationStatus.REJECTED
@@ -124,24 +127,28 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
                 }
 
                 then("두 신청자에게만 자동 거절 알림이 한 건씩 발행된다") {
-                    sut.completeParty(party.uuid)
+                    sut.completeParty(post.legacyPartyUuid)
 
                     val events = publishedEvents()
                     events.map { it.userUuid } shouldContainExactlyInAnyOrder listOf(applicantA.uuid, applicantB.uuid)
                     events.map { it.payload.type }.toSet() shouldBe setOf(NotificationType.PARTY_JOIN_AUTO_REJECTED)
                     events.first { it.userUuid == applicantA.uuid }.payload.dedupKey shouldBe
-                        "join_rejected:${party.uuid}:${applicantA.uuid}:${pendingA.id}"
+                        "join_rejected:${post.legacyPartyUuid}:${applicantA.uuid}:${pendingA.id}"
                 }
 
                 then("파티 행을 먼저 잠그고 대기 행은 한 번의 잠금 조회로 읽는다") {
-                    sut.completeParty(party.uuid)
+                    sut.completeParty(post.legacyPartyUuid)
 
                     verifyOrder {
-                        partyRepository.lockByUuid(party.uuid)
-                        companionApplicationRepository.lockAllByPartyUuidAndStatus(party.uuid, ApplicationStatus.PENDING)
+                        postRepository.lockByLegacyPartyUuid(post.legacyPartyUuid)
+                        companionApplicationRepository.lockAllByPartyUuidAndStatus(
+                            post.legacyPartyUuid, ApplicationStatus.PENDING,
+                        )
                     }
                     verify(exactly = 1) {
-                        companionApplicationRepository.lockAllByPartyUuidAndStatus(party.uuid, ApplicationStatus.PENDING)
+                        companionApplicationRepository.lockAllByPartyUuidAndStatus(
+                            post.legacyPartyUuid, ApplicationStatus.PENDING,
+                        )
                     }
                     verify(exactly = 1) { userRepository.findAllById(any()) }
                 }
@@ -150,22 +157,24 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
 
         given("대기 신청이 없는 파티를 완료할 때") {
             val host = user(HOST_ID)
-            val party = NotificationCenterFixtures.party()
+            val post = NotificationCenterFixtures.party()
 
             beforeEach {
                 every { currentUserProvider.uuid } returns host.uuid
-                every { partyRepository.lockByUuid(party.uuid) } returns party
+                every { postRepository.lockByLegacyPartyUuid(post.legacyPartyUuid) } returns post
                 every {
-                    companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid)
-                } returns CompanionMember(party, host, CompanionRole.HOST)
+                    companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, host.uuid)
+                } returns CompanionMember(post, host, CompanionRole.HOST)
                 every {
-                    companionApplicationRepository.lockAllByPartyUuidAndStatus(party.uuid, ApplicationStatus.PENDING)
+                    companionApplicationRepository.lockAllByPartyUuidAndStatus(
+                        post.legacyPartyUuid, ApplicationStatus.PENDING,
+                    )
                 } returns emptyList()
             }
 
             `when`("completeParty를 호출하면") {
                 then("알림을 발행하지 않고 신청자 조회도 하지 않는다") {
-                    sut.completeParty(party.uuid)
+                    sut.completeParty(post.legacyPartyUuid)
 
                     verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                     verify(exactly = 0) { userRepository.findAllById(any()) }
@@ -175,19 +184,19 @@ class CompletePartyAutoRejectTest : BehaviorSpec() {
 
         given("이미 완료된 파티에 완료를 다시 요청할 때(응답 유실 재시도)") {
             val host = user(HOST_ID)
-            val party = NotificationCenterFixtures.party().also { it.complete() }
+            val post = NotificationCenterFixtures.party().also { it.complete() }
 
             beforeEach {
                 every { currentUserProvider.uuid } returns host.uuid
-                every { partyRepository.lockByUuid(party.uuid) } returns party
+                every { postRepository.lockByLegacyPartyUuid(post.legacyPartyUuid) } returns post
                 every {
-                    companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid)
-                } returns CompanionMember(party, host, CompanionRole.HOST)
+                    companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, host.uuid)
+                } returns CompanionMember(post, host, CompanionRole.HOST)
             }
 
             `when`("completeParty를 호출하면") {
                 then("성공하고 대기 행 조회와 알림이 다시 일어나지 않는다") {
-                    sut.completeParty(party.uuid)
+                    sut.completeParty(post.legacyPartyUuid)
 
                     verify(exactly = 0) { companionApplicationRepository.lockAllByPartyUuidAndStatus(any(), any()) }
                     verify(exactly = 0) { publisher.publishEvent(any<Any>()) }

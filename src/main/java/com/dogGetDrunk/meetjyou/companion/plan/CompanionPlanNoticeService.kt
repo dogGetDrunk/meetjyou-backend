@@ -4,10 +4,10 @@ import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundE
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyMemberAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.companion.dto.PartyNoticeResponse
 import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyNoticeRequest
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -20,7 +20,7 @@ import java.util.UUID
 @Service
 class CompanionPlanNoticeService(
     private val writeLock: CompanionPlanWriteLock,
-    private val partyRepository: PartyRepository,
+    private val postRepository: PostRepository,
     private val companionPlanReader: CompanionPlanReader,
     private val companionMemberRepository: CompanionMemberRepository,
     private val currentUserProvider: CurrentUserProvider,
@@ -30,21 +30,21 @@ class CompanionPlanNoticeService(
     /** Same order as the party plan read: party, then plan (404), then access (403). Completed parties too. */
     @Transactional(readOnly = true)
     fun getNotice(partyUuid: UUID): PartyNoticeResponse {
-        val party = partyRepository.findByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
+        val post = postRepository.findByLegacyPartyUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         val companionPlan = companionPlanReader.find(partyUuid)
             ?: throw PlanNotFoundException(partyUuid, "Party $partyUuid has no plan")
         requireJoinedMember(partyUuid)
-        return PartyNoticeResponse.of(party, companionPlan)
+        return PartyNoticeResponse.of(post, companionPlan)
     }
 
     /**
-     * Current host only; null, empty or blank clears it. Written under the party plan write lock (party row,
+     * Current host only; null, empty or blank clears it. Written under the party plan write lock (post row,
      * then plan row), the same lock completeParty and the plan unlink take, so it never lands on a
      * completed party or on a copy that is being replaced.
      */
     @Transactional
     fun updateNotice(partyUuid: UUID, request: UpdatePartyNoticeRequest): PartyNoticeResponse {
-        val (party, companionPlan) = writeLock.acquire(partyUuid)
+        val (post, companionPlan) = writeLock.acquire(partyUuid)
         companionPlan.notice = request.content?.takeIf { it.isNotBlank() }
         log.info(
             "Party plan notice updated. partyUuid={}, companionPlanUuid={}, length={}",
@@ -52,12 +52,12 @@ class CompanionPlanNoticeService(
             companionPlan.uuid,
             companionPlan.notice?.length ?: 0,
         )
-        return PartyNoticeResponse.of(party, companionPlan)
+        return PartyNoticeResponse.of(post, companionPlan)
     }
 
     private fun requireJoinedMember(partyUuid: UUID) {
         val userUuid = currentUserProvider.uuid
-        val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
+        val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, userUuid)
         if (membership?.isActiveMember() != true) {
             throw PartyMemberAccessDeniedException(partyUuid, userUuid)
         }

@@ -1,7 +1,7 @@
 package com.dogGetDrunk.meetjyou.companion.plan
 
-import com.dogGetDrunk.meetjyou.companion.Party
 import com.dogGetDrunk.meetjyou.plan.PlanFields
+import com.dogGetDrunk.meetjyou.post.Post
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
@@ -20,11 +20,10 @@ import org.hibernate.annotations.Check
  */
 @Entity
 @Table(
-    name = "party_plan",
-    uniqueConstraints = [UniqueConstraint(name = "uk_party_plan_party", columnNames = ["party_id"])],
+    uniqueConstraints = [UniqueConstraint(name = "uk_companion_plan_post", columnNames = ["post_id"])],
 )
 // Same rule as the migration (V60), so the H2 schema built from the entities rejects what MySQL rejects.
-@Check(name = "chk_party_plan_single_place", constraints = "place_id IS NULL OR tour_content_id IS NULL")
+@Check(name = "chk_companion_plan_single_place", constraints = "place_id IS NULL OR tour_content_id IS NULL")
 class CompanionPlan(
     title: String,
     destination: String,
@@ -33,8 +32,8 @@ class CompanionPlan(
 
     // Owning side, so the party loads lazily; the party itself has no link back (lists batch-load plans).
     @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "party_id", nullable = false)
-    val party: Party,
+    @JoinColumn(name = "post_id", nullable = false)
+    val post: Post,
 ) : PlanFields(title, destination, centerLat, centerLng) {
     // The party's notice is part of its plan (83rd weekly meeting, item 10): it lives on this row, so
     // unlinking or replacing the plan (the row is deleted) takes the notice with it and a new copy starts

@@ -1,7 +1,7 @@
 package com.dogGetDrunk.meetjyou.companion.dto
 
-import com.dogGetDrunk.meetjyou.companion.Party
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
+import com.dogGetDrunk.meetjyou.post.Post
 import java.util.UUID
 
 data class PartyNoticeResponse(
@@ -9,7 +9,7 @@ data class PartyNoticeResponse(
     val content: String?,
 ) {
     companion object {
-        fun of(party: Party, companionPlan: CompanionPlan) =
-            PartyNoticeResponse(partyUuid = party.uuid, content = companionPlan.notice)
+        fun of(post: Post, companionPlan: CompanionPlan) =
+            PartyNoticeResponse(partyUuid = post.legacyPartyUuid, content = companionPlan.notice)
     }
 }

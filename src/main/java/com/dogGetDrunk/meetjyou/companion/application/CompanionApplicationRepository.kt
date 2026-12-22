@@ -8,22 +8,25 @@ import java.util.UUID
 
 interface CompanionApplicationRepository : JpaRepository<CompanionApplication, Long>, CompanionApplicationRowLock {
 
-    // Plain read on purpose: the request path decides under the party lock, and a locking read that
+    // Plain read on purpose: the request path decides under the post lock, and a locking read that
     // matches nothing would gap-lock the applicant index and deadlock first applications elsewhere.
-    fun findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid: UUID, applicantUuid: UUID): CompanionApplication?
+    fun findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+        partyUuid: UUID,
+        applicantUuid: UUID,
+    ): CompanionApplication?
 
     @Query("""
         select pa from CompanionApplication pa
         join fetch pa.applicant
-        where pa.party.uuid = :partyUuid and pa.status = :status
+        where pa.post.legacyPartyUuid = :partyUuid and pa.status = :status
     """)
     fun findAllWithApplicantByPartyUuidAndStatus(
         @Param("partyUuid") partyUuid: UUID,
         @Param("status") status: ApplicationStatus,
     ): List<CompanionApplication>
 
-    fun findAllByPartyIdInAndApplicantIdInAndStatus(
-        partyIds: Collection<Long>,
+    fun findAllByPostIdInAndApplicantIdInAndStatus(
+        postIds: Collection<Long>,
         applicantIds: Collection<Long>,
         status: ApplicationStatus,
     ): List<CompanionApplication>
@@ -32,10 +35,10 @@ interface CompanionApplicationRepository : JpaRepository<CompanionApplication, L
     @Query("""
         select pa from CompanionApplication pa
         where pa.applicant.uuid = :applicantUuid
-          and pa.party.uuid in :partyUuids
+          and pa.post.legacyPartyUuid in :partyUuids
           and pa.id = (
             select max(pa2.id) from CompanionApplication pa2
-            where pa2.party = pa.party and pa2.applicant = pa.applicant
+            where pa2.post = pa.post and pa2.applicant = pa.applicant
           )
     """)
     fun findLatestByApplicantUuidAndPartyUuidIn(
@@ -49,8 +52,8 @@ interface CompanionApplicationRepository : JpaRepository<CompanionApplication, L
     fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
 
     @Modifying(flushAutomatically = true)
-    @Query("delete from CompanionApplication pa where pa.party.id in :partyIds")
-    fun deleteAllByPartyIdIn(@Param("partyIds") partyIds: Collection<Long>): Int
+    @Query("delete from CompanionApplication pa where pa.post.id in :postIds")
+    fun deleteAllByPostIdIn(@Param("postIds") postIds: Collection<Long>): Int
 
     @Modifying(flushAutomatically = true)
     @Query("delete from CompanionApplication pa where pa.applicant.id in :applicantIds")

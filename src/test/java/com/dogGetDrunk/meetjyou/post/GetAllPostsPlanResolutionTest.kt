@@ -3,23 +3,23 @@ package com.dogGetDrunk.meetjyou.post
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.companion.CompanionService
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarker
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
+import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewService
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -53,7 +53,6 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
     private val sut = PostService(
         postRepository, mockk<UserRepository>(relaxed = true), compPreferenceRepository,
         mockk<PreferenceRepository>(relaxed = true), mockk<CompanionService>(relaxed = true),
-        mockk<PartyRepository>(relaxed = true),
         CompanionPlanReader(companionPlanRepository, companionPlanMarkerRepository, PlaceTestDoubles.regionCatalog()),
         mockk<CompanionMemberRepository>(relaxed = true), mockk<PostViewService>(relaxed = true), currentUserProvider,
         mockk<ChatRoomRepository>(relaxed = true), mockk<IdempotencyKeyService>(relaxed = true),
@@ -73,11 +72,11 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
     ) {
         val writer = UserFixtures.user()
         val viewer = UserFixtures.user()
-        val party = Party(
+        val party = Post(
             itinStart = kst(partyStart), itinFinish = kst(partyFinish), destination = "제주",
-            joined = 1, capacity = 4, name = "b",
+            joined = 1, capacity = 4, title = "b",
         )
-        val companionPlan = CompanionPlan("11월", "제주", 33.0, 126.0, party = party)
+        val companionPlan = CompanionPlan("11월", "제주", 33.0, 126.0, post = party)
         val markers = listOf(2, 16, 20).map { day ->
             CompanionPlanMarker(
                 lat = 33.0, lng = 126.0, date = kst("2026-11-%02d".format(day), 10), dayNum = day, idx = 0,
@@ -90,11 +89,13 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
             every { currentUserProvider.uuid } returns viewerUuid
             every { postRepository.findPageIds(any<Pageable>()) } returns PageImpl(listOf(post.id))
             every { postRepository.findAllWithAuthorByIdIn(listOf(post.id)) } returns listOf(post)
-            every { postRepository.findByUuid(post.uuid) } returns post
+            every { postRepository.findVisibleByUuid(post.uuid) } returns post
             every { compPreferenceRepository.findAllByPostIn(listOf(post)) } returns emptyList()
-            every { companionPlanRepository.findAllByPartyIdIn(listOf(party.id)) } returns listOf(companionPlan)
-            every { companionPlanRepository.findByPartyUuid(party.uuid) } returns companionPlan
-            every { companionPlanMarkerRepository.findAllByCompanionPlanUuidOrderByDayNumAscIdxAsc(companionPlan.uuid) } returns
+            every { companionPlanRepository.findAllByPostIdIn(listOf(party.id)) } returns listOf(companionPlan)
+            every { companionPlanRepository.findByPostLegacyPartyUuid(party.legacyPartyUuid) } returns companionPlan
+            every {
+                companionPlanMarkerRepository.findAllByCompanionPlanUuidOrderByDayNumAscIdxAsc(companionPlan.uuid)
+            } returns
                 markers
         }
     }
@@ -186,13 +187,13 @@ class GetAllPostsPlanResolutionTest : BehaviorSpec() {
             `when`("다른 사용자가 조회하면") {
                 then("파티 계획서를 그대로 잘라 받고 목록은 마커를 빼고 받는다") {
                     val nov = November()
-                    nov.party.complete()
+                    nov.post.complete()
                     nov.stubAs(nov.viewer.uuid)
 
                     val listed = sut.getAllPosts(PageRequest.of(0, 10)).content.single().plan.shouldNotBeNull()
                     val single = sut.getPostByUuid(nov.post.uuid).plan.shouldNotBeNull()
 
-                    listed.itinStart shouldBe nov.party.itinStart
+                    listed.itinStart shouldBe nov.post.itinStart
                     listed.markers.shouldBeEmpty()
                     single.markers.map { it.place } shouldContainExactly listOf("live-16")
                 }

@@ -3,13 +3,15 @@ package com.dogGetDrunk.meetjyou.companion
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -62,7 +64,7 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
     private lateinit var userRepository: UserRepository
 
     @Autowired
-    private lateinit var partyRepository: PartyRepository
+    private lateinit var postRepository: PostRepository
 
     @Autowired
     private lateinit var chatRoomRepository: ChatRoomRepository
@@ -95,20 +97,20 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
 
     // Trip already started: renaming must not be tied to itinerary validation.
     // Runs in one transaction because ChatRoom's @MapsId needs the Party to still be managed.
-    private fun createStartedParty(host: User): Party = inTransaction {
+    private fun createStartedParty(host: User): Post = inTransaction {
         val now = Instant.now()
-        val party = partyRepository.save(
-            Party(
+        val party = postRepository.save(
+            Post(
                 itinStart = now.minus(1, ChronoUnit.DAYS),
                 itinFinish = now.plus(2, ChronoUnit.DAYS),
                 destination = "Busan",
                 joined = 1,
                 capacity = 4,
-                name = "Old name",
+                title = "Old name",
             )
         )
         companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
-        chatRoomRepository.save(ChatRoom(party = party))
+        chatRoomRepository.save(ChatRoom(post = party))
         party
     }
 
@@ -132,12 +134,12 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
     private fun patchName(partyUuid: UUID, name: String, token: String) =
         exchange(HttpMethod.PATCH, "/parties/$partyUuid", mapOf("name" to name), token)
 
-    private fun storedName(partyUuid: UUID) = partyRepository.findByUuid(partyUuid)?.name
+    private fun storedName(partyUuid: UUID) = postRepository.findByLegacyPartyUuid(partyUuid)?.title
 
     private fun cleanup() = inTransaction {
         companionMemberRepository.deleteAll()
         chatRoomRepository.deleteAll()
-        partyRepository.deleteAll()
+        postRepository.deleteAll()
         userRepository.deleteAll()
     }
 
@@ -164,11 +166,11 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
                         "planUuid" to null,
                     )
 
-                    val (status, _) = exchange(HttpMethod.PUT, "/parties/${party.uuid}", body, tokenOf(host))
+                    val (status, _) = exchange(HttpMethod.PUT, "/parties/${party.legacyPartyUuid}", body, tokenOf(host))
 
                     status shouldBe HttpStatus.BAD_REQUEST
-                    val stored = partyRepository.findByUuid(party.uuid)
-                    stored?.name shouldBe "Old name"
+                    val stored = postRepository.findByLegacyPartyUuid(party.legacyPartyUuid)
+                    stored?.title shouldBe "Old name"
                     stored?.destination shouldBe "Busan"
                     stored?.capacity shouldBe party.capacity
                 }
@@ -180,11 +182,11 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
                     val party = createStartedParty(host)
                     val token = tokenOf(host)
 
-                    val (status, body) = patchName(party.uuid, "New name", token)
+                    val (status, body) = patchName(party.legacyPartyUuid, "New name", token)
 
                     status shouldBe HttpStatus.OK
                     objectMapper.readTree(body).get("name").asText() shouldBe "New name"
-                    storedName(party.uuid) shouldBe "New name"
+                    storedName(party.legacyPartyUuid) shouldBe "New name"
 
                     val (roomsStatus, roomsBody) = exchange(HttpMethod.GET, "/chat/rooms", null, token)
                     roomsStatus shouldBe HttpStatus.OK
@@ -198,10 +200,10 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
                     val stranger = createUser("stranger")
                     val party = createStartedParty(host)
 
-                    val (status, _) = patchName(party.uuid, "Hijacked", tokenOf(stranger))
+                    val (status, _) = patchName(party.legacyPartyUuid, "Hijacked", tokenOf(stranger))
 
                     status shouldBe HttpStatus.FORBIDDEN
-                    storedName(party.uuid) shouldBe "Old name"
+                    storedName(party.legacyPartyUuid) shouldBe "Old name"
                 }
             }
 
@@ -211,9 +213,9 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
                     val party = createStartedParty(host)
                     val token = tokenOf(host)
 
-                    patchName(party.uuid, "   ", token).first shouldBe HttpStatus.BAD_REQUEST
-                    patchName(party.uuid, "a".repeat(21), token).first shouldBe HttpStatus.BAD_REQUEST
-                    storedName(party.uuid) shouldBe "Old name"
+                    patchName(party.legacyPartyUuid, "   ", token).first shouldBe HttpStatus.BAD_REQUEST
+                    patchName(party.legacyPartyUuid, "a".repeat(21), token).first shouldBe HttpStatus.BAD_REQUEST
+                    storedName(party.legacyPartyUuid) shouldBe "Old name"
                 }
             }
 
@@ -223,8 +225,8 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
                     val party = createStartedParty(host)
                     val name = "a".repeat(20)
 
-                    patchName(party.uuid, name, tokenOf(host)).first shouldBe HttpStatus.OK
-                    storedName(party.uuid) shouldBe name
+                    patchName(party.legacyPartyUuid, name, tokenOf(host)).first shouldBe HttpStatus.OK
+                    storedName(party.legacyPartyUuid) shouldBe name
                 }
             }
         }

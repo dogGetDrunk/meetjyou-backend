@@ -27,8 +27,8 @@ class CompanionExitEventsTest : BehaviorSpec({
     val applicant = UserFixtures.user()
     val leftParty = NotificationCenterFixtures.party("남는 파티")
     val deletedParty = NotificationCenterFixtures.party("지워진 파티")
-    val leftRoom = ChatRoom(party = leftParty)
-    val deletedRoom = ChatRoom(party = deletedParty)
+    val leftRoom = ChatRoom(post = leftParty)
+    val deletedRoom = ChatRoom(post = deletedParty)
     val outcome = CompanionExitProcessor.Outcome(
         leftRooms = listOf(leftRoom),
         deletedRooms = listOf(deletedRoom),
@@ -61,7 +61,9 @@ class CompanionExitEventsTest : BehaviorSpec({
             then("남는 방에만 MEMBER_LEFT 방 이벤트를 보낸다") {
                 val f = Fixture()
                 f.sut.finish(leaver, outcome, revokeChatAccess = true)
-                verify(exactly = 1) { f.broadcaster.broadcastMemberLeft(leftRoom.uuid, leftParty.uuid, leaver.uuid) }
+                verify(exactly = 1) {
+                    f.broadcaster.broadcastMemberLeft(leftRoom.uuid, leftParty.legacyPartyUuid, leaver.uuid)
+                }
                 verify(exactly = 0) { f.broadcaster.broadcastMemberLeft(deletedRoom.uuid, any(), any()) }
             }
             then("새 파티장에게 위임 알림, 대기 신청자에게 삭제 알림을 하나씩 발행한다") {
@@ -75,7 +77,7 @@ class CompanionExitEventsTest : BehaviorSpec({
                     applicant.uuid to NotificationType.PARTY_DELETED,
                 )
                 notifications.first { it.payload.type == NotificationType.PARTY_DELETED }.payload.dedupKey shouldBe
-                    "party_deleted:${deletedParty.uuid}:${applicant.uuid}"
+                    "party_deleted:${deletedParty.legacyPartyUuid}:${applicant.uuid}"
             }
         }
     }

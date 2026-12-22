@@ -2,7 +2,7 @@ package com.dogGetDrunk.meetjyou.companion.support
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevokedEvent
-import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
 import org.springframework.boot.test.web.client.TestRestTemplate
 import org.springframework.context.ApplicationEvent
@@ -51,8 +51,8 @@ class CompanionExitProbe(
         check(response.statusCode.is2xxSuccessful) { "expected 2xx but was ${response.statusCode}: ${response.body}" }
     }
 
-    fun leave(party: Party, user: User): ResponseEntity<String> =
-        call(HttpMethod.POST, "/parties/${party.uuid}/leave", user)
+    fun leave(post: Post, user: User): ResponseEntity<String> =
+        call(HttpMethod.POST, "/parties/${post.legacyPartyUuid}/leave", user)
 
     // The host's "received applications" section read action in the notification center.
     fun markReceivedApplicationsRead(host: User): ResponseEntity<String> =
@@ -60,30 +60,30 @@ class CompanionExitProbe(
 
     fun revokedFor(user: User): List<ChatAccessRevokedEvent> = revoked.filter { it.userUuid == user.uuid }
 
-    fun membership(party: Party, user: User): Membership? = jdbc.query(
-        "SELECT role, member_status FROM user_party WHERE party_id = ? AND user_id = ?",
+    fun membership(post: Post, user: User): Membership? = jdbc.query(
+        "SELECT role, member_status FROM companion_member WHERE post_id = ? AND user_id = ?",
         { rs, _ -> Membership(rs.getString("role"), rs.getString("member_status")) },
-        party.id, user.id,
+        post.id, user.id,
     ).singleOrNull()
 
     /** Statuses of every application [user] made to [party], oldest first. */
-    fun applications(party: Party, user: User): List<String> = jdbc.queryForList(
-        "SELECT status FROM party_application WHERE party_id = ? AND applicant_id = ? ORDER BY id",
-        String::class.java, party.id, user.id,
+    fun applications(post: Post, user: User): List<String> = jdbc.queryForList(
+        "SELECT status FROM companion_application WHERE post_id = ? AND applicant_id = ? ORDER BY id",
+        String::class.java, post.id, user.id,
     )
 
-    fun hostRows(party: Party): Int =
-        count("SELECT COUNT(*) FROM user_party WHERE party_id = ? AND role = 'HOST'", party.id)
+    fun hostRows(post: Post): Int =
+        count("SELECT COUNT(*) FROM companion_member WHERE post_id = ? AND role = 'HOST'", post.id)
 
-    fun joined(party: Party): Int? = jdbc.queryForList(
-        "SELECT joined FROM party WHERE id = ?", Int::class.java, party.id,
+    fun joined(post: Post): Int? = jdbc.queryForList(
+        "SELECT joined FROM post WHERE id = ?", Int::class.java, post.id,
     ).singleOrNull()
 
-    fun companionPlanUuid(party: Party): String? = jdbc.queryForList(
-        "SELECT uuid FROM party_plan WHERE party_id = ?", String::class.java, party.id,
+    fun companionPlanUuid(post: Post): String? = jdbc.queryForList(
+        "SELECT uuid FROM companion_plan WHERE post_id = ?", String::class.java, post.id,
     ).singleOrNull()
 
-    fun companionPlanCount(): Int = count("SELECT COUNT(*) FROM party_plan")
+    fun companionPlanCount(): Int = count("SELECT COUNT(*) FROM companion_plan")
 
     fun postPlanPublic(postId: Long): Boolean? = jdbc.queryForList(
         "SELECT is_plan_public FROM post WHERE id = ?", Boolean::class.javaObjectType, postId,

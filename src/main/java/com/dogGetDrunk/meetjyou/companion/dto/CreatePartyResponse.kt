@@ -2,11 +2,11 @@ package com.dogGetDrunk.meetjyou.companion.dto
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.dto.ChatRoomResponse
-import com.dogGetDrunk.meetjyou.companion.Party
 import com.dogGetDrunk.meetjyou.companion.CompanionProgressStatus
-import com.dogGetDrunk.meetjyou.companion.PartyRecruitmentStatus
+import com.dogGetDrunk.meetjyou.companion.dto.PartyRecruitmentStatus
 import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
+import com.dogGetDrunk.meetjyou.post.Post
 import java.time.Instant
 import java.util.UUID
 
@@ -28,20 +28,20 @@ data class CreatePartyResponse(
     val chatRoom: ChatRoomResponse,
 ) {
     companion object {
-        fun of(party: Party, region: RegionResponse, chatRoom: ChatRoom, planUuid: UUID?) = CreatePartyResponse(
-            uuid = party.uuid,
-            name = party.name,
-            itinStart = party.itinStart,
-            itinFinish = party.itinFinish,
-            destination = party.destination,
+        fun of(post: Post, region: RegionResponse, chatRoom: ChatRoom, planUuid: UUID?) = CreatePartyResponse(
+            uuid = post.legacyPartyUuid,
+            name = post.title,
+            itinStart = post.itinStart,
+            itinFinish = post.itinFinish,
+            destination = post.destination,
             region = region,
-            place = party.place?.let { PlaceSummaryResponse.of(it) },
-            tourContentId = party.tourContentId,
-            joined = party.joined,
-            capacity = party.capacity,
-            createdAt = party.createdAt,
-            progressStatus = party.progressStatus,
-            recruitmentStatus = party.recruitmentStatus,
+            place = post.place?.let { PlaceSummaryResponse.of(it) },
+            tourContentId = post.tourContentId,
+            joined = post.joined,
+            capacity = post.capacity,
+            createdAt = post.createdAt,
+            progressStatus = post.progressStatus,
+            recruitmentStatus = PartyRecruitmentStatus.of(post.status),
             planUuid = planUuid,
             chatRoom = ChatRoomResponse.of(chatRoom),
         )

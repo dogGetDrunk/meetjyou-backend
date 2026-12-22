@@ -70,7 +70,7 @@ class RegionSchemaDockerTest : BehaviorSpec() {
         }
 
         given("AT-012 V45까지 적용된 DB에 글·파티·계획서가 있을 때 V46을 적용하면") {
-            // Migrated to the latest version: V51 drops post's own destination columns (the party holds
+            // Migrated to the last version that still has a party table: V51 drops post's own destination columns (the party holds
             // them), so only party and plan still carry region_code to check; the post row survives.
             then("파티와 계획서의 기존 행은 미지정 지역, 장소 없음이고 글 행은 그대로 남는다") {
                 val db = PlaceDb(target = "45")
@@ -92,7 +92,7 @@ class RegionSchemaDockerTest : BehaviorSpec() {
                     UUID.randomUUID().toString(), userId,
                 )
 
-                db.migrate()
+                db.migrate(LAST_VERSION_WITH_PARTY)
 
                 db.jdbc.queryForObject("SELECT COUNT(*) FROM post", Int::class.java) shouldBe 1
                 listOf("party", "plan").forEach { table ->
@@ -115,5 +115,9 @@ class RegionSchemaDockerTest : BehaviorSpec() {
             UUID.randomUUID().toString(), "u${UUID.randomUUID().toString().take(8)}", UUID.randomUUID().toString(),
         )
         return db.jdbc.queryForObject("SELECT MAX(id) FROM user", Long::class.java) ?: 0L
+    }
+
+    private companion object {
+        const val LAST_VERSION_WITH_PARTY = "61"
     }
 }

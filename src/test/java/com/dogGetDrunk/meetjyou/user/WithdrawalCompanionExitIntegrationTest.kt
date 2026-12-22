@@ -1,18 +1,18 @@
 package com.dogGetDrunk.meetjyou.user
 
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEvent
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventType
-import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitProbe
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder.Companion.kst
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -127,9 +127,9 @@ class WithdrawalCompanionExitIntegrationTest : BehaviorSpec() {
 
     private fun statusOf(user: User): UserStatus = users.findById(user.id).orElseThrow().status
 
-    private fun exists(party: Party): Boolean = probe.count("SELECT COUNT(*) FROM party WHERE id = ?", party.id) == 1
+    private fun exists(party: Post): Boolean = probe.count("SELECT COUNT(*) FROM post WHERE id = ?", party.id) == 1
 
-    private fun roleAndStatus(party: Party, user: User) = probe.membership(party, user)?.let { it.role to it.status }
+    private fun roleAndStatus(party: Post, user: User) = probe.membership(party, user)?.let { it.role to it.status }
 
     private class Counts(val queries: Long, val entities: Long, val collections: Long) {
         override fun equals(other: Any?) =
@@ -188,12 +188,12 @@ class WithdrawalCompanionExitIntegrationTest : BehaviorSpec() {
                     probe.joined(m.delegated) shouldBe 1
                     probe.companionPlanUuid(m.delegated) shouldBe m.companionPlanUuid
                     probe.plansOwnedBy(m.successor) shouldBe 0
-                    probe.outbox("host_delegated", m.delegated.uuid).map { it.userId } shouldContainExactly
+                    probe.outbox("host_delegated", m.delegated.legacyPartyUuid).map { it.userId } shouldContainExactly
                         listOf(m.successor.id)
                     tx.execute { inbox.countUnreadPendingForHost(m.successor.uuid) } shouldBe 1L
 
                     exists(m.solo) shouldBe false
-                    probe.outbox("party_deleted", m.solo.uuid).map { it.userId } shouldContainExactly
+                    probe.outbox("party_deleted", m.solo.legacyPartyUuid).map { it.userId } shouldContainExactly
                         listOf(m.soloApplicant.id)
 
                     roleAndStatus(m.joinedAsMember, m.leaver) shouldBe ("MEMBER" to "LEFT")
@@ -242,7 +242,7 @@ class WithdrawalCompanionExitIntegrationTest : BehaviorSpec() {
                     seeder.room(party, listOf(leaver, successor))
                     val companionPlan = seeder.linkPlan(party, plan)
                     val post = seeder.post(party, leaver, isPlanPublic = true)
-                    val markersSql = "SELECT COUNT(*) FROM party_plan_marker WHERE party_plan_id = ?"
+                    val markersSql = "SELECT COUNT(*) FROM companion_plan_marker WHERE companion_plan_id = ?"
                     val markers = probe.count(markersSql, companionPlan.id)
 
                     probe.ok(withdraw(leaver))
@@ -272,7 +272,7 @@ class WithdrawalCompanionExitIntegrationTest : BehaviorSpec() {
                     roleAndStatus(m.delegated, m.leaver) shouldBe ("HOST" to "JOINED")
                     roleAndStatus(m.joinedAsMember, m.leaver) shouldBe ("MEMBER" to "JOINED")
                     probe.joined(m.delegated) shouldBe 2
-                    probe.outbox("party_deleted", m.solo.uuid).shouldBeEmpty()
+                    probe.outbox("party_deleted", m.solo.legacyPartyUuid).shouldBeEmpty()
                 }
             }
         }

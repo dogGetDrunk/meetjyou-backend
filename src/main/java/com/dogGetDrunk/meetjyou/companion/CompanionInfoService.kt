@@ -3,12 +3,12 @@ package com.dogGetDrunk.meetjyou.companion
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
-import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
-import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCapacityBelowJoinedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyScope
@@ -18,19 +18,20 @@ import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyResponse
 import com.dogGetDrunk.meetjyou.companion.dto.PartyInfoLimits
 import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyResponse
-import com.dogGetDrunk.meetjyou.place.RegionCatalog
-import com.dogGetDrunk.meetjyou.place.TravelDestinationResolver
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
+import com.dogGetDrunk.meetjyou.place.RegionCatalog
+import com.dogGetDrunk.meetjyou.place.TravelDestinationResolver
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -38,15 +39,14 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * The party is the single source of capacity, itinerary, destination and plan. It is created on its
- * own (a post is optional and attached later) and those values change only here.
+ * The old party routes that write capacity, itinerary, destination and plan; those values change only
+ * here. A party is created as a hidden post, and publishing makes that same post visible.
  */
 @Service
 // One entry point for the party's own fields (create and info update): splitting it would duplicate
 // the source plan ownership check and the host lookup. Same suppression as UserAuthService/TermsService.
 @Suppress("LongParameterList", "TooManyFunctions")
 class CompanionInfoService(
-    private val partyRepository: PartyRepository,
     private val postRepository: PostRepository,
     private val planRepository: PlanRepository,
     private val companionPlanReader: CompanionPlanReader,
@@ -73,17 +73,19 @@ class CompanionInfoService(
 
         // Checked before anything is written: only the caller's own personal plan can be copied in.
         val source = request.planUuid?.let { findOwnedPlan(it, host.uuid) }
-        val party = buildParty(request)
-        partyRepository.save(party)
-        val companionPlan = source?.let { companionPlanLinker.copyInto(party, it) }
-        companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
-        val chatRoom = chatRoomRepository.save(ChatRoom(party = party))
+        val post = buildParty(request, host)
+        postRepository.save(post)
+        val companionPlan = source?.let { companionPlanLinker.copyInto(post, it) }
+        companionMemberRepository.save(CompanionMember(post, host, CompanionRole.HOST))
+        val chatRoom = chatRoomRepository.save(ChatRoom(post = post))
 
         if (idempotencyKey != null && requestHash != null) {
-            idempotencyKeyService.record(IdempotencyScope.CREATE_PARTY, host, idempotencyKey, party.uuid, requestHash)
+            idempotencyKeyService.record(
+                IdempotencyScope.CREATE_PARTY, host, idempotencyKey, post.legacyPartyUuid, requestHash,
+            )
         }
-        log.info("Party created: uuid={}, host={}, roomUuid={}", party.uuid, host.uuid, chatRoom.uuid)
-        return CreatePartyResponse.of(party, regionCatalog.response(party.regionCode), chatRoom, companionPlan?.uuid)
+        log.info("Party created: uuid={}, host={}, roomUuid={}", post.legacyPartyUuid, host.uuid, chatRoom.uuid)
+        return CreatePartyResponse.of(post, regionCatalog.response(post.regionCode), chatRoom, companionPlan?.uuid)
     }
 
     /**
@@ -105,49 +107,50 @@ class CompanionInfoService(
     fun updatePartyInfo(partyUuid: UUID, request: UpdatePartyInfoRequest): UpdatePartyResponse {
         // Locked refresh first: capacity is checked against the committed `joined` (approve/ban/leave
         // write it under this lock), and a stale "not completed" read can't pass the writable check.
-        val party = partyRepository.lockByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
+        val post = postRepository.lockByLegacyPartyUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         val userUuid = currentUserProvider.uuid
         validateCurrentHost(partyUuid, userUuid)
-        party.requireNotCompleted()
-        validateItinStart(party, request.itinStart)
-        validateCapacity(party, request.capacity)
+        post.requireNotCompleted()
+        validateItinStart(post, request.itinStart)
+        validateCapacity(post, request.capacity)
         val currentPlan = companionPlanReader.find(partyUuid)
         val planChange = resolvePlanChange(currentPlan, request.planUuid, userUuid)
         val destination = travelDestinationResolver.resolve(
-            request.regionCode, request.placeId, request.tourContentId, party.travelDestination(),
+            request.regionCode, request.placeId, request.tourContentId, post.travelDestination(),
         )
 
-        party.applyInfo(request.capacity, request.itinStart, request.itinFinish, request.location, destination)
+        post.applyInfo(request.capacity, request.itinStart, request.itinFinish, request.location, destination)
         // After applyInfo: a new copy is cut to the party's new itinerary.
-        val companionPlan = applyPlanChange(party, currentPlan, planChange)
+        val companionPlan = applyPlanChange(post, currentPlan, planChange)
         log.info("Party info updated: uuid={}", partyUuid)
-        return UpdatePartyResponse.of(party, regionCatalog.response(party.regionCode), companionPlan?.uuid)
+        return UpdatePartyResponse.of(post, regionCatalog.response(post.regionCode), companionPlan?.uuid)
     }
 
-    private fun buildParty(request: CreatePartyRequest): Party {
+    private fun buildParty(request: CreatePartyRequest, host: User): Post {
         val destination = travelDestinationResolver.resolve(request.regionCode, request.placeId, request.tourContentId)
-        val party = Party(
+        val post = Post(
             itinStart = request.itinStart,
             itinFinish = request.itinFinish,
             destination = request.location,
             joined = 1,
             capacity = request.capacity,
-            name = request.name,
+            title = request.name,
         )
-        party.applyTravelDestination(destination)
-        return party
+        post.author = host
+        post.applyTravelDestination(destination)
+        return post
     }
 
     private fun buildCreatePartyResponse(partyUuid: UUID): CreatePartyResponse {
-        val party = partyRepository.findByUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
-        val chatRoom = chatRoomRepository.findByParty_Uuid(partyUuid)
+        val post = postRepository.findByLegacyPartyUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
+        val chatRoom = chatRoomRepository.findByPostLegacyPartyUuid(partyUuid)
             ?: throw ChatRoomNotFoundException(partyUuid.toString())
         val planUuid = companionPlanReader.find(partyUuid)?.uuid
-        return CreatePartyResponse.of(party, regionCatalog.response(party.regionCode), chatRoom, planUuid)
+        return CreatePartyResponse.of(post, regionCatalog.response(post.regionCode), chatRoom, planUuid)
     }
 
     private fun validateCurrentHost(partyUuid: UUID, userUuid: UUID) {
-        val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
+        val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, userUuid)
         if (membership?.isCurrentHost() != true) {
             throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
         }
@@ -155,15 +158,15 @@ class CompanionInfoService(
 
     // Only a changed start must not be in the past: re-sending the stored start keeps an already
     // started trip editable.
-    private fun validateItinStart(party: Party, itinStart: Instant) {
-        if (itinStart != party.itinStart && PartyInfoLimits.isStartInPast(itinStart)) {
+    private fun validateItinStart(post: Post, itinStart: Instant) {
+        if (itinStart != post.itinStart && PartyInfoLimits.isStartInPast(itinStart)) {
             throw InvalidInputException(value = itinStart.toString(), message = "itinStart must not be in the past.")
         }
     }
 
-    private fun validateCapacity(party: Party, capacity: Int) {
-        if (capacity < party.joined) {
-            throw PartyCapacityBelowJoinedException(party.uuid, capacity, party.joined)
+    private fun validateCapacity(post: Post, capacity: Int) {
+        if (capacity < post.joined) {
+            throw PartyCapacityBelowJoinedException(post.legacyPartyUuid, capacity, post.joined)
         }
     }
 
@@ -182,19 +185,19 @@ class CompanionInfoService(
         else -> PlanChange.CopyFrom(findOwnedPlan(planUuid, userUuid))
     }
 
-    // The party row is locked. The old copy goes before the new one is saved (one plan per party).
-    private fun applyPlanChange(party: Party, current: CompanionPlan?, change: PlanChange): CompanionPlan? =
+    // The post row is locked. The old copy goes before the new one is saved (one plan per party).
+    private fun applyPlanChange(post: Post, current: CompanionPlan?, change: PlanChange): CompanionPlan? =
         when (change) {
             PlanChange.Keep -> current
             PlanChange.Remove -> {
                 current?.let { companionPlanLinker.remove(it) }
-                syncPostPlan(party, partyHasPlan = false)
+                post.followPlan(hasPlan = false, requestedPublic = null)
                 null
             }
             is PlanChange.CopyFrom -> {
                 current?.let { companionPlanLinker.remove(it) }
-                val copy = companionPlanLinker.copyInto(party, change.source)
-                syncPostPlan(party, partyHasPlan = true)
+                val copy = companionPlanLinker.copyInto(post, change.source)
+                post.followPlan(hasPlan = true, requestedPublic = null)
                 copy
             }
         }
@@ -205,15 +208,6 @@ class CompanionInfoService(
             throw PlanUpdateAccessDeniedException(planUuid, userUuid)
         }
         return plan
-    }
-
-    // Party row is already locked; the post row is locked second (party -> post, the order every
-    // post writer uses) and re-read fresh before its plan link follows the party's.
-    private fun syncPostPlan(party: Party, partyHasPlan: Boolean) {
-        val postUuid = postRepository.findUuidByPartyUuid(party.uuid) ?: return
-        val post = postRepository.lockByUuid(postUuid) ?: return
-        post.followCompanionPlan(partyHasPlan, null)
-        log.info("Post plan visibility synced with party. postUuid={}, partyHasPlan={}", postUuid, partyHasPlan)
     }
 
     private fun requireCurrentUser(): User {

@@ -1,16 +1,20 @@
 package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
-import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyRepository
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostResponse
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -31,18 +35,14 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
-import java.util.UUID
 
 /**
  * Proves the DB unique constraint (not just the mockk-level unit tests) is the real backstop for
@@ -64,9 +64,6 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
 
     @Autowired
     private lateinit var postRepository: PostRepository
-
-    @Autowired
-    private lateinit var partyRepository: PartyRepository
 
     @Autowired
     private lateinit var chatRoomRepository: ChatRoomRepository
@@ -105,10 +102,10 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
     // A post is attached to an existing party its writer hosts.
     private fun seedHostedParty(host: User): UUID = TransactionTemplate(transactionManager).execute {
         val now = Instant.now()
-        val party = partyRepository.save(Party(now.plusSeconds(3600), now.plusSeconds(7200), "Seoul", 1, 4, "Trip"))
+        val party = postRepository.save(Post(now.plusSeconds(3600), now.plusSeconds(7200), "Seoul", 1, 4, "Trip"))
         companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
-        chatRoomRepository.save(ChatRoom(party = party))
-        party.uuid
+        chatRoomRepository.save(ChatRoom(post = party))
+        party.legacyPartyUuid
     } ?: error("seed failed")
 
     private fun samplePostRequest(partyUuid: UUID, title: String) = CreatePostRequest(
@@ -148,10 +145,9 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
     @Transactional
     fun cleanup() {
         idempotencyKeyRepository.deleteAll()
-        postRepository.deleteAll()
         companionMemberRepository.deleteAll()
         chatRoomRepository.deleteAll()
-        partyRepository.deleteAll()
+        postRepository.deleteAll()
         userRepository.deleteAll()
     }
 

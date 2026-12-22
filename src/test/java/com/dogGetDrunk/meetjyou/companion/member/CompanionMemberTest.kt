@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.companion.member
 
-import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -13,7 +13,7 @@ class CompanionMemberTest : BehaviorSpec() {
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private fun newCompanionMember(role: CompanionRole = CompanionRole.MEMBER): CompanionMember =
-        CompanionMember(party = mockk<Party>(relaxed = true), user = mockk<User>(relaxed = true), role = role)
+        CompanionMember(post = mockk<Post>(relaxed = true), user = mockk<User>(relaxed = true), role = role)
 
     init {
         given("새로 생성된 CompanionMember는") {
@@ -32,7 +32,8 @@ class CompanionMemberTest : BehaviorSpec() {
                 then("수락 시각이 합류 시각과 상태 변경 시각인 JOINED MEMBER가 된다") {
                     val acceptedAt = Instant.parse("2026-12-06T03:00:00Z")
 
-                    val member = CompanionMember.acceptedMember(mockk(relaxed = true), mockk(relaxed = true), acceptedAt)
+                    val member =
+                        CompanionMember.acceptedMember(mockk(relaxed = true), mockk(relaxed = true), acceptedAt)
 
                     member.role shouldBe CompanionRole.MEMBER
                     member.memberStatus shouldBe MemberStatus.JOINED

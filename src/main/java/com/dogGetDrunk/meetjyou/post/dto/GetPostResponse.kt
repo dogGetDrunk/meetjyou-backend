@@ -1,12 +1,12 @@
 package com.dogGetDrunk.meetjyou.post.dto
 
+import com.dogGetDrunk.meetjyou.companion.application.PostApplicationStatus
 import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostStatus
 import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.companion.application.PostApplicationStatus
 import java.time.Instant
 import java.util.UUID
 
@@ -63,17 +63,17 @@ data class GetPostResponse(
                 authorUuid = host?.uuid,
                 author = host?.let { PostAuthorSummary.of(it) },
                 isInstant = post.isInstant,
-                itinStart = post.party.itinStart,
-                itinFinish = post.party.itinFinish,
-                location = post.party.destination,
+                itinStart = post.itinStart,
+                itinFinish = post.itinFinish,
+                location = post.destination,
                 region = region,
-                place = post.party.place?.let { PlaceSummaryResponse.of(it) },
-                tourContentId = post.party.tourContentId,
-                capacity = post.party.capacity,
-                joined = post.party.joined,
+                place = post.place?.let { PlaceSummaryResponse.of(it) },
+                tourContentId = post.tourContentId,
+                capacity = post.capacity,
+                joined = post.joined,
                 companionSpec = companionSpec,
-                partyUuid = post.party.uuid,
-                partyName = post.party.name,
+                partyUuid = post.legacyPartyUuid,
+                partyName = post.title,
                 planUuid = planUuid,
                 isPlanPublic = post.isPlanPublic,
                 plan = plan,

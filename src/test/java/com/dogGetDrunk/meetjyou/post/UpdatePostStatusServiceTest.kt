@@ -1,26 +1,25 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
-import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.companion.CompanionService
-import com.dogGetDrunk.meetjyou.companion.PartyRecruitmentStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
+import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
 import com.dogGetDrunk.meetjyou.post.view.PostViewService
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -39,7 +38,6 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
     private val compPreferenceRepository = mockk<CompPreferenceRepository>(relaxed = true)
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
     private val companionService = mockk<CompanionService>(relaxed = true)
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val postViewService = mockk<PostViewService>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
@@ -47,7 +45,7 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        companionService, partyRepository, CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, postViewService,
+        companionService, CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, postViewService,
         currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
 
@@ -63,32 +61,20 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
             val request = UpdatePostStatusRequest(status = PostStatus.RECRUITMENT_COMPLETED)
 
             beforeEach {
-                every { postRepository.lockByUuid(post.uuid) } returns post
+                every { postRepository.lockVisibleByUuid(post.uuid) } returns post
                 every { currentUserProvider.uuid } returns author.uuid
-                every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, author.uuid) } returns
+                every {
+                    companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, author.uuid)
+                } returns
                     CompanionMember(party, author, CompanionRole.HOST)
             }
 
-            `when`("상태를 바꾸면") {
-                then("AT-003-1 게시글을 읽기 전에 연결된 파티 행을 잠근다") {
-                    sut.updatePostStatus(post.uuid, request)
-
-                    verifyOrder {
-                        companionService.lockPartyOfPost(post.uuid)
-                        postRepository.lockByUuid(post.uuid)
-                    }
-                }
-            }
-
-            `when`("게시글이 없으면") {
-                then("잠금 단계의 PostNotFoundException이 그대로 전파되고 게시글을 읽지 않는다") {
+            `when`("모집글이 없거나 숨어 있으면") {
+                then("PostNotFoundException을 던진다") {
                     val missing = UUID.randomUUID()
-                    every { companionService.lockPartyOfPost(missing) } throws PostNotFoundException(missing)
+                    every { postRepository.lockVisibleByUuid(missing) } returns null
 
-                    shouldThrow<PostNotFoundException> {
-                        sut.updatePostStatus(missing, request)
-                    }
-                    verify(exactly = 0) { postRepository.lockByUuid(missing) }
+                    shouldThrow<PostNotFoundException> { sut.updatePostStatus(missing, request) }
                 }
             }
 
@@ -101,26 +87,23 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
             }
 
             `when`("모집 완료를 반복 요청하면") {
-                then("AT-003-1 파티 모집 상태는 CLOSED로 유지된다") {
+                then("AT-003-1 모집 완료로 유지된다") {
                     sut.updatePostStatus(post.uuid, request)
                     sut.updatePostStatus(post.uuid, request)
 
                     post.status shouldBe PostStatus.RECRUITMENT_COMPLETED
-                    party.recruitmentStatus shouldBe PartyRecruitmentStatus.CLOSED
-                    verify(exactly = 2) { companionService.lockPartyOfPost(post.uuid) }
-                    verify(exactly = 2) { postRepository.lockByUuid(post.uuid) }
+                    verify(exactly = 2) { postRepository.lockVisibleByUuid(post.uuid) }
                 }
             }
 
             `when`("완료된 모집을 두 번 재개하면") {
-                then("AT-003-2 게시글과 파티 모집 상태가 열린 상태로 유지된다") {
+                then("AT-003-2 모집 중으로 유지된다") {
                     sut.updatePostStatus(post.uuid, request)
                     val reopen = UpdatePostStatusRequest(status = PostStatus.RECRUITING)
                     sut.updatePostStatus(post.uuid, reopen)
                     sut.updatePostStatus(post.uuid, reopen)
 
                     post.status shouldBe PostStatus.RECRUITING
-                    party.recruitmentStatus shouldBe PartyRecruitmentStatus.OPEN
                 }
             }
 
@@ -134,8 +117,7 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
                     shouldThrow<PartyCompletedException> {
                         sut.updatePostStatus(post.uuid, UpdatePostStatusRequest(PostStatus.RECRUITING))
                     }
-                    post.status shouldBe PostStatus.RECRUITING
-                    party.recruitmentStatus shouldBe PartyRecruitmentStatus.CLOSED
+                    post.status shouldBe PostStatus.RECRUITMENT_COMPLETED
                 }
             }
 
@@ -144,9 +126,17 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
                     val newHost = UserFixtures.user(
                         email = "host-b@test.com", nickname = "hostB", externalId = "ext-host-b",
                     )
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, author.uuid) } returns
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(
+                            party.legacyPartyUuid, author.uuid,
+                        )
+                    } returns
                         CompanionMember(party, author, CompanionRole.MEMBER)
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, newHost.uuid) } returns
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(
+                            party.legacyPartyUuid, newHost.uuid,
+                        )
+                    } returns
                         CompanionMember(party, newHost, CompanionRole.HOST)
 
                     post.status = PostStatus.RECRUITING

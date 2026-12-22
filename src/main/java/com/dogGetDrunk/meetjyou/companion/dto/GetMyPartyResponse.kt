@@ -2,11 +2,11 @@ package com.dogGetDrunk.meetjyou.companion.dto
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.companion.CompanionProgressStatus
-import com.dogGetDrunk.meetjyou.companion.PartyRecruitmentStatus
+import com.dogGetDrunk.meetjyou.companion.dto.PartyRecruitmentStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
 import java.util.UUID
@@ -47,25 +47,25 @@ data class GetMyPartyResponse(
             appliedAt: Instant,
             planUuid: UUID?,
         ): GetMyPartyResponse {
-            val party = companionMember.party
+            val post = companionMember.post
             return GetMyPartyResponse(
-                partyUuid = party.uuid,
+                partyUuid = post.legacyPartyUuid,
                 roomUuid = chatRoom.uuid,
-                name = party.name,
-                destination = party.destination,
+                name = post.title,
+                destination = post.destination,
                 region = region,
-                place = party.place?.let { PlaceSummaryResponse.of(it) },
-                tourContentId = party.tourContentId,
-                itinStart = party.itinStart,
-                itinFinish = party.itinFinish,
-                joined = party.joined,
-                capacity = party.capacity,
-                progressStatus = party.progressStatus,
-                recruitmentStatus = party.recruitmentStatus,
+                place = post.place?.let { PlaceSummaryResponse.of(it) },
+                tourContentId = post.tourContentId,
+                itinStart = post.itinStart,
+                itinFinish = post.itinFinish,
+                joined = post.joined,
+                capacity = post.capacity,
+                progressStatus = post.progressStatus,
+                recruitmentStatus = PartyRecruitmentStatus.of(post.status),
                 role = companionMember.role,
                 appliedAt = appliedAt,
-                createdAt = party.createdAt,
-                lastEditedAt = party.lastEditedAt,
+                createdAt = post.createdAt,
+                lastEditedAt = post.lastEditedAt,
                 planUuid = planUuid,
             )
         }

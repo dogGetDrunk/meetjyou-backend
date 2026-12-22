@@ -4,22 +4,25 @@ import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import java.util.UUID
 
-/** Membership row locks taken when a member leaves or withdraws (party → membership order). */
+/** Membership row locks taken when a member leaves or withdraws (post → membership order). */
 interface CompanionMemberRowLock {
     /**
      * Locks every membership of the parties in the given status (`SELECT ... FOR UPDATE`) in one query.
-     * Lock the party rows first (party → membership). Empty in, empty out.
+     * Lock the post rows first (post → membership). Empty in, empty out.
      *
      * Does not refresh each row (that would be one query per row), so a membership of these parties
      * already loaded earlier in the transaction comes back with its old state. Call it before reading
      * those memberships. The user is not fetch-joined on purpose: on MySQL `FOR UPDATE` would lock the
      * joined user rows too.
      */
-    fun lockAllByPartyUuidInAndMemberStatus(partyUuids: Collection<UUID>, memberStatus: MemberStatus): List<CompanionMember>
+    fun lockAllByPartyUuidInAndMemberStatus(
+        partyUuids: Collection<UUID>,
+        memberStatus: MemberStatus,
+    ): List<CompanionMember>
 
     /**
      * Locks one user's memberships in the given statuses (`SELECT ... FOR UPDATE`), latest committed
-     * state. Lock the parties first where the caller will write them (party → membership).
+     * state. Lock the parties first where the caller will write them (post → membership).
      */
     fun lockAllByUserIdAndMemberStatusIn(userId: Long, memberStatuses: Collection<MemberStatus>): List<CompanionMember>
 }
@@ -55,7 +58,7 @@ class CompanionMemberRowLockImpl(private val entityManager: EntityManager) : Com
         private const val MEMBER_STATUS_PARAM = "memberStatus"
         private const val LOCK_ALL_BY_PARTIES_QUERY = """
             SELECT up FROM CompanionMember up
-            WHERE up.party.uuid IN :$PARTY_UUIDS_PARAM AND up.memberStatus = :$MEMBER_STATUS_PARAM
+            WHERE up.post.legacyPartyUuid IN :$PARTY_UUIDS_PARAM AND up.memberStatus = :$MEMBER_STATUS_PARAM
         """
         private const val LOCK_ALL_BY_USER_QUERY = """
             SELECT up FROM CompanionMember up

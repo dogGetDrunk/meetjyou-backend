@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.companion.application
 
-import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -13,7 +13,7 @@ class CompanionApplicationTest : BehaviorSpec() {
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private fun submit(note: String? = NOTE): CompanionApplication =
-        CompanionApplication.submit(mockk<Party>(relaxed = true), mockk<User>(relaxed = true), note, APPLIED_AT)
+        CompanionApplication.submit(mockk<Post>(relaxed = true), mockk<User>(relaxed = true), note, APPLIED_AT)
 
     init {
         given("새로 제출한 신청은") {

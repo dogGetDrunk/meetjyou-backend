@@ -11,10 +11,10 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.chat.support.ChatTestDataHelper
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
-import com.dogGetDrunk.meetjyou.user.Role
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.post.PostRepository
+import com.dogGetDrunk.meetjyou.user.Role
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -87,7 +87,7 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var chatSessionTracker: ChatSessionTracker
     @Autowired private lateinit var chatReadCursorStore: ChatReadCursorStore
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
-    @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var companionMemberRepository: CompanionMemberRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
     @MockBean private lateinit var messagingTemplate: SimpMessagingTemplate
@@ -263,15 +263,15 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
 
     private fun completeParty(roomUuid: UUID) {
         TransactionTemplate(transactionManager).executeWithoutResult {
-            val party = chatRoomRepository.findByUuid(roomUuid)?.party ?: error("Room not found: $roomUuid")
-            partyRepository.findById(party.id).orElseThrow().complete()
+            val post = chatRoomRepository.findByUuid(roomUuid)?.post ?: error("Room not found: $roomUuid")
+            postRepository.findById(post.id).orElseThrow().complete()
         }
     }
 
     private fun moveCursor(roomUuid: UUID, userUuid: UUID, messageId: Long) {
         TransactionTemplate(transactionManager).executeWithoutResult {
             val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) ?: error("Room not found: $roomUuid")
-            val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
+            val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, userUuid)
                 ?: error("Membership not found: $userUuid")
             chatReadCursorStore.advance(listOf(membership.id), messageId)
         }

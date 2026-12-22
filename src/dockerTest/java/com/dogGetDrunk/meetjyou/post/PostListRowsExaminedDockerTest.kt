@@ -1,15 +1,18 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.companion.CompanionService
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.dto.GetPostResponse
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
@@ -19,9 +22,6 @@ import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -32,9 +32,6 @@ import io.kotest.matchers.longs.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
-import java.time.Instant
-import java.time.temporal.ChronoUnit
-import java.util.UUID
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -51,6 +48,9 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
 
 /**
  * The post lists show one page, so the rows MySQL examines for them must follow the page size, not the
@@ -69,7 +69,7 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
     class Config
 
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var companionPlanRepository: CompanionPlanRepository
     @Autowired private lateinit var companionPlanMarkerRepository: CompanionPlanMarkerRepository
     @Autowired private lateinit var posts: PostRepository
@@ -87,12 +87,12 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
         CompanionPlanReader(companionPlanRepository, companionPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
     }
     private val companionService by lazy {
-        CompanionService(parties, posts, companionPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
+        CompanionService(parties, companionPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
             memberships, companionApplications, applicationInbox, users, mockk(relaxed = true),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, companionService, parties, companionPlanReader, memberships,
+        PostService(posts, users, compPreferences, preferences, companionService, companionPlanReader, memberships,
             mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
     private lateinit var viewer: UUID
@@ -107,11 +107,14 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
     }
 
     private fun hostedPost(host: User): Long {
-        val party = parties.save(Party(itinStart = START, itinFinish = FINISH, destination = LOCATION,
-            joined = 1, capacity = CAPACITY, name = "Party"))
+        val party = Post(
+            itinStart = START, itinFinish = FINISH, destination = LOCATION,
+            joined = 1, capacity = CAPACITY, title = "Party",
+        )
+        party.author = host
+        parties.save(party)
         memberships.save(CompanionMember(party, host, CompanionRole.HOST))
-        val post = Post(party, false, "title", "content")
-        post.author = host
+        val post = party.also { it.publish(host, "title", "content", isInstant = false) }
         return posts.save(post).id
     }
 
@@ -127,7 +130,7 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
         }
         // One distinct second per post, newest = highest id, so the expected order is known.
         jdbc.update("UPDATE post SET created_at = TIMESTAMPADD(SECOND, id, ?)", BASE_TIME)
-        jdbc.execute("ANALYZE TABLE post, party, plan, user, place, user_party")
+        jdbc.execute("ANALYZE TABLE post, plan, user, place, companion_member")
         newestFirst = jdbc.queryForList("SELECT id FROM post ORDER BY created_at DESC, id DESC", Long::class.java)
     }
 

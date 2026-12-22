@@ -1,11 +1,5 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -14,21 +8,27 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinBannedE
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRejectedCooldownException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import io.mockk.clearAllMocks
 import io.mockk.MockKMatcherScope
+import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -40,7 +40,6 @@ import java.time.temporal.ChronoUnit
 
 class RequestJoinPartyTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val chatParticipantService = mockk<ChatParticipantService>(relaxed = true)
@@ -52,7 +51,7 @@ class RequestJoinPartyTest : BehaviorSpec() {
     private val companionApplicationRepository = mockk<CompanionApplicationRepository>(relaxed = true)
     private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = CompanionService(
-        partyRepository, postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
+        postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
         chatParticipantService, chatRoomEventBroadcaster, companionMemberRepository, companionApplicationRepository,
         applicationInboxRepository,
         userRepository, publisher, currentUserProvider,
@@ -66,26 +65,28 @@ class RequestJoinPartyTest : BehaviorSpec() {
 
         given("requestJoinParty 호출 시") {
             val applicant = UserFixtures.user()
-            val party = NotificationCenterFixtures.party()
-            val partyUuid = party.uuid
+            val post = NotificationCenterFixtures.party()
+            val partyUuid = post.legacyPartyUuid
             val applicantUuid = applicant.uuid
 
             beforeEach {
                 every { currentUserProvider.uuid } returns applicantUuid
-                every { partyRepository.lockByUuid(partyUuid) } returns party
+                every { postRepository.lockByLegacyPartyUuid(partyUuid) } returns post
                 every { userRepository.findByUuid(applicantUuid) } returns applicant
-                every { companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns null
+                every {
+                    companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, applicantUuid)
+                } returns null
                 every { latestApplication() } returns null
             }
 
             fun pendingApplication(appliedAt: Instant = Instant.now()) =
-                NotificationCenterFixtures.pendingApplication(party, applicant, id = PENDING_ID, appliedAt = appliedAt)
+                NotificationCenterFixtures.pendingApplication(post, applicant, id = PENDING_ID, appliedAt = appliedAt)
 
             fun givenHost() {
                 val host = UserFixtures.user(email = "host@test.com", nickname = "host", externalId = "host-ext")
                 every {
-                    companionMemberRepository.findByParty_UuidAndRole(partyUuid, CompanionRole.HOST)
-                } returns NotificationCenterFixtures.hostCompanionMember(party, host)
+                    companionMemberRepository.findByPostLegacyPartyUuidAndRole(partyUuid, CompanionRole.HOST)
+                } returns NotificationCenterFixtures.hostCompanionMember(post, host)
             }
 
             fun publishedPayload(): NotificationPayload {
@@ -108,14 +109,14 @@ class RequestJoinPartyTest : BehaviorSpec() {
                 }
 
                 // A FOR UPDATE that matches no row gap-locks the applicant index and deadlocks first
-                // applications to other parties; the party lock alone decides (spec C-r1-01).
+                // applications to other parties; the post lock alone decides (spec C-r1-01).
                 then("파티만 행 잠금으로 읽고 신청 테이블은 잠그지 않는다") {
                     every { companionApplicationRepository.save(any()) } answers { firstArg() }
 
                     sut.requestJoinParty(partyUuid, "hi")
 
-                    verify(exactly = 1) { partyRepository.lockByUuid(partyUuid) }
-                    verify(exactly = 0) { partyRepository.findByUuid(any()) }
+                    verify(exactly = 1) { postRepository.lockByLegacyPartyUuid(partyUuid) }
+                    verify(exactly = 0) { postRepository.findByLegacyPartyUuid(any()) }
                     verify(exactly = 0) { companionApplicationRepository.lockById(any()) }
                 }
             }
@@ -187,8 +188,8 @@ class RequestJoinPartyTest : BehaviorSpec() {
             `when`("이미 JOINED 상태인 유저가 신청하면") {
                 then("PartyJoinAlreadyMemberException을 던진다") {
                     every {
-                        companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid)
-                    } returns NotificationCenterFixtures.memberCompanionMember(party, applicant)
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, applicantUuid)
+                    } returns NotificationCenterFixtures.memberCompanionMember(post, applicant)
 
                     shouldThrow<PartyJoinAlreadyMemberException> {
                         sut.requestJoinParty(partyUuid, "hi")
@@ -198,8 +199,10 @@ class RequestJoinPartyTest : BehaviorSpec() {
 
             `when`("강퇴된 유저가 신청하면") {
                 then("PartyJoinBannedException을 던진다") {
-                    val banned = NotificationCenterFixtures.memberCompanionMember(party, applicant).also { it.ban() }
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns banned
+                    val banned = NotificationCenterFixtures.memberCompanionMember(post, applicant).also { it.ban() }
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, applicantUuid)
+                    } returns banned
 
                     shouldThrow<PartyJoinBannedException> {
                         sut.requestJoinParty(partyUuid, "hi")
@@ -209,8 +212,10 @@ class RequestJoinPartyTest : BehaviorSpec() {
 
             `when`("탈퇴한 멤버가 다시 신청하면") {
                 then("PartyJoinNotAllowedException을 던진다") {
-                    val left = NotificationCenterFixtures.memberCompanionMember(party, applicant).also { it.leave() }
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, applicantUuid) } returns left
+                    val left = NotificationCenterFixtures.memberCompanionMember(post, applicant).also { it.leave() }
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, applicantUuid)
+                    } returns left
 
                     shouldThrow<PartyJoinNotAllowedException> {
                         sut.requestJoinParty(partyUuid, "hi")
@@ -221,7 +226,7 @@ class RequestJoinPartyTest : BehaviorSpec() {
     }
 
     private fun MockKMatcherScope.latestApplication() =
-        companionApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(any(), any())
+        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(any(), any())
 
     private companion object {
         val EARLIER_APPLICATION: Instant = Instant.parse("2026-11-01T00:00:00Z")

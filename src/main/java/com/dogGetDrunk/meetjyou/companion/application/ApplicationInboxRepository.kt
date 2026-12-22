@@ -16,8 +16,8 @@ interface ApplicationInboxRepository : Repository<CompanionApplication, Long> {
     @Query("""
         select pa from CompanionApplication pa
         join fetch pa.applicant
-        join fetch pa.party
-        where pa.party in ($HOSTED_PARTIES)
+        join fetch pa.post
+        where pa.post in ($HOSTED_PARTIES)
           and pa.status = 'PENDING'
     """)
     fun findAllPendingForHost(@Param("hostUuid") hostUuid: UUID): List<CompanionApplication>
@@ -26,13 +26,13 @@ interface ApplicationInboxRepository : Repository<CompanionApplication, Long> {
         value = """
             select pa from CompanionApplication pa
             join fetch pa.applicant
-            join fetch pa.party
-            where pa.party in ($HOSTED_PARTIES)
+            join fetch pa.post
+            where pa.post in ($HOSTED_PARTIES)
               and pa.status = 'PENDING'
         """,
         countQuery = """
             select count(pa) from CompanionApplication pa
-            where pa.party in ($HOSTED_PARTIES)
+            where pa.post in ($HOSTED_PARTIES)
               and pa.status = 'PENDING'
         """,
     )
@@ -40,7 +40,7 @@ interface ApplicationInboxRepository : Repository<CompanionApplication, Long> {
 
     @Query("""
         select count(pa) from CompanionApplication pa
-        where pa.party in ($HOSTED_PARTIES)
+        where pa.post in ($HOSTED_PARTIES)
           and pa.status = 'PENDING'
           and pa.hostRead = false
     """)
@@ -48,7 +48,7 @@ interface ApplicationInboxRepository : Repository<CompanionApplication, Long> {
 
     @Query("""
         select pa from CompanionApplication pa
-        join fetch pa.party
+        join fetch pa.post
         where pa.applicant.uuid = :applicantUuid and $SHOWN_SENT
         order by pa.statusChangedAt desc
     """)
@@ -57,7 +57,7 @@ interface ApplicationInboxRepository : Repository<CompanionApplication, Long> {
     @Query(
         value = """
             select pa from CompanionApplication pa
-            join fetch pa.party
+            join fetch pa.post
             where pa.applicant.uuid = :applicantUuid and $SHOWN_SENT
         """,
         countQuery = """
@@ -88,7 +88,7 @@ interface ApplicationInboxRepository : Repository<CompanionApplication, Long> {
     companion object {
         // Parties the user currently hosts (HOST + JOINED, CompanionMember.isCurrentHost).
         private const val HOSTED_PARTIES = """
-            select h.party from CompanionMember h
+            select h.post from CompanionMember h
             where h.user.uuid = :hostUuid and h.role = 'HOST' and h.memberStatus = 'JOINED'
         """
 
@@ -98,13 +98,13 @@ interface ApplicationInboxRepository : Repository<CompanionApplication, Long> {
         private const val SHOWN_SENT = """
             pa.id = (
                 select max(pa2.id) from CompanionApplication pa2
-                where pa2.party = pa.party and pa2.applicant = pa.applicant
+                where pa2.post = pa.post and pa2.applicant = pa.applicant
             )
             and (
                 pa.status <> 'ACCEPTED'
                 or exists (
                     select 1 from CompanionMember m
-                    where m.party = pa.party and m.user = pa.applicant
+                    where m.post = pa.post and m.user = pa.applicant
                       and m.role = 'MEMBER' and m.memberStatus = 'JOINED'
                 )
             )

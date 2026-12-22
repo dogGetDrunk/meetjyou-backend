@@ -7,23 +7,24 @@ import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundE
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanReadAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarker
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -47,14 +48,13 @@ import java.util.UUID
  */
 class CompanionPlanViewTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
     private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val companionPlanRepository = mockk<CompanionPlanRepository>(relaxed = true)
     private val companionPlanMarkerRepository = mockk<CompanionPlanMarkerRepository>(relaxed = true)
     private val sut = CompanionService(
-        partyRepository, postRepository,
+        postRepository,
         CompanionPlanReader(companionPlanRepository, companionPlanMarkerRepository, PlaceTestDoubles.regionCatalog()),
         mockk<ChatRoomRepository>(relaxed = true), mockk<ChatParticipantService>(relaxed = true),
         mockk<ChatRoomEventBroadcaster>(relaxed = true), companionMemberRepository,
@@ -72,11 +72,11 @@ class CompanionPlanViewTest : BehaviorSpec() {
     private val viewer = UserFixtures.user()
 
     // Party b: 11/15 ~ 11/17
-    private val party = Party(
+    private val party = Post(
         itinStart = kst("2026-11-15"), itinFinish = kst("2026-11-17"), destination = "제주",
-        joined = 2, capacity = 4, name = "b",
+        joined = 2, capacity = 4, title = "b",
     )
-    private val companionPlan = CompanionPlan("11월", "제주", 33.0, 126.0, party = party)
+    private val companionPlan = CompanionPlan("11월", "제주", 33.0, 126.0, post = party)
 
     // Markers on 11/2, 11/16 and 11/20, as stored before a party date change.
     private val storedMarkers = listOf(2, 16, 20).map { day ->
@@ -94,15 +94,19 @@ class CompanionPlanViewTest : BehaviorSpec() {
         publicPost: Boolean? = null,
         hasPlan: Boolean = true,
     ) {
-        every { partyRepository.findByUuid(party.uuid) } returns party
+        every { postRepository.findByLegacyPartyUuid(party.legacyPartyUuid) } returns party
         every { currentUserProvider.uuid } returns viewerUuid
-        every { companionPlanRepository.findByPartyUuid(party.uuid) } returns companionPlan.takeIf { hasPlan }
-        every { companionPlanMarkerRepository.findAllByCompanionPlanUuidOrderByDayNumAscIdxAsc(companionPlan.uuid) } returns
+        every {
+            companionPlanRepository.findByPostLegacyPartyUuid(party.legacyPartyUuid)
+        } returns companionPlan.takeIf { hasPlan }
+        every {
+            companionPlanMarkerRepository.findAllByCompanionPlanUuidOrderByDayNumAscIdxAsc(companionPlan.uuid)
+        } returns
             storedMarkers
-        every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, viewerUuid) } returns membership
-        every { postRepository.findByParty_Uuid(party.uuid) } returns publicPost?.let { isPublic ->
-            NotificationCenterFixtures.post(party, host).also { it.isPlanPublic = isPublic }
-        }
+        every {
+            companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, viewerUuid)
+        } returns membership
+        if (publicPost != null) NotificationCenterFixtures.post(party, host).isPlanPublic = publicPost
     }
 
     init {
@@ -112,7 +116,7 @@ class CompanionPlanViewTest : BehaviorSpec() {
             `when`("계획서를 연결한 파티장이 조회해도") {
                 then("다른 파티원과 같이 파티 일정으로 잘린 계획서를 받고 메모와 소유자는 없다") {
                     arrange(host.uuid, membership(host, CompanionRole.HOST))
-                    val result = sut.getPartyPlan(party.uuid)
+                    val result = sut.getPartyPlan(party.legacyPartyUuid)
                     result.uuid shouldBe companionPlan.uuid
                     result.markers.map { it.place } shouldContainExactly listOf("live-16")
                     result.itinStart shouldBe kst("2026-11-15")
@@ -126,7 +130,7 @@ class CompanionPlanViewTest : BehaviorSpec() {
                     party.itinStart = kst("2026-10-30")
                     party.itinFinish = kst("2026-12-05")
                     arrange(viewer.uuid, membership(viewer), publicPost = false)
-                    val result = sut.getPartyPlan(party.uuid)
+                    val result = sut.getPartyPlan(party.legacyPartyUuid)
                     result.itinStart shouldBe kst("2026-10-30")
                     result.itinFinish shouldBe kst("2026-12-05")
                     result.markers.map { it.place } shouldContainExactly listOf("live-2", "live-16", "live-20")
@@ -136,36 +140,42 @@ class CompanionPlanViewTest : BehaviorSpec() {
             `when`("파티 일정이 줄었다가 다시 늘면") {
                 then("줄었을 때 숨은 장소가 늘린 뒤 다시 보인다") {
                     arrange(viewer.uuid, membership(viewer))
-                    sut.getPartyPlan(party.uuid).markers.map { it.place } shouldContainExactly listOf("live-16")
+                    sut.getPartyPlan(party.legacyPartyUuid).markers.map { it.place } shouldContainExactly listOf(
+                        "live-16",
+                    )
 
                     party.itinStart = kst("2026-11-01")
                     party.itinFinish = kst("2026-11-30")
-                    sut.getPartyPlan(party.uuid).markers.map { it.place } shouldContainExactly
+                    sut.getPartyPlan(party.legacyPartyUuid).markers.map { it.place } shouldContainExactly
                         listOf("live-2", "live-16", "live-20")
                 }
             }
             `when`("파티원이 아니지만 그 파티 모집글이 계획 공개면") {
                 then("잘린 계획서를 받는다") {
                     arrange(viewer.uuid, publicPost = true)
-                    sut.getPartyPlan(party.uuid).markers.map { it.place } shouldContainExactly listOf("live-16")
+                    sut.getPartyPlan(party.legacyPartyUuid).markers.map { it.place } shouldContainExactly listOf(
+                        "live-16",
+                    )
                 }
             }
             `when`("파티원이 아니고 모집글이 비공개면") {
                 then("PlanReadAccessDeniedException") {
                     arrange(viewer.uuid, publicPost = false)
-                    shouldThrow<PlanReadAccessDeniedException> { sut.getPartyPlan(party.uuid) }
+                    shouldThrow<PlanReadAccessDeniedException> { sut.getPartyPlan(party.legacyPartyUuid) }
                 }
             }
             `when`("모집글이 삭제된 파티에서 JOINED 파티원이 조회하면") {
                 then("멤버십만으로 잘린 계획서를 받는다") {
                     arrange(viewer.uuid, membership(viewer), publicPost = null)
-                    sut.getPartyPlan(party.uuid).markers.map { it.place } shouldContainExactly listOf("live-16")
+                    sut.getPartyPlan(party.legacyPartyUuid).markers.map { it.place } shouldContainExactly listOf(
+                        "live-16",
+                    )
                 }
             }
             `when`("모집글이 삭제된 파티에서 파티원이 아닌 사람이 조회하면") {
                 then("PlanReadAccessDeniedException") {
                     arrange(viewer.uuid, publicPost = null)
-                    shouldThrow<PlanReadAccessDeniedException> { sut.getPartyPlan(party.uuid) }
+                    shouldThrow<PlanReadAccessDeniedException> { sut.getPartyPlan(party.legacyPartyUuid) }
                 }
             }
             `when`("장소가 하나도 파티 일정에 들지 않으면") {
@@ -173,7 +183,7 @@ class CompanionPlanViewTest : BehaviorSpec() {
                     party.itinStart = kst("2026-12-01")
                     party.itinFinish = kst("2026-12-03")
                     arrange(viewer.uuid, membership(viewer))
-                    val result = sut.getPartyPlan(party.uuid)
+                    val result = sut.getPartyPlan(party.legacyPartyUuid)
                     result.itinStart shouldBe kst("2026-12-01")
                     result.itinFinish shouldBe kst("2026-12-03")
                     result.markers.shouldBeEmpty()
@@ -182,13 +192,13 @@ class CompanionPlanViewTest : BehaviorSpec() {
             `when`("파티 계획서가 없으면") {
                 then("PlanNotFoundException") {
                     arrange(viewer.uuid, membership(viewer), hasPlan = false)
-                    shouldThrow<PlanNotFoundException> { sut.getPartyPlan(party.uuid) }
+                    shouldThrow<PlanNotFoundException> { sut.getPartyPlan(party.legacyPartyUuid) }
                 }
             }
             `when`("파티가 없으면") {
                 then("PartyNotFoundException") {
                     val unknown = UUID.randomUUID()
-                    every { partyRepository.findByUuid(unknown) } returns null
+                    every { postRepository.findByLegacyPartyUuid(unknown) } returns null
                     shouldThrow<PartyNotFoundException> { sut.getPartyPlan(unknown) }
                 }
             }
@@ -199,7 +209,9 @@ class CompanionPlanViewTest : BehaviorSpec() {
                 then("같은 파티 계획서를 파티 일정으로 잘라 받는다") {
                     party.complete()
                     arrange(viewer.uuid, membership(viewer))
-                    sut.getPartyPlan(party.uuid).markers.map { it.place } shouldContainExactly listOf("live-16")
+                    sut.getPartyPlan(party.legacyPartyUuid).markers.map { it.place } shouldContainExactly listOf(
+                        "live-16",
+                    )
                 }
             }
         }
@@ -208,13 +220,13 @@ class CompanionPlanViewTest : BehaviorSpec() {
             `when`("파티 계획서가 있으면") {
                 then("planUuid는 파티 계획서 uuid다") {
                     arrange(viewer.uuid)
-                    sut.getPartyByUuid(party.uuid).planUuid shouldBe companionPlan.uuid
+                    sut.getPartyByUuid(party.legacyPartyUuid).planUuid shouldBe companionPlan.uuid
                 }
             }
             `when`("파티 계획서가 없으면") {
                 then("planUuid는 null이다") {
                     arrange(viewer.uuid, hasPlan = false)
-                    sut.getPartyByUuid(party.uuid).planUuid.shouldBeNull()
+                    sut.getPartyByUuid(party.legacyPartyUuid).planUuid.shouldBeNull()
                 }
             }
         }

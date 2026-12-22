@@ -3,17 +3,19 @@ package com.dogGetDrunk.meetjyou.companion
 import com.dogGetDrunk.meetjyou.chat.ChatReadCursorStore
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRequestNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository
-import com.dogGetDrunk.meetjyou.user.AuthProvider
-import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -64,7 +66,7 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
     private lateinit var userRepository: UserRepository
 
     @Autowired
-    private lateinit var partyRepository: PartyRepository
+    private lateinit var postRepository: PostRepository
 
     @Autowired
     private lateinit var companionMemberRepository: CompanionMemberRepository
@@ -100,23 +102,23 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
         val applicant = createUser("applicant")
         val partyUuid = inTransaction {
             val now = Instant.now()
-            val party = partyRepository.save(
-                Party(
+            val post = postRepository.save(
+                Post(
                     itinStart = now.plus(1, ChronoUnit.DAYS),
                     itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
                     destination = "Busan",
                     joined = INITIAL_JOINED,
                     capacity = CAPACITY,
-                    name = "Party",
+                    title = "Party",
                 )
             )
-            companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
+            companionMemberRepository.save(CompanionMember(post, host, CompanionRole.HOST))
             if (asMember) {
-                companionMemberRepository.save(CompanionMember(party, applicant, CompanionRole.MEMBER))
+                companionMemberRepository.save(CompanionMember(post, applicant, CompanionRole.MEMBER))
             } else {
-                companionApplicationRepository.save(CompanionApplication.submit(party, applicant, null))
+                companionApplicationRepository.save(CompanionApplication.submit(post, applicant, null))
             }
-            party.uuid
+            post.legacyPartyUuid
         }
         return Fixture(partyUuid, host, applicant)
     }
@@ -126,22 +128,22 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
     }
 
     private fun preload(fixture: Fixture): CompanionMember =
-        companionMemberRepository.findByParty_UuidAndUser_Uuid(fixture.partyUuid, fixture.applicant.uuid)
+        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(fixture.partyUuid, fixture.applicant.uuid)
             ?: error("membership missing")
 
     private fun preloadApplication(fixture: Fixture): CompanionApplication =
         storedApplication(fixture) ?: error("application missing")
 
     private fun storedApplication(fixture: Fixture): CompanionApplication? =
-        companionApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(
+        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
             fixture.partyUuid, fixture.applicant.uuid,
         )
 
     private fun storedMembership(fixture: Fixture): CompanionMember? =
-        companionMemberRepository.findByParty_UuidAndUser_Uuid(fixture.partyUuid, fixture.applicant.uuid)
+        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(fixture.partyUuid, fixture.applicant.uuid)
 
     private fun storedJoined(fixture: Fixture): Int =
-        partyRepository.findByUuid(fixture.partyUuid)?.joined ?: error("party missing")
+        postRepository.findByLegacyPartyUuid(fixture.partyUuid)?.joined ?: error("party missing")
 
     private fun <T> inTransaction(block: () -> T): T =
         TransactionTemplate(transactionManager).execute { block() } ?: error("Empty transaction result")
@@ -157,7 +159,7 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
         notificationOutboxRepository.deleteAll()
         companionApplicationRepository.deleteAll()
         companionMemberRepository.deleteAll()
-        partyRepository.deleteAll()
+        postRepository.deleteAll()
         userRepository.deleteAll()
     }
 
@@ -236,7 +238,9 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
 
                     inTransaction {
                         preloadApplication(fixture)
-                        inNewTransaction { companionService.approveJoinRequest(fixture.partyUuid, fixture.applicant.uuid) }
+                        inNewTransaction {
+                            companionService.approveJoinRequest(fixture.partyUuid, fixture.applicant.uuid)
+                        }
                         companionService.approveJoinRequest(fixture.partyUuid, fixture.applicant.uuid)
                     }
 

@@ -13,16 +13,16 @@ import com.dogGetDrunk.meetjyou.common.exception.business.chat.EmptyChatMessageE
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnException
+import com.dogGetDrunk.meetjyou.companion.CompanionProgressStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.CompanionProgressStatus
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -55,11 +55,11 @@ class ChatService(
 
         // Read once under the room lock: the permission check, the unread count, the read cursors and
         // the push receivers all come from these rows, so the lock is held for fewer round trips.
-        val members = companionMemberRepository.findAllWithUserAndPartyByPartyIdAndMemberStatus(
+        val members = companionMemberRepository.findAllWithUserAndPostByPostIdAndMemberStatus(
             room.id,
             MemberStatus.JOINED,
         )
-        val party = validateMessageSendPermission(members, room.uuid, senderUuid)
+        val post = validateMessageSendPermission(members, room.uuid, senderUuid)
 
         val normalizedMessage = request.message.trim()
         validateMessageBody(normalizedMessage)
@@ -89,7 +89,7 @@ class ChatService(
             savedMessage.uuid,
         )
 
-        markReadForConnectedMembers(room.uuid, party.uuid, members, senderUuid, savedMessage.id)
+        markReadForConnectedMembers(room.uuid, post.legacyPartyUuid, members, senderUuid, savedMessage.id)
         publishPushes(room.uuid, sender, members, savedMessage, normalizedMessage)
     }
 
@@ -185,8 +185,8 @@ class ChatService(
             ),
         )
 
-    private fun validateMessageSendPermission(members: List<CompanionMember>, roomUuid: UUID, senderUuid: UUID): Party =
-        members.firstOrNull { it.user.uuid == senderUuid }?.party
+    private fun validateMessageSendPermission(members: List<CompanionMember>, roomUuid: UUID, senderUuid: UUID): Post =
+        members.firstOrNull { it.user.uuid == senderUuid }?.post
             ?.takeIf { it.progressStatus != CompanionProgressStatus.COMPLETED }
             ?: run {
                 log.warn(

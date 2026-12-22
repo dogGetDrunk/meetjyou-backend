@@ -1,9 +1,9 @@
 package com.dogGetDrunk.meetjyou.companion.plan
 
-import com.dogGetDrunk.meetjyou.companion.Party
 import com.dogGetDrunk.meetjyou.place.Place
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
+import com.dogGetDrunk.meetjyou.post.Post
 
 /**
  * The party's own plan built from a host's personal plan at the moment it is linked (83rd weekly meeting,
@@ -14,13 +14,13 @@ import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 object PlanCopy {
     class Result(val plan: CompanionPlan, val markers: List<CompanionPlanMarker>)
 
-    fun toParty(source: Plan, cut: GetPlanResponse, party: Party, placeOf: (Long) -> Place): Result {
+    fun toParty(source: Plan, cut: GetPlanResponse, post: Post, placeOf: (Long) -> Place): Result {
         val plan = CompanionPlan(
             title = source.title,
             destination = source.destination,
             centerLat = source.centerLat,
             centerLng = source.centerLng,
-            party = party,
+            post = post,
         )
         plan.applyTravelDestination(source.travelDestination())
         val markers = cut.markers.map {

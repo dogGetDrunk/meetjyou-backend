@@ -1,8 +1,6 @@
 package com.dogGetDrunk.meetjyou.companion
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCapacityBelowJoinedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
@@ -11,14 +9,17 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAcces
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -37,7 +38,6 @@ import java.util.UUID
  */
 class UpdatePartyInfoTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
     private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
@@ -46,7 +46,7 @@ class UpdatePartyInfoTest : BehaviorSpec() {
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = CompanionInfoService(
-        partyRepository, postRepository, planRepository, CompanionPlanTestDoubles.noPlanReader(),
+        postRepository, planRepository, CompanionPlanTestDoubles.noPlanReader(),
         mockk<CompanionPlanLinker>(relaxed = true), companionMemberRepository, userRepository, chatRoomRepository,
         currentUserProvider, idempotencyKeyService, PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
     )
@@ -63,50 +63,52 @@ class UpdatePartyInfoTest : BehaviorSpec() {
 
     init {
         val host = UserFixtures.user()
-        val party = Party(
+        val post = Post(
             itinStart = OLD_START, itinFinish = OLD_FINISH, destination = OLD_LOCATION,
-            joined = JOINED, capacity = INITIAL_CAPACITY, name = "Party",
+            joined = JOINED, capacity = INITIAL_CAPACITY, title = "Party",
         )
-        val hostMembership = CompanionMember(party, host, CompanionRole.HOST)
+        val hostMembership = CompanionMember(post, host, CompanionRole.HOST)
 
         beforeEach {
             clearAllMocks()
             every { currentUserProvider.uuid } returns host.uuid
-            every { partyRepository.lockByUuid(party.uuid) } returns party
-            every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns hostMembership
+            every { postRepository.lockByLegacyPartyUuid(post.legacyPartyUuid) } returns post
+            every {
+                companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, host.uuid)
+            } returns hostMembership
         }
 
         given("AT-003-3 현재 파티장이 파티 정보를 수정할 때") {
             `when`("정원과 일정 및 목적지를 바꾸면") {
                 then("파티 행을 잠근 뒤 네 값을 파티에 반영한다") {
-                    sut.updatePartyInfo(party.uuid, request(INCREASED_CAPACITY, NEW_START, NEW_FINISH))
+                    sut.updatePartyInfo(post.legacyPartyUuid, request(INCREASED_CAPACITY, NEW_START, NEW_FINISH))
 
-                    verify(exactly = 1) { partyRepository.lockByUuid(party.uuid) }
-                    verify(exactly = 0) { partyRepository.findByUuid(party.uuid) }
-                    party.capacity shouldBe INCREASED_CAPACITY
-                    party.itinStart shouldBe NEW_START
-                    party.itinFinish shouldBe NEW_FINISH
-                    party.destination shouldBe NEW_LOCATION
-                    party.joined shouldBe JOINED
+                    verify(exactly = 1) { postRepository.lockByLegacyPartyUuid(post.legacyPartyUuid) }
+                    verify(exactly = 0) { postRepository.findByLegacyPartyUuid(post.legacyPartyUuid) }
+                    post.capacity shouldBe INCREASED_CAPACITY
+                    post.itinStart shouldBe NEW_START
+                    post.itinFinish shouldBe NEW_FINISH
+                    post.destination shouldBe NEW_LOCATION
+                    post.joined shouldBe JOINED
                 }
             }
 
             `when`("정원을 현재 참여 인원과 같게 줄이면") {
                 then("경계값을 허용한다") {
-                    sut.updatePartyInfo(party.uuid, request(JOINED))
-                    party.capacity shouldBe JOINED
+                    sut.updatePartyInfo(post.legacyPartyUuid, request(JOINED))
+                    post.capacity shouldBe JOINED
                 }
             }
 
             `when`("정원을 현재 참여 인원보다 작게 줄이면") {
                 then("409로 거부하고 계획서 조회 전이며 아무 값도 바꾸지 않는다") {
                     shouldThrow<PartyCapacityBelowJoinedException> {
-                        sut.updatePartyInfo(party.uuid, request(BELOW_JOINED, NEW_START, NEW_FINISH))
+                        sut.updatePartyInfo(post.legacyPartyUuid, request(BELOW_JOINED, NEW_START, NEW_FINISH))
                     }
                     verify(exactly = 0) { planRepository.findByUuid(any()) }
-                    party.capacity shouldBe INITIAL_CAPACITY
-                    party.itinStart shouldBe OLD_START
-                    party.destination shouldBe OLD_LOCATION
+                    post.capacity shouldBe INITIAL_CAPACITY
+                    post.itinStart shouldBe OLD_START
+                    post.destination shouldBe OLD_LOCATION
                 }
             }
         }
@@ -116,44 +118,50 @@ class UpdatePartyInfoTest : BehaviorSpec() {
                 then("403이고 값이 바뀌지 않는다") {
                     val member = UserFixtures.user(email = "member@example.com", nickname = "member")
                     every { currentUserProvider.uuid } returns member.uuid
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, member.uuid) } returns
-                        CompanionMember(party, member, CompanionRole.MEMBER)
-                    val before = party.capacity
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(
+                            post.legacyPartyUuid, member.uuid,
+                        )
+                    } returns
+                        CompanionMember(post, member, CompanionRole.MEMBER)
+                    val before = post.capacity
 
                     shouldThrow<PartyUpdateAccessDeniedException> {
-                        sut.updatePartyInfo(party.uuid, request(before + 1))
+                        sut.updatePartyInfo(post.legacyPartyUuid, request(before + 1))
                     }
-                    party.capacity shouldBe before
+                    post.capacity shouldBe before
                 }
             }
 
             `when`("파티장 행이 JOINED가 아니면") {
                 then("현재 파티장이 아니므로 403") {
-                    val leftHost = CompanionMember(party, host, CompanionRole.HOST)
+                    val leftHost = CompanionMember(post, host, CompanionRole.HOST)
                     leftHost.leave()
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns leftHost
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, host.uuid)
+                    } returns leftHost
 
                     shouldThrow<PartyUpdateAccessDeniedException> {
-                        sut.updatePartyInfo(party.uuid, request(INCREASED_CAPACITY))
+                        sut.updatePartyInfo(post.legacyPartyUuid, request(INCREASED_CAPACITY))
                     }
                 }
             }
 
             `when`("파티가 완료되었으면") {
                 then("409 PARTY_COMPLETED") {
-                    party.complete()
-                    val before = party.capacity
+                    post.complete()
+                    val before = post.capacity
                     shouldThrow<PartyCompletedException> {
-                        sut.updatePartyInfo(party.uuid, request(before + 1))
+                        sut.updatePartyInfo(post.legacyPartyUuid, request(before + 1))
                     }
-                    party.capacity shouldBe before
+                    post.capacity shouldBe before
                 }
             }
 
             `when`("파티가 없으면") {
                 then("404") {
                     val missing = UUID.randomUUID()
-                    every { partyRepository.lockByUuid(missing) } returns null
+                    every { postRepository.lockByLegacyPartyUuid(missing) } returns null
                     shouldThrow<PartyNotFoundException> { sut.updatePartyInfo(missing, request()) }
                 }
             }
@@ -164,21 +172,21 @@ class UpdatePartyInfoTest : BehaviorSpec() {
 
             `when`("이미 시작한 여행이 저장된 시작 시각을 그대로 보내면") {
                 then("과거여도 통과하고 정원을 바꿀 수 있다") {
-                    party.itinStart = pastStart
-                    sut.updatePartyInfo(party.uuid, request(INCREASED_CAPACITY, pastStart, OLD_FINISH))
-                    party.capacity shouldBe INCREASED_CAPACITY
+                    post.itinStart = pastStart
+                    sut.updatePartyInfo(post.legacyPartyUuid, request(INCREASED_CAPACITY, pastStart, OLD_FINISH))
+                    post.capacity shouldBe INCREASED_CAPACITY
                 }
             }
 
             `when`("시작 시각을 2분 넘게 과거인 다른 값으로 바꾸면") {
                 then("400이고 값이 바뀌지 않는다") {
-                    party.itinStart = OLD_START
-                    val before = party.capacity
+                    post.itinStart = OLD_START
+                    val before = post.capacity
                     shouldThrow<InvalidInputException> {
-                        sut.updatePartyInfo(party.uuid, request(before + 1, pastStart, OLD_FINISH))
+                        sut.updatePartyInfo(post.legacyPartyUuid, request(before + 1, pastStart, OLD_FINISH))
                     }
-                    party.itinStart shouldBe OLD_START
-                    party.capacity shouldBe before
+                    post.itinStart shouldBe OLD_START
+                    post.capacity shouldBe before
                 }
             }
         }

@@ -5,10 +5,13 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.dogGetDrunk.meetjyou.auth.CustomUserPrincipal
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewCount
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewLogId
@@ -16,9 +19,6 @@ import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -68,7 +68,7 @@ class PostDetailConnectionIntegrationTest {
     @Autowired private lateinit var controller: PostController
     @Autowired private lateinit var service: PostService
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var companionPlans: CompanionPlanRepository
     @Autowired private lateinit var companionMembers: CompanionMemberRepository
@@ -87,16 +87,15 @@ class PostDetailConnectionIntegrationTest {
         val suffix = UUID.randomUUID().toString()
         val user = users.save(User(null, suffix.take(10), AuthProvider.KAKAO, suffix))
         val now = Instant.now()
-        val party = parties.save(Party(now, now.plusSeconds(3600), "Seoul", 1, 4, "Trip"))
+        val party = parties.save(Post(now, now.plusSeconds(3600), "Seoul", 1, 4, "Trip"))
         // Every party is created with its HOST row; the representative is the current host.
         companionMembers.save(CompanionMember(party, user, CompanionRole.HOST))
-        val plan = companionPlans.save(CompanionPlan("Plan", "Seoul", 37.5, 127.0, party = party))
-        val post = Post(party, false, "Title", "Content")
-        post.author = user
+        val plan = companionPlans.save(CompanionPlan("Plan", "Seoul", 37.5, 127.0, post = party))
+        val post = party.also { it.publish(user, "Title", "Content", isInstant = false) }
         post.isPlanPublic = true
         posts.saveAndFlush(post)
         counts.saveAndFlush(PostViewCount(post.id, 7))
-        Fixture(post.uuid, post.id, user.uuid, user.id, party.uuid, plan.uuid, user.nickname)
+        Fixture(post.uuid, post.id, user.uuid, user.id, party.legacyPartyUuid, plan.uuid, user.nickname)
     } ?: error("Fixture transaction returned null")
 
     private fun requestAs(uuid: UUID) {
@@ -118,7 +117,7 @@ class PostDetailConnectionIntegrationTest {
         assertEquals(f.user, response.author?.uuid)
         assertEquals(f.nickname, response.author?.nickname)
         assertEquals(f.party, response.partyUuid)
-        assertEquals("Trip", response.partyName)
+        assertEquals("Title", response.partyName)
         assertEquals(1, response.joined)
         assertEquals(f.plan, response.planUuid)
         assertEquals(true, response.isPlanPublic)

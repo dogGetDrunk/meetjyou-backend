@@ -18,8 +18,8 @@ import com.oracle.bmc.workrequests.WorkRequestClient
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
-import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
@@ -70,7 +70,13 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var jdbc: JdbcTemplate
 
     // A party (11/15 ~ 11/17) made from the host's November plan, with one JOINED member.
-    private class Linked(val host: User, val member: User, val source: String, val party: String, val companionPlan: String)
+    private class Linked(
+        val host: User,
+        val member: User,
+        val source: String,
+        val party: String,
+        val companionPlan: String,
+    )
 
     // A future year: parties must start after now.
     private fun kst(date: String, hour: Int = 0): Instant =
@@ -160,15 +166,17 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
                     "SELECT CONSTRAINT_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS WHERE CONSTRAINT_TYPE = 'CHECK'",
                     String::class.java,
                 ).map { it.lowercase() }
-                checks shouldContainAll listOf("chk_party_plan_single_place", "chk_party_plan_marker_single_place")
+                checks shouldContainAll listOf(
+                    "chk_companion_plan_single_place", "chk_companion_plan_marker_single_place",
+                )
             }
             then("공지 칸은 파티 계획서에만 있고 파티에는 없다") {
                 val noticeTables = jdbc.queryForList(
                     "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE COLUMN_NAME = 'NOTICE'",
                     String::class.java,
                 ).map { it.lowercase() }
-                noticeTables shouldContain "party_plan"
-                noticeTables shouldNotContain "party"
+                noticeTables shouldContain "companion_plan"
+                noticeTables shouldNotContain "post"
             }
         }
 
@@ -191,11 +199,13 @@ class PartyOwnedPlanIntegrationTest : BehaviorSpec() {
                 val routes = mapOf(
                     "GET /plans/{uuid}" to call(HttpMethod.GET, "/plans/${f.companionPlan}", f.host),
                     "PUT /plans/{uuid}" to call(
-                        HttpMethod.PUT, "/plans/${f.companionPlan}", f.host, planBody(emptyList()) + ("favorite" to false),
+                        HttpMethod.PUT, "/plans/${f.companionPlan}", f.host,
+                        planBody(emptyList()) + ("favorite" to false),
                     ),
                     "GET /plans/{uuid}/markers" to call(HttpMethod.GET, "/plans/${f.companionPlan}/markers", f.host),
                     "PUT /plans/{uuid}/markers" to call(
-                        HttpMethod.PUT, "/plans/${f.companionPlan}/markers", f.host, mapOf("markers" to emptyList<Any>()),
+                        HttpMethod.PUT, "/plans/${f.companionPlan}/markers", f.host,
+                        mapOf("markers" to emptyList<Any>()),
                     ),
                     "DELETE /plans/{uuid}" to call(HttpMethod.DELETE, "/plans/${f.companionPlan}", f.host),
                 )

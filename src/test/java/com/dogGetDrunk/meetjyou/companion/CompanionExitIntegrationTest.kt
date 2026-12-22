@@ -1,13 +1,14 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitProbe
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder.Companion.PARTY_FINISH
-import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder.Companion.PARTY_NAME
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder.Companion.PARTY_START
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder.Companion.kst
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
@@ -15,8 +16,6 @@ import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -126,11 +125,11 @@ class CompanionExitIntegrationTest : BehaviorSpec() {
                     probe.membership(d.party, d.applicant) shouldBe null
                     probe.applications(d.party, d.applicant) shouldBe listOf("PENDING")
                     val received = tx.execute {
-                        inbox.findAllPendingForHost(d.successor.uuid).map { it.party.id to it.applicant.id }
+                        inbox.findAllPendingForHost(d.successor.uuid).map { it.post.id to it.applicant.id }
                     }
                     received shouldBe listOf(d.party.id to d.applicant.id)
                     tx.execute { inbox.countUnreadPendingForHost(d.successor.uuid) } shouldBe 1L
-                    probe.outbox(HOST_DELEGATED, d.party.uuid).map { it.userId } shouldContainExactly
+                    probe.outbox(HOST_DELEGATED, d.party.legacyPartyUuid).map { it.userId } shouldContainExactly
                         listOf(d.successor.id)
                 }
             }
@@ -141,10 +140,11 @@ class CompanionExitIntegrationTest : BehaviorSpec() {
                 then("파티 계획서와 그 공지는 그대로 남고 사본을 새로 만들지 않으며 새 파티장이 바로 고칠 수 있다") {
                     val d = Delegation(planOwner = { it.host })
                     val companionPlanUuid = d.companionPlanUuid ?: error("party plan expected")
-                    val noticePath = "/parties/${d.party.uuid}/plan/notice"
+                    val noticePath = "/parties/${d.party.legacyPartyUuid}/plan/notice"
                     probe.ok(probe.call(HttpMethod.PUT, noticePath, d.host, mapOf("content" to "위임 전 공지")))
                     val before = probe.companionPlanCount()
-                    val daysBefore = planDays(probe.call(HttpMethod.GET, "/parties/${d.party.uuid}/plan", d.successor))
+                    val daysBefore =
+                        planDays(probe.call(HttpMethod.GET, "/parties/${d.party.legacyPartyUuid}/plan", d.successor))
 
                     probe.ok(probe.leave(d.party, d.host))
 
@@ -153,12 +153,16 @@ class CompanionExitIntegrationTest : BehaviorSpec() {
                     probe.plansOwnedBy(d.host) shouldBe 1
                     probe.plansOwnedBy(d.successor) shouldBe 0
                     probe.postPlanPublic(d.post.id) shouldBe true
-                    planDays(probe.call(HttpMethod.GET, "/parties/${d.party.uuid}/plan", d.acceptedLater)) shouldBe
+                    planDays(
+                        probe.call(HttpMethod.GET, "/parties/${d.party.legacyPartyUuid}/plan", d.acceptedLater),
+                    ) shouldBe
                         daysBefore
                     val edit = mapOf("title" to "새 제목", "location" to "제주", "centerLat" to 33.4, "centerLng" to 126.5)
-                    probe.call(HttpMethod.PUT, "/parties/${d.party.uuid}/plan", d.host, edit).statusCode shouldBe
+                    probe.call(
+                        HttpMethod.PUT, "/parties/${d.party.legacyPartyUuid}/plan", d.host, edit,
+                    ).statusCode shouldBe
                         HttpStatus.FORBIDDEN
-                    probe.ok(probe.call(HttpMethod.PUT, "/parties/${d.party.uuid}/plan", d.successor, edit))
+                    probe.ok(probe.call(HttpMethod.PUT, "/parties/${d.party.legacyPartyUuid}/plan", d.successor, edit))
                     val notice = probe.call(HttpMethod.GET, noticePath, d.successor)
                     probe.ok(notice)
                     json.readTree(notice.body).get("content").asText() shouldBe "위임 전 공지"
@@ -213,9 +217,9 @@ class CompanionExitIntegrationTest : BehaviorSpec() {
 
                     probe.ok(probe.leave(party, host))
 
-                    probe.count("SELECT COUNT(*) FROM party WHERE id = ?", party.id) shouldBe 0
-                    probe.count("SELECT COUNT(*) FROM user_party WHERE party_id = ?", party.id) shouldBe 0
-                    probe.count("SELECT COUNT(*) FROM party_application WHERE party_id = ?", party.id) shouldBe 0
+                    probe.count("SELECT COUNT(*) FROM post WHERE id = ?", party.id) shouldBe 0
+                    probe.count("SELECT COUNT(*) FROM companion_member WHERE post_id = ?", party.id) shouldBe 0
+                    probe.count("SELECT COUNT(*) FROM companion_application WHERE post_id = ?", party.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM chat_room WHERE room_id = ?", room.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM chat_message WHERE room_id = ?", room.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM chat_participant WHERE room_id = ?", room.id) shouldBe 0
@@ -223,15 +227,15 @@ class CompanionExitIntegrationTest : BehaviorSpec() {
                     probe.count("SELECT COUNT(*) FROM comp_preference WHERE post_id = ?", post.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM post_view_counts WHERE post_id = ?", post.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM post_view_logs WHERE post_id = ?", post.id) shouldBe 0
-                    probe.count("SELECT COUNT(*) FROM party_plan WHERE id = ?", companionPlan.id) shouldBe 0
-                    val markerSql = "SELECT COUNT(*) FROM party_plan_marker WHERE party_plan_id = ?"
+                    probe.count("SELECT COUNT(*) FROM companion_plan WHERE id = ?", companionPlan.id) shouldBe 0
+                    val markerSql = "SELECT COUNT(*) FROM companion_plan_marker WHERE companion_plan_id = ?"
                     probe.count(markerSql, companionPlan.id) shouldBe 0
                     probe.count("SELECT COUNT(*) FROM plan WHERE id = ?", plan.id) shouldBe 1
 
-                    val rows = probe.outbox(PARTY_DELETED, party.uuid)
+                    val rows = probe.outbox(PARTY_DELETED, party.legacyPartyUuid)
                     rows.map { it.userId } shouldContainExactlyInAnyOrder applicants.map { it.id }
                     rows.map { it.title }.toSet() shouldBe setOf("[파티 삭제]")
-                    rows.map { it.body }.toSet() shouldBe setOf("'$PARTY_NAME' 파티가 삭제되어 신청이 취소되었어요.")
+                    rows.map { it.body }.toSet() shouldBe setOf("'${post.title}' 파티가 삭제되어 신청이 취소되었어요.")
                     probe.revokedFor(host).map { it.roomUuid to it.reason } shouldBe
                         listOf(room.uuid to ChatAccessRevocationReason.MEMBER_LEFT)
                 }
@@ -276,7 +280,7 @@ class CompanionExitIntegrationTest : BehaviorSpec() {
                         ("MEMBER" to "LEFT")
                     probe.joined(d.party) shouldBe 2
                     probe.isParticipant(d.acceptedLater, d.roomId) shouldBe false
-                    probe.outbox(HOST_DELEGATED, d.party.uuid) shouldBe emptyList()
+                    probe.outbox(HOST_DELEGATED, d.party.legacyPartyUuid) shouldBe emptyList()
 
                     probe.ok(probe.leave(d.party, d.acceptedLater))
                     probe.joined(d.party) shouldBe 2

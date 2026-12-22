@@ -26,9 +26,8 @@ class OrphanImageSweepScheduler(
     private val log = LoggerFactory.getLogger(OrphanImageSweepScheduler::class.java)
 
     private val owners = listOf(
-        SweepOwner(listOf(ImageTarget.PARTY_ORIGINAL, ImageTarget.PARTY_THUMBNAIL)) {
-            imageOwnerRepository.findExistingPartyUuids(it)
-        },
+        // Party images have no owner any more: the old party routes read and write the post's image.
+        SweepOwner(listOf(ImageTarget.PARTY_ORIGINAL, ImageTarget.PARTY_THUMBNAIL)) { emptyList() },
         SweepOwner(listOf(ImageTarget.POST_ORIGINAL, ImageTarget.POST_THUMBNAIL)) {
             imageOwnerRepository.findExistingPostUuids(it)
         },

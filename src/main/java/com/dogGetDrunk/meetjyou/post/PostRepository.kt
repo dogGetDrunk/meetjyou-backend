@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.post
 
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
@@ -7,38 +9,38 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import java.util.UUID
 
+/**
+ * Reads by post uuid see visible posts only: a hidden post is a companion without a post for everyone
+ * who looks for a post. Reads by the legacy party uuid see both.
+ */
 @Repository
 interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueries {
-    fun findByUuid(uuid: UUID): Post?
-    fun findByParty_Uuid(partyUuid: UUID): Post?
-    fun findAllByParty_UuidIn(partyUuids: Collection<UUID>): List<Post>
+    @Query("SELECT p FROM Post p WHERE p.uuid = :uuid AND p.hidden = false")
+    fun findVisibleByUuid(@Param("uuid") uuid: UUID): Post?
 
-    // Party-exit bulk delete: after the posts' child rows, before the party.
+    fun findByLegacyPartyUuid(legacyPartyUuid: UUID): Post?
+    fun findAllByLegacyPartyUuidIn(legacyPartyUuids: Collection<UUID>): List<Post>
+
+    // Last step of the companion bulk delete (CompanionBulkDeleter): runs at once, after a flush.
     @Modifying(flushAutomatically = true)
     @Query("DELETE FROM Post p WHERE p.id IN :ids")
     fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
 
-    @Query("SELECT p.uuid FROM Post p WHERE p.party.uuid = :partyUuid")
-    fun findUuidByPartyUuid(@Param("partyUuid") partyUuid: UUID): UUID?
-
-    // Posts of the parties [hostUuid] currently hosts (HOST && JOINED). The party and its place are
-    // fetched because the response's capacity, itinerary and destination come from the party.
+    // Visible posts of the companions [hostUuid] currently hosts (HOST && JOINED).
     @Query(
         value = """
-            SELECT p FROM Post p JOIN FETCH p.party pa LEFT JOIN FETCH pa.place
+            SELECT p FROM Post p LEFT JOIN FETCH p.place
             LEFT JOIN FETCH p.author
-            WHERE EXISTS (
-                SELECT 1 FROM CompanionMember up WHERE up.party = pa AND up.user.uuid = :hostUuid
+            WHERE p.hidden = false AND EXISTS (
+                SELECT 1 FROM CompanionMember up WHERE up.post = p AND up.user.uuid = :hostUuid
                 AND up.role = :role AND up.memberStatus = :memberStatus
             )
         """,
         countQuery = """
-            SELECT COUNT(p) FROM Post p WHERE EXISTS (
-                SELECT 1 FROM CompanionMember up WHERE up.party = p.party AND up.user.uuid = :hostUuid
+            SELECT COUNT(p) FROM Post p WHERE p.hidden = false AND EXISTS (
+                SELECT 1 FROM CompanionMember up WHERE up.post = p AND up.user.uuid = :hostUuid
                 AND up.role = :role AND up.memberStatus = :memberStatus
             )
         """,
@@ -49,4 +51,17 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueri
         @Param("memberStatus") memberStatus: MemberStatus,
         pageable: Pageable,
     ): Page<Post>
+
+    // Admin lookup: the companion that owns this plan copy.
+    @Query(
+        value = """
+            SELECT p FROM Post p
+            WHERE EXISTS (SELECT 1 FROM CompanionPlan pp WHERE pp.post = p AND pp.uuid = :planUuid)
+        """,
+        countQuery = """
+            SELECT COUNT(p) FROM Post p
+            WHERE EXISTS (SELECT 1 FROM CompanionPlan pp WHERE pp.post = p AND pp.uuid = :planUuid)
+        """,
+    )
+    fun findAllByCompanionPlanUuid(@Param("planUuid") planUuid: UUID, pageable: Pageable): Page<Post>
 }

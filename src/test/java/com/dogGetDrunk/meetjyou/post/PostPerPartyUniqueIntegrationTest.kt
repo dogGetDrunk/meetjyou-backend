@@ -3,16 +3,16 @@ package com.dogGetDrunk.meetjyou.post
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -42,8 +42,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * AT-002-3: two posts for one party at once, without an Idempotency-Key. One is saved, the other is
- * a 409 (the existence check under the party lock, or uk_post_party behind it), never a 500.
+ * AT-002-3: two posts for one party at once, without an Idempotency-Key. One publishes, the other
+ * waits on the post row and gets a 409 from the "already published" check, never a 500.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @ActiveProfiles("test")
@@ -55,10 +55,9 @@ class PostPerPartyUniqueIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var jwtProvider: JwtProvider
     @Autowired private lateinit var objectMapper: ObjectMapper
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var memberships: CompanionMemberRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
-    @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
     @Value("\${local.server.port}")
@@ -72,10 +71,10 @@ class PostPerPartyUniqueIntegrationTest : BehaviorSpec() {
             User(email = "$tag@example.com", nickname = "u$tag", authProvider = AuthProvider.KAKAO, externalId = tag),
         )
         val now = Instant.now()
-        val party = parties.save(Party(now.plusSeconds(HOUR), now.plusSeconds(2 * HOUR), "Seoul", 1, CAPACITY, "Trip"))
+        val party = parties.save(Post(now.plusSeconds(HOUR), now.plusSeconds(2 * HOUR), "Seoul", 1, CAPACITY, "Trip"))
         memberships.save(CompanionMember(party, host, CompanionRole.HOST))
-        rooms.save(ChatRoom(party = party))
-        host to party.uuid
+        rooms.save(ChatRoom(post = party))
+        host to party.legacyPartyUuid
     }?.also { seeded.add(it) } ?: error("seed failed")
 
     private fun send(host: User, request: CreatePostRequest): Pair<HttpStatus, String?> {
@@ -95,10 +94,9 @@ class PostPerPartyUniqueIntegrationTest : BehaviorSpec() {
         afterEach {
             seeded.forEach { (host, partyUuid) ->
                 TransactionTemplate(transactionManager).executeWithoutResult {
-                    posts.findUuidByPartyUuid(partyUuid)?.let { uuid -> posts.findByUuid(uuid)?.let(posts::delete) }
-                    memberships.findByParty_UuidAndUser_Uuid(partyUuid, host.uuid)?.let(memberships::delete)
-                    rooms.findByParty_Uuid(partyUuid)?.let(rooms::delete)
-                    parties.findByUuid(partyUuid)?.let(parties::delete)
+                    memberships.findByPostLegacyPartyUuidAndUserUuid(partyUuid, host.uuid)?.let(memberships::delete)
+                    rooms.findByPostLegacyPartyUuid(partyUuid)?.let(rooms::delete)
+                    parties.findByLegacyPartyUuid(partyUuid)?.let(parties::delete)
                     users.findByUuid(host.uuid)?.let(users::delete)
                 }
             }
@@ -107,9 +105,8 @@ class PostPerPartyUniqueIntegrationTest : BehaviorSpec() {
 
         given("한 파티에 모집글 두 개를 키 없이 동시에 쓰면") {
             `when`("두 요청이 같은 시작 신호로 들어오면") {
-                then("하나만 저장되고 다른 하나는 409 PARTY_POST_ALREADY_EXISTS다") {
+                then("하나만 공개되고 다른 하나는 409 PARTY_POST_ALREADY_EXISTS다") {
                     val (host, partyUuid) = seed()
-                    val before = posts.count()
                     val latch = CountDownLatch(2)
                     val executor = Executors.newFixedThreadPool(2)
                     val results = listOf("A", "B").map { title ->
@@ -123,7 +120,7 @@ class PostPerPartyUniqueIntegrationTest : BehaviorSpec() {
 
                     results.map { it.first } shouldContainExactlyInAnyOrder listOf(HttpStatus.OK, HttpStatus.CONFLICT)
                     results.first { it.first == HttpStatus.CONFLICT }.second shouldBe "PARTY_POST_ALREADY_EXISTS"
-                    posts.count() shouldBe before + 1
+                    parties.findByLegacyPartyUuid(partyUuid)?.hidden shouldBe false
                 }
             }
         }

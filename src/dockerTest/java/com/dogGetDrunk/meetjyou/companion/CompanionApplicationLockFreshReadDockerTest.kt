@@ -3,6 +3,8 @@ package com.dogGetDrunk.meetjyou.companion
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
@@ -10,8 +12,6 @@ import com.dogGetDrunk.meetjyou.user.UserRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
-import java.time.Instant
-import java.time.temporal.ChronoUnit
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -25,6 +25,8 @@ import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 /**
  * The application row lock must hand back the committed row even when the application was already
@@ -43,7 +45,7 @@ class CompanionApplicationLockFreshReadDockerTest : BehaviorSpec() {
     @EnableJpaRepositories(basePackages = [BASE_PACKAGE])
     class Config
 
-    @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var companionApplicationRepository: CompanionApplicationRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
@@ -55,18 +57,18 @@ class CompanionApplicationLockFreshReadDockerTest : BehaviorSpec() {
 
     private fun seedPendingRequest(): Long = tx.execute {
         val now = Instant.now()
-        val party = partyRepository.save(
-            Party(
-                itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-                destination = LOCATION, joined = 1, capacity = CAPACITY, name = "Party",
-            )
-        )
         val email = "applicant-${System.nanoTime()}@example.com"
         val nickname = "$NICKNAME_PREFIX${System.nanoTime() % NICKNAME_SUFFIX_RANGE}"
         val applicant = userRepository.save(
             User(email = email, nickname = nickname, authProvider = AuthProvider.KAKAO, externalId = email)
         )
-        companionApplicationRepository.save(CompanionApplication.submit(party, applicant, null)).id
+        val post = postRepository.save(
+            Post(
+                itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
+                destination = LOCATION, joined = 1, capacity = CAPACITY, title = "Party",
+            ).also { it.author = applicant }
+        )
+        companionApplicationRepository.save(CompanionApplication.submit(post, applicant, null)).id
     } ?: error("seed failed")
 
     companion object {

@@ -1,21 +1,22 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import java.sql.Timestamp
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRowLockImpl
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRowLockImpl
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -39,6 +40,7 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
+import java.sql.Timestamp
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -65,7 +67,7 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var rest: TestRestTemplate
     @Autowired private lateinit var jwt: JwtProvider
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var companionMembers: CompanionMemberRepository
     @Autowired private lateinit var companionApplications: CompanionApplicationRepository
     @Autowired private lateinit var jdbc: JdbcTemplate
@@ -75,7 +77,7 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
     private class OutboxRow(val userId: Long, val type: String, val title: String?, val body: String?)
 
     private class Seed(
-        val party: Party,
+        val party: Post,
         val host: User,
         val member: User,
         val applicants: List<User>,
@@ -87,10 +89,10 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
         return users.save(User(null, tag, AuthProvider.KAKAO, tag, Role.USER))
     }
 
-    private fun membership(party: Party, user: User, role: CompanionRole): CompanionMember =
+    private fun membership(party: Post, user: User, role: CompanionRole): CompanionMember =
         companionMembers.save(CompanionMember(party, user, role))
 
-    private fun application(party: Party, user: User, status: ApplicationStatus): CompanionApplication {
+    private fun application(party: Post, user: User, status: ApplicationStatus): CompanionApplication {
         val application = CompanionApplication.submit(party, user, null)
         if (status == ApplicationStatus.REJECTED) application.reject()
         return companionApplications.save(application)
@@ -99,9 +101,9 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
     private fun seed(pendingCount: Int): Seed {
         val now = Instant.now()
         val party = parties.save(
-            Party(
+            Post(
                 itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-                destination = "제주", joined = 2, capacity = CAPACITY, name = PARTY_NAME,
+                destination = "제주", joined = 2, capacity = CAPACITY, title = PARTY_NAME,
             )
         )
         val host = user()
@@ -126,19 +128,28 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
         response.statusCode.is2xxSuccessful shouldBe true
     }
 
-    private fun complete(party: Party, host: User) = ok(call(HttpMethod.POST, "/parties/${party.uuid}/complete", host))
+    private fun complete(party: Post, host: User) =
+        ok(call(HttpMethod.POST, "/parties/${party.legacyPartyUuid}/complete", host))
 
-    private fun apply(party: Party, applicant: User) =
-        ok(call(HttpMethod.POST, "/parties/${party.uuid}/join-requests", applicant, mapOf("applicationNote" to "hi")))
+    private fun apply(party: Post, applicant: User) =
+        ok(
+            call(
+                HttpMethod.POST,
+                "/parties/${party.legacyPartyUuid}/join-requests",
+                applicant,
+                mapOf("applicationNote" to "hi"),
+            ),
+        )
 
-    private fun reject(party: Party, host: User, applicant: User) =
-        ok(call(HttpMethod.POST, "/parties/${party.uuid}/join-requests/${applicant.uuid}/reject", host))
+    private fun reject(party: Post, host: User, applicant: User) =
+        ok(call(HttpMethod.POST, "/parties/${party.legacyPartyUuid}/join-requests/${applicant.uuid}/reject", host))
 
-    private fun memberStatus(party: Party, user: User): MemberStatus? =
-        companionMembers.findByParty_UuidAndUser_Uuid(party.uuid, user.uuid)?.memberStatus
+    private fun memberStatus(party: Post, user: User): MemberStatus? =
+        companionMembers.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, user.uuid)?.memberStatus
 
-    private fun applicationStatus(party: Party, user: User): ApplicationStatus? =
-        companionApplications.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(party.uuid, user.uuid)?.status
+    private fun applicationStatus(party: Post, user: User): ApplicationStatus? =
+        companionApplications
+            .findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(party.legacyPartyUuid, user.uuid)?.status
 
     private fun outbox(users: Collection<User>, type: String): List<OutboxRow> =
         jdbc.query(
@@ -150,9 +161,9 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
         ).filter { row -> users.any { it.id == row.userId } }
 
     /** Moves the stored rejection time past the 24h re-apply cooldown. */
-    private fun backdateRejection(party: Party, applicant: User) {
+    private fun backdateRejection(party: Post, applicant: User) {
         jdbc.update(
-            "UPDATE party_application SET status_changed_at = ? WHERE party_id = ? AND applicant_id = ?",
+            "UPDATE companion_application SET status_changed_at = ? WHERE post_id = ? AND applicant_id = ?",
             Timestamp.from(Instant.now().minus(COOLDOWN_PASSED_HOURS, ChronoUnit.HOURS)), party.id, applicant.id,
         )
     }

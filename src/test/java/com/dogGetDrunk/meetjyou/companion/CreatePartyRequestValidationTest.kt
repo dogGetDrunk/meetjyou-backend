@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.companion
 import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyRequest
 import com.dogGetDrunk.meetjyou.companion.dto.PartyInfoLimits
 import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
+import com.dogGetDrunk.meetjyou.post.Post
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import jakarta.validation.Validation
@@ -100,14 +101,14 @@ class CreatePartyRequestValidationTest : BehaviorSpec({
 
         When("이름이 최대 길이면") {
             Then("검증 통과") {
-                violations(request.copy(name = "가".repeat(Party.NAME_MAX_LENGTH))).contains("name") shouldBe false
+                violations(request.copy(name = "가".repeat(Post.NAME_MAX_LENGTH))).contains("name") shouldBe false
             }
         }
 
         When("이름이 공백이거나 최대 길이를 넘으면") {
             Then("검증 실패") {
                 violations(request.copy(name = " ")).contains("name") shouldBe true
-                violations(request.copy(name = "가".repeat(Party.NAME_MAX_LENGTH + 1))).contains("name") shouldBe true
+                violations(request.copy(name = "가".repeat(Post.NAME_MAX_LENGTH + 1))).contains("name") shouldBe true
             }
         }
     }

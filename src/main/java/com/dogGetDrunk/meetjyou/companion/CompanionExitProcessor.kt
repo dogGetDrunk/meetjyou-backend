@@ -3,14 +3,14 @@ package com.dogGetDrunk.meetjyou.companion
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.post.PostRepository
-import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
 import org.springframework.stereotype.Component
 
 /**
@@ -21,76 +21,75 @@ import org.springframework.stereotype.Component
  *   pending requests stay but turn unread for the new host; the party's plan is the party's own, so it stays
  * - in progress, the host is alone → the party is deleted ([CompanionBulkDeleter]) and its applicants told
  *
- * Callers lock the parties, then their JOINED memberships (party → membership); the parties' pending
- * applications and then the posts of parties to delete are locked here (party → membership → application
- * → post). A fixed number of queries whatever the party count; notifications and chat events go out after every write.
+ * Callers lock the posts, then their JOINED memberships; the posts' pending applications are locked here
+ * (post → membership → application). A fixed number of queries whatever the party count; notifications
+ * and chat events go out after every write.
  */
 @Component
 class CompanionExitProcessor(
     private val companionApplicationRepository: CompanionApplicationRepository,
-    private val postRepository: PostRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val userRepository: UserRepository,
     private val deleter: CompanionBulkDeleter,
 ) {
     private class Plan(
-        val leaves: List<Pair<Party, CompanionMember>>,
-        val delegations: Map<Party, CompanionMember>,
-        val deletions: List<Party>,
+        val leaves: List<Pair<Post, CompanionMember>>,
+        val delegations: Map<Post, CompanionMember>,
+        val deletions: List<Post>,
     )
 
     class Outcome(
         val leftRooms: List<ChatRoom>,
         val deletedRooms: List<ChatRoom>,
-        val delegations: Map<Party, User>,
-        val deletionApplicants: Map<Party, List<User>>,
+        val delegations: Map<Post, User>,
+        val deletionApplicants: Map<Post, List<User>>,
     )
 
     /**
      * [parties] are locked by the caller and [joined] holds their JOINED memberships, locked after
      * them; [leaver] is JOINED in each. Returns what happened so the caller publishes the events.
      */
-    fun exit(leaver: User, parties: List<Party>, joined: List<CompanionMember>): Outcome {
+    fun exit(leaver: User, parties: List<Post>, joined: List<CompanionMember>): Outcome {
         val plan = classify(leaver, parties, joined)
         val (pending, delegatedPending) = lockPending(plan)
         val users = loadUsers(plan.delegations.values.map { it.user.id } + pending.map { it.applicant.id })
-        val posts = postRepository.lockAllByPartyUuidIn(plan.deletions.map { it.uuid })
-            .associateBy { it.party.id }
-        val rooms = chatRoomRepository.findAllWithPartyByPartyUuidIn(parties.map { it.uuid }).associateBy { it.id }
+        val rooms = chatRoomRepository.findAllWithPostByPartyUuidIn(parties.map { it.legacyPartyUuid }).associateBy {
+            it.post.id
+        }
 
         applyLeaves(plan)
         // A new host has not seen the party's pending requests, whatever the old host read.
         delegatedPending.forEach { it.markHostUnread() }
         val newHosts = plan.delegations.mapValues { (_, successor) -> users.getValue(successor.user.id) }
         val deletedRooms = plan.deletions.mapNotNull { rooms[it.id] }
-        deleter.deleteAll(plan.deletions, deletedRooms, plan.deletions.mapNotNull { posts[it.id] })
+        deleter.deleteAll(plan.deletions, deletedRooms)
 
         return Outcome(
-            leftRooms = plan.leaves.mapNotNull { (party, _) -> rooms[party.id] },
+            leftRooms = plan.leaves.mapNotNull { (post, _) -> rooms[post.id] },
             deletedRooms = deletedRooms,
             delegations = newHosts,
-            deletionApplicants = plan.deletions.associateWith { party ->
-                pending.filter { it.party.id == party.id }.map { users.getValue(it.applicant.id) }
+            deletionApplicants = plan.deletions.associateWith { post ->
+                pending.filter { it.post.id == post.id }.map { users.getValue(it.applicant.id) }
             },
         )
     }
 
-    private fun classify(leaver: User, parties: List<Party>, joined: List<CompanionMember>): Plan {
-        val byParty = joined.groupBy { it.party.id }
-        val leaves = mutableListOf<Pair<Party, CompanionMember>>()
-        val delegations = mutableMapOf<Party, CompanionMember>()
-        val deletions = mutableListOf<Party>()
-        parties.forEach { party ->
-            val members = byParty[party.id].orEmpty()
+    private fun classify(leaver: User, parties: List<Post>, joined: List<CompanionMember>): Plan {
+        val byParty = joined.groupBy { it.post.id }
+        val leaves = mutableListOf<Pair<Post, CompanionMember>>()
+        val delegations = mutableMapOf<Post, CompanionMember>()
+        val deletions = mutableListOf<Post>()
+        parties.forEach { post ->
+            val members = byParty[post.id].orEmpty()
             val mine = members.firstOrNull { it.user.id == leaver.id } ?: return@forEach
-            val handsOver = mine.role == CompanionRole.HOST && party.progressStatus != CompanionProgressStatus.COMPLETED
+            val handsOver = mine.role == CompanionRole.HOST && post.progressStatus != CompanionProgressStatus.COMPLETED
             val successor = if (handsOver) HostSuccession.pick(members - mine) else null
             when {
-                !handsOver -> leaves += party to mine
-                successor == null -> deletions += party
+                !handsOver -> leaves += post to mine
+                successor == null -> deletions += post
                 else -> {
-                    leaves += party to mine
-                    delegations[party] = successor
+                    leaves += post to mine
+                    delegations[post] = successor
                 }
             }
         }
@@ -102,16 +101,16 @@ class CompanionExitProcessor(
     private fun lockPending(plan: Plan): Pair<List<CompanionApplication>, List<CompanionApplication>> {
         val deletedIds = plan.deletions.map { it.id }.toSet()
         return companionApplicationRepository.lockAllByPartyUuidInAndStatus(
-            (plan.deletions + plan.delegations.keys).map { it.uuid },
+            (plan.deletions + plan.delegations.keys).map { it.legacyPartyUuid },
             ApplicationStatus.PENDING,
-        ).partition { it.party.id in deletedIds }
+        ).partition { it.post.id in deletedIds }
     }
 
-    // Counter and roles under the party lock the caller holds (approve/ban/leave keep `joined` the same way).
+    // Counter and roles under the post lock the caller holds (approve/ban/leave keep `joined` the same way).
     private fun applyLeaves(plan: Plan) {
-        plan.leaves.forEach { (party, membership) ->
-            membership.leave(successor = plan.delegations[party])
-            party.joined--
+        plan.leaves.forEach { (post, membership) ->
+            membership.leave(successor = plan.delegations[post])
+            post.joined--
         }
     }
 

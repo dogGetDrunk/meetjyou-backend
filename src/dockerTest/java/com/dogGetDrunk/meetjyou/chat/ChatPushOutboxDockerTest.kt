@@ -4,15 +4,15 @@ import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRequest
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -20,8 +20,6 @@ import com.oracle.bmc.workrequests.WorkRequestClient
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
-import java.time.Instant
-import java.util.UUID
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
@@ -32,6 +30,8 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.util.UUID
 
 /**
  * Guards #293 on real MySQL: the chat push outbox row must fit V1's `dedup_key VARCHAR(100)`. With
@@ -56,7 +56,7 @@ import org.springframework.transaction.support.TransactionTemplate
 class ChatPushOutboxDockerTest : BehaviorSpec() {
     @Autowired private lateinit var chatService: ChatService
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var memberships: CompanionMemberRepository
     @Autowired private lateinit var messages: ChatMessageRepository
@@ -69,17 +69,19 @@ class ChatPushOutboxDockerTest : BehaviorSpec() {
 
     // Nicknames stay within MySQL's VARCHAR(10).
     private fun seed(): Fixture = tx.execute {
-        val party = parties.save(
-            Party(
+        val writerTag = UUID.randomUUID().toString().take(TAG_LENGTH)
+        val writer = users.save(User("$writerTag@example.com", "w$writerTag", AuthProvider.KAKAO, "ext-$writerTag"))
+        val post = parties.save(
+            Post(
                 itinStart = Instant.now(), itinFinish = Instant.now().plusSeconds(TRIP_SECONDS),
-                destination = "Seoul", joined = MEMBER_COUNT, capacity = CAPACITY, name = "Chat Party",
-            )
+                destination = "Seoul", joined = MEMBER_COUNT, capacity = CAPACITY, title = "Chat Party",
+            ).also { it.author = writer }
         )
-        val room = rooms.save(ChatRoom(party = party))
+        val room = rooms.save(ChatRoom(post = post))
         val members = List(MEMBER_COUNT) {
             val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
             val user = users.save(User("$tag@example.com", "m$tag", AuthProvider.KAKAO, "ext-$tag"))
-            memberships.save(CompanionMember(party = party, user = user, role = CompanionRole.MEMBER))
+            memberships.save(CompanionMember(post = post, user = user, role = CompanionRole.MEMBER))
             user.uuid
         }
         Fixture(room.uuid, members.first(), members.drop(1))

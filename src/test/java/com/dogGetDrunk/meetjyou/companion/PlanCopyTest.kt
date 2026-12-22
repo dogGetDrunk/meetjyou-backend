@@ -8,6 +8,7 @@ import com.dogGetDrunk.meetjyou.plan.Marker
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldContainExactly
@@ -51,15 +52,15 @@ class PlanCopyTest : BehaviorSpec({
         // party; the third falls after the party's last day.
         val partyStart = start.minusSeconds(2 * DAY)
         val partyFinish = start.plusSeconds(2 * DAY)
-        val party = Party(partyStart, partyFinish, "제주", 1, 4, "제주 여행")
+        val post = Post(partyStart, partyFinish, "제주", 1, 4, "제주 여행")
         val cut = PlanPartyWindow.cut(GetPlanResponse.of(plan, markers, null), partyStart, partyFinish)
 
         `when`("파티 사본을 만들면") {
             val storesById = mapOf(store.id to store)
-            val copy = PlanCopy.toParty(plan, cut, party, storesById::getValue)
+            val copy = PlanCopy.toParty(plan, cut, post, storesById::getValue)
 
             then("파티 소유이고 메모가 없으며 나머지 필드는 원본과 같다") {
-                copy.plan.party shouldBeSameInstanceAs party
+                copy.plan.post shouldBeSameInstanceAs post
                 copy.plan.title shouldBe plan.title
                 copy.plan.destination shouldBe plan.destination
                 copy.plan.centerLat shouldBe plan.centerLat
@@ -72,7 +73,7 @@ class PlanCopyTest : BehaviorSpec({
                 copy.markers.map { it.dayNum } shouldContainExactly cut.markers.map { it.dayNum }
                 copy.markers.map { it.date } shouldContainExactly cut.markers.map { it.date }
                 copy.markers.forEach { it.companionPlan shouldBeSameInstanceAs copy.plan }
-                val response = GetPlanResponse.ofParty(copy.plan, party, copy.markers, null)
+                val response = GetPlanResponse.ofParty(copy.plan, post, copy.markers, null)
                 response.memo shouldBe null
                 response.markers.map { it.memo } shouldContainExactly listOf(null, null)
             }
@@ -88,7 +89,7 @@ class PlanCopyTest : BehaviorSpec({
                 copy.markers.forEach {
                     partyStartDate.plusDays(it.dayNum - 1L) shouldBe it.date.atZone(PlanPartyWindow.ZONE).toLocalDate()
                 }
-                val stored = GetPlanResponse.ofParty(copy.plan, party, copy.markers, null)
+                val stored = GetPlanResponse.ofParty(copy.plan, post, copy.markers, null)
                 val read = PlanPartyWindow.cut(stored, partyStart, partyFinish)
                 read.markers.map { it.dayNum } shouldContainExactly stored.markers.map { it.dayNum }
             }

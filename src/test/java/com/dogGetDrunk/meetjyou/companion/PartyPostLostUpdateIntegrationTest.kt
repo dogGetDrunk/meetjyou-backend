@@ -1,6 +1,9 @@
 package com.dogGetDrunk.meetjyou.companion
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.PostStatus
@@ -8,9 +11,6 @@ import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Guards issue #144: a transaction that loaded Party/Post without a lock must not revert columns it
  * never changed (`@DynamicUpdate`), and a post status change racing a party completion must be
- * serialized on the party row lock so a completed party's post never reads as recruiting.
+ * serialized on the post row lock so a completed party's post never reads as recruiting.
  *
  * Races are reproduced deterministically: the "concurrent" write runs in a REQUIRES_NEW transaction
  * (its own persistence context and connection) between the stale read and the stale flush.
@@ -67,9 +67,6 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
 
     @Autowired
     private lateinit var userRepository: UserRepository
-
-    @Autowired
-    private lateinit var partyRepository: PartyRepository
 
     @Autowired
     private lateinit var postRepository: PostRepository
@@ -97,26 +94,19 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
 
     private fun createPartyWithPost(host: User): Pair<UUID, UUID> = inTransaction {
         val now = Instant.now()
-        val party = partyRepository.save(
-            Party(
+        val party = postRepository.save(
+            Post(
                 itinStart = now.plus(1, ChronoUnit.DAYS),
                 itinFinish = now.plus(INITIAL_TRIP_DAYS, ChronoUnit.DAYS),
                 destination = "Busan",
                 joined = INITIAL_JOINED,
                 capacity = CAPACITY,
-                name = "Party",
+                title = "Party",
             )
         )
         companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
-        val post = Post(
-            party = party,
-            isInstant = false,
-            title = "Old title",
-            content = "content",
-        )
-        post.author = host
-        postRepository.save(post)
-        party.uuid to post.uuid
+        party.publish(host, "Old title", "content", isInstant = false)
+        party.legacyPartyUuid to party.uuid
     }
 
     private fun <T> inTransaction(block: () -> T): T =
@@ -143,7 +133,7 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
     }
 
     private fun putPartyInfo(partyUuid: UUID, capacity: Int, user: User): HttpStatus {
-        val party = partyRepository.findByUuid(partyUuid) ?: error("party missing")
+        val party = postRepository.findByLegacyPartyUuid(partyUuid) ?: error("party missing")
         val headers = HttpHeaders()
         headers.contentType = MediaType.APPLICATION_JSON
         headers.setBearerAuth(jwtProvider.generateAccessToken(user.uuid, Role.USER))
@@ -159,9 +149,8 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
     }
 
     private fun cleanup() = inTransaction {
-        postRepository.deleteAll()
         companionMemberRepository.deleteAll()
-        partyRepository.deleteAll()
+        postRepository.deleteAll()
         userRepository.deleteAll()
     }
 
@@ -172,23 +161,23 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
         beforeSpec { restTemplate.restTemplate.requestFactory = JdkClientHttpRequestFactory() }
         afterEach { cleanup() }
 
-        given("잠금 없이 Party를 읽은 트랜잭션이 있을 때") {
-            `when`("그 사이 다른 트랜잭션이 joined를 바꿔 커밋하고, 원 트랜잭션은 imageState만 바꿔 커밋하면") {
+        given("잠금 없이 모집글을 읽은 트랜잭션이 있을 때") {
+            `when`("그 사이 다른 트랜잭션이 joined를 바꿔 커밋하고, 원 트랜잭션은 장소만 바꿔 커밋하면") {
                 then("joined는 덮어써지지 않고 두 변경이 모두 남는다") {
                     val (partyUuid, _) = createPartyWithPost(createUser("joined-host"))
 
                     inTransaction {
-                        val stale = partyRepository.findByUuid(partyUuid) ?: error("party missing")
+                        val stale = postRepository.findByLegacyPartyUuid(partyUuid) ?: error("party missing")
                         inNewTransaction {
-                            val fresh = partyRepository.findByUuid(partyUuid) ?: error("party missing")
+                            val fresh = postRepository.findByLegacyPartyUuid(partyUuid) ?: error("party missing")
                             fresh.joined = CONCURRENT_JOINED
                         }
-                        stale.imageState = PartyImageState.CUSTOM
+                        stale.destination = CHANGED_DESTINATION
                     }
 
-                    val stored = partyRepository.findByUuid(partyUuid) ?: error("party missing")
+                    val stored = postRepository.findByLegacyPartyUuid(partyUuid) ?: error("party missing")
                     stored.joined shouldBe CONCURRENT_JOINED
-                    stored.imageState shouldBe PartyImageState.CUSTOM
+                    stored.destination shouldBe CHANGED_DESTINATION
                 }
             }
         }
@@ -199,15 +188,15 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
                     val (_, postUuid) = createPartyWithPost(createUser("status-host"))
 
                     inTransaction {
-                        val stale = postRepository.findByUuid(postUuid) ?: error("post missing")
+                        val stale = postRepository.findVisibleByUuid(postUuid) ?: error("post missing")
                         inNewTransaction {
-                            val fresh = postRepository.findByUuid(postUuid) ?: error("post missing")
+                            val fresh = postRepository.findVisibleByUuid(postUuid) ?: error("post missing")
                             fresh.completeRecruitment()
                         }
                         stale.title = "New title"
                     }
 
-                    val stored = postRepository.findByUuid(postUuid) ?: error("post missing")
+                    val stored = postRepository.findVisibleByUuid(postUuid) ?: error("post missing")
                     stored.status shouldBe PostStatus.RECRUITMENT_COMPLETED
                     stored.title shouldBe "New title"
                 }
@@ -226,11 +215,10 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
 
                     val completion = CompletableFuture.runAsync {
                         inTransaction {
-                            val party = partyRepository.lockByUuid(partyUuid) ?: error("party missing")
+                            val party = postRepository.lockByLegacyPartyUuid(partyUuid) ?: error("party missing")
                             locked.countDown()
                             Thread.sleep(LOCK_HOLD_MILLIS)
                             party.complete()
-                            postRepository.findByParty_Uuid(partyUuid)?.completeRecruitment()
                         }
                     }
                     locked.await(LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS) shouldBe true
@@ -239,7 +227,7 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
                     completion.get(LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 
                     status shouldBe HttpStatus.CONFLICT
-                    postRepository.findByUuid(postUuid)?.status shouldBe PostStatus.RECRUITMENT_COMPLETED
+                    postRepository.findVisibleByUuid(postUuid)?.status shouldBe PostStatus.RECRUITMENT_COMPLETED
                 }
             }
         }
@@ -256,7 +244,7 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
 
                     val approval = CompletableFuture.runAsync {
                         inTransaction {
-                            val party = partyRepository.lockByUuid(partyUuid) ?: error("party missing")
+                            val party = postRepository.lockByLegacyPartyUuid(partyUuid) ?: error("party missing")
                             locked.countDown()
                             Thread.sleep(LOCK_HOLD_MILLIS)
                             party.joined = APPROVED_JOINED
@@ -268,7 +256,7 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
                     approval.get(LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)
 
                     status shouldBe HttpStatus.CONFLICT
-                    val stored = partyRepository.findByUuid(partyUuid) ?: error("party missing")
+                    val stored = postRepository.findByLegacyPartyUuid(partyUuid) ?: error("party missing")
                     stored.capacity shouldBe CAPACITY
                     stored.joined shouldBe APPROVED_JOINED
                 }
@@ -277,6 +265,7 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
     }
 
     companion object {
+        const val CHANGED_DESTINATION = "Jeju"
         private const val APPROVED_JOINED = 3
         private const val REDUCED_CAPACITY = 2
         private const val INITIAL_JOINED = 1

@@ -1,16 +1,16 @@
 package com.dogGetDrunk.meetjyou.user
 
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
-import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder.Companion.kst
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -67,21 +67,21 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
         val companionPlanIds = mutableListOf<Long>()
 
         init {
-            otherParties.forEachIndexed { idx, party ->
-                seeder.member(party, otherHost, CompanionRole.HOST, MemberStatus.JOINED)
+            otherParties.forEachIndexed { idx, post ->
+                seeder.member(post, otherHost, CompanionRole.HOST, MemberStatus.JOINED)
                 when (idx % REMAINING_KINDS) {
-                    0 -> seeder.application(party, user, ApplicationStatus.REJECTED)
-                    1 -> seeder.member(party, user, CompanionRole.MEMBER, MemberStatus.LEFT)
-                    else -> seeder.member(party, user, CompanionRole.MEMBER, MemberStatus.BANNED)
+                    0 -> seeder.application(post, user, ApplicationStatus.REJECTED)
+                    1 -> seeder.member(post, user, CompanionRole.MEMBER, MemberStatus.LEFT)
+                    else -> seeder.member(post, user, CompanionRole.MEMBER, MemberStatus.BANNED)
                 }
                 // An accepted application stays behind a LEFT or BANNED membership.
-                if (idx % REMAINING_KINDS != 0) seeder.application(party, user, ApplicationStatus.ACCEPTED)
+                if (idx % REMAINING_KINDS != 0) seeder.application(post, user, ApplicationStatus.ACCEPTED)
             }
-            completed.zip(copiedPlans).forEach { (party, plan) ->
-                seeder.member(party, user, CompanionRole.HOST, MemberStatus.LEFT)
-                seeder.member(party, otherHost, CompanionRole.MEMBER, MemberStatus.JOINED)
-                companionPlanIds += seeder.linkPlan(party, plan).id
-                seeder.post(party, user, isPlanPublic = true)
+            completed.zip(copiedPlans).forEach { (post, plan) ->
+                seeder.member(post, user, CompanionRole.HOST, MemberStatus.LEFT)
+                seeder.member(post, otherHost, CompanionRole.MEMBER, MemberStatus.JOINED)
+                companionPlanIds += seeder.linkPlan(post, plan).id
+                seeder.post(post, user, isPlanPublic = true)
             }
         }
     }
@@ -98,18 +98,19 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
     private fun count(sql: String, id: Long): Int =
         jdbc.queryForObject(sql, Int::class.javaObjectType, id) ?: 0
 
-    private fun membershipCount(user: User): Int = count("select count(*) from user_party where user_id = ?", user.id)
+    private fun membershipCount(user: User): Int =
+        count("select count(*) from companion_member where user_id = ?", user.id)
 
     private fun applicationCount(user: User): Int =
-        count("select count(*) from party_application where applicant_id = ?", user.id)
+        count("select count(*) from companion_application where applicant_id = ?", user.id)
 
     private fun markerCount(plan: Plan): Int = count("select count(*) from marker where plan_id = ?", plan.id)
 
     private fun companionPlanMarkerCount(companionPlanId: Long): Int =
-        count("select count(*) from party_plan_marker where party_plan_id = ?", companionPlanId)
+        count("select count(*) from companion_plan_marker where companion_plan_id = ?", companionPlanId)
 
-    private fun postPlanPublic(party: Party): Boolean? = jdbc.queryForList(
-        "select is_plan_public from post where party_id = ?", Boolean::class.javaObjectType, party.id,
+    private fun postPlanPublic(post: Post): Boolean? = jdbc.queryForList(
+        "select is_plan_public from post where id = ?", Boolean::class.javaObjectType, post.id,
     ).firstOrNull()
 
     private fun purge(user: User) = purgeService.purge(listOf(user.id), Instant.now())
@@ -131,10 +132,10 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
                         plans.existsById(it.id) shouldBe false
                         markerCount(it) shouldBe 0
                     }
-                    target.completed.zip(target.companionPlanIds).forEach { (party, companionPlanId) ->
+                    target.completed.zip(target.companionPlanIds).forEach { (post, companionPlanId) ->
                         companionPlans.existsById(companionPlanId) shouldBe true
                         companionPlanMarkerCount(companionPlanId) shouldBe PARTY_PLAN_MARKERS
-                        postPlanPublic(party) shouldBe true
+                        postPlanPublic(post) shouldBe true
                     }
                     membershipCount(target.otherHost) shouldBe target.otherParties.size + target.completed.size
                     membershipCount(inGrace.user) shouldBe inGrace.otherParties.size * 2 / REMAINING_KINDS +

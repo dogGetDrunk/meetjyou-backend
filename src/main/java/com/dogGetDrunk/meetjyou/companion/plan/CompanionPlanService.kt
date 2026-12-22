@@ -26,7 +26,7 @@ class CompanionPlanService(
 
     @Transactional
     fun updatePlan(partyUuid: UUID, request: UpdatePartyPlanRequest): GetPlanResponse {
-        val (party, companionPlan) = writeLock.acquire(partyUuid)
+        val (post, companionPlan) = writeLock.acquire(partyUuid)
         val travelDestination = travelDestinationResolver.resolve(
             request.regionCode, request.placeId, request.tourContentId, companionPlan.travelDestination(),
         )
@@ -37,7 +37,7 @@ class CompanionPlanService(
         companionPlan.applyTravelDestination(travelDestination)
 
         log.info("Party plan updated. partyUuid={}, planUuid={}", partyUuid, companionPlan.uuid)
-        return PlanPartyWindow.cut(companionPlanReader.response(party, companionPlan), party.itinStart, party.itinFinish)
+        return PlanPartyWindow.cut(companionPlanReader.response(post, companionPlan), post.itinStart, post.itinFinish)
     }
 
     /**

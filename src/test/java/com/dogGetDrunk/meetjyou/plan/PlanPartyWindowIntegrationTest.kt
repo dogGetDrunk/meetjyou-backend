@@ -1,16 +1,16 @@
 package com.dogGetDrunk.meetjyou.plan
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -66,7 +66,7 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var rest: TestRestTemplate
     @Autowired private lateinit var jwt: JwtProvider
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var companionMembers: CompanionMemberRepository
     @Autowired private lateinit var mapper: ObjectMapper
     @Autowired private lateinit var entityManagerFactory: EntityManagerFactory
@@ -124,7 +124,7 @@ class PlanPartyWindowIntegrationTest : BehaviorSpec() {
     }
 
     private fun join(member: User, partyUuid: String) {
-        val party = parties.findByUuid(UUID.fromString(partyUuid)) ?: error("party $partyUuid missing")
+        val party = parties.findByLegacyPartyUuid(UUID.fromString(partyUuid)) ?: error("party $partyUuid missing")
         companionMembers.save(CompanionMember(party, member, CompanionRole.MEMBER))
     }
 

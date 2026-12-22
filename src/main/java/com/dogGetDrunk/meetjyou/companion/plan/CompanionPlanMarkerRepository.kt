@@ -18,7 +18,7 @@ interface CompanionPlanMarkerRepository : JpaRepository<CompanionPlanMarker, Lon
     @Modifying(flushAutomatically = true)
     @Query("""
         DELETE FROM CompanionPlanMarker m
-        WHERE m.companionPlan.id IN (SELECT p.id FROM CompanionPlan p WHERE p.party.id IN :partyIds)
+        WHERE m.companionPlan.id IN (SELECT p.id FROM CompanionPlan p WHERE p.post.id IN :postIds)
     """)
-    fun deleteAllByPartyIdIn(@Param("partyIds") partyIds: Collection<Long>): Int
+    fun deleteAllByPostIdIn(@Param("postIds") postIds: Collection<Long>): Int
 }

@@ -1,11 +1,11 @@
 package com.dogGetDrunk.meetjyou.companion.dto
 
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.PartyImageState
 import com.dogGetDrunk.meetjyou.companion.CompanionProgressStatus
-import com.dogGetDrunk.meetjyou.companion.PartyRecruitmentStatus
+import com.dogGetDrunk.meetjyou.companion.dto.PartyImageState
+import com.dogGetDrunk.meetjyou.companion.dto.PartyRecruitmentStatus
 import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
+import com.dogGetDrunk.meetjyou.post.Post
 import java.time.Instant
 import java.util.UUID
 
@@ -29,24 +29,24 @@ data class GetPartyResponse(
     val imageState: PartyImageState,
 ) {
     companion object {
-        fun of(party: Party, region: RegionResponse, planUuid: UUID?): GetPartyResponse {
+        fun of(post: Post, region: RegionResponse, planUuid: UUID?): GetPartyResponse {
             return GetPartyResponse(
-                uuid = party.uuid,
-                itinStart = party.itinStart,
-                itinFinish = party.itinFinish,
-                destination = party.destination,
+                uuid = post.legacyPartyUuid,
+                itinStart = post.itinStart,
+                itinFinish = post.itinFinish,
+                destination = post.destination,
                 region = region,
-                place = party.place?.let { PlaceSummaryResponse.of(it) },
-                tourContentId = party.tourContentId,
-                joined = party.joined,
-                capacity = party.capacity,
-                name = party.name,
-                createdAt = party.createdAt,
-                lastEditedAt = party.lastEditedAt,
-                progressStatus = party.progressStatus,
-                recruitmentStatus = party.recruitmentStatus,
+                place = post.place?.let { PlaceSummaryResponse.of(it) },
+                tourContentId = post.tourContentId,
+                joined = post.joined,
+                capacity = post.capacity,
+                name = post.title,
+                createdAt = post.createdAt,
+                lastEditedAt = post.lastEditedAt,
+                progressStatus = post.progressStatus,
+                recruitmentStatus = PartyRecruitmentStatus.of(post.status),
                 planUuid = planUuid,
-                imageState = party.imageState,
+                imageState = PartyImageState.INHERITED,
             )
         }
     }

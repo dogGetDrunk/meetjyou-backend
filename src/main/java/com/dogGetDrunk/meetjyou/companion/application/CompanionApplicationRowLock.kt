@@ -15,14 +15,17 @@ interface CompanionApplicationRowLock {
     fun lockById(id: Long): CompanionApplication?
 
     /**
-     * Locks every application of the party in [status] in one query; lock the party first.
+     * Locks every application of the party in [status] in one query; lock the post first.
      * No per-row refresh (one query per row): make this the transaction's first read of those rows.
      * The applicant is not fetch-joined: on MySQL `FOR UPDATE` would lock the user rows too.
      */
     fun lockAllByPartyUuidAndStatus(partyUuid: UUID, status: ApplicationStatus): List<CompanionApplication>
 
     /** [lockAllByPartyUuidAndStatus] for several parties at once; same caveats. Empty in, empty out. */
-    fun lockAllByPartyUuidInAndStatus(partyUuids: Collection<UUID>, status: ApplicationStatus): List<CompanionApplication>
+    fun lockAllByPartyUuidInAndStatus(
+        partyUuids: Collection<UUID>,
+        status: ApplicationStatus,
+    ): List<CompanionApplication>
 
     /** Locks one applicant's applications in [status], latest committed state; same caveats. */
     fun lockAllByApplicantIdAndStatus(applicantId: Long, status: ApplicationStatus): List<CompanionApplication>
@@ -62,7 +65,10 @@ class CompanionApplicationRowLockImpl(private val entityManager: EntityManager) 
             .resultList
     }
 
-    override fun lockAllByApplicantIdAndStatus(applicantId: Long, status: ApplicationStatus): List<CompanionApplication> =
+    override fun lockAllByApplicantIdAndStatus(
+        applicantId: Long,
+        status: ApplicationStatus,
+    ): List<CompanionApplication> =
         entityManager.createQuery(LOCK_ALL_BY_APPLICANT_QUERY, CompanionApplication::class.java)
             .setParameter(APPLICANT_ID_PARAM, applicantId)
             .setParameter(STATUS_PARAM, status)
@@ -80,11 +86,11 @@ class CompanionApplicationRowLockImpl(private val entityManager: EntityManager) 
         /** Public so the statement-count test can look up this query's statistics by its string. */
         const val LOCK_ALL_BY_PARTY_QUERY = """
             SELECT pa FROM CompanionApplication pa
-            WHERE pa.party.uuid = :$PARTY_UUID_PARAM AND pa.status = :$STATUS_PARAM
+            WHERE pa.post.legacyPartyUuid = :$PARTY_UUID_PARAM AND pa.status = :$STATUS_PARAM
         """
         private const val LOCK_ALL_BY_PARTIES_QUERY = """
             SELECT pa FROM CompanionApplication pa
-            WHERE pa.party.uuid IN :$PARTY_UUIDS_PARAM AND pa.status = :$STATUS_PARAM
+            WHERE pa.post.legacyPartyUuid IN :$PARTY_UUIDS_PARAM AND pa.status = :$STATUS_PARAM
         """
         private const val LOCK_ALL_BY_APPLICANT_QUERY = """
             SELECT pa FROM CompanionApplication pa

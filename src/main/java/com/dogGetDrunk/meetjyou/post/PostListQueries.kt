@@ -10,29 +10,33 @@ import org.springframework.data.repository.query.Param
 /** The all-posts list in two reads: one page of ids, then those posts. Part of [PostRepository]. */
 @NoRepositoryBean
 interface PostListQueries : Repository<Post, Long> {
-    // One page of post ids, sorted and cut on the post table alone. Joining party, place, author and the
-    // (since removed) plan link in the same query left the created_at index to the optimizer: MySQL 8.0
-    // hash joined the empty plan table and then read and sorted every post to return ten. Load the page
-    // with findAllWithAuthorByIdIn.
-    @Query(value = "SELECT p.id FROM Post p", countQuery = "SELECT COUNT(p) FROM Post p")
+    // One page of visible post ids, sorted and cut on the post table alone, so the default order reads the
+    // (hidden, created_at) index backwards. Joining place and author in the same query leaves that choice to
+    // the optimizer: MySQL 8.0 once read and sorted every post to return ten. Load the page with
+    // findAllWithAuthorByIdIn.
+    @Query(
+        value = "SELECT p.id FROM Post p WHERE p.hidden = false",
+        countQuery = "SELECT COUNT(p) FROM Post p WHERE p.hidden = false",
+    )
     fun findPageIds(pageable: Pageable): Page<Long>
 
-    // findPageIds for a client sort on an association path (e.g. party.name). Without these joins the
+    // findPageIds for a client sort on an association path (e.g. place.name). Without these joins the
     // appended order by joins the path implicitly as an inner join and drops posts whose optional
     // association is empty.
     @Query(
         value = """
-            SELECT p.id FROM Post p JOIN p.party pa LEFT JOIN pa.place
+            SELECT p.id FROM Post p LEFT JOIN p.place
             LEFT JOIN p.author
+            WHERE p.hidden = false
         """,
-        countQuery = "SELECT COUNT(p) FROM Post p",
+        countQuery = "SELECT COUNT(p) FROM Post p WHERE p.hidden = false",
     )
     fun findPageIdsSortedByAssociation(pageable: Pageable): Page<Long>
 
     // The posts of one id page with what the list response reads; no order, the caller keeps the page's.
     @Query(
         """
-            SELECT p FROM Post p JOIN FETCH p.party pa LEFT JOIN FETCH pa.place
+            SELECT p FROM Post p LEFT JOIN FETCH p.place
             LEFT JOIN FETCH p.author
             WHERE p.id IN :ids
         """,

@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.companion.member
 
-import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -23,13 +23,14 @@ import java.time.Instant
 @Entity
 @DynamicUpdate
 @Table(
-    name = "user_party",
-    uniqueConstraints = [UniqueConstraint(name = "uk_user_party", columnNames = ["user_id", "party_id"])],
+    uniqueConstraints = [
+        UniqueConstraint(name = CompanionMember.UNIQUE_USER_POST, columnNames = ["user_id", "post_id"]),
+    ],
 )
 class CompanionMember(
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "party_id", nullable = false)
-    val party: Party,
+    @JoinColumn(name = "post_id", nullable = false)
+    val post: Post,
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
@@ -77,8 +78,10 @@ class CompanionMember(
     fun isCurrentHost(): Boolean = role == CompanionRole.HOST && isActiveMember()
 
     companion object {
+        const val UNIQUE_USER_POST = "uk_companion_member_user_post"
+
         /** The membership an accepted application creates, joined at the acceptance instant. */
-        fun acceptedMember(party: Party, user: User, acceptedAt: Instant): CompanionMember =
-            CompanionMember(party, user, CompanionRole.MEMBER, acceptedAt)
+        fun acceptedMember(post: Post, user: User, acceptedAt: Instant): CompanionMember =
+            CompanionMember(post, user, CompanionRole.MEMBER, acceptedAt)
     }
 }

@@ -105,17 +105,17 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
     }
 
     private fun createPost(author: User, regionCode: String?, placeId: Long?, tourContentId: String? = null): JsonNode {
-        val party = call(HttpMethod.POST, "/parties", author, partyBody(regionCode, placeId, tourContentId))
-        party.statusCode shouldBe HttpStatus.CREATED
+        val post = call(HttpMethod.POST, "/parties", author, partyBody(regionCode, placeId, tourContentId))
+        post.statusCode shouldBe HttpStatus.CREATED
         val body = mapOf(
-            "partyUuid" to json(party).get("uuid").asText(), "title" to "제목", "content" to "내용", "isInstant" to false,
+            "partyUuid" to json(post).get("uuid").asText(), "title" to "제목", "content" to "내용", "isInstant" to false,
         )
         val response = call(HttpMethod.POST, "/posts", author, body)
         response.statusCode.is2xxSuccessful shouldBe true
         return json(response)
     }
 
-    private fun party(user: User, post: JsonNode): JsonNode {
+    private fun post(user: User, post: JsonNode): JsonNode {
         val detail = json(call(HttpMethod.GET, "/posts/${post.get("uuid").asText()}", user))
         return json(call(HttpMethod.GET, "/parties/${detail.get("partyUuid").asText()}", admin))
     }
@@ -185,8 +185,8 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
                 region.get("cityName").asText() shouldBe "수원시"
                 post.get("place").get("id").asLong() shouldBe cafe.id
                 post.get("place").get("active").asBoolean() shouldBe true
-                party(author, post).get("region").get("code").asText() shouldBe "41111"
-                party(author, post).get("place").get("id").asLong() shouldBe cafe.id
+                post(author, post).get("region").get("code").asText() shouldBe "41111"
+                post(author, post).get("place").get("id").asLong() shouldBe cafe.id
             }
             then("시·도와 그 안의 장소를 함께 주면 요청한 시·도가 지역이 된다") {
                 val author = user()
@@ -205,7 +205,7 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
                 post.get("region").get("name").asText() shouldBe "미지정"
                 post.get("region").get("sidoCode").asText() shouldBe "00"
                 post.get("place").isNull shouldBe true
-                party(author, post).get("region").get("code").asText() shouldBe "00"
+                post(author, post).get("region").get("code").asText() shouldBe "00"
             }
             then("지역 불일치·없는 지역·미지정 지정·없는 장소는 400") {
                 val author = user()
@@ -235,12 +235,12 @@ class TravelDestinationApiIntegrationTest : BehaviorSpec() {
                 val moved = call(HttpMethod.PUT, "/parties/$partyUuid", author, partyBody("11680", null))
                 moved.statusCode.is2xxSuccessful shouldBe true
                 json(moved).get("region").get("code").asText() shouldBe "11680"
-                party(author, post).get("region").get("code").asText() shouldBe "11680"
+                post(author, post).get("region").get("code").asText() shouldBe "11680"
                 json(call(HttpMethod.GET, postPath, author)).get("region").get("code").asText() shouldBe "11680"
                 json(call(HttpMethod.GET, postPath, author)).get("place").isNull shouldBe true
 
                 call(HttpMethod.PUT, "/parties/$partyUuid", author, partyBody(null, null))
-                party(author, post).get("region").get("code").asText() shouldBe "00"
+                post(author, post).get("region").get("code").asText() shouldBe "00"
                 json(call(HttpMethod.GET, postPath, author)).get("region").get("code").asText() shouldBe "00"
             }
         }

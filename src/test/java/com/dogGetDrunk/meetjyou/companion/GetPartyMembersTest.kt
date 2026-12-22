@@ -1,29 +1,27 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import io.mockk.verify
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
-import java.time.Instant
-import org.springframework.test.util.ReflectionTestUtils
-import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyMemberAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
+import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -31,11 +29,13 @@ import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.test.util.ReflectionTestUtils
+import java.time.Instant
 
 class GetPartyMembersTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val chatParticipantService = mockk<ChatParticipantService>(relaxed = true)
@@ -47,7 +47,7 @@ class GetPartyMembersTest : BehaviorSpec() {
     private val companionApplicationRepository = mockk<CompanionApplicationRepository>(relaxed = true)
     private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
     private val sut = CompanionService(
-        partyRepository, postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
+        postRepository, CompanionPlanTestDoubles.noPlanReader(), chatRoomRepository,
         chatParticipantService, chatRoomEventBroadcaster, companionMemberRepository, companionApplicationRepository,
         applicationInboxRepository,
         userRepository, publisher, currentUserProvider,
@@ -63,19 +63,25 @@ class GetPartyMembersTest : BehaviorSpec() {
             val host = UserFixtures.user()
             val member = UserFixtures.user(email = "member@test.com", nickname = "member", externalId = "ext2")
             val outsider = UserFixtures.user(email = "outsider@test.com", nickname = "outsider", externalId = "ext3")
-            val party = NotificationCenterFixtures.party()
+            val post = NotificationCenterFixtures.party()
 
             `when`("요청자가 파티에 가입된 멤버인 경우") {
                 then("HOST와 MEMBER를 포함한 전체 멤버 목록을 반환한다") {
-                    val hostMembership = NotificationCenterFixtures.hostCompanionMember(party, host)
-                    val memberMembership = CompanionMember(party, member, CompanionRole.MEMBER)
+                    val hostMembership = NotificationCenterFixtures.hostCompanionMember(post, host)
+                    val memberMembership = CompanionMember(post, member, CompanionRole.MEMBER)
                     every { currentUserProvider.uuid } returns member.uuid
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, member.uuid) } returns memberMembership
                     every {
-                        companionMemberRepository.findAllWithUserByPartyUuidAndMemberStatus(party.uuid, MemberStatus.JOINED)
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(
+                            post.legacyPartyUuid, member.uuid,
+                        )
+                    } returns memberMembership
+                    every {
+                        companionMemberRepository.findAllWithUserByPartyUuidAndMemberStatus(
+                            post.legacyPartyUuid, MemberStatus.JOINED,
+                        )
                     } returns listOf(hostMembership, memberMembership)
 
-                    val result = sut.getPartyMembers(party.uuid)
+                    val result = sut.getPartyMembers(post.legacyPartyUuid)
 
                     result.size shouldBe 2
                     result.map { it.userUuid } shouldBe listOf(host.uuid, member.uuid)
@@ -91,30 +97,34 @@ class GetPartyMembersTest : BehaviorSpec() {
                         withId(UserFixtures.user(email = "early@test.com", nickname = "early", externalId = "e1"), 11)
                     val late =
                         withId(UserFixtures.user(email = "late@test.com", nickname = "late", externalId = "e2"), 12)
-                    val hostMembership = CompanionMember(party, withId(host, 10), CompanionRole.HOST, BASE)
-                    val earlyApplicantJoinedLate = CompanionMember.acceptedMember(party, early, BASE.plusSeconds(300))
-                    val lateApplicantJoinedEarly = CompanionMember.acceptedMember(party, late, BASE.plusSeconds(200))
+                    val hostMembership = CompanionMember(post, withId(host, 10), CompanionRole.HOST, BASE)
+                    val earlyApplicantJoinedLate = CompanionMember.acceptedMember(post, early, BASE.plusSeconds(300))
+                    val lateApplicantJoinedEarly = CompanionMember.acceptedMember(post, late, BASE.plusSeconds(200))
                     every { currentUserProvider.uuid } returns host.uuid
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, host.uuid)
+                    } returns
                         hostMembership
                     every {
-                        companionMemberRepository.findAllWithUserByPartyUuidAndMemberStatus(party.uuid, MemberStatus.JOINED)
+                        companionMemberRepository.findAllWithUserByPartyUuidAndMemberStatus(
+                            post.legacyPartyUuid, MemberStatus.JOINED,
+                        )
                     } returns listOf(earlyApplicantJoinedLate, hostMembership, lateApplicantJoinedEarly)
                     every {
-                        companionApplicationRepository.findAllByPartyIdInAndApplicantIdInAndStatus(
+                        companionApplicationRepository.findAllByPostIdInAndApplicantIdInAndStatus(
                             any(), any(), ApplicationStatus.ACCEPTED,
                         )
                     } returns listOf(
-                        accepted(party, early, BASE.plusSeconds(10)),
-                        accepted(party, late, BASE.plusSeconds(100)),
+                        accepted(post, early, BASE.plusSeconds(10)),
+                        accepted(post, late, BASE.plusSeconds(100)),
                     )
 
-                    val result = sut.getPartyMembers(party.uuid)
+                    val result = sut.getPartyMembers(post.legacyPartyUuid)
 
                     result.map { it.userUuid } shouldBe listOf(host.uuid, late.uuid, early.uuid)
                     result.map { it.appliedAt } shouldBe listOf(BASE, BASE.plusSeconds(100), BASE.plusSeconds(10))
                     verify(exactly = 1) {
-                        companionApplicationRepository.findAllByPartyIdInAndApplicantIdInAndStatus(any(), any(), any())
+                        companionApplicationRepository.findAllByPostIdInAndApplicantIdInAndStatus(any(), any(), any())
                     }
                 }
             }
@@ -124,20 +134,22 @@ class GetPartyMembersTest : BehaviorSpec() {
                 then("유예 중 회원과 완전 탈퇴한 회원 모두 탈퇴 문구로 가리고 사진을 숨긴다") {
                     val graced = UserFixtures.gracedUser(4)
                     val purged = UserFixtures.purgedUser(5)
-                    val hostMembership = NotificationCenterFixtures.hostCompanionMember(party, host)
+                    val hostMembership = NotificationCenterFixtures.hostCompanionMember(post, host)
                     every { currentUserProvider.uuid } returns host.uuid
                     every {
-                        companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid)
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, host.uuid)
                     } returns hostMembership
                     every {
-                        companionMemberRepository.findAllWithUserByPartyUuidAndMemberStatus(party.uuid, MemberStatus.JOINED)
+                        companionMemberRepository.findAllWithUserByPartyUuidAndMemberStatus(
+                            post.legacyPartyUuid, MemberStatus.JOINED,
+                        )
                     } returns listOf(
                         hostMembership,
-                        CompanionMember(party, graced, CompanionRole.MEMBER),
-                        CompanionMember(party, purged, CompanionRole.MEMBER),
+                        CompanionMember(post, graced, CompanionRole.MEMBER),
+                        CompanionMember(post, purged, CompanionRole.MEMBER),
                     )
 
-                    val byUuid = sut.getPartyMembers(party.uuid).associateBy { it.userUuid }
+                    val byUuid = sut.getPartyMembers(post.legacyPartyUuid).associateBy { it.userUuid }
 
                     byUuid.getValue(graced.uuid).nickname shouldBe UserDisplay.WITHDRAWN_NICKNAME
                     byUuid.getValue(graced.uuid).hasProfileImage shouldBe false
@@ -152,22 +164,30 @@ class GetPartyMembersTest : BehaviorSpec() {
             `when`("요청자가 파티 멤버가 아닌 경우") {
                 then("PartyMemberAccessDeniedException을 던진다") {
                     every { currentUserProvider.uuid } returns outsider.uuid
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, outsider.uuid) } returns null
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(
+                            post.legacyPartyUuid, outsider.uuid,
+                        )
+                    } returns null
 
                     shouldThrow<PartyMemberAccessDeniedException> {
-                        sut.getPartyMembers(party.uuid)
+                        sut.getPartyMembers(post.legacyPartyUuid)
                     }
                 }
             }
 
             `when`("요청자가 BANNED 상태인 경우") {
                 then("PartyMemberAccessDeniedException을 던진다") {
-                    val bannedMembership = CompanionMember(party, outsider, CompanionRole.MEMBER).also { it.ban() }
+                    val bannedMembership = CompanionMember(post, outsider, CompanionRole.MEMBER).also { it.ban() }
                     every { currentUserProvider.uuid } returns outsider.uuid
-                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, outsider.uuid) } returns bannedMembership
+                    every {
+                        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(
+                            post.legacyPartyUuid, outsider.uuid,
+                        )
+                    } returns bannedMembership
 
                     shouldThrow<PartyMemberAccessDeniedException> {
-                        sut.getPartyMembers(party.uuid)
+                        sut.getPartyMembers(post.legacyPartyUuid)
                     }
                 }
             }
@@ -179,8 +199,8 @@ class GetPartyMembersTest : BehaviorSpec() {
         return user
     }
 
-    private fun accepted(party: Party, user: User, appliedAt: Instant): CompanionApplication {
-        val application = CompanionApplication.submit(party, user, null, appliedAt)
+    private fun accepted(post: Post, user: User, appliedAt: Instant): CompanionApplication {
+        val application = CompanionApplication.submit(post, user, null, appliedAt)
         application.accept()
         return application
     }

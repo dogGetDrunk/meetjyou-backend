@@ -1,46 +1,41 @@
 package com.dogGetDrunk.meetjyou.companion
 
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCapacityBelowJoinedException
+import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.place.PlaceRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
-import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCapacityBelowJoinedException
-import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.PostService
 import com.dogGetDrunk.meetjyou.post.PostStatus
-import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
+import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.support.assertWaitedOnLock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
-import java.time.Instant
-import java.util.UUID
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -53,6 +48,11 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 // The preload variant covers both the existing persistence-context entry and the RR snapshot.
 @DataJpaTest
@@ -65,7 +65,7 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
     class Config
 
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var companionPlanRepository: CompanionPlanRepository
     @Autowired private lateinit var companionPlanMarkerRepository: CompanionPlanMarkerRepository
     @Autowired private lateinit var placeRepository: PlaceRepository
@@ -86,16 +86,16 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
         CompanionPlanReader(companionPlanRepository, companionPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
     }
     private val companionService by lazy {
-        CompanionService(parties, posts, companionPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
+        CompanionService(parties, companionPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
             memberships, companionApplications, applicationInbox, users, mockk(relaxed = true), provider,
             PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, companionService, parties, companionPlanReader, memberships,
+        PostService(posts, users, compPreferences, preferences, companionService, companionPlanReader, memberships,
             mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
     private val companionInfoService by lazy {
-        CompanionInfoService(parties, posts, plans, companionPlanReader,
+        CompanionInfoService(parties, plans, companionPlanReader,
             CompanionPlanLinker(markers, placeRepository, companionPlanRepository, companionPlanMarkerRepository), memberships, users,
             rooms, provider, mockk(relaxed = true), PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog())
     }
@@ -107,14 +107,17 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
     private fun seed(joined: Int = INITIAL_JOINED): Seed = tx.execute {
         val host = user()
         val applicant = user()
-        val party = parties.save(Party(itinStart = START, itinFinish = FINISH, destination = LOCATION,
-            joined = joined, capacity = INITIAL_CAPACITY, name = "Party"))
+        val party = Post(
+            itinStart = START, itinFinish = FINISH, destination = LOCATION,
+            joined = joined, capacity = INITIAL_CAPACITY, title = "Party",
+        )
+        party.author = host
+        parties.save(party)
         memberships.save(CompanionMember(party, host, CompanionRole.HOST))
         companionApplications.save(CompanionApplication.submit(party, applicant, null))
-        val post = Post(party, false, "Old title", "content")
-        post.author = host
+        val post = party.also { it.publish(host, "Old title", "content", isInstant = false) }
         posts.save(post)
-        Seed(host.uuid, applicant.uuid, party.uuid, post.uuid)
+        Seed(host.uuid, applicant.uuid, party.legacyPartyUuid, post.uuid)
     } ?: error("seed failed")
     private fun request(capacity: Int) = UpdatePartyInfoRequest(capacity, START, FINISH, LOCATION)
     private fun runAs(uuid: UUID, action: () -> Unit): Result<Unit> = runCatching {
@@ -147,11 +150,11 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
     }
     // Loads both rows into the persistence context and opens the RR snapshot before the lock.
     private fun preload(seed: Seed) {
-        posts.findByUuid(seed.post) ?: error("post missing")
-        parties.findByUuid(seed.party) ?: error("party missing")
+        posts.findVisibleByUuid(seed.post) ?: error("post missing")
+        parties.findByLegacyPartyUuid(seed.party) ?: error("party missing")
     }
     private fun verifyCapacity(seed: Seed, expected: Int, joined: Int) = tx.executeWithoutResult {
-        val party = parties.findByUuid(seed.party) ?: error("party missing")
+        val party = parties.findByLegacyPartyUuid(seed.party) ?: error("party missing")
         party.capacity shouldBe expected
         party.joined shouldBe joined
     }
@@ -179,8 +182,7 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
                     a.isSuccess shouldBe true
                     b.isSuccess shouldBe true
                     tx.executeWithoutResult {
-                        posts.findByUuid(seed.post)?.status shouldBe PostStatus.RECRUITING
-                        parties.findByUuid(seed.party)?.recruitmentStatus shouldBe PartyRecruitmentStatus.OPEN
+                        posts.findVisibleByUuid(seed.post)?.status shouldBe PostStatus.RECRUITING
                     }
                 }
             }
@@ -195,7 +197,7 @@ class PostLockFreshReadDockerTest : BehaviorSpec() {
                     (b.exceptionOrNull() is PartyCapacityBelowJoinedException) shouldBe true
                     verifyCapacity(seed, INITIAL_CAPACITY, INITIAL_CAPACITY)
                     tx.executeWithoutResult {
-                        memberships.findByParty_UuidAndUser_Uuid(seed.party, seed.applicant)?.memberStatus shouldBe MemberStatus.JOINED
+                        memberships.findByPostLegacyPartyUuidAndUserUuid(seed.party, seed.applicant)?.memberStatus shouldBe MemberStatus.JOINED
                     }
                 }
             }

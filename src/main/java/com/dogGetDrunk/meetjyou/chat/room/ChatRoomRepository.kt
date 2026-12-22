@@ -12,7 +12,7 @@ import java.util.UUID
 @Repository
 interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
     fun findByUuid(uuid: UUID): ChatRoom?
-    fun findByParty_Uuid(partyUuid: UUID): ChatRoom?
+    fun findByPostLegacyPartyUuid(partyUuid: UUID): ChatRoom?
 
     /**
      * Locks the room row (`SELECT ... FOR UPDATE`) to serialize message sends in one room. The next
@@ -22,7 +22,7 @@ interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
      *
      * Make it the transaction's first read of the room. The row lock is taken either way, but a room
      * already loaded in the transaction comes back as that managed instance, not re-read under the
-     * lock; the send path only needs the lock, so no locked refresh as in PartyRowLock.
+     * lock; the send path only needs the lock, so no locked refresh as in PostRowLock.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select cr from ChatRoom cr where cr.uuid = :uuid")
@@ -30,26 +30,26 @@ interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
 
     @Query(
         """
-        select p.uuid
+        select p.legacyPartyUuid
         from ChatRoom cr
-        join cr.party p
+        join cr.post p
         where cr.uuid = :roomUuid
         """
     )
     fun findPartyUuidByRoomUuid(roomUuid: UUID): UUID?
 
     /**
-     * The room, its party and the user's membership in one round trip: no row means no room, null
-     * membership columns mean the user never joined the party.
+     * The room, its companion and the user's membership in one round trip: no row means no room, null
+     * membership columns mean the user never joined.
      */
     @Query(
         """
-        select cr.id as roomId, p.uuid as partyUuid, u.id as userId,
+        select cr.id as roomId, p.legacyPartyUuid as partyUuid, u.id as userId,
                up.id as membershipId, up.memberStatus as memberStatus
         from ChatRoom cr
-        join cr.party p
+        join cr.post p
         left join User u on u.uuid = :userUuid
-        left join CompanionMember up on up.party = p and up.user = u
+        left join CompanionMember up on up.post = p and up.user = u
         where cr.uuid = :roomUuid
         """
     )
@@ -59,11 +59,11 @@ interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
         """
         select cr
         from ChatRoom cr
-        join fetch cr.party
-        where cr.party.uuid in :partyUuids
+        join fetch cr.post
+        where cr.post.legacyPartyUuid in :partyUuids
         """
     )
-    fun findAllWithPartyByPartyUuidIn(
+    fun findAllWithPostByPartyUuidIn(
         @Param("partyUuids") partyUuids: Collection<UUID>,
     ): List<ChatRoom>
 

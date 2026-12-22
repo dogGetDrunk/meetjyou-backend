@@ -1,11 +1,10 @@
 package com.dogGetDrunk.meetjyou.notificationcenter
 
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.notice.NoticeRepository
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.ApplicationStatus
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.notice.NoticeRepository
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import io.kotest.core.spec.IsolationMode
@@ -21,10 +20,9 @@ class NotificationCenterServiceTest : BehaviorSpec() {
 
     private val noticeRepository = mockk<NoticeRepository>(relaxed = true)
     private val applicationInboxRepository = mockk<ApplicationInboxRepository>(relaxed = true)
-    private val postRepository = mockk<PostRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val sut = NotificationCenterService(
-        noticeRepository, applicationInboxRepository, postRepository, currentUserProvider,
+        noticeRepository, applicationInboxRepository, currentUserProvider,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -108,7 +106,6 @@ class NotificationCenterServiceTest : BehaviorSpec() {
                     every { applicationInboxRepository.countUnreadPendingForHost(hostUuid) } returns 1
                     every { applicationInboxRepository.findAllPendingForHost(hostUuid, pageable) } returns
                         PageImpl(listOf(pending))
-                    every { postRepository.findAllByParty_UuidIn(listOf(party.uuid)) } returns listOf(post)
 
                     val result = sut.getReceivedApplications(pageable)
 
@@ -133,7 +130,6 @@ class NotificationCenterServiceTest : BehaviorSpec() {
                     every {
                         applicationInboxRepository.findAllPendingForHost(hostUuid, pageable)
                     } returns PageImpl(pendings)
-                    every { postRepository.findAllByParty_UuidIn(any()) } returns listOf(post)
 
                     val byUuid = sut.getReceivedApplications(pageable).applications.associateBy { it.userUuid }
 
@@ -154,7 +150,6 @@ class NotificationCenterServiceTest : BehaviorSpec() {
                     every { applicationInboxRepository.countUnreadPendingForHost(hostUuid) } returns 0
                     every { applicationInboxRepository.findAllPendingForHost(hostUuid, pageable) } returns
                         PageImpl(emptyList())
-                    every { postRepository.findAllByParty_UuidIn(emptyList()) } returns emptyList()
 
                     val result = sut.getReceivedApplications(pageable)
 
@@ -203,7 +198,6 @@ class NotificationCenterServiceTest : BehaviorSpec() {
                     every { applicationInboxRepository.countChangedUnreadSent(userUuid) } returns 0
                     every { applicationInboxRepository.findAllSentByApplicantUuid(userUuid, pageable) } returns
                         PageImpl(listOf(pending))
-                    every { postRepository.findAllByParty_UuidIn(listOf(party.uuid)) } returns listOf(post)
 
                     val result = sut.getSentApplications(pageable)
 
@@ -223,7 +217,6 @@ class NotificationCenterServiceTest : BehaviorSpec() {
                     every { applicationInboxRepository.countChangedUnreadSent(userUuid) } returns 1
                     every { applicationInboxRepository.findAllSentByApplicantUuid(userUuid, pageable) } returns
                         PageImpl(listOf(accepted))
-                    every { postRepository.findAllByParty_UuidIn(listOf(party.uuid)) } returns listOf(post)
 
                     val result = sut.getSentApplications(pageable)
 
@@ -242,7 +235,6 @@ class NotificationCenterServiceTest : BehaviorSpec() {
                     every { applicationInboxRepository.countChangedUnreadSent(userUuid) } returns 1
                     every { applicationInboxRepository.findAllSentByApplicantUuid(userUuid, pageable) } returns
                         PageImpl(listOf(rejected))
-                    every { postRepository.findAllByParty_UuidIn(listOf(party.uuid)) } returns listOf(post)
 
                     val result = sut.getSentApplications(pageable)
 

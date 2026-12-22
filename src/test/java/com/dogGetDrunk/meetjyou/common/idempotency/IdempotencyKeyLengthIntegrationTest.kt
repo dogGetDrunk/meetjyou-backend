@@ -1,19 +1,23 @@
 package com.dogGetDrunk.meetjyou.common.idempotency
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
 import com.dogGetDrunk.meetjyou.plan.dto.CreatePlanRequest
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -38,11 +42,6 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.util.UUID
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyRequest
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 
 /**
  * AT-002-2: the real post / plan create APIs against the real service and DB.
@@ -74,9 +73,6 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
 
     @Autowired
     private lateinit var postRepository: PostRepository
-
-    @Autowired
-    private lateinit var partyRepository: PartyRepository
 
     @Autowired
     private lateinit var chatRoomRepository: ChatRoomRepository
@@ -126,10 +122,10 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
     }
 
     private fun snapshot() = Snapshot(
-        posts = postRepository.count(),
+        posts = postRepository.findAll().count { !it.hidden }.toLong(),
         plans = planRepository.count(),
         markers = markerRepository.count(),
-        parties = partyRepository.count(),
+        parties = postRepository.count(),
         chatRooms = chatRoomRepository.count(),
         keys = idempotencyKeyRepository.count(),
     )
@@ -152,10 +148,10 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
     // A post is attached to a party its writer hosts; seeded before the "before" snapshot.
     private fun seedHostedParty(host: User): UUID = TransactionTemplate(transactionManager).execute {
         val start = Instant.now().plusSeconds(HOUR_SECONDS)
-        val party = partyRepository.save(Party(start, start.plusSeconds(HOUR_SECONDS), "Seoul", 1, CAPACITY, "Trip"))
+        val party = postRepository.save(Post(start, start.plusSeconds(HOUR_SECONDS), "Seoul", 1, CAPACITY, "Trip"))
         companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
-        chatRoomRepository.save(ChatRoom(party = party))
-        party.uuid
+        chatRoomRepository.save(ChatRoom(post = party))
+        party.legacyPartyUuid
     } ?: error("seed failed")
 
     // Built once per scenario and reused for retries so the serialized body (and its hash) stays identical.
@@ -209,10 +205,9 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
     private fun cleanup() {
         idempotencyKeyRepository.deleteAll()
         markerRepository.deleteAll()
-        postRepository.deleteAll()
         companionMemberRepository.deleteAll()
         chatRoomRepository.deleteAll()
-        partyRepository.deleteAll()
+        postRepository.deleteAll()
         planRepository.deleteAll()
         userRepository.deleteAll()
     }

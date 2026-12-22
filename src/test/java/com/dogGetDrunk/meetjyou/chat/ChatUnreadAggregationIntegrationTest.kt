@@ -3,11 +3,11 @@ package com.dogGetDrunk.meetjyou.chat
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -163,15 +163,15 @@ class ChatUnreadAggregationIntegrationTest : BehaviorSpec() {
 
     private fun room(user: User): Pair<ChatRoom, CompanionMember> {
         val now = Instant.now()
-        val party = Party(now, now.plusSeconds(86400), "Seoul", 1, 4, "Test Party")
-        entityManager.persist(party)
-        val room = ChatRoom(party = party)
+        val post = Post(now, now.plusSeconds(86400), "Seoul", 1, 4, "Test Party")
+        entityManager.persist(post)
+        val room = ChatRoom(post = post)
         entityManager.persist(room)
         return room to membership(room, user)
     }
 
     private fun membership(room: ChatRoom, user: User): CompanionMember {
-        val membership = CompanionMember(party = room.party, user = user, role = CompanionRole.MEMBER)
+        val membership = CompanionMember(post = room.post, user = user, role = CompanionRole.MEMBER)
         entityManager.persist(membership)
         return membership
     }

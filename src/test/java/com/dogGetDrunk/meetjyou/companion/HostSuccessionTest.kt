@@ -1,8 +1,8 @@
 package com.dogGetDrunk.meetjyou.companion
 
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
@@ -10,12 +10,12 @@ import java.time.Instant
 
 /** AT-001-U: the successor is the member who joined (was accepted) first; a tie goes to the smaller membership id. */
 class HostSuccessionTest : BehaviorSpec({
-    val party = NotificationCenterFixtures.party()
+    val post = NotificationCenterFixtures.party()
     val accepted = Instant.parse("2027-01-01T00:00:00Z")
     val latestChange = Instant.parse("2027-02-01T00:00:00Z")
 
     fun member(id: Long, acceptedAt: Instant): CompanionMember {
-        val membership = CompanionMember.acceptedMember(party, UserFixtures.user(), acceptedAt)
+        val membership = CompanionMember.acceptedMember(post, UserFixtures.user(), acceptedAt)
         // statusChangedAt runs the other way, so the old statusChangedAt rule would pick the wrong one.
         membership.statusChangedAt = latestChange.minusSeconds(acceptedAt.epochSecond - accepted.epochSecond)
         CompanionMember::class.java.getDeclaredField("id").apply { isAccessible = true }.setLong(membership, id)

@@ -13,8 +13,8 @@ import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatMessageNotFou
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
@@ -122,7 +122,7 @@ class ChatReadService(
 
         validateReadPermission(partyUuid, requesterUuid)
 
-        val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(
+        val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(
             partyUuid = partyUuid,
             userUuid = requesterUuid,
         ) ?: throw ChatRoomAccessDeniedException(requesterUuid.toString())
@@ -156,7 +156,7 @@ class ChatReadService(
         val requesterUuid = currentUserProvider.uuid
         log.info("Chat room list requested. requesterUuid={}", requesterUuid)
 
-        val memberships = companionMemberRepository.findAllWithPartyByUserUuidAndMemberStatus(
+        val memberships = companionMemberRepository.findAllWithPostByUserUuidAndMemberStatus(
             userUuid = requesterUuid,
             memberStatus = MemberStatus.JOINED,
         )
@@ -167,10 +167,10 @@ class ChatReadService(
         }
 
         val partyByUuid = memberships.associate { membership ->
-            membership.party.uuid to membership.party
+            membership.post.legacyPartyUuid to membership.post
         }
 
-        val rooms = chatRoomRepository.findAllWithPartyByPartyUuidIn(partyByUuid.keys)
+        val rooms = chatRoomRepository.findAllWithPostByPartyUuidIn(partyByUuid.keys)
         val roomUuids = rooms.map { it.uuid }
 
         val latestMessageByRoomUuid = if (roomUuids.isEmpty()) {
@@ -191,8 +191,8 @@ class ChatReadService(
 
             ChatRoomSummaryResponse(
                 roomUuid = room.uuid,
-                partyUuid = room.party.uuid,
-                partyName = room.party.name,
+                partyUuid = room.post.legacyPartyUuid,
+                partyName = room.post.title,
                 lastMessage = latestMessage?.body,
                 lastMessageAt = latestMessage?.createdAt,
                 unreadCount = unreadCount,
@@ -229,7 +229,7 @@ class ChatReadService(
         partyUuid: UUID,
         requesterUuid: UUID,
     ) {
-        val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, requesterUuid)
+        val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, requesterUuid)
 
         if (membership?.isActiveMember() != true) {
             log.warn(
@@ -320,7 +320,7 @@ class ChatReadService(
     ) {
         val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid)
             ?: throw ChatRoomNotFoundException(roomUuid.toString())
-        val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, requesterUuid)
+        val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, requesterUuid)
             ?: throw ChatRoomAccessDeniedException(requesterUuid.toString())
 
         if (!membership.isActiveMember()) {

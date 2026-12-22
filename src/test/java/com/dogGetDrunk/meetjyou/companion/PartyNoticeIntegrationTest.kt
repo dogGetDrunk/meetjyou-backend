@@ -2,17 +2,18 @@ package com.dogGetDrunk.meetjyou.companion
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -62,7 +63,7 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var rest: TestRestTemplate
     @Autowired private lateinit var jwt: JwtProvider
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var companionMembers: CompanionMemberRepository
     @Autowired private lateinit var mapper: ObjectMapper
 
@@ -105,7 +106,7 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
     }
 
     private fun join(member: User, partyUuid: String) {
-        val party = parties.findByUuid(UUID.fromString(partyUuid)) ?: error("party $partyUuid missing")
+        val party = parties.findByLegacyPartyUuid(UUID.fromString(partyUuid)) ?: error("party $partyUuid missing")
         companionMembers.save(CompanionMember(party, member, CompanionRole.MEMBER))
     }
 
@@ -161,7 +162,8 @@ class PartyNoticeIntegrationTest : BehaviorSpec() {
                 ok(put(party, host, max))
                 content(party, host) shouldBe max
 
-                put(party, host, "가".repeat(CompanionPlan.NOTICE_MAX_LENGTH + 1)).statusCode shouldBe HttpStatus.BAD_REQUEST
+                put(party, host, "가".repeat(CompanionPlan.NOTICE_MAX_LENGTH + 1)).statusCode shouldBe
+                    HttpStatus.BAD_REQUEST
                 content(party, host) shouldBe max
 
                 ok(put(party, host, "  ")).get("content").isNull shouldBe true

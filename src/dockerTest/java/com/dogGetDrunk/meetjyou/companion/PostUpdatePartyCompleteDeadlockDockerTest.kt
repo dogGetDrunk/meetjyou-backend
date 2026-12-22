@@ -1,12 +1,16 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
-import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
@@ -20,33 +24,23 @@ import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.PostService
 import com.dogGetDrunk.meetjyou.post.PostStatus
-import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
+import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.support.assertWaitedOnLock
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
-import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
-import java.time.Instant
-import java.time.temporal.ChronoUnit
-import java.util.UUID
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -59,9 +53,15 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
- * Completion and every other party-aggregate write (edit, post delete) serialize on the party row:
+ * Completion and every other party-aggregate write (edit, post delete) serialize on the post row:
  * the write that comes second waits and then sees the committed completion, so a completed party
  * is never edited and its post is never deleted.
  */
@@ -76,7 +76,6 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     class Config
 
     @Autowired private lateinit var userRepository: UserRepository
-    @Autowired private lateinit var partyRepository: PartyRepository
     @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var planRepository: PlanRepository
     @Autowired private lateinit var markerRepository: MarkerRepository
@@ -101,7 +100,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
 
     private val companionService by lazy {
         CompanionService(
-            partyRepository, postRepository, companionPlanReader, chatRoomRepository,
+            postRepository, companionPlanReader, chatRoomRepository,
             mockk(relaxed = true), mockk(relaxed = true), companionMemberRepository, companionApplications, applicationInbox, userRepository,
             mockk(relaxed = true), currentUserProvider, PlaceTestDoubles.regionCatalog(),
         )
@@ -110,14 +109,14 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     private val postService by lazy {
         PostService(
             postRepository, userRepository, compPreferenceRepository, preferenceRepository, companionService,
-            partyRepository, companionPlanReader, companionMemberRepository, mockk(relaxed = true), currentUserProvider,
+            companionPlanReader, companionMemberRepository, mockk(relaxed = true), currentUserProvider,
             chatRoomRepository, mockk(relaxed = true), PlaceTestDoubles.regionCatalog(),
         )
     }
 
     private val companionInfoService by lazy {
         CompanionInfoService(
-            partyRepository, postRepository, planRepository, companionPlanReader,
+            postRepository, planRepository, companionPlanReader,
             CompanionPlanLinker(markerRepository, placeRepository, companionPlanRepository, companionPlanMarkerRepository),
             companionMemberRepository, userRepository, chatRoomRepository, currentUserProvider, mockk(relaxed = true),
             PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
@@ -130,15 +129,14 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     private fun seed(): Seed = tx.execute {
         val host = userRepository.save(buildUser())
         val newPlan = planRepository.save(buildPlan(host))
-        val party = partyRepository.save(buildParty())
-        val companionPlan = companionPlanRepository.save(CompanionPlan("Plan", LOCATION, 0.0, 0.0, party = party))
+        val party = postRepository.save(buildParty(host))
+        val companionPlan = companionPlanRepository.save(CompanionPlan("Plan", LOCATION, 0.0, 0.0, post = party))
         companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
-        chatRoomRepository.save(ChatRoom(party = party))
-        val post = buildPost(party)
-        post.author = host
+        chatRoomRepository.save(ChatRoom(post = party))
+        val post = buildPost(party, host)
         post.isPlanPublic = true
         postRepository.save(post)
-        Seed(host, party.uuid, post.uuid, companionPlan.uuid, newPlan.uuid)
+        Seed(host, party.legacyPartyUuid, post.uuid, companionPlan.uuid, newPlan.uuid)
     } ?: error("seed failed")
 
     private fun buildUser(): User {
@@ -154,15 +152,15 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
         )
     }
 
-    private fun buildParty(): Party {
+    private fun buildParty(host: User): Post {
         val now = Instant.now()
-        return Party(
+        return Post(
             itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-            destination = LOCATION, joined = 1, capacity = CAPACITY, name = "Party",
-        )
+            destination = LOCATION, joined = 1, capacity = CAPACITY, title = "Party",
+        ).also { it.author = host }
     }
 
-    private fun buildPost(party: Party) = Post(party = party, isInstant = false, title = "Old title", content = "content")
+    private fun buildPost(party: Post, host: User) = party.also { it.publish(host, "Old title", "content", isInstant = false) }
 
     private enum class Writer(val label: String) {
         POST_EDIT("모집글 수정"),
@@ -182,7 +180,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     }
 
     private fun partyInfoEdit(seed: Seed): () -> Unit {
-        val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
+        val party = postRepository.findByLegacyPartyUuid(seed.partyUuid) ?: error("party missing")
         val request = UpdatePartyInfoRequest(
             capacity = NEW_CAPACITY,
             itinStart = party.itinStart.plus(EDIT_OFFSET_DAYS, ChronoUnit.DAYS),
@@ -280,7 +278,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                     then("완료 후 그 쓰기는 거부되고 기존 데이터가 유지된다") {
                         val seed = seed()
                         val original = tx.execute {
-                            val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
+                            val party = postRepository.findByLegacyPartyUuid(seed.partyUuid) ?: error("party missing")
                             party.itinStart to party.itinFinish
                         } ?: error("snapshot missing")
                         val outcome = race(seed, complete(seed), writerOf(seed, writer))
@@ -288,20 +286,19 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                         outcome.holder.exceptionOrNull().shouldBeNull()
                         outcome.contender.exceptionOrNull().shouldBeInstanceOf<PartyCompletedException>()
                         tx.executeWithoutResult {
-                            val post = postRepository.findByUuid(seed.postUuid) ?: error("post missing")
-                            val party = partyRepository.findByUuid(seed.partyUuid) ?: error("party missing")
+                            val post = postRepository.findVisibleByUuid(seed.postUuid) ?: error("post missing")
+                            val party = postRepository.findByLegacyPartyUuid(seed.partyUuid) ?: error("party missing")
                             party.progressStatus shouldBe CompanionProgressStatus.COMPLETED
-                            party.recruitmentStatus shouldBe PartyRecruitmentStatus.CLOSED
                             post.status shouldBe PostStatus.RECRUITMENT_COMPLETED
                             post.title shouldBe "Old title"
                             party.capacity shouldBe CAPACITY
                             party.destination shouldBe LOCATION
                             party.itinStart shouldBe original.first
                             party.itinFinish shouldBe original.second
-                            companionPlanRepository.findByPartyUuid(seed.partyUuid)?.uuid shouldBe seed.companionPlan
+                            companionPlanRepository.findByPostLegacyPartyUuid(seed.partyUuid)?.uuid shouldBe seed.companionPlan
                             post.isPlanPublic shouldBe true
-                            chatRoomRepository.findByParty_Uuid(seed.partyUuid).shouldNotBeNull()
-                            companionMemberRepository.findByParty_UuidAndUser_Uuid(seed.partyUuid, seed.host.uuid)
+                            chatRoomRepository.findByPostLegacyPartyUuid(seed.partyUuid).shouldNotBeNull()
+                            companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(seed.partyUuid, seed.host.uuid)
                                 ?.memberStatus shouldBe MemberStatus.JOINED
                         }
                     }

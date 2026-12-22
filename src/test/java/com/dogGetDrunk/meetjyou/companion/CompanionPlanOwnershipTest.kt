@@ -1,24 +1,25 @@
 package com.dogGetDrunk.meetjyou.companion
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
+import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
+import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
+import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanLinker
 import com.dogGetDrunk.meetjyou.companion.plan.support.FakeCompanionPlanReader
-import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
-import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyInfoRequest
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.support.PlanFixtures
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
-import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
-import com.dogGetDrunk.meetjyou.common.exception.business.plan.PlanUpdateAccessDeniedException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -36,7 +37,6 @@ import java.util.UUID
  */
 class CompanionPlanOwnershipTest : BehaviorSpec() {
 
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val postRepository = mockk<PostRepository>(relaxed = true)
     private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
@@ -44,7 +44,7 @@ class CompanionPlanOwnershipTest : BehaviorSpec() {
     private val companionPlanReader = FakeCompanionPlanReader()
     private val companionPlanLinker = mockk<CompanionPlanLinker>(relaxed = true)
     private val sut = CompanionInfoService(
-        partyRepository, postRepository, planRepository, companionPlanReader, companionPlanLinker, companionMemberRepository,
+        postRepository, planRepository, companionPlanReader, companionPlanLinker, companionMemberRepository,
         mockk<UserRepository>(relaxed = true), mockk<ChatRoomRepository>(relaxed = true), currentUserProvider,
         mockk<IdempotencyKeyService>(relaxed = true),
         PlaceTestDoubles.resolver(), PlaceTestDoubles.regionCatalog(),
@@ -52,7 +52,7 @@ class CompanionPlanOwnershipTest : BehaviorSpec() {
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
-    private fun request(party: Party, planUuid: UUID?) = UpdatePartyInfoRequest(
+    private fun request(party: Post, planUuid: UUID?) = UpdatePartyInfoRequest(
         capacity = party.capacity, itinStart = party.itinStart, itinFinish = party.itinFinish,
         location = party.destination, planUuid = planUuid,
     )
@@ -65,11 +65,11 @@ class CompanionPlanOwnershipTest : BehaviorSpec() {
         beforeEach {
             clearAllMocks()
             every { currentUserProvider.uuid } returns host.uuid
-            every { partyRepository.lockByUuid(party.uuid) } returns party
-            every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid) } returns
+            every { postRepository.lockByLegacyPartyUuid(party.legacyPartyUuid) } returns party
+            every {
+                companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, host.uuid)
+            } returns
                 CompanionMember(party, host, CompanionRole.HOST)
-            every { postRepository.findUuidByPartyUuid(party.uuid) } returns post.uuid
-            every { postRepository.lockByUuid(post.uuid) } returns post
         }
 
         given("AT-003-4 파티 정보 수정에 다른 유저가 소유한 planUuid가 오면") {
@@ -80,7 +80,7 @@ class CompanionPlanOwnershipTest : BehaviorSpec() {
                     every { planRepository.findByUuid(otherPlan.uuid) } returns otherPlan
 
                     shouldThrow<PlanUpdateAccessDeniedException> {
-                        sut.updatePartyInfo(party.uuid, request(party, otherPlan.uuid))
+                        sut.updatePartyInfo(party.legacyPartyUuid, request(party, otherPlan.uuid))
                     }
 
                     verify(exactly = 0) { companionPlanLinker.copyInto(any(), any()) }
@@ -93,11 +93,11 @@ class CompanionPlanOwnershipTest : BehaviorSpec() {
             `when`("개인 계획서가 아닌 uuid로 바꾸려 하면") {
                 then("PlanNotFoundException(404)이고 사본을 만들지 않는다") {
                     val otherParty = NotificationCenterFixtures.party()
-                    val otherCompanionPlan = CompanionPlan("Plan", "Seoul", 37.5, 127.0, party = otherParty)
+                    val otherCompanionPlan = CompanionPlan("Plan", "Seoul", 37.5, 127.0, post = otherParty)
                     every { planRepository.findByUuid(otherCompanionPlan.uuid) } returns null
 
                     shouldThrow<PlanNotFoundException> {
-                        sut.updatePartyInfo(party.uuid, request(party, otherCompanionPlan.uuid))
+                        sut.updatePartyInfo(party.legacyPartyUuid, request(party, otherCompanionPlan.uuid))
                     }
 
                     verify(exactly = 0) { companionPlanLinker.copyInto(any(), any()) }
@@ -110,7 +110,7 @@ class CompanionPlanOwnershipTest : BehaviorSpec() {
                 then("소유권 검사도 새 사본도 없이 다른 값 수정이 성공한다") {
                     val companionPlan = companionPlanReader.link(party)
 
-                    val response = sut.updatePartyInfo(party.uuid, request(party, companionPlan.uuid))
+                    val response = sut.updatePartyInfo(party.legacyPartyUuid, request(party, companionPlan.uuid))
 
                     verify(exactly = 0) { planRepository.findByUuid(any()) }
                     verify(exactly = 0) { companionPlanLinker.copyInto(any(), any()) }

@@ -2,7 +2,12 @@ package com.dogGetDrunk.meetjyou.companion
 
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.SharedMySql
+import com.dogGetDrunk.meetjyou.user.AuthProvider
+import com.dogGetDrunk.meetjyou.user.User
+import com.dogGetDrunk.meetjyou.user.UserRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
@@ -26,9 +31,8 @@ import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * The notice column on real MySQL (brick 20261218-notice-requires-plan AT-002). H2 tests build the schema
- * from the entities, so only a Flyway-migrated database shows that `party_plan.notice` (V61) exists and holds
- * a full-length multibyte notice, and that the unmapped `party.notice` (V52) is still there for a
- * rolled-back image until a contract migration drops it.
+ * from the entities, so only a Flyway-migrated database shows that `companion_plan.notice` exists and holds
+ * a full-length multibyte notice, and that no other table has a notice of its own.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -40,7 +44,8 @@ class PartyNoticeColumnDockerTest : BehaviorSpec() {
     @EnableJpaRepositories(basePackages = [BASE_PACKAGE])
     class Config
 
-    @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var postRepository: PostRepository
+    @Autowired private lateinit var userRepository: UserRepository
     @Autowired private lateinit var companionPlanRepository: CompanionPlanRepository
     @Autowired private lateinit var dataSource: DataSource
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
@@ -75,33 +80,34 @@ class PartyNoticeColumnDockerTest : BehaviorSpec() {
                 then("같은 공지가 나온다") {
                     val partyUuid: UUID = tx.execute {
                         val now = Instant.now()
-                        val party = partyRepository.save(
-                            Party(
+                        val host = userRepository.save(User(null, "noticeHost", AuthProvider.KAKAO, "ext-notice-host"))
+                        val post = postRepository.save(
+                            Post(
                                 itinStart = now.plus(1, ChronoUnit.DAYS),
                                 itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-                                destination = "Busan", joined = 1, capacity = 4, name = "Party",
-                            ),
+                                destination = "Busan", joined = 1, capacity = 4, title = "Party",
+                            ).also { it.author = host },
                         )
-                        val companionPlan = CompanionPlan("Plan", "Busan", CENTER_LAT, CENTER_LNG, party)
+                        val companionPlan = CompanionPlan("Plan", "Busan", CENTER_LAT, CENTER_LNG, post)
                         companionPlan.notice = FULL_NOTICE
                         companionPlanRepository.save(companionPlan)
-                        party.uuid
+                        post.legacyPartyUuid
                     } ?: error("seed failed")
 
-                    val stored = tx.execute { companionPlanRepository.findByPartyUuid(partyUuid)?.notice }
+                    val stored = tx.execute { companionPlanRepository.findByPostLegacyPartyUuid(partyUuid)?.notice }
 
                     stored shouldBe FULL_NOTICE
                 }
             }
-            `when`("옛 공지 칸을 찾으면") {
-                then("매핑은 끊겼어도 party.notice 칸은 남아 있다") {
+            `when`("공지 칸을 가진 테이블을 찾으면") {
+                then("계획서 사본 하나뿐이다") {
                     val columns = JdbcTemplate(dataSource).queryForList(
                         "SELECT TABLE_NAME FROM information_schema.COLUMNS " +
                             "WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = 'notice'",
                         String::class.java,
                     ).map { it.lowercase() }
 
-                    columns.sorted() shouldBe listOf("party", "party_plan")
+                    columns shouldBe listOf("companion_plan")
                 }
             }
         }

@@ -1,19 +1,17 @@
 package com.dogGetDrunk.meetjyou.image.cleanup
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
-import com.dogGetDrunk.meetjyou.image.ImageTarget
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.companion.Party
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder
+import com.dogGetDrunk.meetjyou.image.ImageTarget
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.EXTERNAL_CALL_H2_URL
 import com.dogGetDrunk.meetjyou.support.ExternalCallTestConfig
 import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -86,7 +84,7 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var publisher: ApplicationEventPublisher
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
     @Autowired private lateinit var posts: PostRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var memberships: CompanionMemberRepository
 
@@ -134,7 +132,7 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
     }
 
     /** A party whose host is alone, so leaving or withdrawing deletes it. */
-    private fun loneParty(host: User, withPost: Boolean): Pair<Party, Post?> {
+    private fun loneParty(host: User, withPost: Boolean): Pair<Post, Post?> {
         val party = seeder.party(joinedCount = 1)
         seeder.member(party, host, CompanionRole.HOST, MemberStatus.JOINED)
         return party to if (withPost) seeder.post(party, host) else null
@@ -179,14 +177,14 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
                 seeder.room(party, listOf(host, member))
                 val post = seeder.post(party, host)
 
-                call(host, HttpMethod.DELETE, "/parties/${party.uuid}")
+                call(host, HttpMethod.DELETE, "/parties/${party.legacyPartyUuid}")
                     .statusCode shouldBe HttpStatus.METHOD_NOT_ALLOWED
 
-                parties.findByUuid(party.uuid).shouldNotBeNull()
-                rooms.findByParty_Uuid(party.uuid).shouldNotBeNull()
-                posts.findByUuid(post.uuid).shouldNotBeNull()
-                memberships.findByParty_UuidAndUser_Uuid(party.uuid, host.uuid).shouldNotBeNull()
-                memberships.findByParty_UuidAndUser_Uuid(party.uuid, member.uuid).shouldNotBeNull()
+                parties.findByLegacyPartyUuid(party.legacyPartyUuid).shouldNotBeNull()
+                rooms.findByPostLegacyPartyUuid(party.legacyPartyUuid).shouldNotBeNull()
+                posts.findVisibleByUuid(post.uuid).shouldNotBeNull()
+                memberships.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, host.uuid).shouldNotBeNull()
+                memberships.findByPostLegacyPartyUuidAndUserUuid(party.legacyPartyUuid, member.uuid).shouldNotBeNull()
                 drain()
                 deletes.shouldBeEmpty()
             }
@@ -200,20 +198,21 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
                 call(host, HttpMethod.DELETE, "/posts/$postUuid").statusCode.is2xxSuccessful shouldBe true
                 assertDeletedAfterCommit(postImages(postUuid))
             }
-            then("나가기 API(혼자인 파티장): 삭제된 파티와 모집글의 이미지를 지운다") {
+            then("나가기 API(혼자인 파티장): 삭제된 모집글의 이미지를 지운다") {
                 val host = seeder.user()
                 val (party, post) = loneParty(host, withPost = true)
-                call(host, HttpMethod.POST, "/parties/${party.uuid}/leave").statusCode.is2xxSuccessful shouldBe true
-                assertDeletedAfterCommit(partyImages(party.uuid), postImages(post?.uuid ?: error("no post")))
+                call(
+                    host, HttpMethod.POST, "/parties/${party.legacyPartyUuid}/leave",
+                ).statusCode.is2xxSuccessful shouldBe true
+                assertDeletedAfterCommit(postImages(post?.uuid ?: error("no post")))
             }
-            then("탈퇴(혼자인 파티 2개, 한쪽만 모집글): 두 파티와 모집글 하나의 이미지 6개를 지운다") {
+            then("탈퇴(혼자인 파티 2개, 한쪽만 모집글): 숨은 것까지 두 모집글의 이미지 4개를 지운다") {
                 val user = seeder.user()
-                val (withPost, post) = loneParty(user, withPost = true)
+                val (_, post) = loneParty(user, withPost = true)
                 val (withoutPost, _) = loneParty(user, withPost = false)
                 call(user, HttpMethod.DELETE, "/users/me").statusCode.is2xxSuccessful shouldBe true
                 assertDeletedAfterCommit(
-                    partyImages(withPost.uuid),
-                    partyImages(withoutPost.uuid),
+                        postImages(withoutPost.uuid),
                     postImages(post?.uuid ?: error("no post")),
                 )
             }
@@ -240,7 +239,7 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
                     status.setRollbackOnly()
                 }
                 tx.executeWithoutResult { publisher.publishEvent(DeletedImageOwnersEvent(setOf(committed))) }
-                assertDeletedAfterCommit(partyImages(committed))
+                assertDeletedAfterCommit(postImages(committed))
             }
         }
 
@@ -251,34 +250,36 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
                 val latch = CountDownLatch(1)
                 gate = latch
                 try {
-                    call(host, HttpMethod.POST, "/parties/${party.uuid}/leave").statusCode.is2xxSuccessful shouldBe true
+                    call(
+                        host, HttpMethod.POST, "/parties/${party.legacyPartyUuid}/leave",
+                    ).statusCode.is2xxSuccessful shouldBe true
                     entered.await(GATE_TIMEOUT_SECONDS, TimeUnit.SECONDS) shouldBe true
                     eventually(2.seconds) { pool.hikariPoolMXBean.activeConnections shouldBe 0 }
                     deletes.shouldBeEmpty()
                 } finally {
                     latch.countDown()
                 }
-                assertDeletedAfterCommit(partyImages(party.uuid))
+                assertDeletedAfterCommit(postImages(party.uuid))
             }
         }
 
         given("AT-004 일일 고아 정리를 실제 DB로 돌리면") {
-            then("행이 없는 uuid의 파일만 지우고 살아 있는 파티와 모집글의 파일은 남긴다") {
+            then("행이 없는 모집글의 파일과 옛 파티 파일 전부를 지우고, 공개 모집글과 숨은 모집글의 파일은 남긴다") {
                 val host = seeder.user()
-                val (liveParty, livePost) = loneParty(host, withPost = true)
-                val goneParty = UUID.randomUUID()
+                val (party, livePost) = loneParty(host, withPost = true)
+                val (hidden, _) = loneParty(host, withPost = false)
                 val gonePost = UUID.randomUUID()
                 val livePostUuid = livePost?.uuid ?: error("no post")
                 stubListing(
                     mapOf(
-                        PARTY_PREFIX to partyImages(liveParty.uuid) + partyImages(goneParty),
-                        POST_PREFIX to postImages(livePostUuid) + postImages(gonePost),
+                        PARTY_PREFIX to partyImages(party.legacyPartyUuid),
+                        POST_PREFIX to postImages(livePostUuid) + postImages(hidden.uuid) + postImages(gonePost),
                     ),
                 )
 
                 sweeper.sweep()
 
-                val expected = partyImages(goneParty) + postImages(gonePost)
+                val expected = partyImages(party.legacyPartyUuid) + postImages(gonePost)
                 deletes.map { it.objectName } shouldContainExactlyInAnyOrder expected
             }
         }

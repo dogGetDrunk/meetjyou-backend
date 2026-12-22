@@ -7,13 +7,18 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.ConcurrentRequestConflictException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRequestNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
-import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
@@ -26,10 +31,6 @@ import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.UserStatus
-import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.nulls.shouldBeNull
@@ -37,14 +38,6 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
-import java.time.Instant
-import java.time.temporal.ChronoUnit
-import java.util.UUID
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
-import java.util.concurrent.Future
-import java.util.concurrent.TimeUnit
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -57,10 +50,18 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 /**
  * A host approves the application of a user who is withdrawing at that moment. Both take the
- * application row before the membership (approve: party → application → membership insert; withdrawal:
+ * application row before the membership (approve: post → application → membership insert; withdrawal:
  * its parties → own pending applications → own memberships), so whichever comes second waits on the
  * application row instead of the two deadlocking. Withdrawal then runs before `user.withdraw`, as in
  * `UserService.withdrawUser`, so the approve's foreign-key lock on the user row cannot close a cycle.
@@ -77,10 +78,9 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
     class Config
 
     @Autowired private lateinit var userRepository: UserRepository
-    @Autowired private lateinit var partyRepository: PartyRepository
+    @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var companionPlanRepository: CompanionPlanRepository
     @Autowired private lateinit var companionPlanMarkerRepository: CompanionPlanMarkerRepository
-    @Autowired private lateinit var postRepository: PostRepository
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var chatMessageRepository: ChatMessageRepository
     @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
@@ -98,7 +98,7 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
 
     private val companionService by lazy {
         CompanionService(
-            partyRepository, postRepository,
+            postRepository,
             CompanionPlanReader(companionPlanRepository, companionPlanMarkerRepository, PlaceTestDoubles.regionCatalog()),
             chatRoomRepository, mockk(relaxed = true), mockk(relaxed = true), companionMemberRepository,
             companionApplicationRepository, applicationInboxRepository, userRepository, mockk(relaxed = true),
@@ -114,13 +114,13 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
         val deleter = CompanionBulkDeleter(
             chat, chatRoomRepository, compPreferenceRepository, postViewCountRepository, postViewLogRepository,
             postRepository, companionApplicationRepository, companionMemberRepository, companionPlanMarkerRepository,
-            companionPlanRepository, partyRepository, mockk(relaxed = true),
+            companionPlanRepository, mockk(relaxed = true),
         )
         val processor = CompanionExitProcessor(
-            companionApplicationRepository, postRepository, chatRoomRepository, userRepository, deleter,
+            companionApplicationRepository, chatRoomRepository, userRepository, deleter,
         )
         CompanionExitService(
-            partyRepository, companionMemberRepository, companionApplicationRepository, processor,
+            postRepository, companionMemberRepository, companionApplicationRepository, processor,
             CompanionExitEvents(chat, mockk(relaxed = true), mockk(relaxed = true)), mockk(relaxed = true),
         )
     }
@@ -131,15 +131,15 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
         val host = userRepository.save(buildUser())
         val applicant = userRepository.save(buildUser())
         val now = Instant.now()
-        val party = partyRepository.save(
-            Party(
+        val party = postRepository.save(
+            Post(
                 itinStart = now.plus(1, ChronoUnit.DAYS), itinFinish = now.plus(TRIP_DAYS, ChronoUnit.DAYS),
-                destination = "Busan", joined = 1, capacity = CAPACITY, name = "Party",
-            )
+                destination = "Busan", joined = 1, capacity = CAPACITY, title = "Party",
+            ).also { it.author = host }
         )
         companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
         companionApplicationRepository.save(CompanionApplication.submit(party, applicant, null))
-        Seed(host, applicant, party.uuid)
+        Seed(host, applicant, party.legacyPartyUuid)
     } ?: error("seed failed")
 
     private fun buildUser(): User {
@@ -208,15 +208,15 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
     }
 
     private fun membershipStatus(seed: Seed): MemberStatus? = tx.execute {
-        companionMemberRepository.findByParty_UuidAndUser_Uuid(seed.partyUuid, seed.applicant.uuid)?.memberStatus
+        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(seed.partyUuid, seed.applicant.uuid)?.memberStatus
     }
 
     private fun applicationStatus(seed: Seed): ApplicationStatus? = tx.execute {
-        companionApplicationRepository.findFirstByPartyUuidAndApplicantUuidOrderByIdDesc(seed.partyUuid, seed.applicant.uuid)
+        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(seed.partyUuid, seed.applicant.uuid)
             ?.status
     }
 
-    private fun joined(seed: Seed): Int? = tx.execute { partyRepository.findByUuid(seed.partyUuid)?.joined }
+    private fun joined(seed: Seed): Int? = tx.execute { postRepository.findByLegacyPartyUuid(seed.partyUuid)?.joined }
 
     private fun status(user: User): UserStatus? = tx.execute { userRepository.findById(user.id).orElseThrow().status }
 

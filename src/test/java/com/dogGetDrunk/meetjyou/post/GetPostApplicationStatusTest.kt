@@ -1,21 +1,21 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.companion.application.PostApplicationStatus
-import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
-import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.auth.CustomUserPrincipal
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.companion.CompanionService
+import com.dogGetDrunk.meetjyou.companion.application.PostApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
+import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
+import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewService
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
@@ -32,7 +32,6 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
     private val compPreferenceRepository = mockk<CompPreferenceRepository>(relaxed = true)
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
     private val companionService = mockk<CompanionService>(relaxed = true)
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val postViewService = mockk<PostViewService>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
@@ -40,7 +39,7 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        companionService, partyRepository, CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, postViewService,
+        companionService, CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, postViewService,
         currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
 
@@ -57,7 +56,7 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
             SecurityContextHolder.getContext().authentication =
                 UsernamePasswordAuthenticationToken(principal, null, emptyList())
             every { currentUserProvider.uuid } returns user.uuid
-            every { postRepository.findByUuid(post.uuid) } returns post
+            every { postRepository.findVisibleByUuid(post.uuid) } returns post
             every { compPreferenceRepository.findAllByPost(post) } returns emptyList()
         }
 
@@ -68,7 +67,9 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
         given("getPostByUuid 호출 시") {
             `when`("파티에서의 내 상태가 없으면") {
                 then("myApplicationStatus가 null이다") {
-                    every { companionService.viewerApplicationStatuses(listOf(party.uuid), user.uuid) } returns emptyMap()
+                    every {
+                        companionService.viewerApplicationStatuses(listOf(party.legacyPartyUuid), user.uuid)
+                    } returns emptyMap()
 
                     sut.getPostByUuid(post.uuid).myApplicationStatus shouldBe null
                 }
@@ -78,8 +79,8 @@ class GetPostApplicationStatusTest : BehaviorSpec() {
                 `when`("파티에서의 내 상태가 ${status}이면") {
                     then("myApplicationStatus가 ${status}이다") {
                         every {
-                            companionService.viewerApplicationStatuses(listOf(party.uuid), user.uuid)
-                        } returns mapOf(party.uuid to status)
+                            companionService.viewerApplicationStatuses(listOf(party.legacyPartyUuid), user.uuid)
+                        } returns mapOf(party.legacyPartyUuid to status)
 
                         sut.getPostByUuid(post.uuid).myApplicationStatus shouldBe status
                     }

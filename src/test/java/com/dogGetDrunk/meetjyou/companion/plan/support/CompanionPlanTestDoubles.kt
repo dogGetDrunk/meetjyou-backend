@@ -1,9 +1,9 @@
 package com.dogGetDrunk.meetjyou.companion.plan.support
 
-import com.dogGetDrunk.meetjyou.companion.Party
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
+import com.dogGetDrunk.meetjyou.post.Post
 import io.mockk.mockk
 import java.util.UUID
 
@@ -17,9 +17,9 @@ class FakeCompanionPlanReader : CompanionPlanReader(
 ) {
     val plans = mutableMapOf<UUID, CompanionPlan>()
 
-    fun link(party: Party): CompanionPlan {
-        val plan = CompanionPlan("Plan", "Seoul", LAT, LNG, party = party)
-        plans[party.uuid] = plan
+    fun link(post: Post): CompanionPlan {
+        val plan = CompanionPlan("Plan", "Seoul", LAT, LNG, post = post)
+        plans[post.legacyPartyUuid] = plan
         return plan
     }
 
@@ -27,11 +27,11 @@ class FakeCompanionPlanReader : CompanionPlanReader(
 
     override fun exists(partyUuid: UUID): Boolean = partyUuid in plans
 
-    override fun planUuidsByPartyId(parties: Collection<Party>): Map<Long, UUID> =
-        plansByPartyId(parties).mapValues { it.value.uuid }
+    override fun planUuidsByPostId(parties: Collection<Post>): Map<Long, UUID> =
+        plansByPostId(parties).mapValues { it.value.uuid }
 
-    override fun plansByPartyId(parties: Collection<Party>): Map<Long, CompanionPlan> =
-        parties.mapNotNull { party -> plans[party.uuid]?.let { party.id to it } }.toMap()
+    override fun plansByPostId(parties: Collection<Post>): Map<Long, CompanionPlan> =
+        parties.mapNotNull { post -> plans[post.legacyPartyUuid]?.let { post.id to it } }.toMap()
 
     private companion object {
         const val LAT = 37.5

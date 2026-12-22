@@ -3,6 +3,8 @@ package com.dogGetDrunk.meetjyou.companion
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
 import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
@@ -11,8 +13,6 @@ import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
-import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
@@ -40,35 +40,26 @@ class CompanionBulkDeleter(
     private val companionMemberRepository: CompanionMemberRepository,
     private val companionPlanMarkerRepository: CompanionPlanMarkerRepository,
     private val companionPlanRepository: CompanionPlanRepository,
-    private val partyRepository: PartyRepository,
     private val publisher: ApplicationEventPublisher,
 ) {
     private val log = LoggerFactory.getLogger(CompanionBulkDeleter::class.java)
 
-    fun deleteAll(parties: Collection<Party>, rooms: Collection<ChatRoom>, posts: Collection<Post>) {
-        if (parties.isEmpty()) return
+    fun deleteAll(posts: Collection<Post>, rooms: Collection<ChatRoom>) {
+        if (posts.isEmpty()) return
         if (rooms.isNotEmpty()) {
             chatParticipantService.purgeRoomsData(rooms.map { it.uuid })
             chatRoomRepository.deleteAllByIdIn(rooms.map { it.id })
         }
-        deletePosts(posts.map { it.id })
-        val partyIds = parties.map { it.id }
-        companionApplicationRepository.deleteAllByPartyIdIn(partyIds)
-        companionMemberRepository.deleteAllByPartyIdIn(partyIds)
-        companionPlanMarkerRepository.deleteAllByPartyIdIn(partyIds)
-        companionPlanRepository.deleteAllByPartyIdIn(partyIds)
-        partyRepository.deleteAllByIdIn(partyIds)
-        publisher.publishEvent(
-            DeletedImageOwnersEvent(parties.map { it.uuid }.toSet(), posts.map { it.uuid }.toSet()),
-        )
-        log.info("Parties deleted. partyUuids={}", parties.map { it.uuid })
-    }
-
-    private fun deletePosts(postIds: List<Long>) {
-        if (postIds.isEmpty()) return
+        val postIds = posts.map { it.id }
         compPreferenceRepository.deleteAllByPostIdIn(postIds)
         postViewCountRepository.deleteAllByPostIdIn(postIds)
         postViewLogRepository.deleteAllByPostIdIn(postIds)
+        companionApplicationRepository.deleteAllByPostIdIn(postIds)
+        companionMemberRepository.deleteAllByPostIdIn(postIds)
+        companionPlanMarkerRepository.deleteAllByPostIdIn(postIds)
+        companionPlanRepository.deleteAllByPostIdIn(postIds)
         postRepository.deleteAllByIdIn(postIds)
+        publisher.publishEvent(DeletedImageOwnersEvent(posts.map { it.uuid }.toSet()))
+        log.info("Parties deleted. partyUuids={}", posts.map { it.legacyPartyUuid })
     }
 }
