@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.chat.connection
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccessRow
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.auth.UnauthenticatedException
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
@@ -44,6 +45,7 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
 
     private val roomUuid = UUID.randomUUID()
     private val partyUuid = UUID.randomUUID()
+    private val postUuid = UUID.randomUUID()
 
     private fun connectMessage(token: String) =
         StompHeaderAccessor.create(StompCommand.CONNECT).run {
@@ -58,6 +60,8 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
     private fun accessRow(membershipId: Long?, memberStatus: MemberStatus?) = object : ChatRoomAccessRow {
         override val roomId = ROOM_ID
         override val partyUuid = this@ChatStompInterceptorConnectTest.partyUuid
+        override val postUuid = this@ChatStompInterceptorConnectTest.postUuid
+        override val hidden = false
         override val userId: Long? = USER_ID
         override val membershipId = membershipId
         override val memberStatus = memberStatus
@@ -83,7 +87,10 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
 
                     verify(exactly = 1) {
                         chatRoomEntry.enter(
-                            ChatRoomAccess(roomUuid, ROOM_ID, partyUuid, MEMBERSHIP_ID, user.uuid, USER_ID),
+                            ChatRoomAccess(
+                                roomUuid, ROOM_ID, ChatRoomCompanion(partyUuid, postUuid),
+                                MEMBERSHIP_ID, user.uuid, USER_ID,
+                            ),
                             SESSION_ID,
                         )
                     }

@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.common.idempotency
 
 import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
 import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
@@ -19,6 +20,16 @@ import java.time.Instant
 import java.util.UUID
 
 class IdempotencyKeyServiceTest : BehaviorSpec() {
+
+    // The post create body as it was hashed while a post could only be attached to an existing party.
+    private data class OldCreatePostBody(
+        val partyUuid: UUID,
+        val title: String,
+        val content: String,
+        val isInstant: Boolean,
+        val companionSpec: Any? = null,
+        val isPlanPublic: Boolean? = null,
+    )
 
     private val idempotencyKeyRepository = mockk<IdempotencyKeyRepository>(relaxed = true)
     private val objectMapper = ObjectMapper().registerKotlinModule().registerModule(JavaTimeModule())
@@ -47,6 +58,19 @@ class IdempotencyKeyServiceTest : BehaviorSpec() {
                     val second = sut.hashRequest(request)
 
                     first shouldBe second
+                }
+            }
+
+            `when`("companion 칸이 없는 옛 앱의 모집글 작성 본문을 해싱하면") {
+                then("그 칸이 생기기 전 본문의 해시와 같다 (배포를 사이에 둔 재시도가 409가 되지 않음)") {
+                    val partyUuid = UUID.randomUUID()
+                    val now = CreatePostRequest(
+                        partyUuid = partyUuid, title = "Trip", content = "content",
+                        isInstant = false, companionSpec = null,
+                    )
+                    val before = OldCreatePostBody(partyUuid, "Trip", "content", isInstant = false)
+
+                    sut.hashRequest(now) shouldBe sut.hashRequest(before)
                 }
             }
 

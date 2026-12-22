@@ -5,6 +5,7 @@ import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventType
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
@@ -124,7 +125,7 @@ class ReadCursorMonotonicDockerTest : BehaviorSpec() {
     private fun markRead(fixture: Fixture, messageId: Long) =
         chatReadService.markMessageAsReadForMembers(
             fixture.roomUuid,
-            fixture.partyUuid,
+            ChatRoomCompanion(fixture.partyUuid, postUuid = null),
             mapOf(fixture.readerMembershipId to fixture.readerUuid),
             messageId,
         )

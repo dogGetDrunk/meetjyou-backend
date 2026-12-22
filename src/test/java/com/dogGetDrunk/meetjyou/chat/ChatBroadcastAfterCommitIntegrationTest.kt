@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.chat
 
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRequest
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion
 import com.dogGetDrunk.meetjyou.chat.support.ChatTestDataHelper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -114,7 +115,7 @@ class ChatBroadcastAfterCommitIntegrationTest : BehaviorSpec() {
 
         given("방 이벤트 브로드캐스트") {
             val roomUuid = UUID.randomUUID()
-            val partyUuid = UUID.randomUUID()
+            val companion = ChatRoomCompanion(partyUuid = UUID.randomUUID(), postUuid = UUID.randomUUID())
             val userUuid = UUID.randomUUID()
 
             beforeEach {
@@ -124,7 +125,7 @@ class ChatBroadcastAfterCommitIntegrationTest : BehaviorSpec() {
             `when`("트랜잭션이 롤백되면") {
                 then("전송되지 않는다") {
                     inTransaction(rollback = true) {
-                        chatRoomEventBroadcaster.broadcastMemberLeft(roomUuid, partyUuid, userUuid)
+                        chatRoomEventBroadcaster.broadcastMemberLeft(roomUuid, companion, userUuid)
                     }
 
                     sentDestinations().shouldBeEmpty()
@@ -133,7 +134,7 @@ class ChatBroadcastAfterCommitIntegrationTest : BehaviorSpec() {
 
             `when`("트랜잭션 밖에서 호출되면") {
                 then("즉시 전송된다") {
-                    chatRoomEventBroadcaster.broadcastMemberLeft(roomUuid, partyUuid, userUuid)
+                    chatRoomEventBroadcaster.broadcastMemberLeft(roomUuid, companion, userUuid)
 
                     sentDestinations() shouldBe listOf("/sub/chat/room/$roomUuid/events")
                 }

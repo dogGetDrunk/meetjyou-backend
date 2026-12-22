@@ -15,7 +15,7 @@ import java.util.UUID
 data class ChatRoomAccess(
     val roomUuid: UUID,
     val roomId: Long,
-    val partyUuid: UUID,
+    val companion: ChatRoomCompanion,
     val membershipId: Long,
     val userUuid: UUID,
     val userId: Long,
@@ -42,7 +42,8 @@ data class ChatRoomAccess(
                 )
                 throw ChatRoomAccessDeniedException(deniedValue)
             }
-            return ChatRoomAccess(roomUuid, found.roomId, found.partyUuid, membershipId, userUuid, userId)
+            val companion = ChatRoomCompanion(found.partyUuid, found.postUuid, found.hidden)
+            return ChatRoomAccess(roomUuid, found.roomId, companion, membershipId, userUuid, userId)
         }
     }
 }

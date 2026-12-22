@@ -32,7 +32,7 @@ class NonConflictIntegrityControllerTest : BehaviorSpec({
 
     Given("AT-003-1 PostController with a service that throws DIVE and finds no key row") {
         val postService = mockk<PostService>()
-        val controller = PostController(postService)
+        val controller = PostController(postService, mockk(), mockk())
         val request = postRequest()
         every { postService.createPost(request, key) } throws original
         every { postService.resolveAfterConflict(request, key) } returns null

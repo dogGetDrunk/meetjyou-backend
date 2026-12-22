@@ -4,6 +4,7 @@ import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
@@ -48,7 +49,7 @@ class CompanionExitEventsTest : BehaviorSpec({
         `when`("접속 해제를 켜고 끝내면") {
             then("참가자 행을 먼저 지우고, 떠난 방과 지워진 방 모두 MEMBER_LEFT로 닫는다") {
                 val f = Fixture()
-                f.sut.finish(leaver, outcome, revokeChatAccess = true)
+                f.sut.finish(leaver, outcome, ChatAccessRevocationReason.MEMBER_LEFT)
                 verifyOrder {
                     f.chat.removeParticipantRows(leaver.uuid, listOf(leftRoom.uuid))
                     f.chat.revokeAccess(
@@ -60,15 +61,17 @@ class CompanionExitEventsTest : BehaviorSpec({
             }
             then("남는 방에만 MEMBER_LEFT 방 이벤트를 보낸다") {
                 val f = Fixture()
-                f.sut.finish(leaver, outcome, revokeChatAccess = true)
+                f.sut.finish(leaver, outcome, ChatAccessRevocationReason.MEMBER_LEFT)
                 verify(exactly = 1) {
-                    f.broadcaster.broadcastMemberLeft(leftRoom.uuid, leftParty.legacyPartyUuid, leaver.uuid)
+                    f.broadcaster.broadcastMemberLeft(
+                        leftRoom.uuid, ChatRoomCompanion.of(leftParty), leaver.uuid,
+                    )
                 }
                 verify(exactly = 0) { f.broadcaster.broadcastMemberLeft(deletedRoom.uuid, any(), any()) }
             }
             then("새 파티장에게 위임 알림, 대기 신청자에게 삭제 알림을 하나씩 발행한다") {
                 val f = Fixture()
-                f.sut.finish(leaver, outcome, revokeChatAccess = true)
+                f.sut.finish(leaver, outcome, ChatAccessRevocationReason.MEMBER_LEFT)
                 val events = mutableListOf<Any>()
                 verify { f.publisher.publishEvent(capture(events)) }
                 val notifications = events.filterIsInstance<NotificationEvent>()
@@ -86,7 +89,7 @@ class CompanionExitEventsTest : BehaviorSpec({
         `when`("접속 해제를 끄고 끝내면") {
             then("참가자 행은 지우지만 방별 접속 해제 이벤트는 없다") {
                 val f = Fixture()
-                f.sut.finish(leaver, outcome, revokeChatAccess = false)
+                f.sut.finish(leaver, outcome, revocation = null)
                 verify(exactly = 1) { f.chat.removeParticipantRows(leaver.uuid, listOf(leftRoom.uuid)) }
                 verify(exactly = 0) { f.chat.revokeAccess(any(), any(), any()) }
             }

@@ -30,8 +30,8 @@ import java.util.UUID
  * here, and members, applications, the plan copy and the chat room point at it.
  *
  * A new post is [hidden]: the old app creates the companion first (`POST /parties`) and attaches the
- * listing later, so until [publish] it is a companion without a post for every reader. [hide] brings it
- * back to that state when the listing is deleted.
+ * listing later, so until [publish] it is a companion without a post for every reader. It never turns
+ * hidden again: deleting a post deletes the companion.
  *
  * Dynamic so a write path that loaded the post without the row lock only updates the columns it changed
  * instead of reverting a concurrent `joined`, `title` or `status` change.
@@ -54,11 +54,9 @@ class Post(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
 
-    // Replaced by [hide], so links to the deleted listing stay dead after the post is published again.
     @Column(nullable = false, unique = true)
     @JdbcTypeCode(Types.VARCHAR)
-    var uuid: UUID = UUID.randomUUID()
-        protected set
+    val uuid: UUID = UUID.randomUUID()
 
     // The id the old `/parties/{partyUuid}` routes, STOMP events and push data use for this companion.
     @Column(nullable = false, unique = true)
@@ -186,19 +184,6 @@ class Post(
         status = PostStatus.RECRUITING
         createdAt = Instant.now()
         lastEditedAt = createdAt
-    }
-
-    /**
-     * Takes the listing back and keeps the companion. The text the user deleted goes with it; the title
-     * stays because the old party name slot shows it. Returns the uuid the listing had.
-     */
-    fun hide(): UUID {
-        val listed = uuid
-        hidden = true
-        uuid = UUID.randomUUID()
-        content = ""
-        isPlanPublic = null
-        return listed
     }
 
     fun complete() {

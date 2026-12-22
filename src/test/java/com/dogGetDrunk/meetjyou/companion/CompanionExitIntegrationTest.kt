@@ -181,7 +181,7 @@ class CompanionExitIntegrationTest : BehaviorSpec() {
 
         given("파티장이 탈퇴해 위임이 일어난 모집글 (AT-003)") {
             `when`("전 파티장과 새 파티장이 모집글을 고치면") {
-                then("전 파티장은 403, 새 파티장은 수정, 모집 상태 변경, 삭제가 모두 2xx") {
+                then("전 파티장은 403, 새 파티장은 수정과 모집 상태 변경이 2xx이고 삭제는 남은 멤버가 나간 뒤 2xx") {
                     val d = Delegation()
                     probe.ok(probe.leave(d.party, d.host))
                     val path = "/posts/${d.post.uuid}"
@@ -195,6 +195,8 @@ class CompanionExitIntegrationTest : BehaviorSpec() {
 
                     probe.ok(probe.call(HttpMethod.PUT, path, d.successor, update))
                     probe.ok(probe.call(HttpMethod.PATCH, "$path/status", d.successor, status))
+                    probe.call(HttpMethod.DELETE, path, d.successor).statusCode shouldBe HttpStatus.CONFLICT
+                    probe.ok(probe.leave(d.party, d.acceptedLater))
                     probe.ok(probe.call(HttpMethod.DELETE, path, d.successor))
                 }
             }
@@ -234,8 +236,8 @@ class CompanionExitIntegrationTest : BehaviorSpec() {
 
                     val rows = probe.outbox(PARTY_DELETED, party.legacyPartyUuid)
                     rows.map { it.userId } shouldContainExactlyInAnyOrder applicants.map { it.id }
-                    rows.map { it.title }.toSet() shouldBe setOf("[파티 삭제]")
-                    rows.map { it.body }.toSet() shouldBe setOf("'${post.title}' 파티가 삭제되어 신청이 취소되었어요.")
+                    rows.map { it.title }.toSet() shouldBe setOf("[동행 삭제]")
+                    rows.map { it.body }.toSet() shouldBe setOf("'${post.title}' 동행이 삭제되어 신청이 취소되었어요.")
                     probe.revokedFor(host).map { it.roomUuid to it.reason } shouldBe
                         listOf(room.uuid to ChatAccessRevocationReason.MEMBER_LEFT)
                 }

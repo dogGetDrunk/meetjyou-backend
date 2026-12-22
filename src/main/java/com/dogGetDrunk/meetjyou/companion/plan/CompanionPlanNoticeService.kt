@@ -4,9 +4,11 @@ import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundE
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyMemberAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.dto.CompanionNoticeResponse
 import com.dogGetDrunk.meetjyou.companion.dto.PartyNoticeResponse
 import com.dogGetDrunk.meetjyou.companion.dto.UpdatePartyNoticeRequest
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
@@ -30,11 +32,23 @@ class CompanionPlanNoticeService(
     /** Same order as the party plan read: party, then plan (404), then access (403). Completed parties too. */
     @Transactional(readOnly = true)
     fun getNotice(partyUuid: UUID): PartyNoticeResponse {
+        val (post, companionPlan) = readAsMember(partyUuid)
+        return PartyNoticeResponse.of(post, companionPlan)
+    }
+
+    /** [getNotice] for the post routes. */
+    @Transactional(readOnly = true)
+    fun getCompanionNotice(partyUuid: UUID): CompanionNoticeResponse {
+        val (post, companionPlan) = readAsMember(partyUuid)
+        return CompanionNoticeResponse.of(post, companionPlan)
+    }
+
+    private fun readAsMember(partyUuid: UUID): Pair<Post, CompanionPlan> {
         val post = postRepository.findByLegacyPartyUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         val companionPlan = companionPlanReader.find(partyUuid)
             ?: throw PlanNotFoundException(partyUuid, "Party $partyUuid has no plan")
         requireJoinedMember(partyUuid)
-        return PartyNoticeResponse.of(post, companionPlan)
+        return post to companionPlan
     }
 
     /**
@@ -44,6 +58,18 @@ class CompanionPlanNoticeService(
      */
     @Transactional
     fun updateNotice(partyUuid: UUID, request: UpdatePartyNoticeRequest): PartyNoticeResponse {
+        val (post, companionPlan) = writeAsHost(partyUuid, request)
+        return PartyNoticeResponse.of(post, companionPlan)
+    }
+
+    /** [updateNotice] for the post routes. */
+    @Transactional
+    fun updateCompanionNotice(partyUuid: UUID, request: UpdatePartyNoticeRequest): CompanionNoticeResponse {
+        val (post, companionPlan) = writeAsHost(partyUuid, request)
+        return CompanionNoticeResponse.of(post, companionPlan)
+    }
+
+    private fun writeAsHost(partyUuid: UUID, request: UpdatePartyNoticeRequest): Pair<Post, CompanionPlan> {
         val (post, companionPlan) = writeLock.acquire(partyUuid)
         companionPlan.notice = request.content?.takeIf { it.isNotBlank() }
         log.info(
@@ -52,7 +78,7 @@ class CompanionPlanNoticeService(
             companionPlan.uuid,
             companionPlan.notice?.length ?: 0,
         )
-        return PartyNoticeResponse.of(post, companionPlan)
+        return post to companionPlan
     }
 
     private fun requireJoinedMember(partyUuid: UUID) {

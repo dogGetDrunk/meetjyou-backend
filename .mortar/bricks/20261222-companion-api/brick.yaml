@@ -1,0 +1,8 @@
+key: 20261222-companion-api
+title: 모집글 기준 동행 API와 모집글 삭제 관문
+size: L
+mode: single
+engine: 0.0.0
+created: '2026-12-22'
+links:
+  issue: dogGetDrunk/meetjyou-backend#390

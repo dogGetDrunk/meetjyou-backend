@@ -1,14 +1,19 @@
 package com.dogGetDrunk.meetjyou.companion
 
+import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.common.exception.business.ConcurrentRequestConflictException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.CompanionHasMembersException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.InactiveMemberLeaveException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyUpdateAccessDeniedException
+import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.User
 import org.slf4j.LoggerFactory
@@ -17,8 +22,8 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 
 /**
- * Leaving parties: the leave API for one party and the account withdrawal for all of them go through
- * [CompanionExitProcessor]. Lock order post → membership → application → post; the withdrawal takes the
+ * Leaving parties: the leave API and the post delete for one party and the account withdrawal for all of
+ * them go through [CompanionExitProcessor]. Lock order post → membership → application → post; the withdrawal takes the
  * user's own applications before its memberships (see [exitAllParties]).
  */
 @Service
@@ -45,8 +50,38 @@ class CompanionExitService(
             return
         }
         val outcome = processor.exit(user, listOf(post), joined)
-        events.finish(user, outcome, revokeChatAccess = true)
+        events.finish(user, outcome, ChatAccessRevocationReason.MEMBER_LEFT)
         log.info("Party leave completed. partyUuid={}, userUuid={}", partyUuid, user.uuid)
+    }
+
+    /**
+     * Deletes the companion with its post, for its current host while nobody else is in it. The post lock is
+     * the first read and the memberships are read only through their lock, so every check below decides on
+     * committed rows; approve, which could add a member, waits on the same post lock.
+     *
+     * Locks by the legacy party uuid, never the post uuid: a locking read also locks the entry of the unique
+     * index it searches, and deleting the row needs every entry. An approve waiting for the row through the
+     * other index would hold an entry this delete needs, and the two would deadlock.
+     */
+    @Transactional
+    fun deleteCompanion(partyUuid: UUID) {
+        val post = postRepository.lockByLegacyPartyUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
+        val joined = companionMemberRepository
+            .lockAllByPartyUuidInAndMemberStatus(listOf(partyUuid), MemberStatus.JOINED)
+        val host = currentUserProvider.user
+        requireLoneHost(post, host, joined)
+
+        val outcome = processor.exit(host, listOf(post), joined)
+        events.finish(host, outcome, ChatAccessRevocationReason.COMPANION_DELETED)
+        log.info("Companion deleted by its host. postUuid={}, partyUuid={}", post.uuid, partyUuid)
+    }
+
+    private fun requireLoneHost(post: Post, user: User, joined: List<CompanionMember>) {
+        if (joined.none { it.user.id == user.id && it.isCurrentHost() }) {
+            throw PostUpdateAccessDeniedException(post.uuid, user.uuid)
+        }
+        post.requireNotCompleted()
+        if (joined.any { it.user.id != user.id }) throw CompanionHasMembersException(post.uuid)
     }
 
     /**
@@ -81,7 +116,7 @@ class CompanionExitService(
             targets.map { it.legacyPartyUuid },
             MemberStatus.JOINED,
         )
-        events.finish(user, processor.exit(user, targets, joined), revokeChatAccess = false)
+        events.finish(user, processor.exit(user, targets, joined), revocation = null)
         log.info(
             "Parties left on withdrawal. userUuid={}, partyCount={}, cancelledRequests={}",
             user.uuid, targets.size, pendingIds.size,

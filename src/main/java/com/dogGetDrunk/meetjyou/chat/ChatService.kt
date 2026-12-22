@@ -6,6 +6,7 @@ import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRequest
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageResponse
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatMessageTooLongException
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
@@ -89,7 +90,7 @@ class ChatService(
             savedMessage.uuid,
         )
 
-        markReadForConnectedMembers(room.uuid, post.legacyPartyUuid, members, senderUuid, savedMessage.id)
+        markReadForConnectedMembers(room.uuid, ChatRoomCompanion.of(post), members, senderUuid, savedMessage.id)
         publishPushes(room.uuid, sender, members, savedMessage, normalizedMessage)
     }
 
@@ -122,7 +123,7 @@ class ChatService(
 
     private fun markReadForConnectedMembers(
         roomUuid: UUID,
-        partyUuid: UUID,
+        companion: ChatRoomCompanion,
         members: List<CompanionMember>,
         senderUuid: UUID,
         messageId: Long,
@@ -131,7 +132,7 @@ class ChatService(
         val userUuidByMembershipId = members
             .filter { it.user.uuid in readUsers }
             .associate { it.id to it.user.uuid }
-        chatReadService.markMessageAsReadForMembers(roomUuid, partyUuid, userUuidByMembershipId, messageId)
+        chatReadService.markMessageAsReadForMembers(roomUuid, companion, userUuidByMembershipId, messageId)
     }
 
     // Joined members only: the push carries the message body, so applicants and members who were

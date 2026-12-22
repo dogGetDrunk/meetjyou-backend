@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.companion.dto
 
+import com.dogGetDrunk.meetjyou.companion.CompanionInfo
 import com.dogGetDrunk.meetjyou.place.Region
 import com.dogGetDrunk.meetjyou.place.TravelDestination
 import com.fasterxml.jackson.annotation.JsonIgnore
@@ -34,4 +35,8 @@ data class UpdatePartyInfoRequest(
     @Schema(hidden = true)
     @JsonIgnore
     fun isItinFinishAfterItinStart(): Boolean = itinFinish.isAfter(itinStart)
+
+    fun toInfo() = CompanionInfo(
+        capacity, itinStart, itinFinish, location, regionCode, placeId, tourContentId, planUuid,
+    )
 }
