@@ -68,6 +68,9 @@ class PartyNoticeColumnDockerTest : BehaviorSpec() {
         private const val CENTER_LAT = 35.1
         private const val CENTER_LNG = 129.0
 
+        // Every microsecond digit set: a column that keeps fewer would round it.
+        private val NOTICE_TIME = Instant.parse("2026-12-22T03:04:05.123456Z")
+
         // Korean and a 4-byte emoji (two UTF-16 chars), filled up to the length limit.
         private val FULL_NOTICE = "준비물🎒".repeat(CompanionPlan.NOTICE_MAX_LENGTH).take(CompanionPlan.NOTICE_MAX_LENGTH)
     }
@@ -77,7 +80,7 @@ class PartyNoticeColumnDockerTest : BehaviorSpec() {
 
         given("Flyway로 만든 스키마") {
             `when`("최대 길이의 다국어 공지를 가진 파티 계획서를 저장하고 새 트랜잭션에서 읽으면") {
-                then("같은 공지가 나온다") {
+                then("같은 공지와 마이크로초까지 같은 수정 시각이 나온다") {
                     val partyUuid: UUID = tx.execute {
                         val now = Instant.now()
                         val host = userRepository.save(User(null, "noticeHost", AuthProvider.KAKAO, "ext-notice-host"))
@@ -89,14 +92,15 @@ class PartyNoticeColumnDockerTest : BehaviorSpec() {
                             ).also { it.author = host },
                         )
                         val companionPlan = CompanionPlan("Plan", "Busan", CENTER_LAT, CENTER_LNG, post)
-                        companionPlan.notice = FULL_NOTICE
+                        companionPlan.changeNotice(FULL_NOTICE, NOTICE_TIME)
                         companionPlanRepository.save(companionPlan)
                         post.legacyPartyUuid
                     } ?: error("seed failed")
 
-                    val stored = tx.execute { companionPlanRepository.findByPostLegacyPartyUuid(partyUuid)?.notice }
+                    val stored = tx.execute { companionPlanRepository.findByPostLegacyPartyUuid(partyUuid) }
 
-                    stored shouldBe FULL_NOTICE
+                    stored?.notice shouldBe FULL_NOTICE
+                    stored?.noticeUpdatedAt shouldBe NOTICE_TIME
                 }
             }
             `when`("공지 칸을 가진 테이블을 찾으면") {

@@ -106,7 +106,7 @@ class PlanRouteAcceptanceTest : BehaviorSpec() {
 
         api.ok(plan).toString() shouldBe scenes.planSeen(scene).toString()
         scenes.places(plan.json).size shouldBe 1
-        scenes.keys(api.ok(notice)) shouldBe setOf("postUuid", "content")
+        scenes.keys(api.ok(notice)) shouldBe NOTICE_KEYS
         notice.json.path("postUuid").asText() shouldBe scene.post.toString()
         notice.json.path("content").isNull shouldBe true
         listOf(plan, notice).forEach { scenes.shouldSpeakPost(it, scene) }
@@ -144,7 +144,7 @@ class PlanRouteAcceptanceTest : BehaviorSpec() {
 
         val saved = api.put(scene.host, path, mapOf("content" to NOTICE))
 
-        scenes.keys(api.ok(saved)) shouldBe setOf("postUuid", "content")
+        scenes.keys(api.ok(saved)) shouldBe NOTICE_KEYS
         saved.json.path("postUuid").asText() shouldBe scene.post.toString()
         listOf(NEW, OLD).forEach {
             views(it, scene, member).last().json.path("content").asText() shouldBe NOTICE
@@ -186,6 +186,7 @@ class PlanRouteAcceptanceTest : BehaviorSpec() {
         val OK = HttpStatus.OK.value()
         val FORBIDDEN = HttpStatus.FORBIDDEN.value()
         val NOT_FOUND = HttpStatus.NOT_FOUND.value()
+        val NOTICE_KEYS = setOf("postUuid", "content", "noticeUpdatedAt")
         val PLAN_BODY = mapOf("title" to "새 계획", "location" to "제주", "centerLat" to 33.0, "centerLng" to 126.0)
     }
 }

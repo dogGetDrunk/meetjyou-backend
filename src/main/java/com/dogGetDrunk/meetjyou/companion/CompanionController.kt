@@ -188,7 +188,7 @@ class CompanionController(
 
     @Operation(
         summary = "동행 계획서 공지 조회",
-        description = "멤버만 조회합니다(완료된 동행 포함). 공지가 없으면 content는 null입니다. " +
+        description = "멤버만 조회합니다(완료된 동행 포함). 공지가 없으면 content와 noticeUpdatedAt은 null입니다. " +
             "계획을 공개한 모집글의 열람자도 멤버가 아니면 403. 계획서가 없으면 404.",
     )
     @GetMapping("/plan/notice")
@@ -200,6 +200,7 @@ class CompanionController(
     @Operation(
         summary = "동행 계획서 공지 저장",
         description = "호스트가 공지를 저장하거나 덮어씁니다. 빈 값이면 비웁니다. 알림은 보내지 않습니다. " +
+            "noticeUpdatedAt은 내용이 바뀔 때만 바뀌고, 비우면 null입니다. " +
             "호스트가 아니면 403, 완료된 동행은 409, 계획서가 없으면 404. 계획서를 떼거나 바꾸면 공지도 사라집니다.",
     )
     @PutMapping("/plan/notice")

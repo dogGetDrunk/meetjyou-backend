@@ -10,6 +10,8 @@ import jakarta.persistence.OneToOne
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import org.hibernate.annotations.Check
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 /**
  * The party's own travel plan, a child of the post row (83rd weekly meeting, item 5): copied from a
@@ -41,6 +43,23 @@ class CompanionPlan(
     // viewers of a plan-public post also read: only JOINED members read it.
     @Column(columnDefinition = "TEXT")
     var notice: String? = null
+        protected set
+
+    // When the notice's text last changed, null without a notice. The app shows a "new notice" dot by
+    // comparing it with the time it saw last, so it must not move unless the text does.
+    var noticeUpdatedAt: Instant? = null
+        protected set
+
+    /**
+     * Blank clears the notice and its time; the stored text again changes nothing. The time is cut to what
+     * the column keeps, so the save response and a later read show the same value.
+     */
+    fun changeNotice(content: String?, now: Instant) {
+        val newNotice = content?.takeIf { it.isNotBlank() }
+        if (newNotice == notice) return
+        notice = newNotice
+        noticeUpdatedAt = newNotice?.let { now.truncatedTo(ChronoUnit.MICROS) }
+    }
 
     companion object {
         const val NOTICE_MAX_LENGTH = 1000

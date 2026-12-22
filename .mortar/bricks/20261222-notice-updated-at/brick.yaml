@@ -1,0 +1,8 @@
+key: 20261222-notice-updated-at
+title: 공지 점 배지용 공지 수정 시각
+size: S
+mode: single
+engine: 0.0.0
+created: '2026-12-22'
+links:
+  issue: dogGetDrunk/meetjyou-backend#368

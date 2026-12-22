@@ -13,6 +13,7 @@ import com.dogGetDrunk.meetjyou.post.PostRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -71,7 +72,7 @@ class CompanionPlanNoticeService(
 
     private fun writeAsHost(partyUuid: UUID, request: UpdatePartyNoticeRequest): Pair<Post, CompanionPlan> {
         val (post, companionPlan) = writeLock.acquire(partyUuid)
-        companionPlan.notice = request.content?.takeIf { it.isNotBlank() }
+        companionPlan.changeNotice(request.content, Instant.now())
         log.info(
             "Party plan notice updated. partyUuid={}, companionPlanUuid={}, length={}",
             partyUuid,
