@@ -252,6 +252,7 @@ tasks.register<Test>("dockerTest") {
     description = "Runs tests that require a Docker daemon (Testcontainers)"
     testClassesDirs = dockerTestSourceSet.output.classesDirs
     classpath = dockerTestSourceSet.runtimeClasspath
+    addTestOutputListener { _, event -> if ("KEYWORD_TIMING" in event.message) logger.lifecycle(event.message) }
 }
 
 // Pure-logic tests for the load-test tooling under src/gatling (stage judgment, account and fixture
