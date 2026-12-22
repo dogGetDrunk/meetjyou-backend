@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - integration/dongheng
   # Saves the Gradle dependency cache in main's scope: a cache saved by a pull_request run is
   # visible only to that PR, while every PR can restore main's. setup-java keys the cache on a hash
   # of the files below and skips saving on an exact key hit, so a merge that leaves them unchanged
