@@ -65,7 +65,7 @@ ALTER TABLE post
 -- 4. party, with its unmapped notice and plan columns.
 DROP TABLE party;
 
--- 5. What hangs on a post. No foreign key to post cascades: CompanionBulkDeleter deletes in order.
+-- 5. What hangs on a post. None of these foreign keys cascades: CompanionBulkDeleter deletes in order.
 CREATE TABLE companion_member
 (
     id                   INT AUTO_INCREMENT PRIMARY KEY,
