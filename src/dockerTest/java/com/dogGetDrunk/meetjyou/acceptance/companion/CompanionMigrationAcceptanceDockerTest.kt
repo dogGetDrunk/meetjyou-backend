@@ -202,6 +202,18 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
         String::class.java, column,
     )
 
+    /**
+     * Foreign keys from the companion tables and the chat room to the post that cascade or set null.
+     * The spec limits the rule to those tables; older post children keep the delete rule they were made with.
+     */
+    private fun cascadingCompanionKeys(db: PlaceDb): List<String> = db.jdbc.queryForList(
+        """SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS
+           WHERE CONSTRAINT_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = 'post'
+           AND (TABLE_NAME = 'chat_room' OR TABLE_NAME LIKE 'companion%')
+           AND DELETE_RULE IN ('CASCADE', 'SET NULL')""",
+        String::class.java,
+    )
+
     /** Accounts, personal plans, their markers and plan creation keys, every column of every row. */
     private fun keptRows(db: PlaceDb): Map<String, List<Map<String, Any?>>> = mapOf(
         "user" to db.jdbc.queryForList("SELECT * FROM user ORDER BY id"),
@@ -262,15 +274,21 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
             },
         )
 
-    private fun shouldRejectBoth(db: PlaceDb, sql: String, constraint: String) {
-        withClue("$constraint, tour id only") { insertError(db, sql, listOf(UUID.randomUUID().toString(), null, TOUR_ID)).shouldBeNull() }
-        withClue("$constraint, place only") { insertError(db, sql, listOf(UUID.randomUUID().toString(), 1L, null)).shouldBeNull() }
-        val both = insertError(db, sql, listOf(UUID.randomUUID().toString(), 1L, TOUR_ID))
+    /**
+     * [row] builds the parameters of one new row from its store id and tour id. Each call must give a row
+     * no unique key collides with, so only the CHECK can reject it.
+     */
+    private fun shouldRejectBoth(db: PlaceDb, sql: String, constraint: String, row: (Long?, String?) -> List<Any?>) {
+        withClue("$constraint, tour id only") { insertError(db, sql, row(null, TOUR_ID)).shouldBeNull() }
+        withClue("$constraint, place only") { insertError(db, sql, row(PLACE_ID, null)).shouldBeNull() }
+        val both = insertError(db, sql, row(PLACE_ID, TOUR_ID))
         withClue("$constraint, both") {
             both.shouldNotBeNull()
             both shouldContainIgnoringCase constraint
         }
     }
+
+    private fun newUuid(): String = UUID.randomUUID().toString()
 
     init {
         given("AC1 지금 스키마에 옛 파티 데이터와 계정, 개인 계획서가 있을 때") {
@@ -307,15 +325,10 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
                 postColumns shouldContainAll POST_COLUMNS
                 columns(db, "chat_room") shouldContainAll listOf("room_id", "uuid", "post_id")
             }
-            then("AC3 멤버십, 신청, 계획서 사본, 채팅방의 부모는 모집글뿐이고 모집글을 가리키는 외래 키는 연쇄 삭제가 없다") {
+            then("AC3 멤버십, 신청, 계획서 사본, 채팅방의 부모는 모집글뿐이고 이들이 모집글을 가리키는 외래 키는 연쇄 삭제가 없다") {
                 val db = PlaceDb()
                 PARENTS.forEach { (table, expected) -> withClue(table) { parents(db, table) shouldBe expected } }
-                db.jdbc.queryForList(
-                    """SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS
-                       WHERE CONSTRAINT_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = 'post'
-                       AND DELETE_RULE IN ('CASCADE', 'SET NULL')""",
-                    String::class.java,
-                ).shouldBeEmpty()
+                cascadingCompanionKeys(db).shouldBeEmpty()
             }
             then("AC3 정해진 제약과 인덱스가 있고 옛 인덱스는 없다") {
                 val db = PlaceDb()
@@ -330,9 +343,18 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
             }
             then("AC3 장소 CHECK 셋이 상점과 관광공사 값을 함께 가진 행을 거절한다") {
                 val db = PlaceDb()
-                shouldRejectBoth(db, POST_INSERT, "chk_post_single_place")
-                shouldRejectBoth(db, PLAN_INSERT, "chk_companion_plan_single_place")
-                shouldRejectBoth(db, MARKER_INSERT, "chk_companion_plan_marker_single_place")
+                shouldRejectBoth(db, POST_INSERT, "chk_post_single_place") { place, tour ->
+                    listOf(newUuid(), place, tour)
+                }
+                // One plan copy per post (uk_companion_plan_post): every plan row gets its own post id.
+                var planPostId = PLAN_POST_ID_BASE
+                shouldRejectBoth(db, PLAN_INSERT, "chk_companion_plan_single_place") { place, tour ->
+                    planPostId += 1
+                    listOf(newUuid(), planPostId, place, tour)
+                }
+                shouldRejectBoth(db, MARKER_INSERT, "chk_companion_plan_marker_single_place") { place, tour ->
+                    listOf(newUuid(), place, tour)
+                }
             }
         }
 
@@ -352,6 +374,8 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
         const val TAG_LENGTH = 8
         const val HASH_LENGTH = 64
         const val TOUR_ID = "126508"
+        const val PLACE_ID = 1L
+        const val PLAN_POST_ID_BASE = 1000L
         val T0: Instant = Instant.parse("2026-11-01T00:00:00Z")
         val T1: Instant = Instant.parse("2026-11-03T00:00:00Z")
         val LEGACY_TABLES = listOf("party", "user_party", "party_application", "party_plan", "party_plan_marker")
@@ -405,7 +429,7 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
             itin_finish, destination, joined, capacity, place_id, tour_content_id)
             VALUES (?, 't', 'c', 1, UUID(), NOW(), NOW(), 'd', 1, 2, ?, ?)"""
         const val PLAN_INSERT = """INSERT INTO companion_plan (uuid, post_id, title, destination, center_lat, center_lng,
-            place_id, tour_content_id) VALUES (?, 1, 't', 'd', 37.5, 127.0, ?, ?)"""
+            place_id, tour_content_id) VALUES (?, ?, 't', 'd', 37.5, 127.0, ?, ?)"""
         const val MARKER_INSERT = """INSERT INTO companion_plan_marker (uuid, companion_plan_id, lat, lng, date, day_num,
             idx, place, place_id, tour_content_id) VALUES (?, 1, 37.5, 127.0, NOW(), 1, 0, 'p', ?, ?)"""
     }

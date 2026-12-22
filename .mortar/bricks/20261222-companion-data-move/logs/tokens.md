@@ -4,3 +4,4 @@
 | 2026-12-22T03:28:01.790645+00:00 | tester:test-r1 | tester | claude-opus-5-5 | high | d-20261222-companion-data-move-test-r1-1 | 218 | 21183492 | 353955 | 188814 |
 | 2026-12-22T03:38:05.895549+00:00 | tester:test-r2 | tester | claude-opus-5-5 | high | d-20261222-companion-data-move-test-r2-1 | 30 | 1267738 | 79233 | 20088 |
 | 2026-12-22T04:35:33.922044+00:00 | tester:test-r3 | tester | claude-opus-5-5 | high | d-20261222-companion-data-move-test-r3-1 | 42 | 2732381 | 100666 | 17415 |
+| 2026-12-22T06:03:09.413504+00:00 | tester:test-r4 | tester | claude-opus-5-5 | high | d-20261222-companion-data-move-test-r4-1 | 30 | 1331670 | 82837 | 15824 |
