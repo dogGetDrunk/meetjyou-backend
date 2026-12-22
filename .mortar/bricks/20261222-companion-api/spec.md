@@ -60,8 +60,8 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
 
 ### REQ-004 `DELETE /posts/{postUuid}` deletes the companion (AC12, AC13, AC14, AC15)
 
-- 요구사항: `CompanionExitService.deleteCompanion(postUuid)`, `@Transactional`, called by `PostController.deletePost` (replaces `PostService.deletePost`):
-  1. `postRepository.lockVisibleByUuid(postUuid) ?: throw PostNotFoundException` — the transaction's first read
+- 요구사항: `CompanionExitService.deleteCompanion(partyUuid)` (the controller translates the post uuid through `CompanionRouteResolver`, like the other new routes), `@Transactional`, called by `PostController.deletePost` (replaces `PostService.deletePost`):
+  1. `postRepository.lockByLegacyPartyUuid(partyUuid) ?: throw PartyNotFoundException` — the transaction's first read, through the same unique index as approve and leave (a different index deadlocks: the delete needs the index entry the waiting approve holds)
   2. `companionMemberRepository.lockAllByPartyUuidInAndMemberStatus([legacy], JOINED)` — the transaction's first read of those memberships (the batch lock takes no refresh, so no plain membership read may come before it, C-r1-01)
   3. the caller is not a current host among the locked rows → 403 `PostUpdateAccessDeniedException` (today's DELETE gate, now decided on locked rows)
   4. `post.requireNotCompleted()` → 409 `PARTY_COMPLETED`

@@ -202,7 +202,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
             ({ postService.updatePost(seed.postUuid, request) })
         }
         Writer.PARTY_INFO_EDIT -> partyInfoEdit(seed)
-        Writer.POST_DELETE -> ({ companionExitService.deleteCompanion(seed.postUuid) })
+        Writer.POST_DELETE -> ({ companionExitService.deleteCompanion(seed.partyUuid) })
     }
 
     private fun partyInfoEdit(seed: Seed): () -> Unit {

@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.common.exception.ErrorResponse
 import com.dogGetDrunk.meetjyou.companion.CompanionExitService
+import com.dogGetDrunk.meetjyou.companion.CompanionRouteResolver
 import com.dogGetDrunk.meetjyou.config.RestControllerV1
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostResponse
@@ -45,6 +46,7 @@ internal const val POST_LIST_MARKERS_NOTE = "목록의 plan.markers는 항상 �
 class PostController(
     private val postService: PostService,
     private val companionExitService: CompanionExitService,
+    private val companionRouteResolver: CompanionRouteResolver,
 ) {
 
     @Operation(
@@ -270,6 +272,6 @@ class PostController(
     )
     @DeleteMapping("/{postUuid}")
     fun deletePost(@PathVariable postUuid: UUID) {
-        companionExitService.deleteCompanion(postUuid)
+        companionExitService.deleteCompanion(companionRouteResolver.legacyPartyUuidOf(postUuid))
     }
 }

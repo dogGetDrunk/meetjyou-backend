@@ -2,7 +2,6 @@ package com.dogGetDrunk.meetjyou.companion
 
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.common.exception.business.ConcurrentRequestConflictException
-import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.CompanionHasMembersException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.InactiveMemberLeaveException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyNotFoundException
@@ -59,18 +58,22 @@ class CompanionExitService(
      * Deletes the companion with its post, for its current host while nobody else is in it. The post lock is
      * the first read and the memberships are read only through their lock, so every check below decides on
      * committed rows; approve, which could add a member, waits on the same post lock.
+     *
+     * Locks by the legacy party uuid, never the post uuid: a locking read also locks the entry of the unique
+     * index it searches, and deleting the row needs every entry. An approve waiting for the row through the
+     * other index would hold an entry this delete needs, and the two would deadlock.
      */
     @Transactional
-    fun deleteCompanion(postUuid: UUID) {
-        val post = postRepository.lockVisibleByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
+    fun deleteCompanion(partyUuid: UUID) {
+        val post = postRepository.lockByLegacyPartyUuid(partyUuid) ?: throw PartyNotFoundException(partyUuid)
         val joined = companionMemberRepository
-            .lockAllByPartyUuidInAndMemberStatus(listOf(post.legacyPartyUuid), MemberStatus.JOINED)
+            .lockAllByPartyUuidInAndMemberStatus(listOf(partyUuid), MemberStatus.JOINED)
         val host = currentUserProvider.user
         requireLoneHost(post, host, joined)
 
         val outcome = processor.exit(host, listOf(post), joined)
         events.finish(host, outcome, ChatAccessRevocationReason.COMPANION_DELETED)
-        log.info("Companion deleted by its host. postUuid={}, partyUuid={}", postUuid, post.legacyPartyUuid)
+        log.info("Companion deleted by its host. postUuid={}, partyUuid={}", post.uuid, partyUuid)
     }
 
     private fun requireLoneHost(post: Post, user: User, joined: List<CompanionMember>) {
