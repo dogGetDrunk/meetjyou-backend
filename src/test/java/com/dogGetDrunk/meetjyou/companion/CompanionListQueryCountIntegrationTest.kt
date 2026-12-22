@@ -95,6 +95,13 @@ class CompanionListQueryCountIntegrationTest : BehaviorSpec() {
 
                 statements { userList(many, MANY) } shouldBe statements { userList(one, 1) }
             }
+            then("관리자용 전체 목록의 SQL 문 수가 쪽 크기와 상관없이 같다") {
+                fun fullList(size: Int) {
+                    companionListService.getAllCompanions(PageRequest.of(0, size)).content.size shouldBe size
+                }
+
+                statements { fullList(MANY) } shouldBe statements { fullList(1) }
+            }
         }
     }
 
