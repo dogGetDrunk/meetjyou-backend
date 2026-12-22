@@ -49,6 +49,8 @@ SPRING_PROFILES_ACTIVE=dev,db,secrets \
 - New features ship with unit + integration tests
 - Run full `./gradlew test` before finalizing any change; report actual output
 - dockerTest lock-wait detection: poll `performance_schema.data_lock_waits`, never `information_schema.innodb_trx.trx_state` (cached view, misses real waits → flaky CI)
+- dockerTest runs one MySQL container per test JVM (`SharedMySql`) and gives each spec its own new database: a spec takes a database, not a container (only `LoadtestSeedDockerTest` starts its own, for its small buffer pool), and never shares a database with another spec
+- CI (`.github/workflows/ci.yml`): the merge queue run checks merged code, so a push to main runs only when a Gradle cache key file or `ci.yml` changed, to save the cache. Docs-only PRs (`scripts/ci-docs-only.sh`) skip the Gradle steps but still run the required `build-and-test` job. Rejected: `paths-ignore`, since a required check that never starts blocks the PR forever
 
 ## Verification Workflow
 
@@ -75,6 +77,8 @@ val post = postRepository.findVisibleByUuid(uuid) ?: throw PostNotFoundException
 ### Error responses
 - HTTP status lives on `ErrorCode(status, message)`, one handler for every `BusinessException` — never pick a base class for its status. `ErrorCodeStatusTest` pins every code's status: a change edits that table on purpose
 - Rejected for the current state (full, closed, already member) → 409, malformed input → 400, outside dependency down → `ExternalServiceException` (503)
+- Malformed input is turned into a 4xx where that input is parsed (path type, DTO, token parser). Rejected: a global `IllegalArgumentException` → 400 handler, which would report server bugs as client errors
+- An unknown sort property is a 400 only when the request carries `sort`; without it the bad path came from server code and stays a 500 (`GlobalExceptionHandler.handleSortFailure`)
 
 ### DTO conversion
 Service returns DTOs via companion `.of()` factory. Controllers never call `.of()` themselves.
@@ -99,10 +103,18 @@ Read-only methods require `@Transactional(readOnly = true)`. Write methods use `
 - Rare races from unnatural request overlaps (e.g. lock-order deadlocks) → handle after the fact, don't restructure locking: full rollback + 409 `CONCURRENT_REQUEST_CONFLICT` (`PessimisticLockingFailureException` in `GlobalExceptionHandler`), Discord alert kept to measure frequency
 - Structural prevention (e.g. post-row-first lock) only once alerts show it actually happens — #199, accepted cases in `.claude/rules/party.md`
 - Lost unique-index races on paths without their own translation → `UniqueConstraintConflicts` (constraint name → `ErrorCode`, 409 + observation alert); an unmapped name stays a 500. A new unique index on such a path needs an entry
+  - Name the unique constraint on the entity, same name as in Flyway: H2 builds its schema from the annotations, and the mapping goes by name
+  - Rejected for these paths: native upsert (`INSERT IGNORE`, `ON DUPLICATE KEY`), which answers a lost race as a success and, with `INSERT IGNORE`, also hides foreign key errors. View counts and the place import use `ON DUPLICATE KEY` on purpose: they have no conflict to report
 - Not covered by this: races that corrupt data without an error (lost update, stale-snapshot overwrite) — a 409 never fires for them, so judge those separately
 
 ### UUID columns
 Every entity UUID column (business key or FK) carries `@JdbcTypeCode(Types.VARCHAR)`. H2 tests don't catch a missing one — the column type silently diverges from MySQL.
+
+### Column length
+A column with a length limit carries `@Column(length = ...)`. Without it H2 creates 255 characters, so a value too long for a narrower MySQL column passes the tests. `EntityColumnWidthDockerTest` catches only the other direction, a column mapped narrower than MySQL.
+
+### Replacing a collection
+Delete the old rows with a `@Modifying` JPQL bulk delete before inserting the new ones. A derived delete waits for the flush while `IDENTITY` inserts run at once, so a kept row hits its unique index. Exception: plan markers, deleted row by row (`.claude/rules/post-plan.md`).
 
 ## Architecture
 

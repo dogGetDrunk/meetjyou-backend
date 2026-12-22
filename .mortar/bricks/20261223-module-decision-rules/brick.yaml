@@ -1,0 +1,9 @@
+key: 20261223-module-decision-rules
+title: 모듈별 설계 결정을 레포 규칙(.claude/rules)으로 옮기기
+size: S
+mode: single
+engine: 1.0.0
+created: '2026-12-22'
+links:
+  notion: https://app.notion.com/p/43e56d9a97d981408045d2155907d016
+  issue: dogGetDrunk/meetjyou-backend#397
