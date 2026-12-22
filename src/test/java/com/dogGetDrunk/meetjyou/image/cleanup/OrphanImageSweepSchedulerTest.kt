@@ -17,7 +17,7 @@ import io.mockk.verify
 import org.springframework.dao.DataAccessResourceFailureException
 import java.util.UUID
 
-/** AT-004: the daily sweep deletes only images whose party or post row is gone. */
+/** AT-004: the daily sweep deletes only images whose post row is gone. */
 class OrphanImageSweepSchedulerTest : BehaviorSpec() {
     private val storage = mockk<OracleObjectStorageService>()
     private val owners = mockk<ImageOwnerRepository>()
@@ -29,8 +29,6 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
     private val deleted = mutableListOf<String>()
 
     private fun names(vararg targets: ImageTarget, uuid: UUID) = targets.map { it.toObjectName(uuid) }
-
-    private fun partyNames(uuid: UUID) = names(ImageTarget.PARTY_ORIGINAL, ImageTarget.PARTY_THUMBNAIL, uuid = uuid)
 
     private fun postNames(uuid: UUID) = names(ImageTarget.POST_ORIGINAL, ImageTarget.POST_THUMBNAIL, uuid = uuid)
 
@@ -58,31 +56,27 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
             }
         }
 
-        given("파티와 모집글 파일이 섞여 있을 때") {
-            val goneParty = UUID.randomUUID()
+        given("행이 있는 모집글과 없는 모집글의 파일이 섞여 있을 때") {
             val livePost = UUID.randomUUID()
             val gonePost = UUID.randomUUID()
             val odd = listOf(
-                "image/party/notes.txt",
-                "image/party/${goneParty}-original.png",
-                "image/party/1-2-3-4-5-original.jpg",
-                "image/party/${goneParty}-other.jpg",
+                "image/post/notes.txt",
+                "image/post/${gonePost}-original.png",
+                "image/post/1-2-3-4-5-original.jpg",
+                "image/post/${gonePost}-other.jpg",
             )
 
             `when`("정리를 한 번 돌리면") {
-                then("파티 이미지 전부와 행이 없는 모집글의 원본과 썸네일을 지우고, 형식이 다른 이름과 살아 있는 행은 남긴다") {
-                    listing(PARTY_PREFIX, partyNames(goneParty) + odd)
-                    listing(POST_PREFIX, postNames(livePost) + postNames(gonePost))
+                then("행이 없는 모집글의 원본과 썸네일만 지우고, 형식이 다른 이름과 살아 있는 행은 남긴다") {
+                    listing(POST_PREFIX, postNames(livePost) + postNames(gonePost) + odd)
                     existing(posts = setOf(livePost))
 
                     sut.sweep()
 
-                    deleted shouldContainExactlyInAnyOrder partyNames(goneParty) + postNames(gonePost)
+                    deleted shouldContainExactlyInAnyOrder postNames(gonePost)
                     verify(exactly = 0) { alerts.sendOperationalAlert(any(), any(), any(), any()) }
                 }
-                then("파티와 모집글 두 접두사만 조회한다") {
-                    listing(PARTY_PREFIX, emptyList())
-                    listing(POST_PREFIX, emptyList())
+                then("모집글 접두사만 조회한다") {
                     existing()
                     val prefixes = mutableListOf<String>()
                     every { storage.listObjectNames(capture(prefixes), any()) } answers {
@@ -91,7 +85,7 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
 
                     sut.sweep()
 
-                    prefixes shouldContainExactlyInAnyOrder listOf(PARTY_PREFIX, POST_PREFIX)
+                    prefixes shouldBe listOf(POST_PREFIX)
                     verify(exactly = 0) { owners.findExistingPostUuids(any()) }
                 }
             }
@@ -102,7 +96,6 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
                 then("존재 확인 쿼리는 파일 수가 아니라 페이지마다 한 번이다") {
                     val first = (1..3).flatMap { postNames(UUID.randomUUID()) }
                     val second = (1..3).flatMap { postNames(UUID.randomUUID()) }
-                    listing(PARTY_PREFIX, emptyList())
                     listing(POST_PREFIX, first, second)
                     existing()
 
@@ -119,10 +112,9 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
 
             `when`("정리를 두 번 돌리면") {
                 then("첫 실행은 알림 1건을 보내고, 다음 실행에서 같은 파일을 다시 지운다") {
-                    listing(PARTY_PREFIX, partyNames(gone))
-                    listing(POST_PREFIX, emptyList())
+                    listing(POST_PREFIX, postNames(gone))
                     existing()
-                    val failing = partyNames(gone).first()
+                    val failing = postNames(gone).first()
                     var failOnce = true
                     every { storage.deleteObject(any()) } answers {
                         val name = firstArg<String>()
@@ -148,7 +140,7 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
         given("목록 조회가 실패하면") {
             `when`("정리를 돌리면") {
                 then("예외를 밖으로 던지지 않고 알림 1건을 보낸다") {
-                    every { storage.listObjectNames(PARTY_PREFIX, null) } throws
+                    every { storage.listObjectNames(POST_PREFIX, null) } throws
                         BmcException(503, "unavailable", "ServiceUnavailable", "req")
 
                     sut.sweep()
@@ -164,7 +156,6 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
         given("존재 확인 쿼리가 실패하면") {
             `when`("정리를 돌리면") {
                 then("예외를 밖으로 던지지 않고 알림 1건을 보내며 그 페이지는 지우지 않는다") {
-                    listing(PARTY_PREFIX, emptyList())
                     listing(POST_PREFIX, postNames(UUID.randomUUID()))
                     every { owners.findExistingPostUuids(any()) } throws DataAccessResourceFailureException("down")
 
@@ -178,7 +169,6 @@ class OrphanImageSweepSchedulerTest : BehaviorSpec() {
     }
 
     private companion object {
-        const val PARTY_PREFIX = "image/party/"
         const val POST_PREFIX = "image/post/"
         const val SOURCE = "OrphanImageSweepScheduler"
     }
