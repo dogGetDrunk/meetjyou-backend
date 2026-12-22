@@ -6,3 +6,6 @@ gate:
 - - ./gradlew
   - test
   - build
+acceptance_tests:
+- src/test/java/com/dogGetDrunk/meetjyou/acceptance
+- src/dockerTest/java/com/dogGetDrunk/meetjyou/acceptance
