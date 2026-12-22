@@ -103,7 +103,7 @@ class LegacyPartyImageAcceptanceTest : BehaviorSpec() {
             then("AC11 완료된 동행은 업로드, 확정, 삭제가 409 PARTY_COMPLETED") { completedRefused() }
         }
         given("AC11 매일 이미지 정리") {
-            then("AC11 image/party/ 객체는 지우고 있는 모집글(숨은 것 포함)의 이미지는 남긴다") { dailySweep() }
+            then("AC11 image/party/ 객체와 있는 모집글(숨은 것 포함)의 이미지는 남기고 고아만 지운다") { dailySweep() }
         }
     }
 
@@ -210,6 +210,7 @@ class LegacyPartyImageAcceptanceTest : BehaviorSpec() {
         touching(post).shouldBeEmpty()
     }
 
+    // image/party/ objects are removed by hand once the release is out, so the sweep must leave them alone.
     private fun dailySweep() {
         val shown = visible()
         val hiddenScene = hidden()
@@ -224,7 +225,7 @@ class LegacyPartyImageAcceptanceTest : BehaviorSpec() {
         sweeper.sweep()
 
         val swept = calls.toList().filter { it.first == DELETE && it.second in listed }.map { it.second }
-        swept shouldContainExactlyInAnyOrder partyImages(shown.party) + partyImages(goneParty) + postImages(gonePost)
+        swept shouldContainExactlyInAnyOrder postImages(gonePost)
         swept.filter { it in postImages(hiddenScene.post) }.shouldBeEmpty()
         listed shouldContain original(hiddenScene.post)
     }

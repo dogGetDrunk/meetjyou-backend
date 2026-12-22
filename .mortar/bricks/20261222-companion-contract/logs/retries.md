@@ -6,3 +6,4 @@
 |---|---|---|---|---|---|---|
 | 2026-12-22T07:45:34.860366+00:00 | tester:test-r1 | claude-opus-5-5 | xhigh | 이전 dispatch d-20261222-companion-contract-test-r1-1 failed |  | d-20261222-companion-contract-test-r1-2 |
 | 2026-12-22T07:53:27.292062+00:00 | tester:test-r1 | claude-opus-5-5 | xhigh | 이전 dispatch d-20261222-companion-contract-test-r1-2 failed |  | d-20261222-companion-contract-test-r1-3 |
+| 2026-12-22T07:58:57.815723+00:00 | tester:test-r1 | claude-opus-5-6 | xhigh | 이전 dispatch d-20261222-companion-contract-test-r1-3 failed |  | d-20261222-companion-contract-test-r1-4 |
