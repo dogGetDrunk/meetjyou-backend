@@ -139,7 +139,7 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
     }
 
     private fun partyImages(uuid: UUID) =
-        listOf(ImageTarget.PARTY_ORIGINAL.toObjectName(uuid), ImageTarget.PARTY_THUMBNAIL.toObjectName(uuid))
+        listOf("$PARTY_PREFIX$uuid-original.jpg", "$PARTY_PREFIX$uuid-thumbnail.jpg")
 
     private fun postImages(uuid: UUID) =
         listOf(ImageTarget.POST_ORIGINAL.toObjectName(uuid), ImageTarget.POST_THUMBNAIL.toObjectName(uuid))
@@ -264,7 +264,7 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
         }
 
         given("AT-004 일일 고아 정리를 실제 DB로 돌리면") {
-            then("행이 없는 모집글의 파일과 옛 파티 파일 전부를 지우고, 공개 모집글과 숨은 모집글의 파일은 남긴다") {
+            then("행이 없는 모집글의 파일만 지우고, 공개 모집글과 숨은 모집글의 파일과 옛 파티 파일은 남긴다") {
                 val host = seeder.user()
                 val (party, livePost) = loneParty(host, withPost = true)
                 val (hidden, _) = loneParty(host, withPost = false)
@@ -279,8 +279,7 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
 
                 sweeper.sweep()
 
-                val expected = partyImages(party.legacyPartyUuid) + postImages(gonePost)
-                deletes.map { it.objectName } shouldContainExactlyInAnyOrder expected
+                deletes.map { it.objectName } shouldContainExactlyInAnyOrder postImages(gonePost)
             }
         }
     }
