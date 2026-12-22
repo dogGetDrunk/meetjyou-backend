@@ -34,25 +34,25 @@ object ApiErrorDocs {
         |---|---|---|
     """.trimIndent()
 
-    private val COMPLETED_PARTY = """
-        ## 종료된 파티
+    private val COMPLETED_COMPANION = """
+        ## 완료된 동행
 
-        종료된 파티에 대한 쓰기 요청은 409 `PARTY_COMPLETED` 로 거절됩니다. 파티장 전용 API를 파티장이 아닌 사용자가 부르면 403이 먼저 옵니다.
+        동행(옛 API의 파티)이 완료되면 쓰기 요청은 409 `PARTY_COMPLETED` 로 거절됩니다. 새 경로(`/posts/{postUuid}/...`)와 옛 경로(`/parties/{partyUuid}/...`)가 같습니다. 호스트 전용 API를 호스트가 아닌 사용자가 부르면 403이 먼저 옵니다.
 
         예외로 허용되는 요청과 이유:
 
-        - 나가기: 종료된 뒤에도 파티를 떠날 수 있어야 함
+        - 나가기: 완료된 뒤에도 동행을 떠날 수 있어야 함
         - 이미 이뤄진 상태의 재시도는 성공으로 답함: 거절 재시도, 완료 재호출, 이미 수락된(JOINED) 멤버의 수락 재시도, 같은 `Idempotency-Key` 와 같은 본문의 모집글 작성 재시도
         - 이미지 다운로드 PAR 발급: 읽기
         - 자기 상태만 바꾸는 요청: 채팅 읽음 표시, 알림 센터 읽음 표시, 모집글 조회수
-        - 개인 계획서(`/plans`)의 수정, 마커 교체, 삭제: 파티 쓰기가 아님. 파티는 연결할 때 만든 자기 계획서를 보여 주므로 개인 계획서를 바꿔도 파티 화면은 그대로
+        - 개인 계획서(`/plans`)의 수정, 마커 교체, 삭제: 동행 쓰기가 아님. 동행은 연결할 때 만든 자기 계획서를 보여 주므로 개인 계획서를 바꿔도 동행 화면은 그대로
 
-        파티 계획서 수정(`PUT /parties/{partyUuid}/plan`), 장소 교체(`PUT /parties/{partyUuid}/plan/markers`)와 공지 저장(`PUT /parties/{partyUuid}/plan/notice`)은 종료된 파티에서 409로 거절됩니다.
+        동행 계획서 수정(`PUT /posts/{postUuid}/plan`), 장소 교체(`PUT /posts/{postUuid}/plan/markers`)와 공지 저장(`PUT /posts/{postUuid}/plan/notice`), 모집글 삭제(`DELETE /posts/{postUuid}`)는 완료된 동행에서 409로 거절됩니다.
 
-        채팅 전송(STOMP)은 종료된 파티에서 403 `CHATROOM_ACCESS_DENIED` 로 거절됩니다.
+        채팅 전송(STOMP)은 완료된 동행에서 403 `CHATROOM_ACCESS_DENIED` 로 거절됩니다.
     """.trimIndent()
 
-    fun description(): String = listOf(INTRO, RESPONSE_FORMAT, errorCodeTable(), COMPLETED_PARTY)
+    fun description(): String = listOf(INTRO, RESPONSE_FORMAT, errorCodeTable(), COMPLETED_COMPANION)
         .joinToString(separator = "\n\n")
 
     internal fun row(name: String, status: Int, message: String): String =

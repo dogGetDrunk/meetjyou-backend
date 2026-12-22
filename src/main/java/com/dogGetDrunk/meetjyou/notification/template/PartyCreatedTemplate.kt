@@ -6,9 +6,9 @@ import java.util.Locale
 
 @Component
 class PartyCreatedTemplate : NotificationTemplate {
-    override fun makeTitle(locale: Locale, payload: NotificationPayload): String = "[새 파티 생성]"
+    override fun makeTitle(locale: Locale, payload: NotificationPayload): String = "[새 동행 생성]"
     override fun makeBody(locale: Locale, payload: NotificationPayload): String {
-        val partyName = payload.bodyArgs["partyName"] ?: "파티"
-        return "$partyName 파티가 생성되었어요."
+        val partyName = payload.bodyArgs["partyName"] ?: "동행"
+        return "$partyName 동행이 생성되었어요."
     }
 }

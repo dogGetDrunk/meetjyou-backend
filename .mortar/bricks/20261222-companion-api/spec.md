@@ -13,7 +13,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - Why safe: the legacy party uuid never changes, and after REQ-004 a visible post never turns hidden again. A post deleted between the translation and the service call makes the service answer as the old route does for a missing party (404 `PARTY_NOT_FOUND`, or 403 where the old method reads the membership first)
 - 수용 기준: AC19
 - 수용 테스트 ID: AT-001
-- 테스트: new `T/companion/CompanionRouteIntegrationTest` (HTTP): every new `{postUuid}` route with an unknown uuid, a hidden draft's post uuid called by its own host, and a legacy party uuid → 404 `POST_NOT_FOUND`. New because no existing test calls these routes
+- 테스트: existing locked `UnknownPostRouteAcceptanceTest` as it is (every new route with an unknown uuid, a hidden draft and a legacy party uuid)
 
 ### REQ-002 New companion routes under the post (AC7, AC8, AC9, AC10, AC11, AC16)
 
@@ -42,7 +42,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - `ApiErrorDocs` and `@Operation` text for every new route, worded with '동행' and '호스트'
 - 수용 기준: AC7, AC8, AC9, AC10, AC11, AC16
 - 수용 테스트 ID: AT-002
-- 테스트: AC16 existing `T/companion/CompletedPartyWriteIntegrationTest` changed (new entries in `BLOCKED`/`ALLOWED`; its route-set equality already fails until they exist). AC7, AC8, AC10, AC11 the new `CompanionRouteIntegrationTest`: one case per route group runs the same scenario through the old and the new route on two identical companions and compares status, error code and the resulting rows and notifications (the old-route behavior itself stays pinned by the existing tests). Every new route with a body is also checked to have no `partyUuid`, `partyName`, `name` or `imageState` key anywhere in its JSON (C-r1-02). New because no existing test calls the new paths. AC9 new `D/companion/CompanionRouteRaceDockerTest`: complete and join request at once through the new routes, both orders (MySQL; H2 is READ COMMITTED). Existing `JoinRequestRaceDockerTest` stays as it is for the old route
+- 테스트: AC16 existing `T/companion/CompletedPartyWriteIntegrationTest` changed (new entries in `BLOCKED`/`ALLOWED`; its route-set equality fails until they exist). AC7, AC8, AC10, AC11 existing locked `CompletionRoute`, `JoinRequestRoute`, `MemberRoute`, `PlanRoute` acceptance tests as they are (each compares the new route with the old one). AC9 existing locked `CompanionRouteRaceAcceptanceDockerTest` as it is
 
 ### REQ-003 One-request create on `POST /posts` (AC1, AC2, AC3, AC4)
 
@@ -56,7 +56,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - Same-key race: no lock (a new row); the loser fails on the key's unique index and `PostController` resolves it through `resolveAfterConflict` as today (scope `CREATE_POST`, post uuid)
 - 수용 기준: AC1, AC2, AC3, AC4
 - 수용 테스트 ID: AT-003
-- 테스트: AC4 existing `CreatePostOnPartyTest`, `PostIdempotencyIntegrationTest`, `CreatePartyIntegrationTest` as they are. AC1, AC2, AC3 new `T/post/CreateCompanionPostIntegrationTest` (HTTP: rows, lounge listing, each invalid input against the same input on `POST /parties`, key replay and conflict). New because the existing create tests all go through `partyUuid`. `CreatePostIdempotencyTest` (unit) changed only if the request constructor change breaks it
+- 테스트: AC4 existing `CreatePostOnPartyTest`, `PostIdempotencyIntegrationTest`, `CreatePartyIntegrationTest` as they are. AC1, AC2, AC3 existing locked `OneRequestCreateAcceptanceTest`, `CompanionDestinationAcceptanceTest` and the docker race test as they are. Changed `IdempotencyKeyServiceTest`: one new case, an old-shape create body hashes as it did before the `companion` field existed (a retry across the deploy); no other test compares the two shapes
 
 ### REQ-004 `DELETE /posts/{postUuid}` deletes the companion (AC12, AC13, AC14, AC15)
 
@@ -73,7 +73,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - `ErrorCodeStatusTest` gets `COMPANION_HAS_MEMBERS` → 409; `ApiErrorDocs` for `DELETE /posts/{postUuid}` lists 403, 404, 409 `PARTY_COMPLETED`, 409 `COMPANION_HAS_MEMBERS`
 - 수용 기준: AC12, AC13, AC14, AC15
 - 수용 테스트 ID: AT-004
-- 테스트: new `T/companion/CompanionDeleteIntegrationTest` (HTTP; reuses `CompanionExitSeeder`): the gate table (AC12, AC13) and the full delete with 0 and 2 pending applicants, a chat room with messages, a plan copy with markers (AC14; rows, notifications, image event, close reason, then 404 on `GET /posts/{uuid}` and `GET /parties/{legacy}`). New because `CompanionExitIntegrationTest` reaches the deletion only through leave. AC15 new `D/companion/CompanionDeleteApproveRaceDockerTest` (both orders). Changed: the existing tests that pinned DELETE as hiding — `HiddenPostIntegrationTest` (its delete-then-publish-again cases go; the hidden-draft cases from `POST /parties` stay), `PostHostAuthorizationTest`, `DeletedImageCleanupIntegrationTest` (delete path), `CompanionExitIntegrationTest` only if it asserts the leave close reason through the changed `finish` signature. Locked `HiddenPostAcceptanceTest` (data-move) pins DELETE as hiding: raised as a dispute after the tester's first run, not edited
+- 테스트: AC12, AC13, AC14 existing locked `CompanionDeleteAcceptanceTest` as it is; AC15 existing locked docker race test as it is. Changed because deleting no longer hides: `PostHostAuthorizationTest` (its three delete cases go: 403 and 409 are in the locked test, the hide case describes removed behavior), `CompanionExitIntegrationTest`, `CompanionExitEventsTest`, `UpdatePartyPlanSyncTest`, `ImageParConnectionIntegrationTest`, `ErrorCodeStatusTest`, `D/companion/PostUpdatePartyCompleteDeadlockDockerTest` (the delete goes through `CompanionExitService`). `DeletedImageCleanupIntegrationTest` as it is
 
 ### REQ-005 `PUT /posts/{postUuid}` takes the companion info (AC5, AC6)
 
@@ -85,7 +85,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - Docs: `ApiErrorDocs` and `@Operation` for `PUT /posts/{postUuid}` list the `companion` object and its errors: 400 (partial object, a companion field outside `companion`, finish before start, changed start in the past), 409 `PARTY_CAPACITY_BELOW_JOINED`, 403 and 404 for the plan, plus today's (C-r1-08)
 - 수용 기준: AC5, AC6
 - 수용 테스트 ID: AT-005
-- 테스트: existing `UpdatePartyInfoTest`, `UpdatePartyPlanSyncTest`, `PostPartySyncIntegrationTest` as they are (old route through the shared applier). AC6 old body: existing `UpdatePostCompPreferenceIntegrationTest`/`PostHostAuthorizationTest` as they are plus one new case in the new `T/post/UpdatePostCompanionInfoIntegrationTest`, which also covers AC5 (each gate) and the partial body. New because no test sends companion fields to `PUT /posts`
+- 테스트: existing `UpdatePartyInfoTest`, `UpdatePartyPlanSyncTest`, `PostPartySyncIntegrationTest` (old route through the shared applier). AC5, AC6 existing locked `CompanionInfoEditAcceptanceTest`, `MisplacedCompanionFieldAcceptanceTest`, `CompanionDestinationAcceptanceTest` as they are
 
 ### REQ-006 Lists by post (AC18, AC25)
 
@@ -95,7 +95,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - New repository variants filter `hidden = false` in the query (count included), never in memory
 - 수용 기준: AC18, AC25
 - 수용 테스트 ID: AT-006
-- 테스트: new `T/companion/CompanionListIntegrationTest` (same companions and order as the old route, a hidden draft absent, no party keys, admin-only 403, and after `PATCH /posts/{uuid}/status` the changed `recruitmentStatus` in the new lists: AC28, C-r1-04). AC25 existing `WithdrawalCompanionExitIntegrationTest`, `WithdrawnUserPurgeIntegrationTest`, `PostAuthorSummaryIntegrationTest`, `ChatConnectEntryIntegrationTest` as they are
+- 테스트: AC18, AC25, AC28 existing locked `CompanionListAcceptanceTest`, `CurrentHostAcceptanceTest`, `SharedPostRouteAcceptanceTest` as they are. New `T/companion/CompanionListQueryCountIntegrationTest`: the lists run the same number of SQL statements for one companion and for four; no existing test counts the statements of these lists
 
 ### REQ-007 Post uuid in chat responses and events (AC20, AC29)
 
@@ -104,7 +104,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - `ChatRoomEvent` gains `postUuid: UUID?`. `ChatRoomEventBroadcaster` methods take the `Post` (or both uuids) instead of `partyUuid` alone; the read-updated event's lookup `findPartyUuidByRoomUuid` becomes a projection of both uuids (one query, as today)
 - 수용 기준: AC20, AC29
 - 수용 테스트 ID: AT-007
-- 테스트: changed `T/chat/ChatUnreadAggregationIntegrationTest` (room list: one more field) and `ChatMessageResponseTest`/broadcaster unit tests whose constructor calls change. New `T/chat/ChatRoomPostUuidIntegrationTest` for the event payloads over STOMP (approve, ban, leave, complete, read) and the draft's null. New because no existing test reads `postUuid` from these
+- 테스트: AC20, AC29 existing locked `ChatRoomPostAcceptanceTest` as it is. Changed: chat unit tests whose constructor or method calls change; `ChatRoomEventBroadcasterTest` also checks both uuids, `ChatReadServiceQueryOptimizationTest` also refuses the new projection query on the bulk path
 
 ### REQ-008 Push data and wording (AC21, AC22, AC23)
 
@@ -114,7 +114,7 @@ Structure (intent, option A): new routes translate the post uuid to the legacy p
   - Notification center: received and sent lists already name the post title and carry `postUuid`; only the `@Operation` descriptions change '파티' → '동행'
 - 수용 기준: AC21, AC22, AC23
 - 수용 테스트 ID: AT-008
-- 테스트: new `T/notification/template/CompanionTemplateWordingTest` (every `PARTY_*` template, with and without the title: no '파티', expected text). Changed: existing tests asserting the old text (`CompanionExitIntegrationTest`, `CompletionAutoRejectIntegrationTest` and any other found by `grep '파티' src/test`, listed in result). AC21 changed `CompanionNotificationAcceptanceTest` is locked: the new key goes in the new `CompanionRouteIntegrationTest` notification checks. AC23 existing `NotificationCenterServiceTest`, `GetMyApplications*` as they are
+- 테스트: AC21, AC22 existing locked `CompanionPushAcceptanceTest`, `ApplicationInboxAcceptanceTest` as they are. Changed: existing tests asserting the old text (`CompanionExitIntegrationTest`, `CompletionAutoRejectIntegrationTest`)
 
 ### REQ-009 Unchanged behavior (AC17, AC24, AC26, AC27, AC28)
 

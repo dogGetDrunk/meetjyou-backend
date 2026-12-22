@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component
  * Deletes whole companions in a fixed number of statements, children first because the FKs of the
  * companion tables and the chat room to the post do not cascade: chat data → chat rooms → companion
  * preferences, view counts and view logs → applications → memberships → plan markers → plans → posts.
- * It is the only code that hard-deletes a companion (a lone host leaving or withdrawing). Every step is a bulk JPQL
+ * It is the only code that hard-deletes a companion (a lone host leaving,
+ * withdrawing or deleting the post). Every step is a bulk JPQL
  * delete that flushes first and clears nothing, so the caller's pending changes on other rows
  * survive. The caller must not have modified the deleted rows (a later flush would update rows that
  * are gone). The posts' images in Object Storage are deleted after commit: one

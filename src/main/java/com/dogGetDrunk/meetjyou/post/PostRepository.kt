@@ -20,6 +20,17 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueri
     @Query("SELECT p FROM Post p WHERE p.uuid = :uuid AND p.hidden = false")
     fun findVisibleByUuid(@Param("uuid") uuid: UUID): Post?
 
+    // Scalar on purpose: the post routes translate their uuid before the service's own transaction, whose
+    // first read of the post must be its row lock. The value never changes, so it cannot go stale.
+    @Query("SELECT p.legacyPartyUuid FROM Post p WHERE p.uuid = :uuid AND p.hidden = false")
+    fun findLegacyPartyUuidByVisibleUuid(@Param("uuid") uuid: UUID): UUID?
+
+    @Query(
+        value = "SELECT p FROM Post p LEFT JOIN FETCH p.place WHERE p.hidden = false",
+        countQuery = "SELECT COUNT(p) FROM Post p WHERE p.hidden = false",
+    )
+    fun findAllVisible(pageable: Pageable): Page<Post>
+
     fun findByLegacyPartyUuid(legacyPartyUuid: UUID): Post?
     fun findAllByLegacyPartyUuidIn(legacyPartyUuids: Collection<UUID>): List<Post>
 
@@ -64,4 +75,19 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueri
         """,
     )
     fun findAllByCompanionPlanUuid(@Param("planUuid") planUuid: UUID, pageable: Pageable): Page<Post>
+
+    /** [findAllByCompanionPlanUuid] for the post routes: a hidden draft is left out. */
+    @Query(
+        value = """
+            SELECT p FROM Post p LEFT JOIN FETCH p.place
+            WHERE p.hidden = false
+            AND EXISTS (SELECT 1 FROM CompanionPlan pp WHERE pp.post = p AND pp.uuid = :planUuid)
+        """,
+        countQuery = """
+            SELECT COUNT(p) FROM Post p
+            WHERE p.hidden = false
+            AND EXISTS (SELECT 1 FROM CompanionPlan pp WHERE pp.post = p AND pp.uuid = :planUuid)
+        """,
+    )
+    fun findAllVisibleByCompanionPlanUuid(@Param("planUuid") planUuid: UUID, pageable: Pageable): Page<Post>
 }

@@ -198,7 +198,7 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
                     val everyone = seed.applicants + listOf(seed.host, seed.member, seed.rejected)
                     val rows = outbox(everyone, AUTO_REJECTED)
                     rows.map { it.userId } shouldContainExactlyInAnyOrder seed.applicants.map { it.id }
-                    rows.map { it.title }.toSet() shouldBe setOf("[파티 참여 신청 마감]")
+                    rows.map { it.title }.toSet() shouldBe setOf("[동행 참여 신청 마감]")
                     rows.map { it.body }.toSet() shouldBe setOf("$PARTY_NAME 동행이 완료되어 신청이 마감되었어요.")
                 }
             }

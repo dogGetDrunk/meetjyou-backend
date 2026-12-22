@@ -11,3 +11,7 @@
   - C-r1-08: `POST /posts`, `PUT /posts` 의 API 문서 갱신과 새 오류 목록 추가
 - r2 (수용 테스트 1라운드 질문 반영, 2026-12-22)
   - acceptance-tests-r1 Q1: `PUT /posts/{postUuid}` 본문의 최상위에 동행 칸이 있으면 400(사람 결정), 확정 인터페이스와 API 문서 오류 목록에 추가
+
+- r3 (구현 중, 2026-12-22)
+  - 구현자 테스트 계획 축소: 잠긴 수용 테스트가 이미 HTTP와 MySQL에서 증명하는 기준은 그 테스트를 그대로 쓰고, 새 테스트는 빈틈 두 가지(옛 모양 생성 본문의 멱등 해시 유지, 새 목록의 SQL 문 수)만 추가. 요구사항과 확정 인터페이스 변경 없음
+  - 구현 위치: 계획의 `CompanionCreator` 와 `CompanionInfoApplier` 를 별도 클래스로 두지 않고 `CompanionInfoService.createCompanion` 과 `applyInfo` 로 둠. 같은 의존성을 쓰는 클래스 둘을 더 만들 이유가 없음

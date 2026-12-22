@@ -1,5 +1,8 @@
 package com.dogGetDrunk.meetjyou.companion
 
+import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
+import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
+import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
@@ -25,6 +28,8 @@ import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.PostService
 import com.dogGetDrunk.meetjyou.post.PostStatus
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
+import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
+import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.support.PlaceTestDoubles
@@ -88,6 +93,10 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
     @Autowired private lateinit var applicationInbox: ApplicationInboxRepository
     @Autowired private lateinit var compPreferenceRepository: CompPreferenceRepository
     @Autowired private lateinit var preferenceRepository: PreferenceRepository
+    @Autowired private lateinit var chatMessageRepository: ChatMessageRepository
+    @Autowired private lateinit var chatParticipantRepository: ChatParticipantRepository
+    @Autowired private lateinit var postViewCountRepository: PostViewCountRepository
+    @Autowired private lateinit var postViewLogRepository: PostViewLogRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
     private val currentUserUuid = ThreadLocal<UUID>()
@@ -111,6 +120,23 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
             postRepository, userRepository, compPreferenceRepository, preferenceRepository, companionService,
             companionPlanReader, companionMemberRepository, mockk(relaxed = true), currentUserProvider,
             chatRoomRepository, mockk(relaxed = true), PlaceTestDoubles.regionCatalog(),
+        )
+    }
+
+    private val companionExitService by lazy {
+        val chat = ChatParticipantService(
+            chatParticipantRepository, chatMessageRepository, chatRoomRepository, userRepository,
+            companionMemberRepository, mockk(relaxed = true),
+        )
+        val deleter = CompanionBulkDeleter(
+            chat, chatRoomRepository, compPreferenceRepository, postViewCountRepository, postViewLogRepository,
+            postRepository, companionApplications, companionMemberRepository, companionPlanMarkerRepository,
+            companionPlanRepository, mockk(relaxed = true),
+        )
+        val processor = CompanionExitProcessor(companionApplications, chatRoomRepository, userRepository, deleter)
+        CompanionExitService(
+            postRepository, companionMemberRepository, companionApplications, processor,
+            CompanionExitEvents(chat, mockk(relaxed = true), mockk(relaxed = true)), currentUserProvider,
         )
     }
 
@@ -176,7 +202,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
             ({ postService.updatePost(seed.postUuid, request) })
         }
         Writer.PARTY_INFO_EDIT -> partyInfoEdit(seed)
-        Writer.POST_DELETE -> ({ postService.deletePost(seed.postUuid) })
+        Writer.POST_DELETE -> ({ companionExitService.deleteCompanion(seed.postUuid) })
     }
 
     private fun partyInfoEdit(seed: Seed): () -> Unit {
@@ -270,6 +296,9 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
 
         beforeSpec {
             every { currentUserProvider.uuid } answers { currentUserUuid.get() }
+            every { currentUserProvider.user } answers {
+                userRepository.findByUuid(currentUserUuid.get()) ?: error("user missing")
+            }
         }
 
         given("완료 트랜잭션이 파티 락을 보유한 경우") {

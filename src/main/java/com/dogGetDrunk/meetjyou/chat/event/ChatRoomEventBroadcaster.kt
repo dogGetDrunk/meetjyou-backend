@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.chat.event
 
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Component
 import java.util.UUID
@@ -11,14 +12,15 @@ class ChatRoomEventBroadcaster(
 
     fun broadcastPartyCompleted(
         roomUuid: UUID,
-        partyUuid: UUID,
+        companion: ChatRoomCompanion,
         actorUserUuid: UUID,
     ) {
         broadcast(
             ChatRoomEvent(
                 type = ChatRoomEventType.PARTY_COMPLETED,
                 roomUuid = roomUuid,
-                partyUuid = partyUuid,
+                partyUuid = companion.partyUuid,
+                postUuid = companion.postUuid,
                 actorUserUuid = actorUserUuid,
             )
         )
@@ -26,14 +28,15 @@ class ChatRoomEventBroadcaster(
 
     fun broadcastMemberJoined(
         roomUuid: UUID,
-        partyUuid: UUID,
+        companion: ChatRoomCompanion,
         targetUserUuid: UUID,
     ) {
         broadcast(
             ChatRoomEvent(
                 type = ChatRoomEventType.MEMBER_JOINED,
                 roomUuid = roomUuid,
-                partyUuid = partyUuid,
+                partyUuid = companion.partyUuid,
+                postUuid = companion.postUuid,
                 actorUserUuid = targetUserUuid,
                 targetUserUuid = targetUserUuid,
             )
@@ -42,7 +45,7 @@ class ChatRoomEventBroadcaster(
 
     fun broadcastMemberBanned(
         roomUuid: UUID,
-        partyUuid: UUID,
+        companion: ChatRoomCompanion,
         actorUserUuid: UUID,
         targetUserUuid: UUID,
     ) {
@@ -50,7 +53,8 @@ class ChatRoomEventBroadcaster(
             ChatRoomEvent(
                 type = ChatRoomEventType.MEMBER_BANNED,
                 roomUuid = roomUuid,
-                partyUuid = partyUuid,
+                partyUuid = companion.partyUuid,
+                postUuid = companion.postUuid,
                 actorUserUuid = actorUserUuid,
                 targetUserUuid = targetUserUuid,
             )
@@ -59,14 +63,15 @@ class ChatRoomEventBroadcaster(
 
     fun broadcastMemberLeft(
         roomUuid: UUID,
-        partyUuid: UUID,
+        companion: ChatRoomCompanion,
         targetUserUuid: UUID,
     ) {
         broadcast(
             ChatRoomEvent(
                 type = ChatRoomEventType.MEMBER_LEFT,
                 roomUuid = roomUuid,
-                partyUuid = partyUuid,
+                partyUuid = companion.partyUuid,
+                postUuid = companion.postUuid,
                 actorUserUuid = targetUserUuid,
                 targetUserUuid = targetUserUuid,
             )
@@ -75,7 +80,7 @@ class ChatRoomEventBroadcaster(
 
     fun broadcastChatReadUpdated(
         roomUuid: UUID,
-        partyUuid: UUID,
+        companion: ChatRoomCompanion,
         readerUserUuid: UUID,
         previousLastReadMessageId: Long?,
         currentLastReadMessageId: Long,
@@ -84,7 +89,8 @@ class ChatRoomEventBroadcaster(
             ChatRoomEvent(
                 type = ChatRoomEventType.CHAT_READ_UPDATED,
                 roomUuid = roomUuid,
-                partyUuid = partyUuid,
+                partyUuid = companion.partyUuid,
+                postUuid = companion.postUuid,
                 readerUserUuid = readerUserUuid,
                 previousLastReadMessageId = previousLastReadMessageId,
                 currentLastReadMessageId = currentLastReadMessageId,

@@ -318,6 +318,17 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
             "DELETE /api/v1/posts/{postUuid}" to Blocked(Caller.HOST),
             "POST /api/v1/posts/{postUuid}/img/par/upload" to Blocked(Caller.HOST),
             "DELETE /api/v1/posts/{postUuid}/img" to Blocked(Caller.HOST),
+            "PUT /api/v1/posts/{postUuid}/plan/notice" to Blocked(Caller.HOST) { mapOf("content" to "공지") },
+            "PUT /api/v1/posts/{postUuid}/plan" to Blocked(Caller.HOST) {
+                mapOf("title" to "새 계획", "location" to "제주", "centerLat" to 33.0, "centerLng" to 126.0)
+            },
+            "PUT /api/v1/posts/{postUuid}/plan/markers" to Blocked(Caller.HOST) {
+                mapOf("markers" to emptyList<Any>())
+            },
+            "POST /api/v1/posts/{postUuid}/members/{targetUserUuid}/ban" to Blocked(Caller.HOST),
+            "POST /api/v1/posts/{postUuid}/join-requests/{applicantUuid}/approve" to Blocked(Caller.HOST),
+            "POST /api/v1/posts/{postUuid}/join-requests" to Blocked(Caller.APPLICANT) { emptyMap<String, Any>() },
+            "DELETE /api/v1/posts/{postUuid}/join-requests/me" to Blocked(Caller.APPLICANT),
         )
 
         // Why each is still allowed on a completed party; ApiErrorDocs lists the same exceptions for the client.
@@ -327,6 +338,10 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
             "POST /api/v1/parties/{partyUuid}/join-requests/{applicantUuid}/reject" to
                 "completion already rejected every pending request; a reject retry succeeds",
             "POST /api/v1/parties/{partyUuid}/img/original/par/download" to "a read that only issues a download URL",
+            "POST /api/v1/posts/{postUuid}/leave" to "members can still leave a finished companion",
+            "POST /api/v1/posts/{postUuid}/complete" to "completing again is a retry of a reached state",
+            "POST /api/v1/posts/{postUuid}/join-requests/{applicantUuid}/reject" to
+                "completion already rejected every pending request; a reject retry succeeds",
             "POST /api/v1/posts/{postUuid}/img/original/par/download" to "a read that only issues a download URL",
         )
     }

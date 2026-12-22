@@ -1,6 +1,5 @@
 package com.dogGetDrunk.meetjyou.companion
 
-import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
@@ -19,7 +18,8 @@ import org.springframework.stereotype.Component
  * - completed, or the user is a member → leave only
  * - in progress, the user is host, other members → the first accepted member becomes host ([HostSuccession]),
  *   pending requests stay but turn unread for the new host; the party's plan is the party's own, so it stays
- * - in progress, the host is alone → the party is deleted ([CompanionBulkDeleter]) and its applicants told
+ * - in progress, the host is alone → the party is deleted ([CompanionBulkDeleter]) and its applicants told;
+ *   a post delete is this same case, allowed only when it applies
  *
  * Callers lock the posts, then their JOINED memberships; the posts' pending applications are locked here
  * (post → membership → application). A fixed number of queries whatever the party count; notifications
@@ -116,9 +116,4 @@ class CompanionExitProcessor(
 
     private fun loadUsers(ids: Collection<Long>): Map<Long, User> =
         if (ids.isEmpty()) emptyMap() else userRepository.findAllById(ids.toSet()).associateBy { it.id }
-
-    companion object {
-        /** Close reason for the leave API; the withdrawal closes every session with USER_WITHDRAWN instead. */
-        val LEAVE_REASON = ChatAccessRevocationReason.MEMBER_LEFT
-    }
 }

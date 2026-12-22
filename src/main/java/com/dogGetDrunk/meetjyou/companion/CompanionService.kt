@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.companion
 import com.dogGetDrunk.meetjyou.chat.connection.ChatAccessRevocationReason
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventBroadcaster
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PlanNotFoundException
@@ -30,9 +31,13 @@ import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.companion.application.PostApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.acceptedApplicationTimes
+import com.dogGetDrunk.meetjyou.companion.dto.CompanionJoinRequestsResponse
+import com.dogGetDrunk.meetjyou.companion.dto.CompanionMemberResponse
 import com.dogGetDrunk.meetjyou.companion.dto.GetMyPartyResponse
 import com.dogGetDrunk.meetjyou.companion.dto.GetPartyResponse
 import com.dogGetDrunk.meetjyou.companion.dto.GetPendingJoinRequestsResponse
+import com.dogGetDrunk.meetjyou.companion.dto.JoinCompanionResponse
 import com.dogGetDrunk.meetjyou.companion.dto.JoinPartyResponse
 import com.dogGetDrunk.meetjyou.companion.dto.JoinRequestStatus
 import com.dogGetDrunk.meetjyou.companion.dto.MyApplicationResponse
@@ -150,7 +155,7 @@ class CompanionService(
         val partyUuids = membershipPage.content.map { it.post.legacyPartyUuid }
         val roomByPartyUuid = chatRoomRepository.findAllWithPostByPartyUuidIn(partyUuids)
             .associateBy { it.post.legacyPartyUuid }
-        val appliedAt = acceptedApplicationTimes(membershipPage.content)
+        val appliedAt = companionApplicationRepository.acceptedApplicationTimes(membershipPage.content)
         val planUuids = companionPlanReader.planUuidsByPostId(membershipPage.content.map { it.post })
         return membershipPage.map { companionMember ->
             val chatRoom = roomByPartyUuid[companionMember.post.legacyPartyUuid]
@@ -163,6 +168,16 @@ class CompanionService(
 
     @Transactional
     fun requestJoinParty(partyUuid: UUID, applicationNote: String?): JoinPartyResponse {
+        submitJoinRequest(partyUuid, applicationNote)
+        return JoinPartyResponse(partyUuid = partyUuid, status = "PENDING")
+    }
+
+    /** [requestJoinParty] for the post routes. */
+    @Transactional
+    fun requestJoinCompanion(partyUuid: UUID, applicationNote: String?): JoinCompanionResponse =
+        JoinCompanionResponse.of(submitJoinRequest(partyUuid, applicationNote))
+
+    private fun submitJoinRequest(partyUuid: UUID, applicationNote: String?): Post {
         val userUuid = currentUserProvider.uuid
         log.info("Party join requested. partyUuid={}, userUuid={}", partyUuid, userUuid)
 
@@ -180,7 +195,7 @@ class CompanionService(
         notifyHostOfJoinRequest(post, partyUuid, userUuid, application)
 
         log.info("Party join request submitted. partyUuid={}, userUuid={}", partyUuid, userUuid)
-        return JoinPartyResponse(partyUuid = partyUuid, status = "PENDING")
+        return post
     }
 
     private fun validateJoinable(post: Post) {
@@ -232,9 +247,7 @@ class CompanionService(
                     payload = NotificationPayload(
                         type = NotificationType.PARTY_JOIN_REQUEST,
                         bodyArgs = mapOf("applicant" to applicant.nickname),
-                        data = mapOf(
-                            "partyUuid" to partyUuid.toString(),
-                            "partyName" to post.title,
+                        data = CompanionPushData.of(post, NotificationType.PARTY_JOIN_REQUEST) + mapOf(
                             "applicantUuid" to userUuid.toString(),
                             "applicantNickname" to applicant.nickname,
                             "appliedAt" to appliedAt,
@@ -304,9 +317,9 @@ class CompanionService(
         request.accept(now)
         companionMemberRepository.save(CompanionMember.acceptedMember(post, request.applicant, now))
         post.joined++
-        enterChatRoom(partyUuid, applicantUuid)
+        enterChatRoom(post, applicantUuid)
         notifyApplicantApproved(post, partyUuid, applicantUuid)
-        notifyExistingMembersOfNewMember(partyUuid, applicantUuid)
+        notifyExistingMembersOfNewMember(post, applicantUuid)
 
         log.info("Join request approved. partyUuid={}, applicantUuid={}", partyUuid, applicantUuid)
     }
@@ -337,12 +350,12 @@ class CompanionService(
         return companionApplicationRepository.lockById(latest.id)
     }
 
-    private fun enterChatRoom(partyUuid: UUID, applicantUuid: UUID) {
-        val chatRoom = chatRoomRepository.findByPostLegacyPartyUuid(partyUuid) ?: return
+    private fun enterChatRoom(post: Post, applicantUuid: UUID) {
+        val chatRoom = chatRoomRepository.findByPostLegacyPartyUuid(post.legacyPartyUuid) ?: return
         chatParticipantService.enterRoom(chatRoom.uuid, applicantUuid)
         chatRoomEventBroadcaster.broadcastMemberJoined(
             roomUuid = chatRoom.uuid,
-            partyUuid = partyUuid,
+            companion = ChatRoomCompanion.of(post),
             targetUserUuid = applicantUuid,
         )
     }
@@ -354,20 +367,16 @@ class CompanionService(
                 payload = NotificationPayload(
                     type = NotificationType.PARTY_JOIN_ACCEPTED,
                     bodyArgs = mapOf("partyName" to post.title),
-                    data = mapOf(
-                        "type" to "PARTY_JOIN_ACCEPTED",
-                        "partyUuid" to partyUuid.toString(),
-                        "partyName" to post.title,
-                    ),
+                    data = CompanionPushData.of(post, NotificationType.PARTY_JOIN_ACCEPTED),
                     dedupKey = "join_accepted:${partyUuid}:${applicantUuid}",
                 ),
             )
         )
     }
 
-    private fun notifyExistingMembersOfNewMember(partyUuid: UUID, applicantUuid: UUID) {
+    private fun notifyExistingMembersOfNewMember(post: Post, applicantUuid: UUID) {
         val applicant = userRepository.findByUuid(applicantUuid) ?: throw UserNotFoundException(applicantUuid)
-        companionMemberRepository.findAllWithUserByPartyUuidAndMemberStatus(partyUuid, MemberStatus.JOINED)
+        companionMemberRepository.findAllWithUserByPartyUuidAndMemberStatus(post.legacyPartyUuid, MemberStatus.JOINED)
             .filter { it.user.uuid != applicantUuid }
             .forEach { membership ->
                 publisher.publishEvent(
@@ -376,7 +385,7 @@ class CompanionService(
                         payload = NotificationPayload(
                             type = NotificationType.PARTY_MEMBER_JOINED,
                             bodyArgs = mapOf("member" to applicant.nickname),
-                            data = mapOf("partyUuid" to partyUuid.toString()),
+                            data = CompanionPushData.of(post, NotificationType.PARTY_MEMBER_JOINED),
                         ),
                     )
                 )
@@ -417,11 +426,7 @@ class CompanionService(
                 payload = NotificationPayload(
                     type = type,
                     bodyArgs = mapOf("partyName" to post.title),
-                    data = mapOf(
-                        "type" to type.name,
-                        "partyUuid" to post.legacyPartyUuid.toString(),
-                        "partyName" to post.title,
-                    ),
+                    data = CompanionPushData.of(post, type),
                     dedupKey = rejectionDedupKey(post.legacyPartyUuid, applicantUuid, application),
                 ),
             )
@@ -453,11 +458,7 @@ class CompanionService(
 
     @Transactional(readOnly = true)
     fun getPendingJoinRequests(partyUuid: UUID): GetPendingJoinRequestsResponse {
-        requireActiveHostMembership(partyUuid, currentUserProvider.uuid)
-
-        val pending = companionApplicationRepository
-            .findAllWithApplicantByPartyUuidAndStatus(partyUuid, ApplicationStatus.PENDING)
-            .sortedWith(PENDING_ORDER)
+        val pending = loadPendingAsHost(partyUuid)
         val postUuid = postRepository.findByLegacyPartyUuid(partyUuid)?.publicUuid
 
         return GetPendingJoinRequestsResponse(
@@ -477,8 +478,30 @@ class CompanionService(
         )
     }
 
+    /** [getPendingJoinRequests] for the post routes. */
     @Transactional(readOnly = true)
-    fun getPartyMembers(partyUuid: UUID): List<PartyMemberResponse> {
+    fun getCompanionJoinRequests(partyUuid: UUID): CompanionJoinRequestsResponse {
+        val pending = loadPendingAsHost(partyUuid)
+        return CompanionJoinRequestsResponse.of(requireParty(partyUuid), pending)
+    }
+
+    private fun loadPendingAsHost(partyUuid: UUID): List<CompanionApplication> {
+        requireActiveHostMembership(partyUuid, currentUserProvider.uuid)
+        return companionApplicationRepository
+            .findAllWithApplicantByPartyUuidAndStatus(partyUuid, ApplicationStatus.PENDING)
+            .sortedWith(PENDING_ORDER)
+    }
+
+    @Transactional(readOnly = true)
+    fun getPartyMembers(partyUuid: UUID): List<PartyMemberResponse> =
+        loadMembersAsMember(partyUuid).map { (member, appliedAt) -> PartyMemberResponse.of(member, appliedAt) }
+
+    /** [getPartyMembers] for the post routes. */
+    @Transactional(readOnly = true)
+    fun getCompanionMembers(partyUuid: UUID): List<CompanionMemberResponse> =
+        loadMembersAsMember(partyUuid).map { (member, appliedAt) -> CompanionMemberResponse.of(member, appliedAt) }
+
+    private fun loadMembersAsMember(partyUuid: UUID): List<Pair<CompanionMember, Instant>> {
         val userUuid = currentUserProvider.uuid
         val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, userUuid)
         if (membership == null || !membership.isActiveMember()) {
@@ -489,21 +512,8 @@ class CompanionService(
         val members =
             companionMemberRepository.findAllWithUserByPartyUuidAndMemberStatus(partyUuid, MemberStatus.JOINED)
             .sortedWith(compareBy<CompanionMember>({ it.joinedAt }, { it.id }))
-        val appliedAt = acceptedApplicationTimes(members)
-        return members.map { PartyMemberResponse.of(it, appliedAt[it.post.id to it.user.id] ?: it.joinedAt) }
-    }
-
-    /**
-     * Application time of each membership's accepted application, keyed by (post id, user id), in one
-     * query. A membership without one (the host, who never applied) shows its own joinedAt instead.
-     */
-    private fun acceptedApplicationTimes(memberships: List<CompanionMember>): Map<Pair<Long, Long>, Instant> {
-        if (memberships.isEmpty()) return emptyMap()
-        return companionApplicationRepository.findAllByPostIdInAndApplicantIdInAndStatus(
-            memberships.map { it.post.id }.toSet(),
-            memberships.map { it.user.id }.toSet(),
-            ApplicationStatus.ACCEPTED,
-        ).associate { (it.post.id to it.applicant.id) to it.appliedAt }
+        val appliedAt = companionApplicationRepository.acceptedApplicationTimes(members)
+        return members.map { it to (appliedAt[it.post.id to it.user.id] ?: it.joinedAt) }
     }
 
     @Transactional(readOnly = true)
@@ -607,7 +617,7 @@ class CompanionService(
 
         post.complete()
         rejectPendingRequests(post, NotificationType.PARTY_JOIN_AUTO_REJECTED)
-        broadcastPartyCompleted(partyUuid, userUuid)
+        broadcastPartyCompleted(post, userUuid)
 
         log.info("Party completed. partyUuid={}, userUuid={}", partyUuid, userUuid)
     }
@@ -659,7 +669,7 @@ class CompanionService(
         chatRoomRepository.findByPostLegacyPartyUuid(partyUuid)?.let { chatRoom ->
             chatRoomEventBroadcaster.broadcastMemberBanned(
                 roomUuid = chatRoom.uuid,
-                partyUuid = partyUuid,
+                companion = ChatRoomCompanion.of(post),
                 actorUserUuid = userUuid,
                 targetUserUuid = targetUserUuid,
             )
@@ -680,11 +690,11 @@ class CompanionService(
         requireHostedImageOwner(partyUuid)
     }
 
-    private fun broadcastPartyCompleted(partyUuid: UUID, actorUserUuid: UUID) {
-        val chatRoom = chatRoomRepository.findByPostLegacyPartyUuid(partyUuid) ?: return
+    private fun broadcastPartyCompleted(post: Post, actorUserUuid: UUID) {
+        val chatRoom = chatRoomRepository.findByPostLegacyPartyUuid(post.legacyPartyUuid) ?: return
         chatRoomEventBroadcaster.broadcastPartyCompleted(
             roomUuid = chatRoom.uuid,
-            partyUuid = partyUuid,
+            companion = ChatRoomCompanion.of(post),
             actorUserUuid = actorUserUuid,
         )
     }

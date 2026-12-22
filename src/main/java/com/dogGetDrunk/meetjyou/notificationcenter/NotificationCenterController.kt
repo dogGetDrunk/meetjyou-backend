@@ -39,7 +39,7 @@ class NotificationCenterController(
         notificationCenterService.markNoticesRead()
     }
 
-    @Operation(summary = "받은 신청 목록 조회", description = "내가 파티장인 파티에 들어온 PENDING 신청 목록과 읽지 않은 수를 반환합니다.")
+    @Operation(summary = "받은 신청 목록 조회", description = "내가 호스트인 동행에 들어온 PENDING 신청 목록과 읽지 않은 수를 반환합니다.")
     @GetMapping("/received-applications")
     fun getReceivedApplications(
         @ParameterObject
@@ -55,7 +55,7 @@ class NotificationCenterController(
         notificationCenterService.markReceivedApplicationsRead()
     }
 
-    @Operation(summary = "보낸 신청 목록 조회", description = "내가 한 파티 신청 목록과 상태 변경 미확인 수를 반환합니다.")
+    @Operation(summary = "보낸 신청 목록 조회", description = "내가 한 동행 참여 신청 목록과 상태 변경 미확인 수를 반환합니다.")
     @GetMapping("/sent-applications")
     fun getSentApplications(
         @ParameterObject

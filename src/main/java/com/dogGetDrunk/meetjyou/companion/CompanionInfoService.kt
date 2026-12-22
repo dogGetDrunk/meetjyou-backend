@@ -34,13 +34,15 @@ import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
 /**
- * The old party routes that write capacity, itinerary, destination and plan; those values change only
- * here. A party is created as a hidden post, and publishing makes that same post visible.
+ * Every write of a companion's capacity, itinerary, destination and plan, for the old party routes and
+ * the post routes alike, so the two cannot drift: [createCompanion] and [applyInfo] are the shared steps.
+ * The old route creates a hidden post that is published later; a post create makes a visible one at once.
  */
 @Service
 // One entry point for the party's own fields (create and info update): splitting it would duplicate
@@ -71,13 +73,7 @@ class CompanionInfoService(
                 ?.let { return buildCreatePartyResponse(it) }
         }
 
-        // Checked before anything is written: only the caller's own personal plan can be copied in.
-        val source = request.planUuid?.let { findOwnedPlan(it, host.uuid) }
-        val post = buildParty(request, host)
-        postRepository.save(post)
-        val companionPlan = source?.let { companionPlanLinker.copyInto(post, it) }
-        companionMemberRepository.save(CompanionMember(post, host, CompanionRole.HOST))
-        val chatRoom = chatRoomRepository.save(ChatRoom(post = post))
+        val (post, chatRoom, companionPlan) = createCompanion(request.toInfo(), request.name, host)
 
         if (idempotencyKey != null && requestHash != null) {
             idempotencyKeyService.record(
@@ -86,6 +82,30 @@ class CompanionInfoService(
         }
         log.info("Party created: uuid={}, host={}, roomUuid={}", post.legacyPartyUuid, host.uuid, chatRoom.uuid)
         return CreatePartyResponse.of(post, regionCatalog.response(post.regionCode), chatRoom, companionPlan?.uuid)
+    }
+
+    data class CreatedCompanion(val post: Post, val chatRoom: ChatRoom, val companionPlan: CompanionPlan?)
+
+    /**
+     * The companion's rows in the caller's transaction: post, plan copy, HOST membership, chat room. The
+     * post stays hidden unless [prepare], which runs before the first write, publishes it.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun createCompanion(
+        info: CompanionInfo,
+        title: String,
+        host: User,
+        prepare: (Post) -> Unit = {},
+    ): CreatedCompanion {
+        // Checked before anything is written: only the caller's own personal plan can be copied in.
+        val source = info.planUuid?.let { findOwnedPlan(it, host.uuid) }
+        val post = buildPost(info, title, host)
+        prepare(post)
+        postRepository.save(post)
+        val companionPlan = source?.let { companionPlanLinker.copyInto(post, it) }
+        companionMemberRepository.save(CompanionMember(post, host, CompanionRole.HOST))
+        val chatRoom = chatRoomRepository.save(ChatRoom(post = post))
+        return CreatedCompanion(post, chatRoom, companionPlan)
     }
 
     /**
@@ -111,30 +131,39 @@ class CompanionInfoService(
         val userUuid = currentUserProvider.uuid
         validateCurrentHost(partyUuid, userUuid)
         post.requireNotCompleted()
-        validateItinStart(post, request.itinStart)
-        validateCapacity(post, request.capacity)
-        val currentPlan = companionPlanReader.find(partyUuid)
-        val planChange = resolvePlanChange(currentPlan, request.planUuid, userUuid)
-        val destination = travelDestinationResolver.resolve(
-            request.regionCode, request.placeId, request.tourContentId, post.travelDestination(),
-        )
-
-        post.applyInfo(request.capacity, request.itinStart, request.itinFinish, request.location, destination)
-        // After applyInfo: a new copy is cut to the party's new itinerary.
-        val companionPlan = applyPlanChange(post, currentPlan, planChange)
+        val companionPlan = applyInfo(post, request.toInfo(), userUuid)
         log.info("Party info updated: uuid={}", partyUuid)
         return UpdatePartyResponse.of(post, regionCatalog.response(post.regionCode), companionPlan?.uuid)
     }
 
-    private fun buildParty(request: CreatePartyRequest, host: User): Post {
-        val destination = travelDestinationResolver.resolve(request.regionCode, request.placeId, request.tourContentId)
+    /**
+     * Replaces the companion's info and returns its plan afterwards. The caller holds the post row lock and
+     * has checked the current host and "not completed"; every check here runs before the first write.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun applyInfo(post: Post, info: CompanionInfo, userUuid: UUID): CompanionPlan? {
+        validateItinStart(post, info.itinStart)
+        validateCapacity(post, info.capacity)
+        val currentPlan = companionPlanReader.find(post.legacyPartyUuid)
+        val planChange = resolvePlanChange(currentPlan, info.planUuid, userUuid)
+        val destination = travelDestinationResolver.resolve(
+            info.regionCode, info.placeId, info.tourContentId, post.travelDestination(),
+        )
+
+        post.applyInfo(info.capacity, info.itinStart, info.itinFinish, info.location, destination)
+        // After applyInfo: a new copy is cut to the companion's new itinerary.
+        return applyPlanChange(post, currentPlan, planChange)
+    }
+
+    private fun buildPost(info: CompanionInfo, title: String, host: User): Post {
+        val destination = travelDestinationResolver.resolve(info.regionCode, info.placeId, info.tourContentId)
         val post = Post(
-            itinStart = request.itinStart,
-            itinFinish = request.itinFinish,
-            destination = request.location,
+            itinStart = info.itinStart,
+            itinFinish = info.itinFinish,
+            destination = info.location,
             joined = 1,
-            capacity = request.capacity,
-            title = request.name,
+            capacity = info.capacity,
+            title = title,
         )
         post.author = host
         post.applyTravelDestination(destination)

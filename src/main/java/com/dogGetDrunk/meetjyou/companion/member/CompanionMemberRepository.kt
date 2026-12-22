@@ -109,6 +109,50 @@ interface CompanionMemberRepository : JpaRepository<CompanionMember, Long>, Comp
         pageable: Pageable,
     ): Page<CompanionMember>
 
+    // The next two leave out hidden drafts: the post routes list only companions with a visible post.
+    @Query(
+        value = """
+            select up
+            from CompanionMember up
+            join fetch up.post p
+            left join fetch p.place
+            where up.user.uuid = :userUuid and p.hidden = false
+        """,
+        countQuery = """
+            select count(up)
+            from CompanionMember up
+            where up.user.uuid = :userUuid and up.post.hidden = false
+        """
+    )
+    fun findAllWithVisiblePostByUserUuid(
+        @Param("userUuid") userUuid: UUID,
+        pageable: Pageable,
+    ): Page<CompanionMember>
+
+    @Query(
+        value = """
+            select up
+            from CompanionMember up
+            join fetch up.post p
+            left join fetch p.place
+            where up.user.uuid = :userUuid
+              and up.memberStatus = :memberStatus
+              and p.hidden = false
+        """,
+        countQuery = """
+            select count(up)
+            from CompanionMember up
+            where up.user.uuid = :userUuid
+              and up.memberStatus = :memberStatus
+              and up.post.hidden = false
+        """
+    )
+    fun findAllWithVisiblePostByUserUuidAndMemberStatus(
+        @Param("userUuid") userUuid: UUID,
+        @Param("memberStatus") memberStatus: MemberStatus,
+        pageable: Pageable,
+    ): Page<CompanionMember>
+
     // Scalar on purpose: the withdrawal reads post ids without loading posts or memberships, so
     // its post lock (PostRowLock.lockAllByIdIn) is the first read of those rows.
     @Query("select up.post.id from CompanionMember up where up.user.id = :userId and up.memberStatus = :memberStatus")

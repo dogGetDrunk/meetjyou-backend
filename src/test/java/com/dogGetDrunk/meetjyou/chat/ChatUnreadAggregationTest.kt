@@ -42,6 +42,7 @@ class ChatUnreadAggregationTest : StringSpec({
             val parties = List(roomCount) {
                 val post = mockk<Post>()
                 every { post.legacyPartyUuid } returns UUID.randomUUID()
+                every { post.publicUuid } returns UUID.randomUUID()
                 every { post.title } returns "party-$it"
                 post
             }

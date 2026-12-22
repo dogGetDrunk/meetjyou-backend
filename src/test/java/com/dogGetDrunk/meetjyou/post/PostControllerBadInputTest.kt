@@ -22,7 +22,7 @@ class PostControllerBadInputTest : BehaviorSpec() {
     private val postService = mockk<PostService>()
 
     private val mockMvc = MockMvcBuilders
-        .standaloneSetup(PostController(postService))
+        .standaloneSetup(PostController(postService, mockk()))
         .setCustomArgumentResolvers(PageableHandlerMethodArgumentResolver())
         .setControllerAdvice(GlobalExceptionHandler(mockk<DiscordAlertService>(relaxed = true)))
         .build()

@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.chat.connection
 import com.dogGetDrunk.meetjyou.chat.ChatReadService
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantService
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
@@ -29,7 +30,8 @@ class ChatRoomEntryTest : BehaviorSpec() {
 
     private val roomUuid = UUID.randomUUID()
     private val userUuid = UUID.randomUUID()
-    private val access = ChatRoomAccess(roomUuid, ROOM_ID, UUID.randomUUID(), MEMBERSHIP_ID, userUuid, USER_ID)
+    private val companion = ChatRoomCompanion(partyUuid = UUID.randomUUID(), postUuid = UUID.randomUUID())
+    private val access = ChatRoomAccess(roomUuid, ROOM_ID, companion, MEMBERSHIP_ID, userUuid, USER_ID)
 
     private fun violation(constraintName: String) = DataIntegrityViolationException(
         "could not execute statement",

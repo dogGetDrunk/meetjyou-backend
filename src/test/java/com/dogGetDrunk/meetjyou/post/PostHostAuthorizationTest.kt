@@ -7,7 +7,6 @@ import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
-import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
@@ -18,13 +17,9 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.shouldNotBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verify
-import io.mockk.verifyOrder
-import org.springframework.context.ApplicationEventPublisher
 
 /**
  * AT-004-1 AT-004-2: edit and delete follow the party's current host (HOST JOINED), not the post's
@@ -41,11 +36,6 @@ class PostHostAuthorizationTest : BehaviorSpec() {
         CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, mockk(relaxed = true),
         currentUserProvider, mockk(relaxed = true), mockk(relaxed = true), PlaceTestDoubles.regionCatalog(),
     )
-    private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
-
-    init {
-        sut.eventPublisher = publisher
-    }
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
@@ -90,26 +80,6 @@ class PostHostAuthorizationTest : BehaviorSpec() {
                     response.partyName shouldBe post.title
                 }
             }
-
-            `when`("A가 삭제하면") {
-                then("403이고 지우지 않는다") {
-                    actAs(writer, CompanionRole.MEMBER)
-                    shouldThrow<PostUpdateAccessDeniedException> { sut.deletePost(post.uuid) }
-                    post.hidden shouldBe false
-                    verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
-                }
-            }
-
-            `when`("B가 삭제하면") {
-                then("숨기고, 커밋 뒤 이미지 정리용 이벤트를 숨기기 전 uuid로 낸다") {
-                    actAs(host, CompanionRole.HOST)
-                    val listedUuid = post.uuid
-                    sut.deletePost(listedUuid)
-                    post.hidden shouldBe true
-                    post.uuid shouldNotBe listedUuid
-                    verify(exactly = 1) { publisher.publishEvent(DeletedImageOwnersEvent(setOf(listedUuid))) }
-                }
-            }
         }
 
         given("AT-004-2 그 밖의 호출자") {
@@ -125,16 +95,6 @@ class PostHostAuthorizationTest : BehaviorSpec() {
                     actAs(host, CompanionRole.HOST)
                     party.complete()
                     shouldThrow<PartyCompletedException> { sut.updatePost(post.uuid, edit) }
-                }
-            }
-
-            `when`("완료된 파티의 현재 파티장이 삭제하면") {
-                then("409 PARTY_COMPLETED이고 지우지 않는다") {
-                    actAs(host, CompanionRole.HOST)
-                    party.complete()
-                    shouldThrow<PartyCompletedException> { sut.deletePost(post.uuid) }
-                    post.hidden shouldBe false
-                    verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
                 }
             }
         }

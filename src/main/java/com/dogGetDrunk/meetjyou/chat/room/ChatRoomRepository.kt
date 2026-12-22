@@ -38,13 +38,23 @@ interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
     )
     fun findPartyUuidByRoomUuid(roomUuid: UUID): UUID?
 
+    @Query(
+        """
+        select new com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion(p.legacyPartyUuid, p.uuid, p.hidden)
+        from ChatRoom cr
+        join cr.post p
+        where cr.uuid = :roomUuid
+        """
+    )
+    fun findCompanionByRoomUuid(roomUuid: UUID): ChatRoomCompanion?
+
     /**
      * The room, its companion and the user's membership in one round trip: no row means no room, null
      * membership columns mean the user never joined.
      */
     @Query(
         """
-        select cr.id as roomId, p.legacyPartyUuid as partyUuid, u.id as userId,
+        select cr.id as roomId, p.legacyPartyUuid as partyUuid, p.uuid as postUuid, p.hidden as hidden, u.id as userId,
                up.id as membershipId, up.memberStatus as memberStatus
         from ChatRoom cr
         join cr.post p

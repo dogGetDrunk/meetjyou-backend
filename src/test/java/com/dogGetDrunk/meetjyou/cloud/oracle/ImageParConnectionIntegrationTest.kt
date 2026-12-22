@@ -114,12 +114,12 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
     }
 
     // Fresh uuids per case keep the download PAR cache from answering instead of OCI.
-    private fun scene(): Scene {
+    private fun scene(published: Boolean = true): Scene {
         val tag = UUID.randomUUID().toString().take(NICKNAME_LENGTH)
         val user = users.save(User(null, tag, AuthProvider.KAKAO, tag))
         val party = NotificationCenterFixtures.party()
         parties.save(party)
-        val post = posts.save(NotificationCenterFixtures.post(party, user))
+        val post = if (published) posts.save(NotificationCenterFixtures.post(party, user)) else party
         memberships.save(NotificationCenterFixtures.hostCompanionMember(party, user))
         return Scene(user, party, post)
     }
@@ -245,9 +245,7 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
                 assertOciCalls(PAR to ImageTarget.POST_ORIGINAL.toObjectName(s.post.uuid))
             }
             then("모집글이 숨어 있으면 204, OCI 호출 없음") {
-                val s = scene()
-                s.post.hide()
-                posts.save(s.post)
+                val s = scene(published = false)
                 call(s.user, HttpMethod.POST, "/parties/${s.party.legacyPartyUuid}/img/original/par/download")
                     .statusCode shouldBe HttpStatus.NO_CONTENT
                 assertOciCalls()

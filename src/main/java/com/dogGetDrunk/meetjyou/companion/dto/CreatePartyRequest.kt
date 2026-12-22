@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.companion.dto
 
+import com.dogGetDrunk.meetjyou.companion.CompanionInfo
 import com.dogGetDrunk.meetjyou.place.Region
 import com.dogGetDrunk.meetjyou.place.TravelDestination
 import com.dogGetDrunk.meetjyou.post.Post
@@ -46,6 +47,10 @@ data class CreatePartyRequest(
     @Schema(hidden = true)
     @JsonIgnore
     fun isItinFinishAfterItinStart(): Boolean = itinFinish.isAfter(itinStart)
+
+    fun toInfo() = CompanionInfo(
+        capacity, itinStart, itinFinish, location, regionCode, placeId, tourContentId, planUuid,
+    )
 }
 
 object PartyInfoLimits {

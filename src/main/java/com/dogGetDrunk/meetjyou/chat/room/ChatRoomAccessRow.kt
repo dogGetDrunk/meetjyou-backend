@@ -7,6 +7,8 @@ import java.util.UUID
 interface ChatRoomAccessRow {
     val roomId: Long
     val partyUuid: UUID
+    val postUuid: UUID
+    val hidden: Boolean
     val userId: Long?
     val membershipId: Long?
     val memberStatus: MemberStatus?

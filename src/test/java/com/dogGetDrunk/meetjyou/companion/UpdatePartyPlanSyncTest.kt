@@ -67,9 +67,9 @@ class UpdatePartyPlanSyncTest : BehaviorSpec() {
         }
 
         // The linker copies into the party's plan; the fake reader then sees it, as the next read would.
-        fun stubCopy(source: Plan) {
+        fun stubCopy(source: Plan, target: Post = party) {
             every { planRepository.findByUuid(source.uuid) } returns source
-            every { companionPlanLinker.copyInto(party, source) } answers { companionPlanReader.link(party) }
+            every { companionPlanLinker.copyInto(target, source) } answers { companionPlanReader.link(target) }
         }
 
         given("AT-003-4 파티 정보 수정에 planUuid가 오면") {
@@ -145,13 +145,18 @@ class UpdatePartyPlanSyncTest : BehaviorSpec() {
             `when`("모집글이 숨어 있으면") {
                 then("사본은 만들어지고 공개 여부는 비어 있다") {
                     val source = PlanFixtures.plan(owner = host)
-                    stubCopy(source)
-                    party.hide()
+                    val draft = NotificationCenterFixtures.party()
+                    every { postRepository.lockByLegacyPartyUuid(draft.legacyPartyUuid) } returns draft
+                    every {
+                        companionMemberRepository
+                            .findByPostLegacyPartyUuidAndUserUuid(draft.legacyPartyUuid, host.uuid)
+                    } returns CompanionMember(draft, host, CompanionRole.HOST)
+                    stubCopy(source, draft)
 
-                    sut.updatePartyInfo(party.legacyPartyUuid, request(party, source.uuid))
+                    sut.updatePartyInfo(draft.legacyPartyUuid, request(draft, source.uuid))
 
-                    verify(exactly = 1) { companionPlanLinker.copyInto(party, source) }
-                    party.isPlanPublic shouldBe null
+                    verify(exactly = 1) { companionPlanLinker.copyInto(draft, source) }
+                    draft.isPlanPublic shouldBe null
                 }
             }
         }
