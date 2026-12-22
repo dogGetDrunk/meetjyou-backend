@@ -11,6 +11,7 @@
 - `CompanionPlan.changeNotice` 가 공지와 시각을 함께 바꾸는 유일한 자리: 같은 내용이면 그대로, 비우면 둘 다 null
 - `GET`, `PUT /posts/{postUuid}/plan/notice` 와 `GET /chat/rooms/{roomUuid}/messages` 응답에 `noticeUpdatedAt`
 - 옛 `/parties/{partyUuid}/plan/notice` 응답 키, 채팅방 목록, 계획서, 모집글 응답은 그대로
+- `.claude/rules/party.md` 의 공지 설명 갱신(세션에서 잠긴 파일이라 사람이 적용)
 - 테스트 수(base와 비교): 추가 55, 고침 7, 합침 0, 삭제 0
 - 잠긴 수용 테스트: 새로 54개(H2 51, MySQL 3). 기존 `PlanRouteAcceptanceTest` 의 공지 키 확인 2개를 테스터가 고침
 - 구현 시작 뒤 바뀐 수용 테스트: 없음
@@ -27,7 +28,8 @@
 
 - 구현 전: `20261222T111940Z-ec009e57`, 실패(1725개 중 50개, 의도한 실패)
 - 구현 후: `20261222T112700Z-74d130ad`, 2026-12-22 11:27 UTC, 173.6초, 커밋 `a43f614`, 통과(1726개, 실패 0, 건너뜀 0)
-- MySQL 테스트(`dockerTest`)는 게이트에 없고 이 세션에서 Docker에 접근할 수 없어 로컬에서 돌리지 못함. 컴파일만 확인, 실행은 PR의 CI가 확인
+- 최종(규칙 문서 반영 뒤): `20261222T113124Z-9cd011c0`, 2026-12-22T11:31 UTC, 4.4초, 커밋 `1c864fd`, 통과
+- MySQL 테스트(`dockerTest`): 이 세션에서 Docker에 접근할 수 없어 로컬에서 돌리지 못함. PR #394의 CI(`./gradlew build dockerTest`, 실행 51046377752, 커밋 `891ab39`)에서 통과. 그 뒤 바뀐 것은 문서뿐
 
 ## 핵심 결정과 기각한 대안
 
@@ -50,6 +52,5 @@
   - `PartyNoticeColumnDockerTest`(modified): 공지를 바꾸는 방법이 `changeNotice` 로 바뀜, 시각 정밀도 확인 추가
   - `GetPartyNoticeTest`(modified): 준비 코드만 `changeNotice` 로 바뀜
   - `CompanionPlanServiceTest`(modified): 준비 코드 변경, 시각 확인과 같은 내용 재저장 테스트 추가
-- `.claude/rules/party.md` 의 공지 줄 갱신: 이 세션에서 잠긴 파일이라 사람이 적용
 - 안드로이드 앱이 채팅방을 열 때 메시지 내역을 부르는지 확인
 - 라운지 브릭(`20261222-lounge-filter-search`)도 V63을 쓸 수 있음. 늦게 머지하는 쪽이 번호를 올림
