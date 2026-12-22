@@ -1,0 +1,9 @@
+key: 20261222-post-visibility
+title: 모집글 공개/비공개 설정과 공개 계획서의 공지 열람
+size: M
+mode: single
+engine: 1.0.0
+created: '2026-12-22'
+links:
+  notion: https://app.notion.com/p/43e56d9a97d98152874cfb41be0689d0
+  issue: dogGetDrunk/meetjyou-backend#398
