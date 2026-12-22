@@ -1,7 +1,7 @@
 version: 1
-base_ref: origin/integration/dongheng
+base_ref: origin/main
 merge_method: merge
-ci: required
+ci: queue
 gate:
 - - ./gradlew
   - test
