@@ -69,10 +69,11 @@ object LegacyPartySort {
 
     // Most posts share a status, and the database may order equal rows differently for each page, so a post
     // could show up on two pages or on none. The other sorts keep their order: created_at is read off an index.
+    // The id runs in the last order's direction, as the lounge list has always ended its sorts.
     private fun withTieBreak(orders: List<Sort.Order>): List<Sort.Order> {
         val byStatus = orders.firstOrNull { it.property.substringAfterLast('.') in STATUS_ORDERS } ?: return orders
         val id = byStatus.property.replaceAfterLast('.', ID, missingDelimiterValue = ID)
-        return if (orders.any { it.property == id }) orders else orders.plus(Sort.Order.asc(id))
+        return if (orders.any { it.property == id }) orders else orders.plus(Sort.Order(orders.last().direction, id))
     }
 
     // Every party answers the same image state now, so ordering by it orders nothing.

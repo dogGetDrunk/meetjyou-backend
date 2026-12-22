@@ -27,6 +27,7 @@ import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.PostService
 import com.dogGetDrunk.meetjyou.post.PostStatus
 import com.dogGetDrunk.meetjyou.post.dto.CompanionSpec
+import com.dogGetDrunk.meetjyou.post.dto.PostListFilter
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
 import com.dogGetDrunk.meetjyou.preference.CompPreference
@@ -41,6 +42,7 @@ import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.workrequests.WorkRequestClient
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
@@ -51,6 +53,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
@@ -333,6 +337,38 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
                     tx.executeWithoutResult {
                         parties.findByLegacyPartyUuid(seed.party)?.progressStatus shouldBe
                             CompanionProgressStatus.COMPLETED
+                    }
+                }
+            }
+        }
+
+        given("상태와 시작일이 같은 모집글이 여러 개일 때") {
+            `when`("라운지 목록을 상태로 정렬하면") {
+                then("같은 상태의 글은 마지막 정렬과 같은 방향의 작성 순서로 나온다") {
+                    val oldestFirst = List(3) { seed() }
+                    // Other cases leave posts whose preferences no response can show.
+                    val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
+                    tx.executeWithoutResult {
+                        oldestFirst.forEach { posts.findVisibleByUuid(it.post)?.title = tag }
+                    }
+                    val newestFirst = oldestFirst.reversed()
+                    mapOf(
+                        listOf(Sort.Order.desc("status")) to newestFirst,
+                        listOf(Sort.Order.asc("status")) to oldestFirst,
+                        listOf(Sort.Order.desc("progressStatus")) to newestFirst,
+                        // The old party name runs the other way round on the post, and the tie-break with it.
+                        listOf(Sort.Order.asc("party.recruitmentStatus")) to newestFirst,
+                        listOf(Sort.Order.asc("status"), Sort.Order.desc("itinStart")) to newestFirst,
+                    ).forEach { (orders, expected) ->
+                        withClue(orders) {
+                            val page = PageRequest.of(0, oldestFirst.size, Sort.by(orders))
+                            var listed = emptyList<UUID>()
+                            runAs(oldestFirst.first().host) {
+                                listed = service.getAllPosts(page, PostListFilter(keyword = tag))
+                                    .content.map { it.uuid }
+                            }.getOrThrow()
+                            listed shouldBe expected.map { it.post }
+                        }
                     }
                 }
             }

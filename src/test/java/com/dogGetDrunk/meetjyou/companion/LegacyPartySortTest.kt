@@ -40,13 +40,13 @@ class LegacyPartySortTest : BehaviorSpec({
             }
         }
 
-        then("상태로 정렬하면 같은 상태끼리 페이지마다 순서가 달라지지 않게 id가 마지막 기준이 된다") {
+        then("상태로 정렬하면 같은 상태끼리 페이지마다 순서가 달라지지 않게 id가 마지막 정렬과 같은 방향으로 붙는다") {
             mapOf(
                 "recruitmentStatus" to Sort.Order.desc("recruitmentOrder"),
                 "progressStatus" to Sort.Order.asc("progressOrder"),
             ).forEach { (old, expected) ->
                 withClue(old) {
-                    val onPost = listOf(expected, Sort.Order.asc("id"))
+                    val onPost = listOf(expected, expected.withProperty("id"))
                     LegacyPartySort.ofPartyList(sorted(Sort.Order.asc(old))).sort.toList() shouldBe onPost
                     LegacyPartySort.ofPostList(sorted(Sort.Order.asc("party.$old"))).sort.toList() shouldBe onPost
                     LegacyPartySort.ofPartyChildList(sorted(Sort.Order.asc("party.$old"))).sort.toList() shouldBe
