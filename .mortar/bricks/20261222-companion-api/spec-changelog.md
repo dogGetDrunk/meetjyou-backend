@@ -15,3 +15,6 @@
 - r3 (구현 중, 2026-12-22)
   - 구현자 테스트 계획 축소: 잠긴 수용 테스트가 이미 HTTP와 MySQL에서 증명하는 기준은 그 테스트를 그대로 쓰고, 새 테스트는 빈틈 두 가지(옛 모양 생성 본문의 멱등 해시 유지, 새 목록의 SQL 문 수)만 추가. 요구사항과 확정 인터페이스 변경 없음
   - 구현 위치: 계획의 `CompanionCreator` 와 `CompanionInfoApplier` 를 별도 클래스로 두지 않고 `CompanionInfoService.createCompanion` 과 `applyInfo` 로 둠. 같은 의존성을 쓰는 클래스 둘을 더 만들 이유가 없음
+
+- r4 (검증 1라운드 반영, 2026-12-22)
+  - REQ-004: `COMPANION_HAS_MEMBERS` 의 문구를 영어로 바꿈(사람 승인, V-r1-02)
