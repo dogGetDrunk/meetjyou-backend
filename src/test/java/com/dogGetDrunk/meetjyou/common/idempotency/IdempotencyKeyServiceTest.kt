@@ -65,7 +65,8 @@ class IdempotencyKeyServiceTest : BehaviorSpec() {
                 then("그 칸이 생기기 전 본문의 해시와 같다 (배포를 사이에 둔 재시도가 409가 되지 않음)") {
                     val partyUuid = UUID.randomUUID()
                     val now = CreatePostRequest(
-                        partyUuid = partyUuid, title = "Trip", content = "content", isInstant = false, companionSpec = null,
+                        partyUuid = partyUuid, title = "Trip", content = "content",
+                        isInstant = false, companionSpec = null,
                     )
                     val before = OldCreatePostBody(partyUuid, "Trip", "content", isInstant = false)
 

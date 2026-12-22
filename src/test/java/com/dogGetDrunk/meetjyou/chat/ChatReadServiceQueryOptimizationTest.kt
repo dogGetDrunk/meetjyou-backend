@@ -140,7 +140,8 @@ class ChatReadServiceQueryOptimizationTest : BehaviorSpec() {
         given("markLatestMessageAsReadOnEntry 호출 시") {
             val user = UserFixtures.user()
             val access = ChatRoomAccess(
-                UUID.randomUUID(), ROOM_ID, ChatRoomCompanion(UUID.randomUUID(), UUID.randomUUID()), MEMBERSHIP_A, user.uuid, USER_ID,
+                UUID.randomUUID(), ROOM_ID, ChatRoomCompanion(UUID.randomUUID(), UUID.randomUUID()),
+                MEMBERSHIP_A, user.uuid, USER_ID,
             )
 
             `when`("멤버의 커서가 최신 메시지보다 뒤면") {

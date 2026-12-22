@@ -88,7 +88,8 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
                     verify(exactly = 1) {
                         chatRoomEntry.enter(
                             ChatRoomAccess(
-                                roomUuid, ROOM_ID, ChatRoomCompanion(partyUuid, postUuid), MEMBERSHIP_ID, user.uuid, USER_ID,
+                                roomUuid, ROOM_ID, ChatRoomCompanion(partyUuid, postUuid),
+                                MEMBERSHIP_ID, user.uuid, USER_ID,
                             ),
                             SESSION_ID,
                         )
