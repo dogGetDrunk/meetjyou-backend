@@ -43,7 +43,7 @@ class LoadtestSeedDockerTest : BehaviorSpec({
                 run.output shouldContain "rows/s"
                 db.connect().use { connection ->
                     connection.update("SET SESSION information_schema_stats_expiry = 0")
-                    connection.createStatement().use { it.execute("ANALYZE TABLE chat_message, post, party, `user`") }
+                    connection.createStatement().use { it.execute("ANALYZE TABLE chat_message, post, `user`") }
                     val size = connection.queryLong(
                         "SELECT SUM(data_length + index_length) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()",
                     )
@@ -72,17 +72,17 @@ class LoadtestSeedDockerTest : BehaviorSpec({
         Then("두 그룹이 고정 모양대로 들어가고 뒤 그룹은 앞 그룹만 가리킨다") {
             db.connect().use { connection ->
                 fun count(sql: String) = connection.queryLong(sql)
-                count("SELECT COUNT(*) FROM party") shouldBe 2
-                count("SELECT COUNT(*) FROM user_party WHERE member_status = 'JOINED'") shouldBe 8
-                count("SELECT COUNT(*) FROM party_application WHERE status = 'ACCEPTED'") shouldBe 6
-                count("SELECT COUNT(*) FROM party_application WHERE status = 'PENDING'") shouldBe 1
+                count("SELECT COUNT(*) FROM post") shouldBe 2
+                count("SELECT COUNT(*) FROM companion_member WHERE member_status = 'JOINED'") shouldBe 8
+                count("SELECT COUNT(*) FROM companion_application WHERE status = 'ACCEPTED'") shouldBe 6
+                count("SELECT COUNT(*) FROM companion_application WHERE status = 'PENDING'") shouldBe 1
                 count("SELECT COUNT(*) FROM chat_message") shouldBe 6
                 count("SELECT COUNT(*) FROM post_view_logs") shouldBe 4
                 count("SELECT MAX(views) FROM post_view_counts") shouldBe 4
                 count(
                     """
-                    SELECT COUNT(*) FROM party_application a
-                    JOIN user_party m ON m.party_id = a.party_id AND m.user_id = a.applicant_id
+                    SELECT COUNT(*) FROM companion_application a
+                    JOIN companion_member m ON m.post_id = a.post_id AND m.user_id = a.applicant_id
                     WHERE a.status = 'ACCEPTED' AND a.status_changed_at = m.joined_at AND a.applied_at < m.joined_at
                     """.trimIndent(),
                 ) shouldBe 6

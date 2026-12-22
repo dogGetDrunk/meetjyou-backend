@@ -1,6 +1,5 @@
 package com.dogGetDrunk.meetjyou.image.cleanup
 
-import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PartyImgService
 import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PostImgService
 import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
@@ -17,7 +16,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Deletes the images of deleted parties and posts right after the deleting transaction commits.
+ * Deletes the images of deleted posts right after the deleting transaction commits.
  *
  * The OCI calls run on a dedicated thread, not the request thread: an AFTER_COMMIT listener and
  * open-in-view both run before the request's connection is released, so a synchronous OCI call would
@@ -29,7 +28,6 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 @Component
 class DeletedImageCleanupListener(
-    private val partyImgService: PartyImgService,
     private val postImgService: PostImgService,
 ) {
     private val log = LoggerFactory.getLogger(DeletedImageCleanupListener::class.java)
@@ -47,13 +45,12 @@ class DeletedImageCleanupListener(
     // one is a bug, and deleting images of rows that may still exist would be worse than skipping.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun on(event: DeletedImageOwnersEvent) {
-        if (event.partyUuids.isEmpty() && event.postUuids.isEmpty()) return
+        if (event.postUuids.isEmpty()) return
         try {
             executor.execute { deleteImages(event) }
         } catch (e: RejectedExecutionException) {
             log.warn(
-                "Image cleanup queue rejected a task; the daily sweep will delete them. parties={}, posts={}",
-                event.partyUuids,
+                "Image cleanup queue rejected a task; the daily sweep will delete them. posts={}",
                 event.postUuids,
                 e,
             )
@@ -77,13 +74,11 @@ class DeletedImageCleanupListener(
     @Suppress("TooGenericExceptionCaught")
     private fun deleteImages(event: DeletedImageOwnersEvent) {
         try {
-            event.partyUuids.forEach { partyImgService.deletePartyImg(it) }
             event.postUuids.forEach { postImgService.deletePostImg(it) }
-            log.info("Deleted images of deleted rows. parties={}, posts={}", event.partyUuids, event.postUuids)
+            log.info("Deleted images of deleted posts. posts={}", event.postUuids)
         } catch (e: Exception) {
             log.warn(
-                "Image cleanup after commit failed; the daily sweep will retry. parties={}, posts={}",
-                event.partyUuids,
+                "Image cleanup after commit failed; the daily sweep will retry. posts={}",
                 event.postUuids,
                 e,
             )

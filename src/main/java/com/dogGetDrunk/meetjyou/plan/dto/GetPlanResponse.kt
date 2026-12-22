@@ -1,11 +1,11 @@
 package com.dogGetDrunk.meetjyou.plan.dto
 
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
 import com.dogGetDrunk.meetjyou.place.dto.PlaceSummaryResponse
 import com.dogGetDrunk.meetjyou.place.dto.RegionResponse
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
 import com.dogGetDrunk.meetjyou.plan.MarkerFields
 import com.dogGetDrunk.meetjyou.plan.Plan
+import com.dogGetDrunk.meetjyou.post.Post
 import java.time.Instant
 import java.util.UUID
 
@@ -47,15 +47,15 @@ data class GetPlanResponse(
 
         /** A party's plan: its period is the party's itinerary, and it has no owner, memo or favorite. */
         fun ofParty(
-            plan: PartyPlan,
-            party: Party,
+            plan: CompanionPlan,
+            post: Post,
             markers: List<MarkerFields>,
             region: RegionResponse?,
         ) = GetPlanResponse(
             uuid = plan.uuid,
             title = plan.title,
-            itinStart = party.itinStart,
-            itinFinish = party.itinFinish,
+            itinStart = post.itinStart,
+            itinFinish = post.itinFinish,
             destination = plan.destination,
             centerLat = plan.centerLat,
             centerLng = plan.centerLng,

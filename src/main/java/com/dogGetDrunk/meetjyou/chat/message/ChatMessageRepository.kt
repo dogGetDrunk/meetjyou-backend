@@ -108,10 +108,10 @@ interface ChatMessageRepository : JpaRepository<ChatMessage, Long> {
         select cr.uuid as roomUuid, count(cm) as unreadCount
         from ChatMessage cm
         join cm.room cr
-        join UserParty up on up.party = cr.party
+        join CompanionMember up on up.post = cr.post
         where cr.uuid in :roomUuids
           and up.user.uuid = :requesterUuid
-          and up.memberStatus = com.dogGetDrunk.meetjyou.userparty.MemberStatus.JOINED
+          and up.memberStatus = com.dogGetDrunk.meetjyou.companion.member.MemberStatus.JOINED
           and cm.sender.uuid <> :requesterUuid
           and (up.lastReadMessageId is null or cm.id > up.lastReadMessageId)
         group by cr.uuid
@@ -127,9 +127,9 @@ interface ChatMessageRepository : JpaRepository<ChatMessage, Long> {
         select cm.id as messageId, count(up) as unreadCount
         from ChatMessage cm
         join cm.room cr
-        join UserParty up on up.party = cr.party
+        join CompanionMember up on up.post = cr.post
         where cm.id in :messageIds
-          and up.memberStatus = com.dogGetDrunk.meetjyou.userparty.MemberStatus.JOINED
+          and up.memberStatus = com.dogGetDrunk.meetjyou.companion.member.MemberStatus.JOINED
           and up.user <> cm.sender
           and (up.lastReadMessageId is null or up.lastReadMessageId < cm.id)
         group by cm.id

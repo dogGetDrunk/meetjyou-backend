@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.post
 
+import com.dogGetDrunk.meetjyou.companion.LegacyPartySort
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PreferenceNotFoundException
@@ -14,12 +15,10 @@ import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.chat.room.dto.ChatRoomResponse
 import com.dogGetDrunk.meetjyou.image.cleanup.DeletedImageOwnersEvent
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.companion.CompanionService
 import com.dogGetDrunk.meetjyou.place.RegionCatalog
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
 import com.dogGetDrunk.meetjyou.plan.PlanPartyWindow
 import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.dto.CompanionSpec
@@ -38,10 +37,10 @@ import com.dogGetDrunk.meetjyou.preference.PreferenceType
 import com.dogGetDrunk.meetjyou.preference.toCompanionSpec
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.partyapplication.PostApplicationStatus
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.application.PostApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.ApplicationEventPublisher
@@ -59,10 +58,9 @@ class PostService(
     private val userRepository: UserRepository,
     private val compPreferenceRepository: CompPreferenceRepository,
     private val preferenceRepository: PreferenceRepository,
-    private val partyService: PartyService,
-    private val partyRepository: PartyRepository,
-    private val partyPlanReader: PartyPlanReader,
-    private val userPartyRepository: UserPartyRepository,
+    private val companionService: CompanionService,
+    private val companionPlanReader: CompanionPlanReader,
+    private val companionMemberRepository: CompanionMemberRepository,
     private val postViewService: PostViewService,
     private val currentUserProvider: CurrentUserProvider,
     private val chatRoomRepository: ChatRoomRepository,
@@ -85,38 +83,38 @@ class PostService(
     @Transactional
     fun createPost(request: CreatePostRequest, idempotencyKey: String? = null): CreatePostResponse {
         idempotencyKeyService.validateKeyLength(idempotencyKey)
+        // The transaction's first read, and a locking one: the REPEATABLE READ snapshot of every plain read
+        // below starts after the lock, so a same-key retry that waited here finds the winner's key row
+        // instead of failing the one-post-per-companion check.
+        val post = postRepository.lockByLegacyPartyUuid(request.partyUuid)
+            ?: throw PartyNotFoundException(request.partyUuid)
         val host = requireCurrentUser()
-        // Party row locked first, the order every post writer uses, and before the key lookup: a
-        // same-key retry that waited on this lock then finds the winner's key row instead of failing
-        // the one-post-per-party check. Where the read still sees an older snapshot (MySQL REPEATABLE
-        // READ), the unique indexes decide and the controller's resolveAfterConflict answers.
-        val party = partyRepository.lockByUuid(request.partyUuid) ?: throw PartyNotFoundException(request.partyUuid)
         val requestHash = idempotencyKey?.let { idempotencyKeyService.hashRequest(request) }
         if (idempotencyKey != null && requestHash != null) {
             idempotencyKeyService.resolveExisting(IdempotencyScope.CREATE_POST, host, idempotencyKey, requestHash)
                 ?.let { return buildCreatePostResponse(it, host) }
         }
-        validatePostCreatable(party, host.uuid)
-        val partyPlan = partyPlanReader.find(party.uuid)
-        val post = buildPost(host, party, request, partyHasPlan = partyPlan != null)
-        postRepository.save(post)
+        validatePublishable(post, host.uuid)
+        val companionPlan = companionPlanReader.find(post.legacyPartyUuid)
+        post.publish(host, request.title, request.content, request.isInstant)
+        post.followPlan(hasPlan = companionPlan != null, requestedPublic = request.isPlanPublic)
         if (request.companionSpec != null) saveCompPreference(post, request.companionSpec)
 
         if (idempotencyKey != null && requestHash != null) {
             idempotencyKeyService.record(IdempotencyScope.CREATE_POST, host, idempotencyKey, post.uuid, requestHash)
         }
-        log.info("New post created: uuid={}, partyUuid={}", post.uuid, party.uuid)
+        log.info("Post published: uuid={}, partyUuid={}", post.uuid, post.legacyPartyUuid)
         return CreatePostResponse.of(
-            post, host, regionCatalog.response(party.regionCode), request.companionSpec, requireChatRoom(party),
-            partyPlan?.uuid,
+            post, host, regionCatalog.response(post.regionCode), request.companionSpec, requireChatRoom(post),
+            companionPlan?.uuid,
         )
     }
 
     /**
      * Recovery path for the concurrent-double-submit race: two requests carrying the same
      * Idempotency-Key both pass createPost's pre-check (neither has committed yet), both enter
-     * creation, and the loser's insert fails on a unique constraint (the idempotency key, or
-     * uk_post_party since both target one party), rolling back its whole transaction.
+     * creation, and the loser's insert fails on the idempotency key's unique constraint, rolling
+     * back its whole transaction. Two creates for one party queue on the post row instead.
      * PostController catches that constraint violation and calls this instead of a bare
      * re-fetch-by-key - a bare re-fetch would hand the loser the winner's resource even if the two
      * requests carried different bodies, silently defeating the hash check. Re-running
@@ -138,17 +136,17 @@ class PostService(
     // A replayed create answers the requester's own create: the current host when there is one (it may
     // have changed since), otherwise the requester, since the create response always names a host.
     private fun buildCreatePostResponse(postUuid: UUID, requester: User): CreatePostResponse {
-        val post = postRepository.findByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
+        val post = postRepository.findVisibleByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         val companionSpec = compPreferenceRepository.findAllByPost(post).toCompanionSpec()
-        val region = regionCatalog.response(post.party.regionCode)
+        val region = regionCatalog.response(post.regionCode)
         val host = findCurrentHost(post) ?: requester
-        val planUuid = partyPlanReader.find(post.party.uuid)?.uuid
-        return CreatePostResponse.of(post, host, region, companionSpec, requireChatRoom(post.party), planUuid)
+        val planUuid = companionPlanReader.find(post.legacyPartyUuid)?.uuid
+        return CreatePostResponse.of(post, host, region, companionSpec, requireChatRoom(post), planUuid)
     }
 
-    private fun requireChatRoom(party: Party): ChatRoomResponse {
-        val chatRoom = chatRoomRepository.findByParty_Uuid(party.uuid)
-            ?: throw ChatRoomNotFoundException(party.uuid.toString())
+    private fun requireChatRoom(post: Post): ChatRoomResponse {
+        val chatRoom = chatRoomRepository.findByPostLegacyPartyUuid(post.legacyPartyUuid)
+            ?: throw ChatRoomNotFoundException(post.legacyPartyUuid.toString())
         return ChatRoomResponse.of(chatRoom)
     }
 
@@ -165,7 +163,7 @@ class PostService(
     }
 
     private fun readPostDetail(postUuid: UUID): PostDetail {
-        val post = postRepository.findByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
+        val post = postRepository.findVisibleByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         val views = postViewService.getViewCount(post.id)
         val response = buildGetPostResponse(post, views)
         val viewer = userRepository.findByUuid(currentUserProvider.uuid)
@@ -174,12 +172,14 @@ class PostService(
 
     private data class PostDetail(val response: GetPostResponse, val postId: Long, val viewerId: Long?)
 
-    // Posts of the parties the user currently hosts: a post belongs to its party, not its writer.
+    // Posts the user currently hosts: a post belongs to its companion, not its writer.
     @Transactional(readOnly = true)
     fun getPostsByHostUuid(hostUuid: UUID, pageable: Pageable): Page<GetPostResponse> {
         if (!userRepository.existsByUuid(hostUuid)) throw UserNotFoundException(hostUuid)
 
-        val posts = postRepository.findAllByHost(hostUuid, PartyRole.HOST, MemberStatus.JOINED, pageable)
+        val posts = postRepository.findAllByHost(
+            hostUuid, CompanionRole.HOST, MemberStatus.JOINED, LegacyPartySort.ofPostList(pageable),
+        )
         if (posts.content.isEmpty()) return posts.map { buildGetPostResponse(it, 0L) }
 
         val ctx = loadPostContextMaps(posts.content, currentUserProvider.uuid)
@@ -187,18 +187,18 @@ class PostService(
     }
 
     // Guards the post image writes (upload PAR, delete) the controller runs outside a transaction.
-    // No row lock, like PartyService.assertCurrentUserIsHost: a completion committing between this
+    // No row lock, like CompanionService.assertCurrentUserIsHost: a completion committing between this
     // check and the OCI call can let that one request through.
     @Transactional(readOnly = true)
     fun assertCurrentUserIsPostHost(postUuid: UUID) {
-        val post = postRepository.findByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
+        val post = postRepository.findVisibleByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         validateCurrentHost(post, currentUserProvider.uuid)
-        post.party.requireNotCompleted()
+        post.requireNotCompleted()
     }
 
     @Transactional(readOnly = true)
     fun getAllPosts(pageable: Pageable): Page<GetPostResponse> {
-        val posts = resolvePostPage(findPostPageIds(pageable))
+        val posts = resolvePostPage(findPostPageIds(LegacyPartySort.ofPostList(pageable)))
         if (posts.content.isEmpty()) return posts.map { buildGetPostResponse(it, 0L) }
 
         val ctx = loadPostContextMaps(posts.content, currentUserProvider.uuid)
@@ -207,21 +207,19 @@ class PostService(
 
     @Transactional
     fun updatePost(postUuid: UUID, request: UpdatePostRequest): UpdatePostResponse {
-        // Party row first, then the post row: the same order as completeParty, updatePostStatus and
-        // updatePartyInfo, so these writers queue on the party row instead of deadlocking. The locked reads
-        // make the completed-party check below current.
-        partyService.lockPartyOfPost(postUuid)
-        val post = postRepository.lockByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
+        // The post row is the companion's root lock: every writer takes it first, so they queue here instead
+        // of deadlocking. The locked read makes the completed check below current.
+        val post = postRepository.lockVisibleByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         val host = requireCurrentUser()
         validateCurrentHost(post, host.uuid)
-        post.party.requireNotCompleted()
+        post.requireNotCompleted()
 
         post.title = request.title
         post.content = request.content
         post.isInstant = request.isInstant
-        // The party plan is created and removed only under the party row lock held above.
-        val partyPlan = partyPlanReader.find(post.party.uuid)
-        post.followPartyPlan(partyPlan != null, request.isPlanPublic)
+        // The plan copy is created and removed only under the post row lock held above.
+        val companionPlan = companionPlanReader.find(post.legacyPartyUuid)
+        post.followPlan(hasPlan = companionPlan != null, requestedPublic = request.isPlanPublic)
 
         if (request.companionSpec != null) {
             // delete-then-insert instead of update — consider optimizing to an upsert
@@ -230,65 +228,52 @@ class PostService(
         }
 
         log.info("Post updated: ${post.uuid}")
-        val region = regionCatalog.response(post.party.regionCode)
-        return UpdatePostResponse.of(post, host, region, request.companionSpec, partyPlan?.uuid)
+        val region = regionCatalog.response(post.regionCode)
+        return UpdatePostResponse.of(post, host, region, request.companionSpec, companionPlan?.uuid)
     }
 
     @Transactional
     fun updatePostStatus(postUuid: UUID, request: UpdatePostStatusRequest): UpdatePostStatusResponse {
-        // Party row locked before the post or party is loaded: completeParty writes this same
-        // `status` column under that lock, so a stale "not completed" read would let a completed
-        // party's post go back to RECRUITING. Lock order party -> post matches completeParty.
-        partyService.lockPartyOfPost(postUuid)
-        val post = postRepository.lockByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
+        // Locked read: completeParty writes this same `status` column under the lock, so a stale
+        // "not completed" read would let a completed companion's post go back to RECRUITING.
+        val post = postRepository.lockVisibleByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         validateCurrentHost(post, currentUserProvider.uuid)
-        post.party.requireNotCompleted()
+        post.requireNotCompleted()
 
         post.status = request.status
-        syncPartyRecruitment(post.party, request.status)
         log.info("Post status updated: uuid={} status={}", postUuid, request.status)
         return UpdatePostStatusResponse.of(post)
     }
 
     @Transactional
     fun deletePost(postUuid: UUID) {
-        // Same party -> post locks as updatePost: completeParty writes the post under the party
-        // lock, so an unlocked "not completed" read could delete a completed party's post.
-        partyService.lockPartyOfPost(postUuid)
-        val post = postRepository.lockByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
+        // Locked read: an unlocked "not completed" read could hide a completed companion's post.
+        val post = postRepository.lockVisibleByUuid(postUuid) ?: throw PostNotFoundException(postUuid)
         validateCurrentHost(post, currentUserProvider.uuid)
 
-        post.party.requireNotCompleted()
+        post.requireNotCompleted()
         compPreferenceRepository.deleteAllByPost(post)
-        postRepository.delete(post)
-        eventPublisher.publishEvent(DeletedImageOwnersEvent(partyUuids = emptySet(), postUuids = setOf(postUuid)))
-        log.info("Post deleted: uuid=$postUuid")
+        postViewService.deleteViews(post.id)
+        val listedUuid = post.hide()
+        eventPublisher.publishEvent(DeletedImageOwnersEvent(setOf(listedUuid)))
+        log.info("Post deleted: uuid={}, partyUuid={}", listedUuid, post.legacyPartyUuid)
     }
 
-    // Post writes follow the party's current host (UserParty.isCurrentHost), never the writer.
+    // Post writes follow the party's current host (CompanionMember.isCurrentHost), never the writer.
     private fun validateCurrentHost(post: Post, userUuid: UUID) {
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(post.party.uuid, userUuid)
+        val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, userUuid)
         if (membership?.isCurrentHost() != true) {
             throw PostUpdateAccessDeniedException(post.uuid, userUuid)
         }
     }
 
-    private fun validatePostCreatable(party: Party, userUuid: UUID) {
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, userUuid)
+    private fun validatePublishable(post: Post, userUuid: UUID) {
+        val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(post.legacyPartyUuid, userUuid)
         if (membership?.isCurrentHost() != true) {
-            throw PartyUpdateAccessDeniedException(party.uuid, userUuid)
+            throw PartyUpdateAccessDeniedException(post.legacyPartyUuid, userUuid)
         }
-        party.requireNotCompleted()
-        if (postRepository.findUuidByPartyUuid(party.uuid) != null) {
-            throw PartyPostAlreadyExistsException(party.uuid)
-        }
-    }
-
-    private fun syncPartyRecruitment(party: Party, status: PostStatus) {
-        when (status) {
-            PostStatus.RECRUITMENT_COMPLETED -> party.closeRecruitment()
-            PostStatus.RECRUITING -> party.openRecruitment()
-        }
+        post.requireNotCompleted()
+        if (!post.hidden) throw PartyPostAlreadyExistsException(post.legacyPartyUuid)
     }
 
     private fun requireCurrentUser(): User {
@@ -301,18 +286,18 @@ class PostService(
         val myStatusMap: Map<UUID, PostApplicationStatus>,
         val viewCountMap: Map<Long, Long>,
         val hostMap: Map<UUID, User>,
-        val partyPlanMap: Map<Long, PartyPlan>,
+        val companionPlanMap: Map<Long, CompanionPlan>,
         val viewerUuid: UUID,
     )
 
     private fun loadPostContextMaps(posts: List<Post>, currentUserUuid: UUID): PostContextMaps {
-        val partyUuids = posts.map { it.party.uuid }
+        val partyUuids = posts.map { it.legacyPartyUuid }
         return PostContextMaps(
             compPrefsMap = compPreferenceRepository.findAllByPostIn(posts).groupBy { it.post.id },
-            myStatusMap = partyService.viewerApplicationStatuses(partyUuids, currentUserUuid),
+            myStatusMap = companionService.viewerApplicationStatuses(partyUuids, currentUserUuid),
             viewCountMap = postViewService.getViewCounts(posts.map { it.id }),
             hostMap = findCurrentHosts(partyUuids),
-            partyPlanMap = partyPlanReader.plansByPartyId(posts.map { it.party }),
+            companionPlanMap = companionPlanReader.plansByPostId(posts),
             viewerUuid = currentUserUuid,
         )
     }
@@ -324,9 +309,8 @@ class PostService(
             postRepository.findPageIds(pageable)
         }
 
-    // Both reads share this read-only transaction's snapshot and every post has a party (NOT NULL FK, the
-    // fetch's only inner join), so an id of the page always comes back; a missing one is a defect, not a
-    // row to skip.
+    // Both reads share this read-only transaction's snapshot and the fetch has no inner join, so an id of
+    // the page always comes back; a missing one is a defect, not a row to skip.
     private fun resolvePostPage(ids: Page<Long>): Page<Post> {
         if (ids.content.isEmpty()) return PageImpl(emptyList(), ids.pageable, ids.totalElements)
         val byId = postRepository.findAllWithAuthorByIdIn(ids.content).associateBy { it.id }
@@ -335,24 +319,24 @@ class PostService(
     }
 
     private fun findCurrentHosts(partyUuids: List<UUID>): Map<UUID, User> =
-        userPartyRepository
-            .findAllWithUserByPartyUuidInAndRoleAndMemberStatus(partyUuids, PartyRole.HOST, MemberStatus.JOINED)
-            .associate { it.party.uuid to it.user }
+        companionMemberRepository
+            .findAllWithUserByPartyUuidInAndRoleAndMemberStatus(partyUuids, CompanionRole.HOST, MemberStatus.JOINED)
+            .associate { it.post.legacyPartyUuid to it.user }
 
     // Null when the party has no current host: a completed party's host may leave, and the role row
     // then stays HOST with status LEFT. The post has no representative of its own to show instead.
-    private fun findCurrentHost(post: Post): User? = findCurrentHosts(listOf(post.party.uuid))[post.party.uuid]
+    private fun findCurrentHost(post: Post): User? = findCurrentHosts(listOf(post.legacyPartyUuid))[post.legacyPartyUuid]
 
     private fun buildGetPostResponse(post: Post, views: Long): GetPostResponse {
         val companionSpec = compPreferenceRepository.findAllByPost(post).toCompanionSpec()
-        val partyPlan = partyPlanReader.find(post.party.uuid)
-        val plan = resolvePlanView(post, partyPlan) { partyPlanReader.response(post.party, it) }
-        val myApplicationStatus = partyService
-            .viewerApplicationStatuses(listOf(post.party.uuid), currentUserProvider.uuid)[post.party.uuid]
-        val region = regionCatalog.response(post.party.regionCode)
+        val companionPlan = companionPlanReader.find(post.legacyPartyUuid)
+        val plan = resolvePlanView(post, companionPlan) { companionPlanReader.response(post, it) }
+        val myApplicationStatus = companionService
+            .viewerApplicationStatuses(listOf(post.legacyPartyUuid), currentUserProvider.uuid)[post.legacyPartyUuid]
+        val region = regionCatalog.response(post.regionCode)
         val host = findCurrentHost(post)
         return GetPostResponse.of(
-            post, host, region, companionSpec, views, partyPlan?.uuid, plan, myApplicationStatus,
+            post, host, region, companionSpec, views, companionPlan?.uuid, plan, myApplicationStatus,
         )
     }
 
@@ -360,14 +344,14 @@ class PostService(
         val companionSpec = (ctx.compPrefsMap[post.id] ?: emptyList()).toCompanionSpec()
         // Lists carry no markers (each one would add its store summary); the plan screen reads them through
         // the party.
-        val partyPlan = ctx.partyPlanMap[post.party.id]
-        val plan = resolvePlanView(post, partyPlan) { partyPlanReader.listedResponse(post.party, it) }
-        val myApplicationStatus = ctx.myStatusMap[post.party.uuid]
+        val companionPlan = ctx.companionPlanMap[post.id]
+        val plan = resolvePlanView(post, companionPlan) { companionPlanReader.listedResponse(post, it) }
+        val myApplicationStatus = ctx.myStatusMap[post.legacyPartyUuid]
         val views = ctx.viewCountMap[post.id] ?: 0L
-        val region = regionCatalog.response(post.party.regionCode)
-        val host = ctx.hostMap[post.party.uuid]
+        val region = regionCatalog.response(post.regionCode)
+        val host = ctx.hostMap[post.legacyPartyUuid]
         return GetPostResponse.of(
-            post, host, region, companionSpec, views, partyPlan?.uuid, plan, myApplicationStatus,
+            post, host, region, companionSpec, views, companionPlan?.uuid, plan, myApplicationStatus,
         )
     }
 
@@ -378,24 +362,11 @@ class PostService(
      */
     private fun resolvePlanView(
         post: Post,
-        partyPlan: PartyPlan?,
-        build: (PartyPlan) -> GetPlanResponse,
+        companionPlan: CompanionPlan?,
+        build: (CompanionPlan) -> GetPlanResponse,
     ): GetPlanResponse? {
-        if (post.isPlanPublic != true || partyPlan == null) return null
-        return PlanPartyWindow.cut(build(partyPlan), post.party.itinStart, post.party.itinFinish)
-    }
-
-    // The plan is the party's; the post records its writer and whether that plan is shown.
-    private fun buildPost(author: User, party: Party, request: CreatePostRequest, partyHasPlan: Boolean): Post {
-        val post = Post(
-            party = party,
-            isInstant = request.isInstant,
-            title = request.title,
-            content = request.content,
-        )
-        post.author = author
-        post.followPartyPlan(partyHasPlan, request.isPlanPublic)
-        return post
+        if (!post.showsPlan || companionPlan == null) return null
+        return PlanPartyWindow.cut(build(companionPlan), post.itinStart, post.itinFinish)
     }
 
     private fun saveCompPreference(post: Post, companionSpec: CompanionSpec?) {
@@ -429,7 +400,7 @@ class PostService(
     }
 
     private companion object {
-        // Sort.Order property "party.name": a path through an association, not a post column.
+        // Sort.Order property "place.name": a path through an association, not a post column.
         const val PROPERTY_PATH_SEPARATOR = '.'
     }
 }

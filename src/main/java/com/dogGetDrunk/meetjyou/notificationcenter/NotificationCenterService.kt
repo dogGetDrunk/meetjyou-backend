@@ -1,6 +1,10 @@
 package com.dogGetDrunk.meetjyou.notificationcenter
 
+import com.dogGetDrunk.meetjyou.companion.LegacyPartySort
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationSort
+import com.dogGetDrunk.meetjyou.notice.NoticeRepository
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.ApplicationStatus
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.NoticeItem
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.NoticesSectionResponse
@@ -8,10 +12,6 @@ import com.dogGetDrunk.meetjyou.notificationcenter.dto.ReceivedApplicationItem
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.ReceivedApplicationsSectionResponse
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.SentApplicationItem
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.SentApplicationsSectionResponse
-import com.dogGetDrunk.meetjyou.notice.NoticeRepository
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationSort
-import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.Pageable
@@ -23,7 +23,6 @@ import java.time.Instant
 class NotificationCenterService(
     private val noticeRepository: NoticeRepository,
     private val applicationInboxRepository: ApplicationInboxRepository,
-    private val postRepository: PostRepository,
     private val currentUserProvider: CurrentUserProvider,
 ) {
     private val log = LoggerFactory.getLogger(NotificationCenterService::class.java)
@@ -54,9 +53,9 @@ class NotificationCenterService(
     fun getReceivedApplications(pageable: Pageable): ReceivedApplicationsSectionResponse {
         val userUuid = currentUserProvider.uuid
         val unreadCount = applicationInboxRepository.countUnreadPendingForHost(userUuid)
-        val page = applicationInboxRepository.findAllPendingForHost(userUuid, ApplicationSort.translate(pageable))
-        val partyUuids = page.content.map { it.party.uuid }
-        val postByPartyUuid = postRepository.findAllByParty_UuidIn(partyUuids).associateBy { it.party.uuid }
+        val page = applicationInboxRepository.findAllPendingForHost(
+            userUuid, LegacyPartySort.ofPartyChildList(ApplicationSort.translate(pageable)),
+        )
         val items = page.content.map { application ->
             val applicant = UserDisplay.of(application.applicant)
             ReceivedApplicationItem(
@@ -64,9 +63,9 @@ class NotificationCenterService(
                 nickname = applicant.nickname,
                 hasProfileImage = applicant.hasProfileImage,
                 isWithdrawn = applicant.isWithdrawn,
-                partyUuid = application.party.uuid,
-                partyName = application.party.name,
-                postUuid = postByPartyUuid[application.party.uuid]?.uuid,
+                partyUuid = application.post.legacyPartyUuid,
+                partyName = application.post.title,
+                postUuid = application.post.publicUuid,
                 applicationNote = application.note,
                 appliedAt = application.appliedAt,
                 read = application.hostRead,
@@ -88,14 +87,14 @@ class NotificationCenterService(
         val userUuid = currentUserProvider.uuid
         val pendingCount = applicationInboxRepository.countPendingSent(userUuid)
         val changedCount = applicationInboxRepository.countChangedUnreadSent(userUuid)
-        val page = applicationInboxRepository.findAllSentByApplicantUuid(userUuid, ApplicationSort.translate(pageable))
-        val partyUuids = page.content.map { it.party.uuid }
-        val postByPartyUuid = postRepository.findAllByParty_UuidIn(partyUuids).associateBy { it.party.uuid }
+        val page = applicationInboxRepository.findAllSentByApplicantUuid(
+            userUuid, LegacyPartySort.ofPartyChildList(ApplicationSort.translate(pageable)),
+        )
         val items = page.content.map { application ->
             SentApplicationItem(
-                partyUuid = application.party.uuid,
-                partyName = application.party.name,
-                postUuid = postByPartyUuid[application.party.uuid]?.uuid,
+                partyUuid = application.post.legacyPartyUuid,
+                partyName = application.post.title,
+                postUuid = application.post.publicUuid,
                 status = ApplicationStatus.valueOf(application.status.name),
                 applicationNote = application.note,
                 appliedAt = application.appliedAt,

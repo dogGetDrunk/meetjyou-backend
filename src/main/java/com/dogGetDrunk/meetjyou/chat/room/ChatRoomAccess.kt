@@ -2,7 +2,7 @@ package com.dogGetDrunk.meetjyou.chat.room
 
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import org.slf4j.LoggerFactory
 import java.util.UUID
 

@@ -14,9 +14,9 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
-import org.springframework.context.ApplicationEventPublisher
 import java.util.UUID
 
 class NoticeServiceTest : BehaviorSpec() {

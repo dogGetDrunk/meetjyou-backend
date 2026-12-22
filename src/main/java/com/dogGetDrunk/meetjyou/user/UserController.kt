@@ -3,9 +3,9 @@ package com.dogGetDrunk.meetjyou.user
 import com.dogGetDrunk.meetjyou.notification.preference.NotificationPreferenceService
 import com.dogGetDrunk.meetjyou.notification.preference.dto.NotificationSettingsResponse
 import com.dogGetDrunk.meetjyou.notification.preference.dto.UpdateNotificationSettingsRequest
-import com.dogGetDrunk.meetjyou.party.PartyService
-import com.dogGetDrunk.meetjyou.party.dto.GetMyPartyResponse
-import com.dogGetDrunk.meetjyou.party.dto.MyApplicationResponse
+import com.dogGetDrunk.meetjyou.companion.CompanionService
+import com.dogGetDrunk.meetjyou.companion.dto.GetMyPartyResponse
+import com.dogGetDrunk.meetjyou.companion.dto.MyApplicationResponse
 import com.dogGetDrunk.meetjyou.plan.PlanService
 import com.dogGetDrunk.meetjyou.plan.dto.PlanSummaryResponse
 import com.dogGetDrunk.meetjyou.post.POST_LIST_MARKERS_NOTE
@@ -49,7 +49,7 @@ class UserController(
     private val userService: UserService,
     private val postService: PostService,
     private val planService: PlanService,
-    private val partyService: PartyService,
+    private val companionService: CompanionService,
     private val notificationPreferenceService: NotificationPreferenceService,
     private val currentUserProvider: CurrentUserProvider,
 ) {
@@ -232,7 +232,7 @@ class UserController(
         @ParameterObject
         @PageableDefault(size = 20, sort = ["joinedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): Page<GetMyPartyResponse> {
-        return partyService.getMyParties(pageable)
+        return companionService.getMyParties(pageable)
     }
 
     @Operation(summary = "내 파티 신청 목록 조회", description = "현재 로그인한 사용자가 신청한 파티 신청 목록을 상태와 함께 조회합니다.")
@@ -242,7 +242,7 @@ class UserController(
         @ParameterObject
         @PageableDefault(size = 20, sort = ["statusChangedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): Page<MyApplicationResponse> {
-        return partyService.getMyApplications(pageable)
+        return companionService.getMyApplications(pageable)
     }
 
     @Operation(

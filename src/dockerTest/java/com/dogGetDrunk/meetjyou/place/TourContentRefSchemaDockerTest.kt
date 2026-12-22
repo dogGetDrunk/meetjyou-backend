@@ -10,59 +10,21 @@ import java.util.UUID
 private const val CHECK_CONSTRAINT_VIOLATED = 3819
 private const val FK_PARENT_ROW_MISSING = 1452
 private const val MISSING_PLACE_ID = 999_999_999L
-private const val DUPLICATE_ENTRY = 1062
-private val DROPPED_POST_COLUMNS = listOf(
-    "itin_start", "itin_finish", "location", "capacity", "region_code", "place_id", "tour_content_id",
-)
-
 /**
- * AT-001: V48~V50 add `tour_content_id` to post / party / plan with a CHECK that keeps a row on one
- * place source. MySQL only: H2 builds its schema from the entities and has no CHECK.
- * AT-003-6 of task 20261202-party-first-creation: V51 drops post's copy of the destination (the party
- * holds it) and allows one post per party.
- * V58 gives plan markers the same two columns, CHECK and place FK.
+ * Post, plan, the plan copy and the markers of both carry `tour_content_id` next to `place_id`, with a
+ * CHECK that keeps a row on one place source. MySQL only: H2 builds its schema from the entities and has
+ * no CHECK.
  */
 class TourContentRefSchemaDockerTest : BehaviorSpec() {
-    private val tables = listOf("party", "plan", "marker")
+    private val tables = listOf("post", "plan", "marker", "companion_plan", "companion_plan_marker")
 
     init {
-        given("AT-003-6 V51을 적용하면") {
-            val db = PlaceDb()
-            val rows = Rows(db)
-
-            then("post에 파티와 겹치던 7개 칸이 없고 party_id는 NOT NULL이다") {
-                val columns = db.jdbc.queryForList(
-                    "SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'post'",
-                    String::class.java,
-                ).map { it.lowercase() }
-                DROPPED_POST_COLUMNS.filter { it in columns } shouldBe emptyList()
-                db.jdbc.queryForObject(
-                    """SELECT is_nullable FROM information_schema.columns
-                       WHERE table_schema = DATABASE() AND table_name = 'post' AND column_name = 'party_id'""",
-                    String::class.java,
-                ) shouldBe "NO"
-            }
-            then("uk_post_party가 party_id 하나로 된 unique 인덱스다") {
-                db.jdbc.queryForList(
-                    """SELECT column_name FROM information_schema.statistics
-                       WHERE table_schema = DATABASE() AND table_name = 'post' AND index_name = 'uk_post_party'
-                         AND non_unique = 0 ORDER BY seq_in_index""",
-                    String::class.java,
-                ) shouldBe listOf("party_id")
-            }
-            then("한 파티에 두 번째 글은 중복(1062)") {
-                val partyId = rows.insert("party", null, null)
-                rows.insertPost(partyId)
-                errorCodeOf(shouldThrowAny { rows.insertPost(partyId) }) shouldBe DUPLICATE_ENTRY
-            }
-        }
-
-        given("AT-001 V48~V50을 적용하면") {
+        given("Flyway로 만든 스키마에서") {
             val db = PlaceDb()
             val rows = Rows(db)
             val storeId = rows.insertPlace()
 
-            then("party, plan, marker에 nullable VARCHAR(20) 컬럼이 생긴다") {
+            then("여행지를 갖는 다섯 테이블에 nullable VARCHAR(20) 컬럼이 있다") {
                 tables.forEach { table ->
                     val column = db.jdbc.queryForMap(
                         """SELECT data_type, character_maximum_length, is_nullable FROM information_schema.columns
@@ -113,13 +75,7 @@ class TourContentRefSchemaDockerTest : BehaviorSpec() {
 
         // Markers need a plan; one without a place keeps the plan's own CHECK out of the marker cases.
         private val markerPlanId: Long by lazy { insert("plan", null, null) }
-
-        fun insertPost(partyId: Long) {
-            db.jdbc.update(
-                "INSERT INTO post (uuid, title, content, author_id, party_id) VALUES (?, '제목', '내용', ?, ?)",
-                UUID.randomUUID().toString(), userId, partyId,
-            )
-        }
+        private val companionPlanId: Long by lazy { insert("companion_plan", null, null) }
 
         fun insertPlace(): Long {
             db.jdbc.update(
@@ -134,11 +90,23 @@ class TourContentRefSchemaDockerTest : BehaviorSpec() {
         fun insert(table: String, placeId: Long?, tourContentId: String?): Long {
             val uuid = UUID.randomUUID().toString()
             when (table) {
-                "party" -> db.jdbc.update(
-                    """INSERT INTO party (uuid, itin_start, itin_finish, destination, joined, capacity, name,
-                                          place_id, tour_content_id)
-                       VALUES (?, NOW(), NOW(), '자유', 1, 4, '파티', ?, ?)""",
-                    uuid, placeId, tourContentId,
+                "post" -> db.jdbc.update(
+                    """INSERT INTO post (uuid, legacy_party_uuid, title, content, itin_start, itin_finish, destination,
+                                         joined, capacity, author_id, place_id, tour_content_id)
+                       VALUES (?, ?, '제목', '내용', NOW(), NOW(), '자유', 1, 4, ?, ?, ?)""",
+                    uuid, UUID.randomUUID().toString(), userId, placeId, tourContentId,
+                )
+                "companion_plan" -> db.jdbc.update(
+                    """INSERT INTO companion_plan (uuid, post_id, title, destination, center_lat, center_lng,
+                                                   place_id, tour_content_id)
+                       VALUES (?, ?, '계획', '자유', 37.0, 127.0, ?, ?)""",
+                    uuid, insert("post", null, null), placeId, tourContentId,
+                )
+                "companion_plan_marker" -> db.jdbc.update(
+                    """INSERT INTO companion_plan_marker (uuid, companion_plan_id, lat, lng, date, day_num, idx, place,
+                                                          place_id, tour_content_id)
+                       VALUES (?, ?, 37.0, 127.0, NOW(), 1, 0, '자유', ?, ?)""",
+                    uuid, companionPlanId, placeId, tourContentId,
                 )
                 "marker" -> db.jdbc.update(
                     """INSERT INTO marker (uuid, lat, lng, date, day_num, idx, place, plan_id, place_id, tour_content_id)

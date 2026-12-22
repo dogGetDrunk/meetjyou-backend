@@ -44,6 +44,13 @@ class PostViewService(
         return postViewCountRepository.findAllByPostIdIn(postIds).associate { it.postId to it.views }
     }
 
+    /** A post that leaves the public lists starts over: published again, it counts from zero. */
+    @Transactional
+    fun deleteViews(postId: Long) {
+        postViewCountRepository.deleteAllByPostIdIn(listOf(postId))
+        postViewLogRepository.deleteAllByPostIdIn(listOf(postId))
+    }
+
     // Not @Transactional: every batch commits on its own (deleteOldLogs has its own transaction),
     // so a large backlog never holds one long transaction with all its deleted rows locked.
     // Repeats until a batch comes back short, so a backlog over one batch is drained in one run.

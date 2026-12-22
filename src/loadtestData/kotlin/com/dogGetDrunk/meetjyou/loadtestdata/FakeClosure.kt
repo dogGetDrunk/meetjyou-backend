@@ -26,9 +26,8 @@ object CleanupTables {
         CleanupTable("idempotency_key", ID),
         CleanupTable("plan", ID),
         CleanupTable("marker", ID),
-        CleanupTable("party", ID),
-        CleanupTable("party_plan", ID),
-        CleanupTable("party_plan_marker", ID),
+        CleanupTable("companion_plan", ID),
+        CleanupTable("companion_plan_marker", ID),
         CleanupTable("chat_room", listOf("room_id")),
         CleanupTable("post", ID, tracksRealOwned = true),
         CleanupTable("comp_preference", ID),
@@ -36,8 +35,8 @@ object CleanupTables {
         CleanupTable("post_view_logs", listOf("user_id", "post_id"), tracksRealOwned = true),
         CleanupTable("chat_message", ID, tracksRealOwned = true),
         CleanupTable("chat_participant", ID, tracksRealOwned = true),
-        CleanupTable("user_party", ID, tracksRealOwned = true),
-        CleanupTable("party_application", ID, tracksRealOwned = true),
+        CleanupTable("companion_member", ID, tracksRealOwned = true),
+        CleanupTable("companion_application", ID, tracksRealOwned = true),
     )
 
     val NAMES: Set<String> = ALL.map { it.name }.toSet()
@@ -52,7 +51,7 @@ class FakeClosure(private val connection: Connection, private val sql: SqlCatalo
         BUILD_STEPS.forEach { connection.update(sql[it]) }
     }
 
-    fun partyIds(): List<Long> = connection.queryLongs(sql["fake-party-ids"])
+    fun postIds(): List<Long> = connection.queryLongs(sql["fake-post-ids"])
 
     fun userIds(): List<Long> = connection.queryLongs(sql["fake-user-ids"])
 
@@ -60,8 +59,7 @@ class FakeClosure(private val connection: Connection, private val sql: SqlCatalo
         val BUILD_STEPS = listOf(
             "drop-closure",
             "create-fake-user", "fill-fake-user",
-            "create-fake-party", "fill-fake-party-by-host", "fill-fake-party-by-post",
-            "create-fake-post", "fill-fake-post",
+            "create-fake-post", "fill-fake-post-by-host", "fill-fake-post-by-author",
             "create-fake-plan", "fill-fake-plan",
         )
     }

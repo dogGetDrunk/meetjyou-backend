@@ -6,15 +6,15 @@ import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -23,12 +23,6 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import java.time.Instant
-import java.util.UUID
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
@@ -43,6 +37,12 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * A read cursor only moves forward. Two overlapping cursor writes used to load the row, compare and
@@ -66,9 +66,9 @@ import org.springframework.transaction.support.TransactionTemplate
 class ReadCursorMonotonicDockerTest : BehaviorSpec() {
     @Autowired private lateinit var chatReadService: ChatReadService
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
-    @Autowired private lateinit var memberships: UserPartyRepository
+    @Autowired private lateinit var memberships: CompanionMemberRepository
     @Autowired private lateinit var messages: ChatMessageRepository
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
@@ -102,21 +102,23 @@ class ReadCursorMonotonicDockerTest : BehaviorSpec() {
     )
 
     private fun seed(): Fixture = tx.execute {
-        val party = parties.save(
-            Party(
+        val writerTag = UUID.randomUUID().toString().take(TAG_LENGTH)
+        val writer = users.save(User("$writerTag@example.com", "w$writerTag", AuthProvider.KAKAO, "ext-$writerTag"))
+        val post = parties.save(
+            Post(
                 itinStart = Instant.now(), itinFinish = Instant.now().plusSeconds(TRIP_SECONDS),
-                destination = "Seoul", joined = MEMBER_COUNT, capacity = CAPACITY, name = "Chat Party",
-            )
+                destination = "Seoul", joined = MEMBER_COUNT, capacity = CAPACITY, title = "Chat Party",
+            ).also { it.author = writer }
         )
-        val room = rooms.save(ChatRoom(party = party))
+        val room = rooms.save(ChatRoom(post = post))
         val (reader, sender) = List(MEMBER_COUNT) {
             val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
             val user = users.save(User("$tag@example.com", "m$tag", AuthProvider.KAKAO, "ext-$tag"))
-            memberships.save(UserParty(party = party, user = user, role = PartyRole.MEMBER))
+            memberships.save(CompanionMember(post = post, user = user, role = CompanionRole.MEMBER))
         }
         val older = messages.save(ChatMessage(room = room, sender = sender.user, body = "older"))
         val newer = messages.save(ChatMessage(room = room, sender = sender.user, body = "newer"))
-        Fixture(room.uuid, party.uuid, reader.user.uuid, reader.id, older.id, newer.id)
+        Fixture(room.uuid, post.legacyPartyUuid, reader.user.uuid, reader.id, older.id, newer.id)
     } ?: error("seed failed")
 
     private fun markRead(fixture: Fixture, messageId: Long) =
@@ -182,7 +184,7 @@ class ReadCursorMonotonicDockerTest : BehaviorSpec() {
         private const val CAPACITY = 4
         private const val TRIP_SECONDS = 86_400L
         private const val TAG_LENGTH = 8
-        private const val USER_PARTY_TABLE = "user_party"
+        private const val USER_PARTY_TABLE = "companion_member"
 
         // The app's pool keeps 50 idle connections per cached context, and every dockerTest context
         // shares one server with max_connections=500; a handful of concurrent transactions needs far fewer.
@@ -192,7 +194,7 @@ class ReadCursorMonotonicDockerTest : BehaviorSpec() {
         private const val HOLD_TIMEOUT_SECONDS = 10L
         private const val WRITE_TIMEOUT_SECONDS = 10L
         private const val CURSOR_SQL = """
-            SELECT up.last_read_message_id FROM user_party up JOIN `user` u ON u.id = up.user_id WHERE u.uuid = ?
+            SELECT up.last_read_message_id FROM companion_member up JOIN `user` u ON u.id = up.user_id WHERE u.uuid = ?
         """
 
         @JvmStatic

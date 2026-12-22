@@ -1,9 +1,9 @@
 package com.dogGetDrunk.meetjyou.user
 
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
-import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Propagation
@@ -16,8 +16,8 @@ import org.springframework.transaction.annotation.Transactional
  */
 @Component
 class WithdrawnUserActivityPurger(
-    private val partyApplicationRepository: PartyApplicationRepository,
-    private val userPartyRepository: UserPartyRepository,
+    private val companionApplicationRepository: CompanionApplicationRepository,
+    private val companionMemberRepository: CompanionMemberRepository,
     private val planRepository: PlanRepository,
     private val markerRepository: MarkerRepository,
 ) {
@@ -26,8 +26,8 @@ class WithdrawnUserActivityPurger(
     /** Runs inside the purge transaction, so a failure rolls back the whole purge of these users. */
     @Transactional(propagation = Propagation.MANDATORY)
     fun deletePartyRecordsAndPlans(userIds: Collection<Long>) {
-        partyApplicationRepository.deleteAllByApplicantIdIn(userIds)
-        userPartyRepository.deleteAllByUserIdIn(userIds)
+        companionApplicationRepository.deleteAllByApplicantIdIn(userIds)
+        companionMemberRepository.deleteAllByUserIdIn(userIds)
         val planIds = planRepository.findIdsByOwnerIdIn(userIds)
         if (planIds.isEmpty()) return
         markerRepository.deleteAllByPlanIdIn(planIds)

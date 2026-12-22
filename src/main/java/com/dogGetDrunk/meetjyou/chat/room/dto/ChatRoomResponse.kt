@@ -10,7 +10,7 @@ data class ChatRoomResponse(
     companion object {
         fun of(chatRoom: ChatRoom) = ChatRoomResponse(
             uuid = chatRoom.uuid,
-            partyUuid = chatRoom.party.uuid,
+            partyUuid = chatRoom.post.legacyPartyUuid,
         )
     }
 }

@@ -17,7 +17,7 @@ import java.util.UUID
  * unknown uuid and a user without a photo get none. Without this check anyone holding a uuid could
  * fetch a withdrawn user's photo until the purge job deletes it.
  *
- * Deliberately not @Transactional, like PartyImageDownloadService: the DB reads finish in a short
+ * Deliberately not @Transactional, like CompanionImageService: the DB reads finish in a short
  * read-only transaction that returns plain values, and the OCI calls run after it (the image routes
  * are excluded from open-in-view). Pinned by ImageParConnectionIntegrationTest.
  */

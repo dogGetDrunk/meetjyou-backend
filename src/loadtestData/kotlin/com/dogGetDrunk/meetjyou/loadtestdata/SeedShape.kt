@@ -6,14 +6,14 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * The fixed shape of seeded data. Users come in groups of [GROUP_SIZE]: the first hosts one party with
+ * The fixed shape of seeded data. Users come in groups of [GROUP_SIZE]: the first hosts one companion with
  * a post, all four are JOINED members of it (the three members through an ACCEPTED application, the
  * only way the app creates a membership), and the room holds the messages. References only go to the
  * same or an earlier group, which an earlier transaction has already committed.
  */
 object SeedShape {
     const val GROUP_SIZE = 4
-    const val PARTY_CAPACITY = 6
+    const val CAPACITY = 6
     const val MARKERS_PER_PLAN = 5
     const val COMP_PREFERENCES_PER_POST = 3
     const val VIEWED_PREVIOUS_GROUPS = 10
@@ -36,7 +36,6 @@ object SeedShape {
     const val CENTER_LNG = 126.978
     const val MARKER_STEP = 0.001
 
-    const val PARTY_NAME = "부하 테스트 파티"
     const val DESTINATION = "부하 테스트 여행지"
     const val PLAN_TITLE = "부하 테스트 계획"
     const val POST_TITLE = "부하 테스트 모집글"

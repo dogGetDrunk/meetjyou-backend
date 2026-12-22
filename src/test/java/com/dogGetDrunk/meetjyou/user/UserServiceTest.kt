@@ -1,12 +1,12 @@
 package com.dogGetDrunk.meetjyou.user
 
 import com.dogGetDrunk.meetjyou.auth.social.SocialPrincipal
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PreferenceNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.UserNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.user.DuplicateNicknameException
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserAlreadyExistsException
-import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PreferenceNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.party.PartyExitService
+import com.dogGetDrunk.meetjyou.companion.CompanionExitService
 import com.dogGetDrunk.meetjyou.preference.Age
 import com.dogGetDrunk.meetjyou.preference.Gender
 import com.dogGetDrunk.meetjyou.preference.Preference
@@ -44,7 +44,7 @@ class UserServiceTest : BehaviorSpec() {
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val termsService = mockk<TermsService>(relaxed = true)
     private val userSessionRevoker = mockk<UserSessionRevoker>(relaxed = true)
-    private val partyExitService = mockk<PartyExitService>(relaxed = true)
+    private val companionExitService = mockk<CompanionExitService>(relaxed = true)
 
     private val sut = UserService(
         userRepository,
@@ -53,7 +53,7 @@ class UserServiceTest : BehaviorSpec() {
         currentUserProvider,
         termsService,
         userSessionRevoker,
-        partyExitService,
+        companionExitService,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -375,7 +375,7 @@ class UserServiceTest : BehaviorSpec() {
                     user.status shouldBe UserStatus.DELETED
                     user.withdrawnAt shouldNotBe null
                     verify { userSessionRevoker.revokeAll(user) }
-                    verify(exactly = 1) { partyExitService.exitAllParties(user) }
+                    verify(exactly = 1) { companionExitService.exitAllParties(user) }
                     verify(exactly = 0) { userRepository.delete(any()) }
                 }
             }

@@ -3,15 +3,15 @@ package com.dogGetDrunk.meetjyou.chat
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRequest
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -20,11 +20,6 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import java.time.Instant
-import java.util.UUID
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
@@ -35,6 +30,11 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * The read cursor counts every message id at or below it as seen, so within a room messages must
@@ -59,9 +59,9 @@ import org.springframework.transaction.support.TransactionTemplate
 class ChatMessageOrderDockerTest : BehaviorSpec() {
     @Autowired private lateinit var chatService: ChatService
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
-    @Autowired private lateinit var memberships: UserPartyRepository
+    @Autowired private lateinit var memberships: CompanionMemberRepository
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
@@ -72,17 +72,19 @@ class ChatMessageOrderDockerTest : BehaviorSpec() {
     // Each sender is a different user and no one is tracked as connected, so the only row a second
     // send in the room can wait for is the room itself.
     private fun seedRoom(senderCount: Int): Room = tx.execute {
-        val party = parties.save(
-            Party(
+        val writerTag = UUID.randomUUID().toString().take(TAG_LENGTH)
+        val writer = users.save(User("$writerTag@example.com", "w$writerTag", AuthProvider.KAKAO, "ext-$writerTag"))
+        val post = parties.save(
+            Post(
                 itinStart = Instant.now(), itinFinish = Instant.now().plusSeconds(TRIP_SECONDS),
-                destination = "Seoul", joined = senderCount, capacity = CAPACITY, name = "Chat Party",
-            )
+                destination = "Seoul", joined = senderCount, capacity = CAPACITY, title = "Chat Party",
+            ).also { it.author = writer }
         )
-        val room = rooms.save(ChatRoom(party = party))
+        val room = rooms.save(ChatRoom(post = post))
         val senders = List(senderCount) {
             val tag = UUID.randomUUID().toString().take(TAG_LENGTH)
             val user = users.save(User("$tag@example.com", "m$tag", AuthProvider.KAKAO, "ext-$tag"))
-            memberships.save(UserParty(party = party, user = user, role = PartyRole.MEMBER))
+            memberships.save(CompanionMember(post = post, user = user, role = CompanionRole.MEMBER))
             user.uuid
         }
         Room(room.uuid, room.id, senders)

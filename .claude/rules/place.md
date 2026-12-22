@@ -9,7 +9,7 @@ paths:
 
 # Place Module
 
-Travel destination = region (required, '00' 미지정 when none) + place (optional), on party / plan (a post shows its party's). Plan markers point at a place too, without a region (see "Plan markers").
+Travel destination = region (required, '00' 미지정 when none) + place (optional), on post / plan. Plan markers point at a place too, without a region (see "Plan markers").
 
 ## Region
 - `region` changes only through Flyway (seed `V45`, built from the SBIZ file by `.pipeline/tasks/20261109-place-search/scripts/seed.py`); `RegionCatalog` loads it once per process and every response reads it from memory — no region joins
@@ -17,14 +17,14 @@ Travel destination = region (required, '00' 미지정 when none) + place (option
 - '00' is `searchable=false`: never a search result, rejected as an explicit `regionCode` (400)
 - H2 tests get the same rows through `hibernate.hbm2ddl.import_files` = `V45` (application-test.yml) — a new region migration must stay loadable by that multi-line extractor or get its own entry
 
-## Destinations on party / plan
+## Destinations on post / plan
 - Transition period (decided 2026-11-09): `location`/`destination` strings stay required; `regionCode`/`placeId`/`tourContentId` are optional extras. Dropping the strings is a separate task after the app ships
-- `TravelDestinationResolver`: re-sending the stored pair is accepted without the hierarchy check — an import may move a place to another district, and the party keeps the region the host chose (never bulk-synced)
+- `TravelDestinationResolver`: re-sending the stored pair is accepted without the hierarchy check — an import may move a place to another district, and the post keeps the region the host chose (never bulk-synced)
 - 관광공사 place = `tour_content_id` only (ADR-0004, 2026-11-26 revision): no name, address or coordinates stored, no 관광공사 call on write or read. The resolver checks the shape (`^[0-9]{1,20}$`) and nothing else, so a nonexistent id or one outside `regionCode` can be saved (accepted). No region given → 미지정 '00'
   - Exclusive with `place_id`: resolver 400 first, MySQL CHECK `chk_<table>_single_place` behind it (H2 has no CHECK — `TourContentRefSchemaDockerTest`)
-  - Responses carry `tourContentId` only; the name shown is the free-text field: party and plan `destination` (a post's `location` is its party's `destination`). No question goes to 공사 about storing the name (human decision, 2026-12-06): its policy bans keeping API results on our own server, which read literally already covers the stored `tourContentId`, so a name-only question settles nothing; the app already sends the name in the free-text field. Decide a separate name column again when the `location`/`destination` strings stop being required, or when 공사 asks during the production-account review
-  - Each table got its own migration (`V48` post, `V49` party, `V50` plan), one `ALTER` each: InnoDB atomic DDL, so a failed one leaves nothing behind and `flyway repair` + redeploy resumes there. `V51` (one `ALTER`, same reason) drops the post's copy (columns, CHECK, FKs) and adds `uk_post_party`
-- Destinations live on party and plan only (markers reference a place but are not destinations); a post shows its party's. The party gets it at creation (`PartyInfoService.createParty`) and from the party-info update (`updatePartyInfo`, `Party.applyInfo` under the party row lock)
+  - Responses carry `tourContentId` only; the name shown is the free-text field: post and plan `destination` (a post response's `location` is the same column). No question goes to 공사 about storing the name (human decision, 2026-12-06): its policy bans keeping API results on our own server, which read literally already covers the stored `tourContentId`, so a name-only question settles nothing; the app already sends the name in the free-text field. Decide a separate name column again when the `location`/`destination` strings stop being required, or when 공사 asks during the production-account review
+  - Each table got its own migration (`V48` post, `V49` party, `V50` plan), one `ALTER` each: InnoDB atomic DDL, so a failed one leaves nothing behind and `flyway repair` + redeploy resumes there. `V51` (one `ALTER`, same reason) drops the post's copy (columns, CHECK, FKs) and added `uk_post_party`; `V62` put the destination back on the post and dropped the `party` table with that key
+- Destinations live on post and plan only (markers reference a place but are not destinations). The post gets it at creation (`CompanionInfoService.createParty`) and from the party-info update (`updatePartyInfo`, `Post.applyInfo` under the post row lock)
 
 ## Plan markers (`Marker.placeRef`, `Marker.tourContentId`)
 - A marker points at a store (`place_id`, entity field `placeRef` since `place` is the free-text name that stays required) or a 관광공사 id, never both (`TravelDestinationResolver.resolveRefs` 400, CHECK `chk_marker_single_place` in `V58`). Same checks as a destination minus the region: a marker may lie outside its plan's region (decided 2026-11-06)
@@ -34,7 +34,7 @@ Travel destination = region (required, '00' 미지정 when none) + place (option
 ## SBIZ import (`place/importer`)
 - Run by hand once a quarter (no `@Scheduled`): new-file check, call, timing, post-run checks and the run log are in `docs/ops/sbiz-quarterly-import.md`
 - One run per process (`AtomicBoolean`); the executor is private to `PlaceImportService` — registering any `Executor` bean switches off Boot's `applicationTaskExecutor`
-- Apply order in `PlaceImportWriter.apply`: same-key update → 1:1 rematch → insert → deactivate. Deactivation runs only after the rest succeeded, so a failed run never hides open stores. Each step commits per `chunkSize` rows (short X locks; party and plan writes FK-check `place`)
+- Apply order in `PlaceImportWriter.apply`: same-key update → 1:1 rematch → insert → deactivate. Deactivation runs only after the rest succeeded, so a failed run never hides open stores. Each step commits per `chunkSize` rows (short X locks; post and plan writes FK-check `place`)
 - Rematch candidates are the leftovers on both sides after key matching (inactive places included), compared on full `(region_code, search_name, road_address)`; anything but exactly one-to-one is insert + deactivate
 - Completeness gate before applying: every 시·도 with active places must stage ≥ 50% of them; empty staging fails. Never drop it to "save" a partial file
 - `place` rows are never deleted (parties, plans and markers point at them); `place_import_staging` is emptied with TRUNCATE at the start and end of every run, success or failure (needs DROP privilege). A failed end cleanup only logs — the run's outcome stays

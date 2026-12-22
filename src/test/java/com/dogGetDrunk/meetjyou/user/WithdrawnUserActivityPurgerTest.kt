@@ -1,9 +1,9 @@
 package com.dogGetDrunk.meetjyou.user
 
-import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.mockk.clearAllMocks
@@ -14,12 +14,12 @@ import io.mockk.verifyOrder
 
 class WithdrawnUserActivityPurgerTest : BehaviorSpec() {
 
-    private val partyApplicationRepository = mockk<PartyApplicationRepository>(relaxed = true)
-    private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
+    private val companionApplicationRepository = mockk<CompanionApplicationRepository>(relaxed = true)
+    private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val markerRepository = mockk<MarkerRepository>(relaxed = true)
     private val sut = WithdrawnUserActivityPurger(
-        partyApplicationRepository, userPartyRepository, planRepository, markerRepository,
+        companionApplicationRepository, companionMemberRepository, planRepository, markerRepository,
     )
 
     private val userIds = listOf(1L, 2L)
@@ -37,8 +37,8 @@ class WithdrawnUserActivityPurgerTest : BehaviorSpec() {
                     sut.deletePartyRecordsAndPlans(userIds)
 
                     verifyOrder {
-                        partyApplicationRepository.deleteAllByApplicantIdIn(userIds)
-                        userPartyRepository.deleteAllByUserIdIn(userIds)
+                        companionApplicationRepository.deleteAllByApplicantIdIn(userIds)
+                        companionMemberRepository.deleteAllByUserIdIn(userIds)
                         markerRepository.deleteAllByPlanIdIn(listOf(10L, 11L))
                         planRepository.deleteAllByIdIn(listOf(10L, 11L))
                     }
@@ -53,8 +53,8 @@ class WithdrawnUserActivityPurgerTest : BehaviorSpec() {
 
                     sut.deletePartyRecordsAndPlans(userIds)
 
-                    verify { partyApplicationRepository.deleteAllByApplicantIdIn(userIds) }
-                    verify { userPartyRepository.deleteAllByUserIdIn(userIds) }
+                    verify { companionApplicationRepository.deleteAllByApplicantIdIn(userIds) }
+                    verify { companionMemberRepository.deleteAllByUserIdIn(userIds) }
                     verify(exactly = 0) { markerRepository.deleteAllByPlanIdIn(any()) }
                     verify(exactly = 0) { planRepository.deleteAllByIdIn(any()) }
                 }

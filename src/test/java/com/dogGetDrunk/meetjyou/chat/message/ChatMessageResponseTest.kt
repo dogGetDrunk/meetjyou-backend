@@ -13,7 +13,7 @@ import java.time.Instant
 class ChatMessageResponseTest : BehaviorSpec({
 
     fun messageFrom(sender: User): ChatMessage =
-        ChatMessage(room = ChatRoom(party = NotificationCenterFixtures.party()), sender = sender, body = "hi")
+        ChatMessage(room = ChatRoom(post = NotificationCenterFixtures.party()), sender = sender, body = "hi")
 
     given("채팅 메시지 응답을 만들 때") {
         `when`("발신자가 정상(NORMAL) 회원이면") {

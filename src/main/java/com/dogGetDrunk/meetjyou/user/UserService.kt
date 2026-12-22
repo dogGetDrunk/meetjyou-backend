@@ -6,7 +6,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.user.DuplicateNickname
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserAlreadyExistsException
 import com.dogGetDrunk.meetjyou.common.exception.violatedConstraintName
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.party.PartyExitService
+import com.dogGetDrunk.meetjyou.companion.CompanionExitService
 import com.dogGetDrunk.meetjyou.preference.Preference
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceType
@@ -38,7 +38,7 @@ class UserService(
     private val currentUserProvider: CurrentUserProvider,
     private val termsService: TermsService,
     private val userSessionRevoker: UserSessionRevoker,
-    private val partyExitService: PartyExitService,
+    private val companionExitService: CompanionExitService,
 ) {
     private val log = LoggerFactory.getLogger(UserService::class.java)
 
@@ -93,7 +93,7 @@ class UserService(
         // Parties first, before this transaction writes the user row: an approve holding the user's
         // application lock FK-checks that row when it inserts the membership, so a user row written
         // (flushed) before the application lock would close a lock cycle with it.
-        partyExitService.exitAllParties(user)
+        companionExitService.exitAllParties(user)
         user.withdraw(Instant.now())
         userSessionRevoker.revokeAll(user)
         log.info("User withdrawal completed (user uuid: {})", uuid)
