@@ -4,8 +4,8 @@ import com.dogGetDrunk.meetjyou.cloud.oracle.dto.BulkRequest
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
 import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PartyImgService
 import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PostImgService
-import com.dogGetDrunk.meetjyou.party.PartyImageDownloadService
-import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.companion.CompanionImageService
+import com.dogGetDrunk.meetjyou.companion.CompanionService
 import com.dogGetDrunk.meetjyou.post.PostService
 import com.dogGetDrunk.meetjyou.user.UserProfileImageService
 import io.swagger.v3.oas.annotations.Operation
@@ -27,8 +27,8 @@ class OracleObjectStorageController(
     private val postImgService: PostImgService,
     private val partyImgService: PartyImgService,
     private val postService: PostService,
-    private val partyService: PartyService,
-    private val partyImageDownloadService: PartyImageDownloadService,
+    private val companionService: CompanionService,
+    private val companionImageService: CompanionImageService,
     private val userProfileImageService: UserProfileImageService,
 ) {
     @Operation(
@@ -132,7 +132,7 @@ class OracleObjectStorageController(
     fun createPartyImgUploadPar(
         @PathVariable partyUuid: UUID,
     ): ResponseEntity<List<ParResponse>> {
-        partyService.assertCurrentUserIsHost(partyUuid)
+        companionService.assertCurrentUserIsHost(partyUuid)
 
         val response = partyImgService.createPartyImgUploadPars(partyUuid)
         return ResponseEntity.ok(response)
@@ -146,7 +146,7 @@ class OracleObjectStorageController(
     fun createPartyOriginalImgDownloadPar(
         @PathVariable partyUuid: UUID,
     ): ResponseEntity<ParResponse> {
-        val response = partyImageDownloadService.resolveOriginal(partyUuid)
+        val response = companionImageService.resolveOriginal(partyUuid)
             ?: return ResponseEntity.noContent().build()
         return ResponseEntity.ok(response)
     }
@@ -159,7 +159,7 @@ class OracleObjectStorageController(
     fun createPartyThumbnailImgDownloadPar(
         @Valid @RequestBody request: BulkRequest,
     ): ResponseEntity<List<ParResponse?>> {
-        val response = partyImageDownloadService.resolveThumbnails(request.uuid)
+        val response = companionImageService.resolveThumbnails(request.uuid)
         return ResponseEntity.ok(response)
     }
 
@@ -171,10 +171,10 @@ class OracleObjectStorageController(
     fun deletePartyImg(
         @PathVariable partyUuid: UUID,
     ): ResponseEntity<Unit> {
-        partyService.assertCurrentUserIsHost(partyUuid)
+        companionService.assertCurrentUserIsHost(partyUuid)
 
         partyImgService.deletePartyImg(partyUuid)
-        partyService.clearPartyImageState(partyUuid)
+        companionService.clearPartyImageState(partyUuid)
         return ResponseEntity.noContent().build()
     }
 }

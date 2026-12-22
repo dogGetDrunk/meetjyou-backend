@@ -2,10 +2,10 @@ package com.dogGetDrunk.meetjyou.convention
 
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
 import com.dogGetDrunk.meetjyou.notification.push.PushTokenRepository
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.UserPreferenceRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 
@@ -21,7 +21,7 @@ class UnusedRepositoryMethodRemovalTest : BehaviorSpec({
             "findAllByPlan_Uuid",
             "existsByPlan_Uuid",
         ),
-        UserPartyRepository::class.java to setOf(
+        CompanionMemberRepository::class.java to setOf(
             "findAllByUser_Uuid",
             "findAllByParty_Uuid",
             "existsByPartyUuidAndUser_Uuid",

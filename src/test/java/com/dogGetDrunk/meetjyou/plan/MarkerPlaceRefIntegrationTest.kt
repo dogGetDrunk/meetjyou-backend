@@ -1,7 +1,7 @@
 package com.dogGetDrunk.meetjyou.plan
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.place.Place
 import com.dogGetDrunk.meetjyou.place.PlaceRepository
 import com.dogGetDrunk.meetjyou.place.PlaceSource
@@ -19,9 +19,9 @@ import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -79,7 +79,7 @@ class MarkerPlaceRefIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var places: PlaceRepository
     @Autowired private lateinit var parties: PartyRepository
-    @Autowired private lateinit var userParties: UserPartyRepository
+    @Autowired private lateinit var companionMembers: CompanionMemberRepository
     @Autowired private lateinit var mapper: ObjectMapper
     @Autowired private lateinit var preferences: PreferenceRepository
     @Autowired private lateinit var userPreferences: UserPreferenceRepository
@@ -175,7 +175,7 @@ class MarkerPlaceRefIntegrationTest : BehaviorSpec() {
 
     private fun join(member: User, partyUuid: String) {
         val party = parties.findByUuid(UUID.fromString(partyUuid)) ?: error("party $partyUuid missing")
-        userParties.save(UserParty(party, member, PartyRole.MEMBER))
+        companionMembers.save(CompanionMember(party, member, CompanionRole.MEMBER))
     }
 
     private fun byName(markers: JsonNode): Map<String, JsonNode> = markers.associateBy { it.get("place").asText() }

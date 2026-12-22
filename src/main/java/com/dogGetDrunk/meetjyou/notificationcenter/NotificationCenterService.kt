@@ -9,8 +9,8 @@ import com.dogGetDrunk.meetjyou.notificationcenter.dto.ReceivedApplicationsSecti
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.SentApplicationItem
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.SentApplicationsSectionResponse
 import com.dogGetDrunk.meetjyou.notice.NoticeRepository
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationSort
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationSort
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
 import org.slf4j.LoggerFactory

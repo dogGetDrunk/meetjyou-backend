@@ -4,8 +4,8 @@ import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.UniqueConstraintConflicts
 import com.dogGetDrunk.meetjyou.notification.push.PushToken
 import com.dogGetDrunk.meetjyou.notification.push.PushTokenRepository
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository

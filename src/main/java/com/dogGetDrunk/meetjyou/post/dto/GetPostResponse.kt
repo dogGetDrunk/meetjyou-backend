@@ -6,7 +6,7 @@ import com.dogGetDrunk.meetjyou.plan.dto.GetPlanResponse
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostStatus
 import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.partyapplication.PostApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.PostApplicationStatus
 import java.time.Instant
 import java.util.UUID
 

@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.companion.Party
 import com.dogGetDrunk.meetjyou.user.User
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -47,7 +47,7 @@ class Post(
     @UpdateTimestamp
     val lastEditedAt: Instant = Instant.now()
     // Who first wrote the post. A record only: permissions and the displayed representative follow
-    // the party's current host (UserParty.isCurrentHost).
+    // the party's current host (CompanionMember.isCurrentHost).
     @ManyToOne(fetch = FetchType.LAZY)
     lateinit var author: User
     @ManyToOne(fetch = FetchType.LAZY)
@@ -69,7 +69,7 @@ class Post(
     // Follows whether the party has a plan. Visibility is kept while a plan stays (also when the host
     // switches to another one), defaults to private when one is newly attached, and is cleared with it,
     // so a post of a party without a plan never holds a stale "public" that a later link would expose.
-    fun followPartyPlan(partyHasPlan: Boolean, requestedPublic: Boolean?) {
+    fun followCompanionPlan(partyHasPlan: Boolean, requestedPublic: Boolean?) {
         isPlanPublic = if (partyHasPlan) requestedPublic ?: isPlanPublic ?: false else null
     }
 }

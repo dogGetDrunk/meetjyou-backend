@@ -16,13 +16,13 @@ import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnExce
 import com.dogGetDrunk.meetjyou.notification.NotificationPayload
 import com.dogGetDrunk.meetjyou.notification.NotificationType
 import com.dogGetDrunk.meetjyou.notification.event.NotificationEvent
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyProgressStatus
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.CompanionProgressStatus
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -34,7 +34,7 @@ class ChatService(
     private val chatMessageRepository: ChatMessageRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val userRepository: UserRepository,
-    private val userPartyRepository: UserPartyRepository,
+    private val companionMemberRepository: CompanionMemberRepository,
     private val chatSessionTracker: ChatSessionTracker,
     private val chatReadService: ChatReadService,
     private val publisher: ApplicationEventPublisher,
@@ -55,7 +55,7 @@ class ChatService(
 
         // Read once under the room lock: the permission check, the unread count, the read cursors and
         // the push receivers all come from these rows, so the lock is held for fewer round trips.
-        val members = userPartyRepository.findAllWithUserAndPartyByPartyIdAndMemberStatus(
+        val members = companionMemberRepository.findAllWithUserAndPartyByPartyIdAndMemberStatus(
             room.id,
             MemberStatus.JOINED,
         )
@@ -114,7 +114,7 @@ class ChatService(
 
     // Joined members other than the sender whose cursor is behind the new message, read before any
     // cursor moves: the connected readers marked read below still count here, as they always did.
-    private fun countUnread(members: List<UserParty>, senderUuid: UUID, messageId: Long): Long =
+    private fun countUnread(members: List<CompanionMember>, senderUuid: UUID, messageId: Long): Long =
         members.count { member ->
             val cursor = member.lastReadMessageId
             member.user.uuid != senderUuid && (cursor == null || cursor < messageId)
@@ -123,7 +123,7 @@ class ChatService(
     private fun markReadForConnectedMembers(
         roomUuid: UUID,
         partyUuid: UUID,
-        members: List<UserParty>,
+        members: List<CompanionMember>,
         senderUuid: UUID,
         messageId: Long,
     ) {
@@ -139,7 +139,7 @@ class ChatService(
     private fun publishPushes(
         roomUuid: UUID,
         sender: User,
-        members: List<UserParty>,
+        members: List<CompanionMember>,
         savedMessage: ChatMessage,
         normalizedMessage: String,
     ) {
@@ -185,9 +185,9 @@ class ChatService(
             ),
         )
 
-    private fun validateMessageSendPermission(members: List<UserParty>, roomUuid: UUID, senderUuid: UUID): Party =
+    private fun validateMessageSendPermission(members: List<CompanionMember>, roomUuid: UUID, senderUuid: UUID): Party =
         members.firstOrNull { it.user.uuid == senderUuid }?.party
-            ?.takeIf { it.progressStatus != PartyProgressStatus.COMPLETED }
+            ?.takeIf { it.progressStatus != CompanionProgressStatus.COMPLETED }
             ?: run {
                 log.warn(
                     "User does not have permission to send message to this chat room. roomUuid={}, senderUuid={}",

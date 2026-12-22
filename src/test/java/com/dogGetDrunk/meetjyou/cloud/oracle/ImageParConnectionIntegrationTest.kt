@@ -6,9 +6,9 @@ import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.ErrorResponse
 import com.dogGetDrunk.meetjyou.image.ImageTarget
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyImageState
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.PartyImageState
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.EXTERNAL_CALL_H2_URL
@@ -16,9 +16,9 @@ import com.dogGetDrunk.meetjyou.support.ExternalCallTestConfig
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -75,7 +75,7 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
     @Autowired private lateinit var posts: PostRepository
-    @Autowired private lateinit var memberships: UserPartyRepository
+    @Autowired private lateinit var memberships: CompanionMemberRepository
     @Autowired private lateinit var dataSource: DataSource
     @Autowired private lateinit var objectMapper: ObjectMapper
 
@@ -124,7 +124,7 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
         party.imageState = state
         parties.save(party)
         val post = posts.save(NotificationCenterFixtures.post(party, user))
-        memberships.save(NotificationCenterFixtures.hostUserParty(party, user))
+        memberships.save(NotificationCenterFixtures.hostCompanionMember(party, user))
         return Scene(user, party, post)
     }
 
@@ -140,8 +140,8 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
         val tag = UUID.randomUUID().toString().take(NICKNAME_LENGTH)
         val newHost = users.save(User(null, tag, AuthProvider.KAKAO, tag))
         memberships.findByParty_UuidAndUser_Uuid(s.party.uuid, s.user.uuid)?.let { memberships.delete(it) }
-        memberships.save(UserParty(s.party, s.user, PartyRole.MEMBER))
-        memberships.save(UserParty(s.party, newHost, PartyRole.HOST))
+        memberships.save(CompanionMember(s.party, s.user, CompanionRole.MEMBER))
+        memberships.save(CompanionMember(s.party, newHost, CompanionRole.HOST))
         return newHost
     }
 

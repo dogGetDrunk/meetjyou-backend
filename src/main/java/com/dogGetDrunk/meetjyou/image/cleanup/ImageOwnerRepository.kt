@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.image.cleanup
 
-import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.companion.Party
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.Repository
 import org.springframework.data.repository.query.Param

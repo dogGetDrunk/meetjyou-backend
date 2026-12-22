@@ -2,7 +2,7 @@ package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyRepository
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostResponse
@@ -10,7 +10,7 @@ import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -38,9 +38,9 @@ import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import java.util.UUID
 
@@ -72,7 +72,7 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
     private lateinit var chatRoomRepository: ChatRoomRepository
 
     @Autowired
-    private lateinit var userPartyRepository: UserPartyRepository
+    private lateinit var companionMemberRepository: CompanionMemberRepository
 
     @Autowired
     private lateinit var idempotencyKeyRepository: IdempotencyKeyRepository
@@ -106,7 +106,7 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
     private fun seedHostedParty(host: User): UUID = TransactionTemplate(transactionManager).execute {
         val now = Instant.now()
         val party = partyRepository.save(Party(now.plusSeconds(3600), now.plusSeconds(7200), "Seoul", 1, 4, "Trip"))
-        userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
+        companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
         chatRoomRepository.save(ChatRoom(party = party))
         party.uuid
     } ?: error("seed failed")
@@ -149,7 +149,7 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
     fun cleanup() {
         idempotencyKeyRepository.deleteAll()
         postRepository.deleteAll()
-        userPartyRepository.deleteAll()
+        companionMemberRepository.deleteAll()
         chatRoomRepository.deleteAll()
         partyRepository.deleteAll()
         userRepository.deleteAll()

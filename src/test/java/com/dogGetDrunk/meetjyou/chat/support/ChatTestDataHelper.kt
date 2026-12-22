@@ -6,16 +6,16 @@ import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -27,7 +27,7 @@ class ChatTestDataHelper(
     private val planRepository: PlanRepository,
     private val partyRepository: PartyRepository,
     private val chatRoomRepository: ChatRoomRepository,
-    private val userPartyRepository: UserPartyRepository,
+    private val companionMemberRepository: CompanionMemberRepository,
     private val chatParticipantRepository: ChatParticipantRepository,
     private val chatMessageRepository: ChatMessageRepository,
     private val notificationOutboxRepository: NotificationOutboxRepository,
@@ -55,11 +55,11 @@ class ChatTestDataHelper(
             )
         )
         val chatRoom = chatRoomRepository.save(ChatRoom(party = party))
-        userPartyRepository.save(UserParty(party = party, user = user, role = PartyRole.MEMBER))
+        companionMemberRepository.save(CompanionMember(party = party, user = user, role = CompanionRole.MEMBER))
         return TestData(userUuid = user.uuid, roomUuid = chatRoom.uuid)
     }
 
-    /** Adds a user to the room's party, then moves the membership to [status] through UserParty's own transitions. */
+    /** Adds a user to the room's party, then moves the membership to [status] through CompanionMember's own transitions. */
     @Transactional
     fun addMember(roomUuid: UUID, nickname: String, status: MemberStatus): UUID {
         val party = chatRoomRepository.findByUuid(roomUuid)?.party ?: error("Room not found: $roomUuid")
@@ -71,9 +71,9 @@ class ChatTestDataHelper(
                 externalId = "ext-$nickname",
             )
         )
-        val membership = UserParty(party = party, user = user, role = PartyRole.MEMBER)
+        val membership = CompanionMember(party = party, user = user, role = CompanionRole.MEMBER)
         applyStatus(membership, status)
-        userPartyRepository.save(membership)
+        companionMemberRepository.save(membership)
         return user.uuid
     }
 
@@ -92,11 +92,11 @@ class ChatTestDataHelper(
             )
         )
         val chatRoom = chatRoomRepository.save(ChatRoom(party = party))
-        userPartyRepository.save(UserParty(party = party, user = user, role = PartyRole.MEMBER))
+        companionMemberRepository.save(CompanionMember(party = party, user = user, role = CompanionRole.MEMBER))
         return chatRoom.uuid
     }
 
-    private fun applyStatus(membership: UserParty, status: MemberStatus) {
+    private fun applyStatus(membership: CompanionMember, status: MemberStatus) {
         when (status) {
             MemberStatus.JOINED -> Unit
             MemberStatus.BANNED -> membership.ban()
@@ -147,7 +147,7 @@ class ChatTestDataHelper(
     @Transactional(readOnly = true)
     fun readCursor(roomUuid: UUID, userUuid: UUID): Long? {
         val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) ?: error("Room not found: $roomUuid")
-        return userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)?.lastReadMessageId
+        return companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)?.lastReadMessageId
     }
 
     @Transactional(readOnly = true)
@@ -156,7 +156,7 @@ class ChatTestDataHelper(
 
     @Transactional
     fun cleanup() {
-        userPartyRepository.deleteAll()
+        companionMemberRepository.deleteAll()
         chatMessageRepository.deleteAll()
         chatParticipantRepository.deleteAll()
         chatRoomRepository.deleteAll()

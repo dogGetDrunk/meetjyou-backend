@@ -13,8 +13,8 @@ import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnExce
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.UserStatus
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
@@ -32,12 +32,12 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
 
     private val jwtProvider = mockk<JwtProvider>()
     private val chatRoomRepository = mockk<ChatRoomRepository>()
-    private val userPartyRepository = mockk<UserPartyRepository>()
+    private val companionMemberRepository = mockk<CompanionMemberRepository>()
     private val userRepository = mockk<UserRepository>()
     private val channel = mockk<MessageChannel>()
     private val chatRoomEntry = mockk<ChatRoomEntry>(relaxed = true)
     private val sut = ChatStompInterceptor(
-        jwtProvider, chatRoomRepository, userPartyRepository, userRepository, chatRoomEntry,
+        jwtProvider, chatRoomRepository, companionMemberRepository, userRepository, chatRoomEntry,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf

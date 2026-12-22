@@ -11,10 +11,10 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.chat.support.ChatTestDataHelper
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.user.Role
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -88,7 +88,7 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var chatReadCursorStore: ChatReadCursorStore
     @Autowired private lateinit var chatRoomRepository: ChatRoomRepository
     @Autowired private lateinit var partyRepository: PartyRepository
-    @Autowired private lateinit var userPartyRepository: UserPartyRepository
+    @Autowired private lateinit var companionMemberRepository: CompanionMemberRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
     @MockBean private lateinit var messagingTemplate: SimpMessagingTemplate
 
@@ -271,7 +271,7 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
     private fun moveCursor(roomUuid: UUID, userUuid: UUID, messageId: Long) {
         TransactionTemplate(transactionManager).executeWithoutResult {
             val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid) ?: error("Room not found: $roomUuid")
-            val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
+            val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, userUuid)
                 ?: error("Membership not found: $userUuid")
             chatReadCursorStore.advance(listOf(membership.id), messageId)
         }

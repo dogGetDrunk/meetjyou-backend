@@ -1,19 +1,19 @@
 package com.dogGetDrunk.meetjyou.user
 
-import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
-import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessage
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -74,10 +74,10 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
     private lateinit var chatMessageRepository: ChatMessageRepository
 
     @Autowired
-    private lateinit var userPartyRepository: UserPartyRepository
+    private lateinit var companionMemberRepository: CompanionMemberRepository
 
     @Autowired
-    private lateinit var partyApplicationRepository: PartyApplicationRepository
+    private lateinit var companionApplicationRepository: CompanionApplicationRepository
 
     @Autowired
     private lateinit var transactionManager: PlatformTransactionManager
@@ -133,9 +133,9 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
         val applicants = listOf(saveUser("aa"), saveUser("ga"), saveUser("pa"))
         val party = partyRepository.save(NotificationCenterFixtures.party())
         val room = chatRoomRepository.save(ChatRoom(party = party))
-        userPartyRepository.save(NotificationCenterFixtures.hostUserParty(party, members[0]))
-        members.drop(1).forEach { userPartyRepository.save(UserParty(party, it, PartyRole.MEMBER)) }
-        applicants.forEach { partyApplicationRepository.save(PartyApplication.submit(party, it, "hi")) }
+        companionMemberRepository.save(NotificationCenterFixtures.hostCompanionMember(party, members[0]))
+        members.drop(1).forEach { companionMemberRepository.save(CompanionMember(party, it, CompanionRole.MEMBER)) }
+        applicants.forEach { companionApplicationRepository.save(CompanionApplication.submit(party, it, "hi")) }
         members.forEach { saveMessage(room, it) }
         return Scene(
             party = party,
@@ -176,8 +176,8 @@ class WithdrawnUserDisplayIntegrationTest : BehaviorSpec() {
 
         afterEach {
             chatMessageRepository.deleteAll()
-            partyApplicationRepository.deleteAll()
-            userPartyRepository.deleteAll()
+            companionApplicationRepository.deleteAll()
+            companionMemberRepository.deleteAll()
             chatRoomRepository.deleteAll()
             partyRepository.deleteAll()
             userRepository.deleteAll()

@@ -1,7 +1,7 @@
 package com.dogGetDrunk.meetjyou.chat
 
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import jakarta.persistence.EntityManager
 import jakarta.persistence.LockModeType
 import org.springframework.stereotype.Repository
@@ -51,7 +51,7 @@ class ChatReadCursorStore(
 
     /**
      * Sets the cursor to [messageId] where it is behind; the guard keeps it monotonic even without
-     * the lock. Bypasses the persistence context: a managed [UserParty] keeps its old cursor, and
+     * the lock. Bypasses the persistence context: a managed [CompanionMember] keeps its old cursor, and
      * `@DynamicUpdate` keeps that stale value from being flushed back.
      */
     fun advance(membershipIds: Collection<Long>, messageId: Long): Int {
@@ -67,11 +67,11 @@ class ChatReadCursorStore(
         const val MESSAGE_ID_PARAM = "messageId"
         const val ID_PARAM = "id"
         const val LOCK_MEMBERSHIP_JPQL =
-            "SELECT up.lastReadMessageId, up.memberStatus FROM UserParty up WHERE up.id = :$ID_PARAM"
+            "SELECT up.lastReadMessageId, up.memberStatus FROM CompanionMember up WHERE up.id = :$ID_PARAM"
         const val LOCK_CURSORS_SQL =
             "SELECT id, last_read_message_id FROM user_party WHERE id IN (:$IDS_PARAM) ORDER BY id FOR UPDATE"
         const val ADVANCE_JPQL = """
-            UPDATE UserParty up SET up.lastReadMessageId = :$MESSAGE_ID_PARAM
+            UPDATE CompanionMember up SET up.lastReadMessageId = :$MESSAGE_ID_PARAM
             WHERE up.id IN :$IDS_PARAM
               AND (up.lastReadMessageId IS NULL OR up.lastReadMessageId < :$MESSAGE_ID_PARAM)
         """

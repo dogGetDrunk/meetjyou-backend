@@ -93,7 +93,7 @@ class UserUniqueRaceDockerTest : BehaviorSpec() {
                 every { validateRequiredTermsAgreement(any()) } returns emptyList()
             },
             userSessionRevoker = mockk(relaxed = true),
-            partyExitService = mockk(relaxed = true),
+            companionExitService = mockk(relaxed = true),
         )
 
         @Bean

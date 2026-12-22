@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.chat.room
 
-import com.dogGetDrunk.meetjyou.party.Party
+import com.dogGetDrunk.meetjyou.companion.Party
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType

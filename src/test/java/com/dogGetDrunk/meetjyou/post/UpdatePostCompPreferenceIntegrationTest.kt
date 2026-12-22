@@ -1,14 +1,14 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.party.PartyService
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.CompanionService
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
 import com.dogGetDrunk.meetjyou.post.dto.CompanionSpec
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
 import com.dogGetDrunk.meetjyou.preference.CompPreference
@@ -19,9 +19,9 @@ import com.dogGetDrunk.meetjyou.preference.PreferenceType
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -54,10 +54,10 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
     @Autowired private lateinit var posts: PostRepository
-    @Autowired private lateinit var partyPlanReader: PartyPlanReader
+    @Autowired private lateinit var companionPlanReader: CompanionPlanReader
     @Autowired private lateinit var rooms: ChatRoomRepository
-    @Autowired private lateinit var memberships: UserPartyRepository
-    @Autowired private lateinit var partyApplications: PartyApplicationRepository
+    @Autowired private lateinit var memberships: CompanionMemberRepository
+    @Autowired private lateinit var companionApplications: CompanionApplicationRepository
     @Autowired private lateinit var applicationInbox: ApplicationInboxRepository
     @Autowired private lateinit var compPreferences: CompPreferenceRepository
     @Autowired private lateinit var preferences: PreferenceRepository
@@ -65,13 +65,13 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
 
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
-    private val partyService by lazy {
-        PartyService(parties, posts, partyPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
-            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true),
+    private val companionService by lazy {
+        CompanionService(parties, posts, companionPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
+            memberships, companionApplications, applicationInbox, users, mockk(relaxed = true),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, parties, partyPlanReader, memberships,
+        PostService(posts, users, compPreferences, preferences, companionService, parties, companionPlanReader, memberships,
             mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
 
@@ -84,7 +84,7 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
         )
         val party = parties.save(Party(itinStart = START, itinFinish = FINISH, destination = LOCATION,
             joined = 1, capacity = CAPACITY, name = "Party"))
-        memberships.save(UserParty(party, host, PartyRole.HOST))
+        memberships.save(CompanionMember(party, host, CompanionRole.HOST))
         val post = Post(party, false, "Title", "content")
         post.author = host
         posts.save(post)

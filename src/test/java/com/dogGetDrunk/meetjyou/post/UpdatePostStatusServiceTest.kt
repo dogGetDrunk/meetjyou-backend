@@ -1,7 +1,7 @@
 package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyCompletedException
-import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PostNotFoundException
@@ -9,18 +9,18 @@ import com.dogGetDrunk.meetjyou.common.exception.business.post.PostUpdateAccessD
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyService
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.party.PartyService
-import com.dogGetDrunk.meetjyou.party.PartyRecruitmentStatus
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.CompanionService
+import com.dogGetDrunk.meetjyou.companion.PartyRecruitmentStatus
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
 import com.dogGetDrunk.meetjyou.post.view.PostViewService
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -38,16 +38,16 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
     private val userRepository = mockk<UserRepository>(relaxed = true)
     private val compPreferenceRepository = mockk<CompPreferenceRepository>(relaxed = true)
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
-    private val partyService = mockk<PartyService>(relaxed = true)
+    private val companionService = mockk<CompanionService>(relaxed = true)
     private val partyRepository = mockk<PartyRepository>(relaxed = true)
-    private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
+    private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val postViewService = mockk<PostViewService>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val sut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, partyRepository, PartyPlanTestDoubles.noPlanReader(), userPartyRepository, postViewService,
+        companionService, partyRepository, CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, postViewService,
         currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
 
@@ -65,8 +65,8 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
             beforeEach {
                 every { postRepository.lockByUuid(post.uuid) } returns post
                 every { currentUserProvider.uuid } returns author.uuid
-                every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, author.uuid) } returns
-                    UserParty(party, author, PartyRole.HOST)
+                every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, author.uuid) } returns
+                    CompanionMember(party, author, CompanionRole.HOST)
             }
 
             `when`("상태를 바꾸면") {
@@ -74,7 +74,7 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
                     sut.updatePostStatus(post.uuid, request)
 
                     verifyOrder {
-                        partyService.lockPartyOfPost(post.uuid)
+                        companionService.lockPartyOfPost(post.uuid)
                         postRepository.lockByUuid(post.uuid)
                     }
                 }
@@ -83,7 +83,7 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
             `when`("게시글이 없으면") {
                 then("잠금 단계의 PostNotFoundException이 그대로 전파되고 게시글을 읽지 않는다") {
                     val missing = UUID.randomUUID()
-                    every { partyService.lockPartyOfPost(missing) } throws PostNotFoundException(missing)
+                    every { companionService.lockPartyOfPost(missing) } throws PostNotFoundException(missing)
 
                     shouldThrow<PostNotFoundException> {
                         sut.updatePostStatus(missing, request)
@@ -107,7 +107,7 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
 
                     post.status shouldBe PostStatus.RECRUITMENT_COMPLETED
                     party.recruitmentStatus shouldBe PartyRecruitmentStatus.CLOSED
-                    verify(exactly = 2) { partyService.lockPartyOfPost(post.uuid) }
+                    verify(exactly = 2) { companionService.lockPartyOfPost(post.uuid) }
                     verify(exactly = 2) { postRepository.lockByUuid(post.uuid) }
                 }
             }
@@ -144,10 +144,10 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
                     val newHost = UserFixtures.user(
                         email = "host-b@test.com", nickname = "hostB", externalId = "ext-host-b",
                     )
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, author.uuid) } returns
-                        UserParty(party, author, PartyRole.MEMBER)
-                    every { userPartyRepository.findByParty_UuidAndUser_Uuid(party.uuid, newHost.uuid) } returns
-                        UserParty(party, newHost, PartyRole.HOST)
+                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, author.uuid) } returns
+                        CompanionMember(party, author, CompanionRole.MEMBER)
+                    every { companionMemberRepository.findByParty_UuidAndUser_Uuid(party.uuid, newHost.uuid) } returns
+                        CompanionMember(party, newHost, CompanionRole.HOST)
 
                     post.status = PostStatus.RECRUITING
                     shouldThrow<PostUpdateAccessDeniedException> { sut.updatePostStatus(post.uuid, request) }

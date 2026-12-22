@@ -49,7 +49,7 @@ interface ChatRoomRepository : JpaRepository<ChatRoom, Long> {
         from ChatRoom cr
         join cr.party p
         left join User u on u.uuid = :userUuid
-        left join UserParty up on up.party = p and up.user = u
+        left join CompanionMember up on up.party = p and up.user = u
         where cr.uuid = :roomUuid
         """
     )

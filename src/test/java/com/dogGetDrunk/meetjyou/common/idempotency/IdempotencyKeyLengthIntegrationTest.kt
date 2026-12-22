@@ -2,7 +2,7 @@ package com.dogGetDrunk.meetjyou.common.idempotency
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
@@ -13,7 +13,7 @@ import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -38,10 +38,10 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.util.UUID
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 
 /**
@@ -82,7 +82,7 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
     private lateinit var chatRoomRepository: ChatRoomRepository
 
     @Autowired
-    private lateinit var userPartyRepository: UserPartyRepository
+    private lateinit var companionMemberRepository: CompanionMemberRepository
 
     @Autowired
     private lateinit var planRepository: PlanRepository
@@ -153,7 +153,7 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
     private fun seedHostedParty(host: User): UUID = TransactionTemplate(transactionManager).execute {
         val start = Instant.now().plusSeconds(HOUR_SECONDS)
         val party = partyRepository.save(Party(start, start.plusSeconds(HOUR_SECONDS), "Seoul", 1, CAPACITY, "Trip"))
-        userPartyRepository.save(UserParty(party, host, PartyRole.HOST))
+        companionMemberRepository.save(CompanionMember(party, host, CompanionRole.HOST))
         chatRoomRepository.save(ChatRoom(party = party))
         party.uuid
     } ?: error("seed failed")
@@ -210,7 +210,7 @@ class IdempotencyKeyLengthIntegrationTest : BehaviorSpec() {
         idempotencyKeyRepository.deleteAll()
         markerRepository.deleteAll()
         postRepository.deleteAll()
-        userPartyRepository.deleteAll()
+        companionMemberRepository.deleteAll()
         chatRoomRepository.deleteAll()
         partyRepository.deleteAll()
         planRepository.deleteAll()

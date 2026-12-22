@@ -1,15 +1,15 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.party.PartyService
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.CompanionService
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.post.dto.GetPostResponse
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
@@ -19,9 +19,9 @@ import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -70,12 +70,12 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
 
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
-    @Autowired private lateinit var partyPlanRepository: PartyPlanRepository
-    @Autowired private lateinit var partyPlanMarkerRepository: PartyPlanMarkerRepository
+    @Autowired private lateinit var companionPlanRepository: CompanionPlanRepository
+    @Autowired private lateinit var companionPlanMarkerRepository: CompanionPlanMarkerRepository
     @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
-    @Autowired private lateinit var memberships: UserPartyRepository
-    @Autowired private lateinit var partyApplications: PartyApplicationRepository
+    @Autowired private lateinit var memberships: CompanionMemberRepository
+    @Autowired private lateinit var companionApplications: CompanionApplicationRepository
     @Autowired private lateinit var applicationInbox: ApplicationInboxRepository
     @Autowired private lateinit var compPreferences: CompPreferenceRepository
     @Autowired private lateinit var preferences: PreferenceRepository
@@ -83,16 +83,16 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
     @Autowired private lateinit var jdbc: JdbcTemplate
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
-    private val partyPlanReader by lazy {
-        PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
+    private val companionPlanReader by lazy {
+        CompanionPlanReader(companionPlanRepository, companionPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
     }
-    private val partyService by lazy {
-        PartyService(parties, posts, partyPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
-            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true),
+    private val companionService by lazy {
+        CompanionService(parties, posts, companionPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
+            memberships, companionApplications, applicationInbox, users, mockk(relaxed = true),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, parties, partyPlanReader, memberships,
+        PostService(posts, users, compPreferences, preferences, companionService, parties, companionPlanReader, memberships,
             mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
     private lateinit var viewer: UUID
@@ -109,7 +109,7 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
     private fun hostedPost(host: User): Long {
         val party = parties.save(Party(itinStart = START, itinFinish = FINISH, destination = LOCATION,
             joined = 1, capacity = CAPACITY, name = "Party"))
-        memberships.save(UserParty(party, host, PartyRole.HOST))
+        memberships.save(CompanionMember(party, host, CompanionRole.HOST))
         val post = Post(party, false, "title", "content")
         post.author = host
         return posts.save(post).id

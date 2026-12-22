@@ -3,16 +3,16 @@ package com.dogGetDrunk.meetjyou.post
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -56,7 +56,7 @@ class PostPerPartyUniqueIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var objectMapper: ObjectMapper
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
-    @Autowired private lateinit var memberships: UserPartyRepository
+    @Autowired private lateinit var memberships: CompanionMemberRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
     @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
@@ -73,7 +73,7 @@ class PostPerPartyUniqueIntegrationTest : BehaviorSpec() {
         )
         val now = Instant.now()
         val party = parties.save(Party(now.plusSeconds(HOUR), now.plusSeconds(2 * HOUR), "Seoul", 1, CAPACITY, "Trip"))
-        memberships.save(UserParty(party, host, PartyRole.HOST))
+        memberships.save(CompanionMember(party, host, CompanionRole.HOST))
         rooms.save(ChatRoom(party = party))
         host to party.uuid
     }?.also { seeded.add(it) } ?: error("seed failed")

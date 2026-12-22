@@ -13,8 +13,8 @@ import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatMessageNotFou
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
@@ -25,7 +25,7 @@ import java.util.UUID
 class ChatReadService(
     private val chatMessageRepository: ChatMessageRepository,
     private val chatRoomRepository: ChatRoomRepository,
-    private val userPartyRepository: UserPartyRepository,
+    private val companionMemberRepository: CompanionMemberRepository,
     private val chatRoomEventBroadcaster: ChatRoomEventBroadcaster,
     private val currentUserProvider: CurrentUserProvider,
     private val chatReadCursorStore: ChatReadCursorStore,
@@ -122,7 +122,7 @@ class ChatReadService(
 
         validateReadPermission(partyUuid, requesterUuid)
 
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(
+        val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(
             partyUuid = partyUuid,
             userUuid = requesterUuid,
         ) ?: throw ChatRoomAccessDeniedException(requesterUuid.toString())
@@ -156,7 +156,7 @@ class ChatReadService(
         val requesterUuid = currentUserProvider.uuid
         log.info("Chat room list requested. requesterUuid={}", requesterUuid)
 
-        val memberships = userPartyRepository.findAllWithPartyByUserUuidAndMemberStatus(
+        val memberships = companionMemberRepository.findAllWithPartyByUserUuidAndMemberStatus(
             userUuid = requesterUuid,
             memberStatus = MemberStatus.JOINED,
         )
@@ -229,7 +229,7 @@ class ChatReadService(
         partyUuid: UUID,
         requesterUuid: UUID,
     ) {
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, requesterUuid)
+        val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, requesterUuid)
 
         if (membership?.isActiveMember() != true) {
             log.warn(
@@ -320,7 +320,7 @@ class ChatReadService(
     ) {
         val partyUuid = chatRoomRepository.findPartyUuidByRoomUuid(roomUuid)
             ?: throw ChatRoomNotFoundException(roomUuid.toString())
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(partyUuid, requesterUuid)
+        val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(partyUuid, requesterUuid)
             ?: throw ChatRoomAccessDeniedException(requesterUuid.toString())
 
         if (!membership.isActiveMember()) {
@@ -334,7 +334,7 @@ class ChatReadService(
      * Moves each membership's read cursor forward to [messageId], never back. The cursors are read
      * under a row lock, so of two overlapping writes the smaller one can't land last, and only the
      * rows that actually moved get a read event, carrying the value read under that lock. After
-     * this a managed UserParty in the transaction still holds its old cursor (bulk UPDATE).
+     * this a managed CompanionMember in the transaction still holds its old cursor (bulk UPDATE).
      */
     private fun advanceReadCursors(
         roomUuid: UUID,

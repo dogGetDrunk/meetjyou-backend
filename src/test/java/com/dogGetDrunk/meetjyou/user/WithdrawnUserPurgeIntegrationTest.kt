@@ -1,16 +1,16 @@
 package com.dogGetDrunk.meetjyou.user
 
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder
-import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder.Companion.kst
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder
+import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder.Companion.kst
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -34,7 +34,7 @@ import java.time.Instant
  * the plans no party or post links to (with their markers), keeps linked plans and other users'
  * data, and runs the same number of queries for one and two rows and plans of each kind.
  */
-// Same context settings as WithdrawalPartyExitIntegrationTest on purpose: one cached context.
+// Same context settings as WithdrawalCompanionExitIntegrationTest on purpose: one cached context.
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = [
@@ -51,36 +51,36 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var jdbc: JdbcTemplate
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var plans: PlanRepository
-    @Autowired private lateinit var partyPlans: PartyPlanRepository
+    @Autowired private lateinit var companionPlans: CompanionPlanRepository
     @Autowired private lateinit var purgeService: WithdrawnUserPurgeService
     @Autowired private lateinit var entityManagerFactory: EntityManagerFactory
 
-    private val seeder by lazy { PartyExitSeeder(context) }
+    private val seeder by lazy { CompanionExitSeeder(context) }
 
     /** What withdrawal leaves behind: [copies] parties and plans of each kind, all owned by [user]. */
     private inner class Leftovers(val user: User, copies: Int) {
         val otherHost = seeder.user()
         val otherParties = List(copies * REMAINING_KINDS) { seeder.party(joinedCount = 1) }
-        val completed = List(copies) { seeder.party(joinedCount = 1, PartyExitSeeder.PartyArgs(completed = true)) }
+        val completed = List(copies) { seeder.party(joinedCount = 1, CompanionExitSeeder.PartyArgs(completed = true)) }
         val copiedPlans = List(copies) { plan(user) }
         val unlinkedPlans = List(copies) { plan(user) }
-        val partyPlanIds = mutableListOf<Long>()
+        val companionPlanIds = mutableListOf<Long>()
 
         init {
             otherParties.forEachIndexed { idx, party ->
-                seeder.member(party, otherHost, PartyRole.HOST, MemberStatus.JOINED)
+                seeder.member(party, otherHost, CompanionRole.HOST, MemberStatus.JOINED)
                 when (idx % REMAINING_KINDS) {
                     0 -> seeder.application(party, user, ApplicationStatus.REJECTED)
-                    1 -> seeder.member(party, user, PartyRole.MEMBER, MemberStatus.LEFT)
-                    else -> seeder.member(party, user, PartyRole.MEMBER, MemberStatus.BANNED)
+                    1 -> seeder.member(party, user, CompanionRole.MEMBER, MemberStatus.LEFT)
+                    else -> seeder.member(party, user, CompanionRole.MEMBER, MemberStatus.BANNED)
                 }
                 // An accepted application stays behind a LEFT or BANNED membership.
                 if (idx % REMAINING_KINDS != 0) seeder.application(party, user, ApplicationStatus.ACCEPTED)
             }
             completed.zip(copiedPlans).forEach { (party, plan) ->
-                seeder.member(party, user, PartyRole.HOST, MemberStatus.LEFT)
-                seeder.member(party, otherHost, PartyRole.MEMBER, MemberStatus.JOINED)
-                partyPlanIds += seeder.linkPlan(party, plan).id
+                seeder.member(party, user, CompanionRole.HOST, MemberStatus.LEFT)
+                seeder.member(party, otherHost, CompanionRole.MEMBER, MemberStatus.JOINED)
+                companionPlanIds += seeder.linkPlan(party, plan).id
                 seeder.post(party, user, isPlanPublic = true)
             }
         }
@@ -105,8 +105,8 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
 
     private fun markerCount(plan: Plan): Int = count("select count(*) from marker where plan_id = ?", plan.id)
 
-    private fun partyPlanMarkerCount(partyPlanId: Long): Int =
-        count("select count(*) from party_plan_marker where party_plan_id = ?", partyPlanId)
+    private fun companionPlanMarkerCount(companionPlanId: Long): Int =
+        count("select count(*) from party_plan_marker where party_plan_id = ?", companionPlanId)
 
     private fun postPlanPublic(party: Party): Boolean? = jdbc.queryForList(
         "select is_plan_public from post where party_id = ?", Boolean::class.javaObjectType, party.id,
@@ -131,9 +131,9 @@ class WithdrawnUserPurgeIntegrationTest : BehaviorSpec() {
                         plans.existsById(it.id) shouldBe false
                         markerCount(it) shouldBe 0
                     }
-                    target.completed.zip(target.partyPlanIds).forEach { (party, partyPlanId) ->
-                        partyPlans.existsById(partyPlanId) shouldBe true
-                        partyPlanMarkerCount(partyPlanId) shouldBe PARTY_PLAN_MARKERS
+                    target.completed.zip(target.companionPlanIds).forEach { (party, companionPlanId) ->
+                        companionPlans.existsById(companionPlanId) shouldBe true
+                        companionPlanMarkerCount(companionPlanId) shouldBe PARTY_PLAN_MARKERS
                         postPlanPublic(party) shouldBe true
                     }
                     membershipCount(target.otherHost) shouldBe target.otherParties.size + target.completed.size

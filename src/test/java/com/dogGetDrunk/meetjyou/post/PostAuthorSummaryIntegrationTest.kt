@@ -3,7 +3,7 @@ package com.dogGetDrunk.meetjyou.post
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.idempotency.IdempotencyKeyRepository
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostResponse
 import com.dogGetDrunk.meetjyou.user.AuthProvider
@@ -11,7 +11,7 @@ import com.dogGetDrunk.meetjyou.user.Role
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -35,11 +35,11 @@ import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import java.time.Instant
 import java.util.UUID
-import com.dogGetDrunk.meetjyou.party.dto.CreatePartyRequest
-import com.dogGetDrunk.meetjyou.party.dto.CreatePartyResponse
+import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyRequest
+import com.dogGetDrunk.meetjyou.companion.dto.CreatePartyResponse
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 
 /**
  * Post responses embed the representative summary (#194) through the real HTTP chain and H2: the
@@ -77,7 +77,7 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
     private lateinit var chatRoomRepository: ChatRoomRepository
 
     @Autowired
-    private lateinit var userPartyRepository: UserPartyRepository
+    private lateinit var companionMemberRepository: CompanionMemberRepository
 
     @Autowired
     private lateinit var idempotencyKeyRepository: IdempotencyKeyRepository
@@ -141,9 +141,9 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
     // Stands in for a host change (host-auto-delegation): the writer stays a JOINED member, [to] becomes the host.
     private fun moveHost(party: UUID, from: User, to: User) {
         val partyEntity = partyRepository.findByUuid(party) ?: error("party missing")
-        userPartyRepository.findByParty_UuidAndUser_Uuid(party, from.uuid)?.let { userPartyRepository.delete(it) }
-        userPartyRepository.save(UserParty(partyEntity, from, PartyRole.MEMBER))
-        userPartyRepository.save(UserParty(partyEntity, to, PartyRole.HOST))
+        companionMemberRepository.findByParty_UuidAndUser_Uuid(party, from.uuid)?.let { companionMemberRepository.delete(it) }
+        companionMemberRepository.save(CompanionMember(partyEntity, from, CompanionRole.MEMBER))
+        companionMemberRepository.save(CompanionMember(partyEntity, to, CompanionRole.HOST))
     }
 
     // The state the leave path leaves behind for a COMPLETED party: the host row keeps HOST and turns LEFT.
@@ -151,10 +151,10 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
         val partyEntity = partyRepository.findByUuid(party) ?: error("party missing")
         partyEntity.complete()
         partyRepository.save(partyEntity)
-        val membership = userPartyRepository.findByParty_UuidAndUser_Uuid(party, host.uuid)
+        val membership = companionMemberRepository.findByParty_UuidAndUser_Uuid(party, host.uuid)
             ?: error("membership missing")
         membership.leave()
-        userPartyRepository.save(membership)
+        companionMemberRepository.save(membership)
     }
 
     private fun updatePost(post: UUID, user: User): Int {
@@ -191,7 +191,7 @@ class PostAuthorSummaryIntegrationTest : BehaviorSpec() {
         afterEach {
             idempotencyKeyRepository.deleteAll()
             postRepository.deleteAll()
-            userPartyRepository.deleteAll()
+            companionMemberRepository.deleteAll()
             chatRoomRepository.deleteAll()
             partyRepository.deleteAll()
             userRepository.deleteAll()

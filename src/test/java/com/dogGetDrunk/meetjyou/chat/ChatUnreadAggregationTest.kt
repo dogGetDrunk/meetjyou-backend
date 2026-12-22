@@ -6,10 +6,10 @@ import com.dogGetDrunk.meetjyou.chat.message.RoomUnreadCountProjection
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.clearMocks
@@ -24,7 +24,7 @@ class ChatUnreadAggregationTest : StringSpec({
     "AT-001-1 aggregates the complete room list once and maps missing projections to zero" {
         val messages = mockk<ChatMessageRepository>(relaxed = true)
         val roomsRepository = mockk<ChatRoomRepository>(relaxed = true)
-        val membershipsRepository = mockk<UserPartyRepository>(relaxed = true)
+        val membershipsRepository = mockk<CompanionMemberRepository>(relaxed = true)
         val currentUser = mockk<CurrentUserProvider>()
         val service = ChatReadService(
             messages,
@@ -46,7 +46,7 @@ class ChatUnreadAggregationTest : StringSpec({
                 party
             }
             val memberships = parties.mapIndexed { index, party ->
-                val membership = mockk<UserParty>()
+                val membership = mockk<CompanionMember>()
                 every { membership.party } returns party
                 every { membership.lastReadMessageId } returns if (index % 2 == 0) null else index.toLong()
                 membership

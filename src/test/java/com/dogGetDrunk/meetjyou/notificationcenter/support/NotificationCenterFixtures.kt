@@ -1,12 +1,12 @@
 package com.dogGetDrunk.meetjyou.notificationcenter.support
 
 import com.dogGetDrunk.meetjyou.notice.Notice
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.partyapplication.PartyApplication
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import org.springframework.test.util.ReflectionTestUtils
 import java.time.Instant
 
@@ -38,15 +38,15 @@ object NotificationCenterFixtures {
         note: String? = null,
         id: Long = 0,
         appliedAt: Instant = Instant.now(),
-    ): PartyApplication {
-        val application = PartyApplication.submit(party, user, note, appliedAt)
+    ): CompanionApplication {
+        val application = CompanionApplication.submit(party, user, note, appliedAt)
         ReflectionTestUtils.setField(application, "id", id)
         return application
     }
 
-    fun memberUserParty(party: Party, user: User, joinedAt: Instant = Instant.now()): UserParty =
-        UserParty.acceptedMember(party, user, joinedAt)
+    fun memberCompanionMember(party: Party, user: User, joinedAt: Instant = Instant.now()): CompanionMember =
+        CompanionMember.acceptedMember(party, user, joinedAt)
 
-    fun hostUserParty(party: Party, host: User): UserParty =
-        UserParty(party, host, PartyRole.HOST)
+    fun hostCompanionMember(party: Party, host: User): CompanionMember =
+        CompanionMember(party, host, CompanionRole.HOST)
 }

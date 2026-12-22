@@ -1,18 +1,18 @@
 package com.dogGetDrunk.meetjyou.user
 
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationStatus
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEvent
 import com.dogGetDrunk.meetjyou.chat.event.ChatRoomEventType
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.support.PartyExitProbe
-import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder
-import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder.Companion.kst
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.support.CompanionExitProbe
+import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder
+import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder.Companion.kst
 import com.dogGetDrunk.meetjyou.place.TRAVEL_DESTINATION_H2_URL
 import com.dogGetDrunk.meetjyou.place.support.CountingTourConfig
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -61,7 +61,7 @@ import java.util.concurrent.ConcurrentHashMap
 @MockBean(
     FirebaseApp::class, AuthenticationDetailsProvider::class, ObjectStorageClient::class, WorkRequestClient::class,
 )
-class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
+class WithdrawalCompanionExitIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var rest: TestRestTemplate
     @Autowired private lateinit var jwt: JwtProvider
     @Autowired private lateinit var jdbc: JdbcTemplate
@@ -71,8 +71,8 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var entityManagerFactory: EntityManagerFactory
     @Autowired private lateinit var transactionManager: PlatformTransactionManager
 
-    private val seeder by lazy { PartyExitSeeder(context) }
-    private val probe by lazy { PartyExitProbe(rest, jwt, jdbc, context) }
+    private val seeder by lazy { CompanionExitSeeder(context) }
+    private val probe by lazy { CompanionExitProbe(rest, jwt, jdbc, context) }
     private val tx by lazy { TransactionTemplate(transactionManager) }
 
     /** Users whose MEMBER_LEFT room broadcast throws: the withdrawal's last step fails after every write. */
@@ -87,20 +87,20 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
         val soloApplicants = List(soloApplicantCount) { seeder.user() }
         val soloApplicant = soloApplicants.first()
         val joinedAsMember = seeder.party(joinedCount = 2)
-        val completed = seeder.party(joinedCount = 2, PartyExitSeeder.PartyArgs(completed = true))
+        val completed = seeder.party(joinedCount = 2, CompanionExitSeeder.PartyArgs(completed = true))
         val applied = seeder.party(joinedCount = 1)
         val memberRoomId: Long
-        val partyPlanUuid: String
+        val companionPlanUuid: String
 
         init {
-            seeder.member(delegated, leaver, PartyRole.HOST, MemberStatus.JOINED, ACCEPTED)
-            seeder.member(delegated, successor, PartyRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusSeconds(1))
+            seeder.member(delegated, leaver, CompanionRole.HOST, MemberStatus.JOINED, ACCEPTED)
+            seeder.member(delegated, successor, CompanionRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusSeconds(1))
             seeder.application(delegated, seeder.user())
             seeder.room(delegated, listOf(leaver, successor))
-            partyPlanUuid = seeder.linkPlan(delegated, plan).uuid.toString()
+            companionPlanUuid = seeder.linkPlan(delegated, plan).uuid.toString()
             seeder.post(delegated, leaver, isPlanPublic = true)
 
-            seeder.member(solo, leaver, PartyRole.HOST, MemberStatus.JOINED)
+            seeder.member(solo, leaver, CompanionRole.HOST, MemberStatus.JOINED)
             soloApplicants.forEach { seeder.application(solo, it) }
             // A rejected application also sits on the deleted party (FK); its applicant gets no PARTY_DELETED.
             seeder.application(solo, seeder.user(), ApplicationStatus.REJECTED)
@@ -108,17 +108,17 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
             seeder.post(solo, leaver)
 
             val otherHost = seeder.user()
-            seeder.member(joinedAsMember, otherHost, PartyRole.HOST, MemberStatus.JOINED)
-            seeder.member(joinedAsMember, leaver, PartyRole.MEMBER, MemberStatus.JOINED)
+            seeder.member(joinedAsMember, otherHost, CompanionRole.HOST, MemberStatus.JOINED)
+            seeder.member(joinedAsMember, leaver, CompanionRole.MEMBER, MemberStatus.JOINED)
             seeder.application(joinedAsMember, leaver, ApplicationStatus.REJECTED)
             seeder.application(joinedAsMember, leaver, ApplicationStatus.ACCEPTED)
             memberRoomId = seeder.room(joinedAsMember, listOf(otherHost, leaver)).id
 
-            seeder.member(completed, leaver, PartyRole.HOST, MemberStatus.JOINED)
-            seeder.member(completed, seeder.user(), PartyRole.MEMBER, MemberStatus.JOINED)
+            seeder.member(completed, leaver, CompanionRole.HOST, MemberStatus.JOINED)
+            seeder.member(completed, seeder.user(), CompanionRole.MEMBER, MemberStatus.JOINED)
             seeder.room(completed, listOf(leaver))
 
-            seeder.member(applied, seeder.user(), PartyRole.HOST, MemberStatus.JOINED)
+            seeder.member(applied, seeder.user(), CompanionRole.HOST, MemberStatus.JOINED)
             seeder.application(applied, leaver)
         }
     }
@@ -186,7 +186,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     roleAndStatus(m.delegated, m.leaver) shouldBe ("MEMBER" to "LEFT")
                     roleAndStatus(m.delegated, m.successor) shouldBe ("HOST" to "JOINED")
                     probe.joined(m.delegated) shouldBe 1
-                    probe.partyPlanUuid(m.delegated) shouldBe m.partyPlanUuid
+                    probe.companionPlanUuid(m.delegated) shouldBe m.companionPlanUuid
                     probe.plansOwnedBy(m.successor) shouldBe 0
                     probe.outbox("host_delegated", m.delegated.uuid).map { it.userId } shouldContainExactly
                         listOf(m.successor.id)
@@ -217,7 +217,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     val nobody = seeder.user()
                     val applicantOnly = seeder.user()
                     val party = seeder.party(joinedCount = 1)
-                    seeder.member(party, seeder.user(), PartyRole.HOST, MemberStatus.JOINED)
+                    seeder.member(party, seeder.user(), CompanionRole.HOST, MemberStatus.JOINED)
                     seeder.application(party, applicantOnly)
 
                     probe.ok(withdraw(nobody))
@@ -237,18 +237,18 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     val successor = seeder.user()
                     val party = seeder.party(joinedCount = 2)
                     val plan = seeder.plan(leaver, kst(10, 30), kst(11, 5), listOf(kst(11, 1) to null))
-                    seeder.member(party, leaver, PartyRole.HOST, MemberStatus.JOINED, ACCEPTED)
-                    seeder.member(party, successor, PartyRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusSeconds(1))
+                    seeder.member(party, leaver, CompanionRole.HOST, MemberStatus.JOINED, ACCEPTED)
+                    seeder.member(party, successor, CompanionRole.MEMBER, MemberStatus.JOINED, ACCEPTED.plusSeconds(1))
                     seeder.room(party, listOf(leaver, successor))
-                    val partyPlan = seeder.linkPlan(party, plan)
+                    val companionPlan = seeder.linkPlan(party, plan)
                     val post = seeder.post(party, leaver, isPlanPublic = true)
                     val markersSql = "SELECT COUNT(*) FROM party_plan_marker WHERE party_plan_id = ?"
-                    val markers = probe.count(markersSql, partyPlan.id)
+                    val markers = probe.count(markersSql, companionPlan.id)
 
                     probe.ok(withdraw(leaver))
 
-                    probe.partyPlanUuid(party) shouldBe partyPlan.uuid.toString()
-                    probe.count(markersSql, partyPlan.id) shouldBe markers
+                    probe.companionPlanUuid(party) shouldBe companionPlan.uuid.toString()
+                    probe.count(markersSql, companionPlan.id) shouldBe markers
                     probe.postPlanPublic(post.id) shouldBe true
                     probe.plansOwnedBy(leaver) shouldBe 1
                     probe.plansOwnedBy(successor) shouldBe 0
@@ -267,7 +267,7 @@ class WithdrawalPartyExitIntegrationTest : BehaviorSpec() {
                     statusOf(m.leaver) shouldBe UserStatus.NORMAL
                     probe.applications(m.applied, m.leaver) shouldBe listOf("PENDING")
                     probe.plansOwnedBy(m.successor) shouldBe 0
-                    probe.partyPlanUuid(m.delegated) shouldBe m.partyPlanUuid
+                    probe.companionPlanUuid(m.delegated) shouldBe m.companionPlanUuid
                     exists(m.solo) shouldBe true
                     roleAndStatus(m.delegated, m.leaver) shouldBe ("HOST" to "JOINED")
                     roleAndStatus(m.joinedAsMember, m.leaver) shouldBe ("MEMBER" to "JOINED")

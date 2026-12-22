@@ -14,7 +14,7 @@ private val COMP_TYPES = listOf("GENDER", "AGE", "TRAVEL_STYLE")
 
 /**
  * Seeds the party side of a chunk of groups (accounts already written by [AccountWriter]): the party
- * and its chat room, its own plan ([PartyPlanWriter]), the post, memberships with their ACCEPTED
+ * and its chat room, its own plan ([CompanionPlanWriter]), the post, memberships with their ACCEPTED
  * applications, one PENDING application from the previous group, the messages, and post views of earlier
  * groups. Returns rows inserted.
  */
@@ -24,7 +24,7 @@ class PartyWriter(private val context: SeedContext) {
     private val members = 0 until SeedShape.GROUP_SIZE
 
     fun write(groups: List<Int>): Long =
-        insertParties(groups) + PartyPlanWriter(context).write(groups) + insertPosts(groups) +
+        insertParties(groups) + CompanionPlanWriter(context).write(groups) + insertPosts(groups) +
             insertMemberships(groups) + insertPendingApplications(groups) + insertMessages(groups) + insertViews(groups)
 
     private fun host(group: Int): Int = context.userIndex(group, HOST_MEMBER)

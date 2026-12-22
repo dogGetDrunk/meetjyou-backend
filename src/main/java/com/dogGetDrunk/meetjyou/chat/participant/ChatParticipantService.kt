@@ -7,7 +7,7 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.data.repository.findByIdOrNull
@@ -21,7 +21,7 @@ class ChatParticipantService(
     private val chatMessageRepository: ChatMessageRepository,
     private val chatRoomRepository: ChatRoomRepository,
     private val userRepository: UserRepository,
-    private val userPartyRepository: UserPartyRepository,
+    private val companionMemberRepository: CompanionMemberRepository,
     private val eventPublisher: ApplicationEventPublisher,
 ) {
 
@@ -101,7 +101,7 @@ class ChatParticipantService(
     }
 
     private fun validateStillMember(access: ChatRoomAccess) {
-        userPartyRepository.findByIdOrNull(access.membershipId)
+        companionMemberRepository.findByIdOrNull(access.membershipId)
             ?.takeIf { it.isActiveMember() }
             ?: run {
                 logAccessDenied(access.roomUuid, access.userUuid)

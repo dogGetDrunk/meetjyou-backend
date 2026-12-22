@@ -7,8 +7,8 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Repository
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import java.util.UUID
 
 @Repository
@@ -32,20 +32,20 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueri
             SELECT p FROM Post p JOIN FETCH p.party pa LEFT JOIN FETCH pa.place
             LEFT JOIN FETCH p.author
             WHERE EXISTS (
-                SELECT 1 FROM UserParty up WHERE up.party = pa AND up.user.uuid = :hostUuid
+                SELECT 1 FROM CompanionMember up WHERE up.party = pa AND up.user.uuid = :hostUuid
                 AND up.role = :role AND up.memberStatus = :memberStatus
             )
         """,
         countQuery = """
             SELECT COUNT(p) FROM Post p WHERE EXISTS (
-                SELECT 1 FROM UserParty up WHERE up.party = p.party AND up.user.uuid = :hostUuid
+                SELECT 1 FROM CompanionMember up WHERE up.party = p.party AND up.user.uuid = :hostUuid
                 AND up.role = :role AND up.memberStatus = :memberStatus
             )
         """,
     )
     fun findAllByHost(
         @Param("hostUuid") hostUuid: UUID,
-        @Param("role") role: PartyRole,
+        @Param("role") role: CompanionRole,
         @Param("memberStatus") memberStatus: MemberStatus,
         pageable: Pageable,
     ): Page<Post>

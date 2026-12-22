@@ -3,17 +3,17 @@ package com.dogGetDrunk.meetjyou.image.cleanup
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.image.ImageTarget
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.party.support.PartyExitSeeder
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.support.CompanionExitSeeder
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.EXTERNAL_CALL_H2_URL
 import com.dogGetDrunk.meetjyou.support.ExternalCallTestConfig
 import com.dogGetDrunk.meetjyou.user.User
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -88,12 +88,12 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var parties: PartyRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
-    @Autowired private lateinit var memberships: UserPartyRepository
+    @Autowired private lateinit var memberships: CompanionMemberRepository
 
     private data class DeleteCall(val objectName: String, val thread: String, val transactionActive: Boolean)
 
     private val deletes: MutableList<DeleteCall> = Collections.synchronizedList(mutableListOf())
-    private val seeder by lazy { PartyExitSeeder(context) }
+    private val seeder by lazy { CompanionExitSeeder(context) }
     private val pool by lazy { dataSource.unwrap(HikariDataSource::class.java) }
 
     // Set by the blocked-OCI case only: the delete stub waits on it, so a released latch is a no-op.
@@ -136,7 +136,7 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
     /** A party whose host is alone, so leaving or withdrawing deletes it. */
     private fun loneParty(host: User, withPost: Boolean): Pair<Party, Post?> {
         val party = seeder.party(joinedCount = 1)
-        seeder.member(party, host, PartyRole.HOST, MemberStatus.JOINED)
+        seeder.member(party, host, CompanionRole.HOST, MemberStatus.JOINED)
         return party to if (withPost) seeder.post(party, host) else null
     }
 
@@ -174,8 +174,8 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
                 val host = seeder.user()
                 val member = seeder.user()
                 val party = seeder.party(joinedCount = 2)
-                seeder.member(party, host, PartyRole.HOST, MemberStatus.JOINED)
-                seeder.member(party, member, PartyRole.MEMBER, MemberStatus.JOINED)
+                seeder.member(party, host, CompanionRole.HOST, MemberStatus.JOINED)
+                seeder.member(party, member, CompanionRole.MEMBER, MemberStatus.JOINED)
                 seeder.room(party, listOf(host, member))
                 val post = seeder.post(party, host)
 
@@ -221,8 +221,8 @@ class DeletedImageCleanupIntegrationTest : BehaviorSpec() {
                 val host = seeder.user()
                 val member = seeder.user()
                 val party = seeder.party(joinedCount = 2)
-                seeder.member(party, host, PartyRole.HOST, MemberStatus.JOINED)
-                seeder.member(party, member, PartyRole.MEMBER, MemberStatus.JOINED)
+                seeder.member(party, host, CompanionRole.HOST, MemberStatus.JOINED)
+                seeder.member(party, member, CompanionRole.MEMBER, MemberStatus.JOINED)
                 seeder.post(party, host)
                 call(member, HttpMethod.DELETE, "/users/me").statusCode.is2xxSuccessful shouldBe true
                 drain()

@@ -5,10 +5,10 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.dogGetDrunk.meetjyou.auth.CustomUserPrincipal
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlan
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
+import com.dogGetDrunk.meetjyou.companion.Party
+import com.dogGetDrunk.meetjyou.companion.PartyRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlan
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewCount
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewLogId
@@ -16,9 +16,9 @@ import com.dogGetDrunk.meetjyou.post.view.PostViewLogRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -70,8 +70,8 @@ class PostDetailConnectionIntegrationTest {
     @Autowired private lateinit var users: UserRepository
     @Autowired private lateinit var parties: PartyRepository
     @Autowired private lateinit var posts: PostRepository
-    @Autowired private lateinit var partyPlans: PartyPlanRepository
-    @Autowired private lateinit var userParties: UserPartyRepository
+    @Autowired private lateinit var companionPlans: CompanionPlanRepository
+    @Autowired private lateinit var companionMembers: CompanionMemberRepository
     @Autowired private lateinit var logs: PostViewLogRepository
     @Autowired private lateinit var transaction: TransactionTemplate
     @Autowired private lateinit var entityManager: EntityManager
@@ -89,8 +89,8 @@ class PostDetailConnectionIntegrationTest {
         val now = Instant.now()
         val party = parties.save(Party(now, now.plusSeconds(3600), "Seoul", 1, 4, "Trip"))
         // Every party is created with its HOST row; the representative is the current host.
-        userParties.save(UserParty(party, user, PartyRole.HOST))
-        val plan = partyPlans.save(PartyPlan("Plan", "Seoul", 37.5, 127.0, party = party))
+        companionMembers.save(CompanionMember(party, user, CompanionRole.HOST))
+        val plan = companionPlans.save(CompanionPlan("Plan", "Seoul", 37.5, 127.0, party = party))
         val post = Post(party, false, "Title", "Content")
         post.author = user
         post.isPlanPublic = true
