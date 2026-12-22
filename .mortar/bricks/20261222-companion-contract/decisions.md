@@ -24,3 +24,6 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
+| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/companion/LegacyPartyImageAcceptanceTest.kt` given "AC11 매일 이미지 정리" then "AC11 image/party/ 객체는 지우고 있는 모집글(숨은 것 포함)의 이미지는 남긴다" (`dailySweep`, data-move 브릭이 잠금) | 매일 정리가 `image/party/` 객체를 지우는 것을 고정함. 이 브릭의 승인된 intent(미션 20261222-dongheng v3 G10, 미션 미정 U4 사람 답)는 정리 작업의 파티 부분을 없애 `image/party/` 를 조회하지도 지우지도 않게 하고(AC1), 객체는 배포 뒤 사람이 접두어로 지움(AC5). 모집글 부분(행 없는 모집글 이미지 삭제, 공개와 숨은 모집글 이미지 유지)은 그대로 유효 | | |
+
+에이전트 결정: spec 비평 생략. S 크기이고 바뀌는 운영 코드가 정리 작업 한 줄과 enum 항목 둘이라 비평으로 얻을 것이 적음
