@@ -39,6 +39,8 @@ Opting a new create endpoint in:
   - Paths: `GET /parties/{uuid}/plan` (JOINED member or the party's post has `isPlanPublic`; a hidden draft counts as not public), the same read at `GET /posts/{uuid}/plan`, post responses (`PostService.resolvePlanView`, the post's party, when `isPlanPublic`)
   - A COMPLETED party shows the same party plan: no snapshot is taken, since the plan can no longer change after completion
 - Marker replace on a personal plan (`replaceMarkers`) takes the plan row lock (`PlanRepository.findForUpdateByUuid`) as the transaction's first read — no plain plan/marker read before it. Plan delete locks markers then the plan (reverse order), so a concurrent replace + delete deadlock is accepted and handled after the fact as 409 `CONCURRENT_REQUEST_CONFLICT`
+- Marker replace deletes row by row on purpose (`MarkerRepository.deleteAllByPlan`, `CompanionPlanMarkerRepository.deleteAllByCompanionPlan`): a bulk delete followed by inserts on the same plan deadlocked on InnoDB gap locks under load. It is the exception to the bulk-delete rule in the root `CLAUDE.md`
+- Input limits of markers and plans live in constants (`CreateMarkerRequest.MAX_MARKERS`, `MAX_PLACE_LENGTH`, `MAX_MEMO_LENGTH`; `TravelDestination.NAME_MAX_LENGTH`), and the request limit equals the column length. Plan title and memo are still literals (#399). Never widen a column only to make an input fit: a longer value is a 400, and a new limit is a product decision
 - No ON DELETE CASCADE on plan FKs. Deleting a personal plan touches no party or post: no party links one. The copy reads the source with plain reads, so linking and deleting the same plan never wait on each other (`PartyAggregateDeadlockDockerTest`)
 
 ## View count (`post/view/`)
