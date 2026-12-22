@@ -11,6 +11,11 @@ paths:
 
 Travel destination = region (required, '00' 미지정 when none) + place (optional), on post / plan. Plan markers point at a place too, without a region (see "Plan markers").
 
+## Scope (decided 2026-11-06)
+- Regions stop at 시·군·구. No 읍·면·동: it needs a table linking 법정동 to 행정동, and no demand for it was confirmed. No destinations abroad: every data source is domestic
+- A place missing from the list may be typed in by hand. Today that is only the free-text name, with no `place` row. **Not built yet**, but decided: the writer can use a typed-in place at once, other users find it in search only after an admin approves it, and it never counts in statistics or recommendations
+- **Not built yet**, but decided: recommendation counts use only the main destination of a post, never plan markers
+
 ## Region
 - `region` changes only through Flyway (seed `V45`, built from the SBIZ file by `.pipeline/tasks/20261109-place-search/scripts/seed.py`); `RegionCatalog` loads it once per process and every response reads it from memory — no region joins
 - 일반구 hang under their city (`41111` → `41110` → `41`); a city/시·도 filter covers all descendants (`selfAndDescendants`)
