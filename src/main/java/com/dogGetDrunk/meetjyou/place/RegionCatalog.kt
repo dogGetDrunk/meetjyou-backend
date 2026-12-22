@@ -54,13 +54,16 @@ class RegionCatalog(
      */
     fun search(query: String, limit: Int, allowedCodes: Set<String>? = null): List<RegionResponse> {
         val needle = compact(query)
-        return snapshot.searchable
+        return snapshot.named(needle)
             .filter { allowedCodes == null || it.code in allowedCodes }
-            .filter { compact(it.name).contains(needle) || compact(it.fullName).contains(needle) }
             .sortedWith(compareBy({ compact(it.name) != needle }, { it.level }, { it.code }))
             .take(limit)
             .map { response(it.code) }
     }
+
+    /** Every searchable region whose name contains [keyword], whitespace ignored, with all regions below it. */
+    fun codesMatching(keyword: String): Set<String> =
+        snapshot.named(compact(keyword)).flatMapTo(LinkedHashSet()) { selfAndDescendants(it.code) }
 
     private fun sidoOf(region: Region): Region {
         val sidoCode = region.code.take(Region.SIDO_CODE_LENGTH)
@@ -77,6 +80,10 @@ class RegionCatalog(
             regions.filter { it.parentCode != null }.groupBy { it.parentCode.orEmpty() }
         val searchable: List<Region> = regions.filter { it.searchable }
         val searchableCodes: Set<String> = searchable.mapTo(LinkedHashSet()) { it.code }
+
+        /** Searchable regions whose name contains [needle], itself already whitespace-free. */
+        fun named(needle: String): List<Region> =
+            searchable.filter { compact(it.name).contains(needle) || compact(it.fullName).contains(needle) }
     }
 
     companion object {

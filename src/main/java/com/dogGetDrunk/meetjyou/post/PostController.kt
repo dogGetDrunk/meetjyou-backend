@@ -7,6 +7,7 @@ import com.dogGetDrunk.meetjyou.config.RestControllerV1
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostResponse
 import com.dogGetDrunk.meetjyou.post.dto.GetPostResponse
+import com.dogGetDrunk.meetjyou.post.dto.PostListFilter
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostResponse
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
@@ -35,6 +36,11 @@ import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import java.util.UUID
 
+
+private const val POST_LIST_FILTER_NOTE =
+    "조건은 모두 선택이며 함께 보내면 모두 맞는 글만 나옵니다. 한 항목에 값을 여러 개 보내면 하나만 맞아도 되고, " +
+        "글이 비워 둔 동행자 조건은 상관없음으로 봅니다. 정렬(sort)은 createdAt,desc(기본), createdAt,asc, joined,desc, " +
+        "views(조회 많은 순), deadline(여행 시작일이 가까운 순, 출발했거나 모집 완료된 글은 뒤)입니다."
 
 // Post lists leave the plan's markers out (each carries a store summary); the post detail and the
 // party plan read give them.
@@ -98,7 +104,7 @@ class PostController(
 
     @Operation(
         summary = "모든 모집글 조회하기",
-        description = "등록된 모든 모집글을 페이지네이션하여 조회합니다. $POST_LIST_MARKERS_NOTE",
+        description = "등록된 모든 모집글을 페이지네이션하여 조회합니다. $POST_LIST_FILTER_NOTE $POST_LIST_MARKERS_NOTE",
     )
     @ApiResponses(
         value = [
@@ -113,9 +119,12 @@ class PostController(
     fun getAllPosts(
         @ParameterObject
         @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
-        pageable: Pageable
+        pageable: Pageable,
+        @Valid
+        @ParameterObject
+        filter: PostListFilter,
     ): Page<GetPostResponse> {
-        return postService.getAllPosts(pageable)
+        return postService.getAllPosts(pageable, filter)
     }
 
     @Operation(

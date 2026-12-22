@@ -16,7 +16,7 @@ import java.util.UUID
  * who looks for a post. Reads by the legacy party uuid see both.
  */
 @Repository
-interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueries {
+interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueries, PostListSearch {
     @Query("SELECT p FROM Post p WHERE p.uuid = :uuid AND p.hidden = false")
     fun findVisibleByUuid(@Param("uuid") uuid: UUID): Post?
 

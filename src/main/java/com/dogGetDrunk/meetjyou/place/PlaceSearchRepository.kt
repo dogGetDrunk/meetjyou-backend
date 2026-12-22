@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.place
 
+import com.dogGetDrunk.meetjyou.common.util.LikePattern
 import com.dogGetDrunk.meetjyou.place.dto.PlaceSearchRow
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
@@ -62,7 +63,7 @@ class PlaceSearchRepository(
         val sql = """
             SELECT $COLUMNS FROM place
             WHERE MATCH(search_name) AGAINST (:terms IN BOOLEAN MODE)
-              AND search_name LIKE :pattern ESCAPE '${PlaceSearchQuery.LIKE_ESCAPE}'
+              AND search_name LIKE :pattern ESCAPE '${LikePattern.ESCAPE}'
               AND search_name <> :exact
               AND active = 1
               $regionFilter
@@ -81,7 +82,7 @@ class PlaceSearchRepository(
         val sql = """
             SELECT $NO_MRR $COLUMNS FROM place $REGION_INDEX
             WHERE region_code IN (:regionCodes) AND active = 1
-              AND search_name LIKE :pattern ESCAPE '${PlaceSearchQuery.LIKE_ESCAPE}'
+              AND search_name LIKE :pattern ESCAPE '${LikePattern.ESCAPE}'
               AND search_name <> :exact
             LIMIT :limit
         """.trimIndent()

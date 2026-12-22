@@ -5,5 +5,6 @@ enum class Diet {
     GLUTEN_FREE,
     VEGAN,
     SPECIFIC,
-    ANYTHING
+    ANYTHING,
+    OTHER
 }
