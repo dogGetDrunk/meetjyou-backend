@@ -111,6 +111,13 @@ class PrivatePostReachAcceptanceTest : BehaviorSpec() {
         api.ok(api.get(viewer, "/users/${host.uuid}/advanced-info?size=$size")).path("posts"),
     )
 
+    /**
+     * The three lists a host has of their own posts. A JsonNode is an Iterable of its children, so the plus
+     * operator would add those instead of the response itself.
+     */
+    private fun ownLists(host: User, size: Int): List<JsonNode> =
+        hostLists(host, host, size).plusElement(api.ok(api.get(host, "/users/me/posts?size=$size")))
+
     private fun uuids(page: JsonNode): Set<String> = api.texts(api.items(page), "uuid").toSet()
 
     private fun othersSeePublicOnly() {
@@ -145,13 +152,14 @@ class PrivatePostReachAcceptanceTest : BehaviorSpec() {
         val unlisted = posts.made(host, PRIVATE)
         val expected = mapOf(listed.post.toString() to true, unlisted.post.toString() to false)
 
-        val pages = hostLists(host, host, BIG_PAGE) + api.ok(api.get(host, "/users/me/posts?size=$BIG_PAGE"))
-        val counted = hostLists(host, host, 1) + api.ok(api.get(host, "/users/me/posts?size=1"))
+        val pages = ownLists(host, BIG_PAGE)
+        val counted = ownLists(host, 1)
 
         pages.forEach { page ->
             api.items(page).associate { it.path("uuid").asText() to posts.isPublic(it) } shouldBe expected
         }
-        (pages + counted).map { api.total(it) } shouldBe List(6) { 2L }
+        pages.map { api.total(it) } shouldBe List(3) { 2L }
+        counted.map { api.total(it) } shouldBe List(3) { 2L }
     }
 
     private fun memberList() {

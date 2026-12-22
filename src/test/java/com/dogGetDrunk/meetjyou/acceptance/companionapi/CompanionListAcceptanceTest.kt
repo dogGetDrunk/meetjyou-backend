@@ -42,14 +42,16 @@ class CompanionListAcceptanceTest : BehaviorSpec() {
     private val scenes by lazy { CompanionScenes(context) }
     private val api get() = scenes.api
 
+    /** An old party list and the key its items carry the party's uuid under. */
+    private class OldList(val path: String, val key: String)
+
     /**
      * One old list and its new counterpart; {user} stands for the host's uuid. [added] are the keys only
      * the new list has, with the value each of the shelf's companions shows there.
      */
     private class ListPair(
         val name: String,
-        val oldPath: String,
-        val oldKey: String,
+        val old: OldList,
         val newPath: String,
         val sorts: List<String>,
         val keys: Set<String>,
@@ -112,7 +114,7 @@ class CompanionListAcceptanceTest : BehaviorSpec() {
         val caller = caller(pair, shelf)
         val postOf = shelf.listed.associate { it.party.toString() to it.post.toString() }
 
-        val old = api.texts(list(caller, pair.oldPath, shelf, sort), pair.oldKey).mapNotNull { postOf[it] }
+        val old = api.texts(list(caller, pair.old.path, shelf, sort), pair.old.key).mapNotNull { postOf[it] }
         val new = api.texts(list(caller, pair.newPath, shelf, sort), "postUuid")
 
         old.size shouldBe 3
@@ -123,7 +125,7 @@ class CompanionListAcceptanceTest : BehaviorSpec() {
     private fun sameValues(pair: ListPair) {
         val shelf = shelf()
         val caller = caller(pair, shelf)
-        val old = list(caller, pair.oldPath, shelf).associateBy { it.path(pair.oldKey).asText() }
+        val old = list(caller, pair.old.path, shelf).associateBy { it.path(pair.old.key).asText() }
         val new = list(caller, pair.newPath, shelf).associateBy { it.path("postUuid").asText() }
 
         shelf.listed.forEach { scene ->
@@ -206,15 +208,15 @@ class CompanionListAcceptanceTest : BehaviorSpec() {
         val MEMBERSHIP_SORTS = listOf("", "party.itinStart,asc", "party.name,desc")
         val LISTS = listOf(
             ListPair(
-                "내 동행 목록", "/users/me/parties", "partyUuid", "/users/me/companions", MEMBERSHIP_SORTS, MY_KEYS,
-                MY_ADDED,
+                "내 동행 목록", OldList("/users/me/parties", "partyUuid"), "/users/me/companions",
+                MEMBERSHIP_SORTS, MY_KEYS, MY_ADDED,
             ),
             ListPair(
-                "사용자별 동행 목록", "/parties/user/{user}", "uuid", "/admin/users/{user}/companions",
+                "사용자별 동행 목록", OldList("/parties/user/{user}", "uuid"), "/admin/users/{user}/companions",
                 MEMBERSHIP_SORTS, SUMMARY_KEYS,
             ),
             ListPair(
-                "관리자 전체 목록", "/parties", "uuid", "/admin/companions",
+                "관리자 전체 목록", OldList("/parties", "uuid"), "/admin/companions",
                 listOf("", "itinStart,asc", "name,desc"), SUMMARY_KEYS,
             ),
         )

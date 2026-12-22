@@ -4,3 +4,4 @@
 | 2026-12-22T15:20:17.130435+00:00 | tester:test-r1 | tester | claude-opus-5-6 | high | d-20261222-post-visibility-test-r1-1 | 34 | 2922238 | 277371 | 129089 |
 | 2026-12-22T15:47:36.207598+00:00 | tester:test-r2 | tester | claude-opus-5-6 | high | d-20261222-post-visibility-test-r2-1 | 22 | 1381428 | 111145 | 19742 |
 | 2026-12-22T15:50:26.219326+00:00 | tester:test-r2 | tester | claude-opus-5-6 | xhigh | d-20261222-post-visibility-test-r2-2 | 22 | 1242598 | 118342 | 20876 |
+| 2026-12-22T15:53:00.562150+00:00 | tester:test-r2 | tester | claude-opus-5-6 | xhigh | d-20261222-post-visibility-test-r2-3 | 18 | 1004844 | 112174 | 18828 |
