@@ -3,3 +3,4 @@
 | 2026-12-22T07:49:58.237376+00:00 | sub_designer:critique-r1 | sub_designer | claude-opus-5-5 | high | d-20261222-companion-api-critique-r1-1 | 16 | 981892 | 80792 | 21560 |
 | 2026-12-22T07:57:35.879352+00:00 | tester:test-r1 | tester | claude-opus-5-5 | high | d-20261222-companion-api-test-r1-1 | 144 | 10320638 | 200122 | 34424 |
 | 2026-12-22T08:17:19.796391+00:00 | tester:test-r1 | tester | claude-opus-5-6 | xhigh | d-20261222-companion-api-test-r1-2 | 40 | 3733271 | 333000 | 158214 |
+| 2026-12-22T08:31:03.231117+00:00 | tester:test-r2 | tester | claude-opus-5-6 | high | d-20261222-companion-api-test-r2-1 | 22 | 1104345 | 115898 | 15282 |

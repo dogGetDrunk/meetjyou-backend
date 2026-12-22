@@ -32,7 +32,7 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
-| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/companionapi/UnknownPostRouteAcceptanceTest.kt` | 85번째 줄이 121자라 detekt `MaxLineLength`(120자)에 걸려 게이트(`./gradlew test build`)가 테스트를 돌리기 전에 `:detekt` 에서 실패함. 확인하는 내용에는 이의 없음, 줄바꿈만 필요. 같은 길이 초과가 `CompanionRouteRaceAcceptanceDockerTest.kt` 53, 236, 273번째 줄에도 있으나 이번 detekt 실행은 지적하지 않음 | | |
+| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/companionapi/UnknownPostRouteAcceptanceTest.kt` | 85번째 줄이 121자라 detekt `MaxLineLength`(120자)에 걸려 게이트(`./gradlew test build`)가 테스트를 돌리기 전에 `:detekt` 에서 실패함. 확인하는 내용에는 이의 없음, 줄바꿈만 필요. 같은 길이 초과가 `CompanionRouteRaceAcceptanceDockerTest.kt` 53, 236, 273번째 줄에도 있으나 이번 detekt 실행은 지적하지 않음 | test-defect | acceptance-tests-r2 |
 
 에이전트 결정: 새 경로의 응답 DTO에는 옛 앱 전환용 별칭 키(`requestedAt`, 멤버의 `joinedAt`)도 넣지 않음. 새 계약은 옛 키 없이 시작하고, 옛 응답의 별칭은 #353 정리 대상
 에이전트 결정: 생성과 수정의 동행 칸은 평평한 칸이 아니라 중첩 객체 `companion` 하나로 받음. 객체 단위 검증이 "전부 있거나 전부 없음"을 구조로 보장해 일부만 든 본문이 400이 됨(intent AC6)

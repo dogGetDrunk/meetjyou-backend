@@ -4,6 +4,7 @@ import com.dogGetDrunk.meetjyou.acceptance.companion.support.COMPANION_ACCEPTANC
 import com.dogGetDrunk.meetjyou.acceptance.companionapi.support.Answer
 import com.dogGetDrunk.meetjyou.acceptance.companionapi.support.CompanionScenes
 import com.dogGetDrunk.meetjyou.acceptance.companionapi.support.RouteFamily.OLD
+import com.dogGetDrunk.meetjyou.acceptance.companionapi.support.Scene
 import com.dogGetDrunk.meetjyou.user.User
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
@@ -74,15 +75,19 @@ class UnknownPostRouteAcceptanceTest : BehaviorSpec() {
         answers shouldBe List(3) { Answer(HttpStatus.NOT_FOUND.value(), "POST_NOT_FOUND") }
     }
 
+    /** Child rows, progress and plan of the draft, as its host sees them. */
+    private fun stateOf(draft: Scene): List<Any> =
+        listOf(scenes.childRows(draft.postId), scenes.progress(draft), scenes.planSeen(draft).toString())
+
     private fun draftIsUntouched() {
         val host = api.user()
         val draft = scenes.draft(host, planUuid = api.personalPlan(host))
         val applicant = scenes.applicant(draft)
-        val before = Triple(scenes.childRows(draft.postId), scenes.progress(draft), scenes.planSeen(draft).toString())
+        val before = stateOf(draft)
 
         ROUTES.forEach { call(it, host, draft.post, applicant) }
 
-        Triple(scenes.childRows(draft.postId), scenes.progress(draft), scenes.planSeen(draft).toString()) shouldBe before
+        stateOf(draft) shouldBe before
         scenes.applicationStatus(applicant, draft) shouldBe "PENDING"
         api.texts(api.ok(scenes.members(OLD, draft)).toList(), "userUuid") shouldBe listOf(host.uuid.toString())
         api.postRow(draft.party)?.hidden shouldBe true
