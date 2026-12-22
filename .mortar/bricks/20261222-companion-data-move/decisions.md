@@ -33,6 +33,8 @@
 
 | 라운드 (최대 3) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | V-r1-01 | 수용 | `CompanionBulkDeleter` 설명을 실제 삭제 순서로 고침. 같은 종류를 `src/main` 과 `src/loadtestData` 의 파티 관련 주석 전체에서 찾아 5곳을 더 고침: `CompanionPlanRepository` 의 잠금 순서, `CompanionPlan` 의 부모와 migration 번호, `CompanionPlanMarker` 의 migration 번호, `CompanionMemberRepository` 의 탈퇴 조회, `OrphanImageSweepScheduler` 의 대상, `PostService` 의 정렬 예시. 서술 글이라 재현 테스트는 없음, 삭제 순서 자체는 외래 키가 있는 MySQL 테스트가 지킴 | claude-opus-5-6 | |
+| 1 | V-r1-02 | 수용 | `party.md` 초안의 가리키는 곳을 `CompanionPackageAcceptanceTest` 로 고침. 규칙 파일 8개와 루트 `CLAUDE.md` 가 부르는 코드 이름이 모두 실재하는지도 확인(없는 것은 예시 이름과 프레임워크 이름뿐). 규칙 파일은 잠겨 있어 사람이 `mortar lock-write` 로 적용 | claude-opus-5-6 | |
 
 ## 수용 테스트 이의
 

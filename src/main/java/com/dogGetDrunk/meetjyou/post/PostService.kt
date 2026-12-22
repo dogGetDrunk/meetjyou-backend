@@ -400,7 +400,7 @@ class PostService(
     }
 
     private companion object {
-        // Sort.Order property "party.name": a path through an association, not a post column.
+        // Sort.Order property "place.name": a path through an association, not a post column.
         const val PROPERTY_PATH_SEPARATOR = '.'
     }
 }

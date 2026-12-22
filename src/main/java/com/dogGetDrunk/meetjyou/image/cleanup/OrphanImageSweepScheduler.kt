@@ -9,9 +9,10 @@ import org.springframework.stereotype.Component
 import java.util.UUID
 
 /**
- * Daily safety net for [DeletedImageCleanupListener]: deletes party and post images whose row no
- * longer exists. Catches what the immediate deletion missed (OCI failure, full queue, shutdown), files
- * left before it existed, and late uploads through a PAR issued before the row was deleted.
+ * Daily safety net for [DeletedImageCleanupListener]: deletes post images whose row no longer exists,
+ * and every old party image (nothing owns those any more). Catches what the immediate deletion missed
+ * (OCI failure, full queue, shutdown), files left before it existed, and late uploads through a PAR
+ * issued before the row was deleted.
  *
  * Only names that round-trip through [ImageTarget] are considered, so a file of another shape is never
  * deleted. One existence query per listed page. Not transactional: the OCI calls must not hold a

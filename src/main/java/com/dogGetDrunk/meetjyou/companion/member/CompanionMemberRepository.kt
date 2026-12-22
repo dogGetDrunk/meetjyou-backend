@@ -109,7 +109,7 @@ interface CompanionMemberRepository : JpaRepository<CompanionMember, Long>, Comp
         pageable: Pageable,
     ): Page<CompanionMember>
 
-    // Scalar on purpose: the withdrawal reads party ids without loading parties or memberships, so
+    // Scalar on purpose: the withdrawal reads post ids without loading posts or memberships, so
     // its post lock (PostRowLock.lockAllByIdIn) is the first read of those rows.
     @Query("select up.post.id from CompanionMember up where up.user.id = :userId and up.memberStatus = :memberStatus")
     fun findPostIdsByUserIdAndMemberStatus(

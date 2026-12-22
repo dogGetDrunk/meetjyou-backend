@@ -16,7 +16,7 @@ interface CompanionPlanRepository : JpaRepository<CompanionPlan, Long> {
     // Lists batch-load the plans of a page of parties in one query (never one per party).
     fun findAllByPostIdIn(postIds: Collection<Long>): List<CompanionPlan>
 
-    // Locking read for marker replace, taken after the post row lock (party -> party plan). Make it the
+    // Locking read for marker replace, taken after the post row lock (post -> companion plan). Make it the
     // plan's first read in the transaction: an entity already in the persistence context is returned as is.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM CompanionPlan p WHERE p.post.legacyPartyUuid = :partyUuid")

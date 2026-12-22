@@ -12,7 +12,7 @@ import jakarta.persistence.UniqueConstraint
 import org.hibernate.annotations.Check
 
 /**
- * The party's own travel plan, part of the party aggregate (83rd weekly meeting, item 5): copied from a
+ * The party's own travel plan, a child of the post row (83rd weekly meeting, item 5): copied from a
  * host's personal plan when it is linked, then independent of it. Every rule about it is the party's
  * (current host edits, completed party is read-only, deleted with the party), so it is not a personal
  * `Plan` row and no personal plan route can reach it. Its period is always the party's itinerary; it has
@@ -22,7 +22,7 @@ import org.hibernate.annotations.Check
 @Table(
     uniqueConstraints = [UniqueConstraint(name = "uk_companion_plan_post", columnNames = ["post_id"])],
 )
-// Same rule as the migration (V60), so the H2 schema built from the entities rejects what MySQL rejects.
+// Same rule as the migration (V62), so the H2 schema built from the entities rejects what MySQL rejects.
 @Check(name = "chk_companion_plan_single_place", constraints = "place_id IS NULL OR tour_content_id IS NULL")
 class CompanionPlan(
     title: String,
@@ -30,7 +30,7 @@ class CompanionPlan(
     centerLat: Double,
     centerLng: Double,
 
-    // Owning side, so the party loads lazily; the party itself has no link back (lists batch-load plans).
+    // Owning side, so the post loads lazily; the post itself has no link back (lists batch-load plans).
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "post_id", nullable = false)
     val post: Post,
