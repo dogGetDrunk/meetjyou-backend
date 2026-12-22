@@ -28,6 +28,7 @@ import com.dogGetDrunk.meetjyou.post.dto.CompanionSpec
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostRequest
 import com.dogGetDrunk.meetjyou.post.dto.CreatePostResponse
 import com.dogGetDrunk.meetjyou.post.dto.GetPostResponse
+import com.dogGetDrunk.meetjyou.post.dto.PostListFilter
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostRequest
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostResponse
 import com.dogGetDrunk.meetjyou.post.dto.UpdatePostStatusRequest
@@ -47,7 +48,6 @@ import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.domain.Page
-import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -69,6 +69,7 @@ class PostService(
     private val idempotencyKeyService: IdempotencyKeyService,
     private val regionCatalog: RegionCatalog,
 ) {
+    private val postListPages = PostListPages(postRepository, regionCatalog)
     private val log = LoggerFactory.getLogger(PostService::class.java)
 
     // Setter injection keeps the constructor stable for unit tests that build this class by hand;
@@ -249,8 +250,8 @@ class PostService(
     }
 
     @Transactional(readOnly = true)
-    fun getAllPosts(pageable: Pageable): Page<GetPostResponse> {
-        val posts = resolvePostPage(findPostPageIds(LegacyPartySort.ofPostList(pageable)))
+    fun getAllPosts(pageable: Pageable, filter: PostListFilter = PostListFilter()): Page<GetPostResponse> {
+        val posts = postListPages.find(pageable, filter)
         if (posts.content.isEmpty()) return posts.map { buildGetPostResponse(it, 0L) }
 
         val ctx = loadPostContextMaps(posts.content, currentUserProvider.uuid)
@@ -343,22 +344,6 @@ class PostService(
         )
     }
 
-    private fun findPostPageIds(pageable: Pageable): Page<Long> =
-        if (pageable.sort.any { it.property.contains(PROPERTY_PATH_SEPARATOR) }) {
-            postRepository.findPageIdsSortedByAssociation(pageable)
-        } else {
-            postRepository.findPageIds(pageable)
-        }
-
-    // Both reads share this read-only transaction's snapshot and the fetch has no inner join, so an id of
-    // the page always comes back; a missing one is a defect, not a row to skip.
-    private fun resolvePostPage(ids: Page<Long>): Page<Post> {
-        if (ids.content.isEmpty()) return PageImpl(emptyList(), ids.pageable, ids.totalElements)
-        val byId = postRepository.findAllWithAuthorByIdIn(ids.content).associateBy { it.id }
-        val posts = ids.content.map { id -> byId[id] ?: error("post $id of the page not loaded") }
-        return PageImpl(posts, ids.pageable, ids.totalElements)
-    }
-
     private fun findCurrentHosts(partyUuids: List<UUID>): Map<UUID, User> =
         companionMemberRepository
             .findAllWithUserByPartyUuidInAndRoleAndMemberStatus(partyUuids, CompanionRole.HOST, MemberStatus.JOINED)
@@ -438,10 +423,5 @@ class PostService(
         val deduped = compPreferences.distinctBy { it.preference.id }
         compPreferenceRepository.saveAll(deduped)
         log.debug("Saved {} companion preferences for postUuid: {}", deduped.size, post.uuid)
-    }
-
-    private companion object {
-        // Sort.Order property "place.name": a path through an association, not a post column.
-        const val PROPERTY_PATH_SEPARATOR = '.'
     }
 }

@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.place
 
+import com.dogGetDrunk.meetjyou.common.util.LikePattern
+
 /**
  * A search box input shaped for the place queries. Pure: no I/O.
  *
@@ -19,15 +21,13 @@ class PlaceSearchQuery private constructor(
     val exact: String,
     /** Boolean-mode terms, or null when no token is indexable: then no place can match. */
     val terms: String?,
-    /** `%query%` with [LIKE_ESCAPE] escaping, for `LIKE ... ESCAPE '!'`. */
+    /** `%query%` with [LikePattern.ESCAPE] escaping, for `LIKE ... ESCAPE '!'`. */
     val likePattern: String,
 ) {
     companion object {
-        const val LIKE_ESCAPE = "!"
         private const val TOKEN_SIZE = 2
         private const val QUOTE = "\""
         private const val UNDERSCORE = '_'.code
-        private val LIKE_SPECIALS = listOf(LIKE_ESCAPE, "%", "_")
 
         // MySQL's default InnoDB stopword list. The ngram parser leaves out every token that contains one
         // ("pi" contains "i"), so requiring such a token would match nothing; a phrase just skips it.
@@ -40,7 +40,7 @@ class PlaceSearchQuery private constructor(
         fun of(compactQuery: String): PlaceSearchQuery {
             // A double quote would end a boolean-mode phrase early, so it never reaches the terms.
             val text = compactQuery.replace(QUOTE, "")
-            return PlaceSearchQuery(compactQuery, buildTerms(text), buildLikePattern(text))
+            return PlaceSearchQuery(compactQuery, buildTerms(text), LikePattern.contains(text))
         }
 
         // Validation counts the quotes, so a query of one character without them can reach here: it has no
@@ -79,10 +79,5 @@ class PlaceSearchQuery private constructor(
             return STOPWORDS.any { lower.contains(it) }
         }
 
-        private fun buildLikePattern(text: String): String {
-            var escaped = text
-            LIKE_SPECIALS.forEach { escaped = escaped.replace(it, "$LIKE_ESCAPE$it") }
-            return "%$escaped%"
-        }
     }
 }
