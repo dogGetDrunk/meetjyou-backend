@@ -27,8 +27,8 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
-| X-1 | `acceptance/visibility/PrivatePostReachAcceptanceTest.kt` 의 `hostSeesAll` (AC6) | `hostLists(...) + api.ok(...)` 에서 `JsonNode` 는 `Iterable<JsonNode>` 라 Kotlin이 원소 추가가 아닌 묶음 추가를 골라, 응답 대신 그 안의 값들(`content` 배열, 페이지 정보)이 목록에 들어감. 그 값에는 `content` 가 없어 실제 값이 빈 맵으로 나옴. 실패 위치는 `pages.forEach` 의 비교, 같은 서비스 메서드를 쓰는 앞의 두 목록은 통과. `listOf(...)` 로 감싸야 함 | | |
-| X-2 | `acceptance/companionapi/CompanionListAcceptanceTest.kt` 의 `ListPair` 생성자 | 이번에 `added` 가 더해져 인자가 7개가 됐고 detekt `LongParameterList` (한도 7) 위반으로 `./gradlew build` 가 실패함. 검사 내용은 그대로 두고 인자 수만 줄이거나 이유를 적은 `@Suppress` 가 필요함 | | |
+| X-1 | src/test/java/com/dogGetDrunk/meetjyou/acceptance/visibility/PrivatePostReachAcceptanceTest.kt | `hostSeesAll` (AC6): `hostLists(...) + api.ok(...)` 에서 `JsonNode` 는 `Iterable<JsonNode>` 라 Kotlin이 원소 추가가 아닌 묶음 추가를 골라, 응답 대신 그 안의 값들(`content` 배열, 페이지 정보)이 목록에 들어감. 그 값에는 `content` 가 없어 실제 값이 빈 맵으로 나옴. 실패 위치는 `pages.forEach` 의 비교, 같은 서비스 메서드를 쓰는 앞의 두 목록은 통과. `listOf(...)` 로 감싸야 함 | | |
+| X-2 | src/test/java/com/dogGetDrunk/meetjyou/acceptance/companionapi/CompanionListAcceptanceTest.kt | `ListPair` 생성자: 이번에 `added` 가 더해져 인자가 7개가 됐고 detekt `LongParameterList` (한도 7) 위반으로 `./gradlew build` 가 실패함. 검사 내용은 그대로 두고 인자 수만 줄이거나 이유를 적은 `@Suppress` 가 필요함 | | |
 
 에이전트 결정: 공개 여부는 모집글 작성과 수정 요청으로만 바꾸고 전용 주소는 만들지 않음. 계획서 공개 여부가 같은 방식이고 전용 주소를 요구한 사람이 없음
 에이전트 결정: 새 칸 이름은 `isPublic` 과 `status`. 기존 `isInstant`, `isPlanPublic` 과 같은 방식이고 `postStatus` 는 지금 앱이 써서 뜻을 바꿀 수 없음

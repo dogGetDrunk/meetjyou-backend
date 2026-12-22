@@ -4,3 +4,4 @@
 
 | 일시 | 티켓 | 모델 | effort | 원인·로그 경로 | brick ID | dispatch ID |
 |---|---|---|---|---|---|---|
+| 2026-12-22T15:47:56.303315+00:00 | tester:test-r2 | claude-opus-5-6 | xhigh | 이전 dispatch d-20261222-post-visibility-test-r2-1 failed |  | d-20261222-post-visibility-test-r2-2 |
