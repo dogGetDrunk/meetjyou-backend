@@ -1,0 +1,3 @@
+| time | ticket | role | model | effort | dispatch | input | cache_read | cache_write | output |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-22T12:01:23.975799+00:00 | sub_designer:critique-r1 | sub_designer | claude-opus-5-6 | high | d-20261222-lounge-filter-search-critique-r1-1 | 14 | 1008599 | 71941 | 11201 |

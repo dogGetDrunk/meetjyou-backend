@@ -8,7 +8,7 @@ Lounge list filters, keyword search and sorts on `GET /posts`, plus two preferen
 
 - `GET /posts` takes the optional query parameters below next to `page`, `size`, `sort`. Absent = no condition. Every condition is ANDed; `totalElements` counts the filtered posts. Hidden posts never appear.
 - With no condition and no named sort the existing id query (`PostListQueries.findPageIds` / `findPageIdsSortedByAssociation`) is still used, so the default order keeps reading the `(hidden, created_at)` index.
-- Every order ends with the post id, in the direction of the last requested order (descending when unsorted), so equal sort values never repeat or skip a post across pages. This applies to the existing path too.
+- Every property order ends with the post id, in the direction of the last requested order (descending when unsorted; the named sorts of REQ-004 fix their own), so equal sort values never repeat or skip a post across pages. This applies to the existing path too.
 - Tests: AT-001. New: no existing test sends conditions. Existing `PostListRowsExaminedDockerTest` as is proves the default path keeps its row count with the id tie-break.
 
 ### REQ-002 Preference filters (AC4, AC5, AC6, AC10, AC15, AC21, AC22)
@@ -31,8 +31,9 @@ Lounge list filters, keyword search and sorts on `GET /posts`, plus two preferen
 ### REQ-004 Sorts (AC11, AC12, AC13, AC20)
 
 - Newest (default) `createdAt,desc`, oldest `createdAt,asc`, participants `joined,desc`: existing property sorts.
-- Named sorts, new: `views` (honours the direction; a post without a count row counts as 0) and `deadline`.
-- `deadline`: first the open group = `status = RECRUITING` and `itinStart` >= the start of today in KST, by `itinStart` ascending; then every other post by `itinStart` descending. The direction is ignored.
+- Named sorts, new, requested as `sort=views` and `sort=deadline`. Both have one fixed order and end with the post id descending; a direction sent with them is ignored (Spring reads a bare name as ascending, so it cannot be told from an explicit one).
+- `views`: most viewed first; a post without a count row counts as 0.
+- `deadline`: first the open group = `status = RECRUITING` and `itinStart` >= the start of today in KST, by `itinStart` ascending; then every other post by `itinStart` descending.
 - A named sort must be the only order; combined with another → 400 `INVALID_INPUT_VALUE`. Unknown properties stay 400 as today. `party.X` paths keep working (`LegacyPartySort.ofPostList`), with and without conditions.
 - Tests: AT-004, `views` and `deadline` on MySQL too. New; `SortParameterIntegrationTest` as is covers unknown fields.
 
@@ -58,7 +59,7 @@ Lounge list filters, keyword search and sorts on `GET /posts`, plus two preferen
 | `travelStyles` | `TravelStyle` list | |
 | `diet` | `Diet` list | |
 | `etc` | `Etc` list | |
-| `sort` | Spring `sort` | plus `views`, `deadline` |
+| `sort` | Spring `sort` | plus `sort=views` (most viewed first) and `sort=deadline` |
 
 - `post/dto/PostListFilter` (`@Valid @ParameterObject`), names equal to `CompanionSpec`'s fields. Failure → 400 through the existing handler.
 - `PostService.getAllPosts(pageable: Pageable, filter: PostListFilter = PostListFilter())`.
@@ -79,4 +80,5 @@ Lounge list filters, keyword search and sorts on `GET /posts`, plus two preferen
 
 1. Preference values and V64
 2. Filter, keyword, sorts
-3. MySQL tests and one local timing of the keyword query (result in `result.md`; full-text search is out of scope)
+3. MySQL container tests: `./gradlew dockerTest` must run and pass on the final code (locally or as the PR's CI step) and its output goes in `result.md`
+4. Keyword timing on the MySQL container: 20,000 visible posts with 300-character content, a keyword that matches nothing, page query plus count query, median of 5 after one warm-up. Over 300 ms → `result.md` records a full-text search follow-up; the search itself does not change in this brick
