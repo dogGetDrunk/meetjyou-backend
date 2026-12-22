@@ -4,8 +4,6 @@ import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.UniqueConstraintConflicts
 import com.dogGetDrunk.meetjyou.notification.push.PushToken
 import com.dogGetDrunk.meetjyou.notification.push.PushTokenRepository
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
@@ -24,8 +22,6 @@ import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
-import java.time.Instant
-import java.util.UUID
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -38,6 +34,8 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
+import java.util.UUID
 
 /**
  * The global unique-race handler maps by constraint name, which H2 can't check: the names must
@@ -54,7 +52,7 @@ class UniqueConstraintConflictsDockerTest : BehaviorSpec() {
     @EnableJpaRepositories(
         basePackageClasses = [
             UserRepository::class, PreferenceRepository::class, PushTokenRepository::class, AppVersionRepository::class,
-            PartyRepository::class, PostRepository::class,
+            PostRepository::class, PostRepository::class,
         ],
     )
     class Config
@@ -78,10 +76,8 @@ class UniqueConstraintConflictsDockerTest : BehaviorSpec() {
     private lateinit var appVersionRepository: AppVersionRepository
 
     @Autowired
-    private lateinit var partyRepository: PartyRepository
-
-    @Autowired
     private lateinit var postRepository: PostRepository
+
 
     init {
         extensions(SpringExtension())
@@ -137,31 +133,7 @@ class UniqueConstraintConflictsDockerTest : BehaviorSpec() {
                 }
             }
         }
-
-        given("같은 파티에 모집글을 두 번 insert하면") {
-            `when`("두 번째 insert가 uk_post_party에 걸리면") {
-                then("AT-002-3 MySQL 예외에서 제약 이름을 읽어 409 PARTY_POST_ALREADY_EXISTS로 매핑한다") {
-                    val author = saveUser()
-                    val start = Instant.now().plusSeconds(PARTY_START_OFFSET_SECONDS)
-                    val party = partyRepository.save(
-                        Party(
-                            itinStart = start, itinFinish = start.plusSeconds(PARTY_START_OFFSET_SECONDS),
-                            destination = "Seoul", joined = 1, capacity = 4, name = "party",
-                        ),
-                    )
-                    postRepository.saveAndFlush(post(party, author))
-
-                    val e = shouldThrow<DataIntegrityViolationException> {
-                        postRepository.saveAndFlush(post(party, author))
-                    }
-
-                    UniqueConstraintConflicts.errorCodeFor(e) shouldBe ErrorCode.PARTY_POST_ALREADY_EXISTS
-                }
-            }
-        }
     }
-
-    private fun post(party: Party, author: User) = Post(party, false, "title", "content").also { it.author = author }
 
     private fun pushToken(token: String, user: User, appVersion: AppVersion) =
         PushToken(token = token, platform = PushToken.PushPlatform.ANDROID, user = user, appVersion = appVersion)
@@ -188,13 +160,12 @@ class UniqueConstraintConflictsDockerTest : BehaviorSpec() {
         private const val NICKNAME_LENGTH = 10
         private const val PARTY_START_OFFSET_SECONDS = 86_400L
         private val MAPPED_CONSTRAINTS = listOf(
-            "uk_user_party",
+            "uk_companion_member_user_post",
             "uq_user_preference",
             "uk_unp_user_type",
             "uk_push_token_token",
             "uk_chat_participant_user_room",
             "uq_comp_preference",
-            "uk_post_party",
             "uk_terms_type_version",
             "uk_version_platform",
         )

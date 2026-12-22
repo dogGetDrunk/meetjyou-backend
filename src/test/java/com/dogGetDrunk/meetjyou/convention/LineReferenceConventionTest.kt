@@ -79,8 +79,8 @@ private const val NUL_BYTE: Byte = 0
 private const val GIT_TIMEOUT_SECONDS = 30L
 
 private val LINE_REFERENCE_EXAMPLES = listOf(
-    "PartyService.kt:243",
-    "party/PartyService.kt:180~",
+    "CompanionService.kt:243",
+    "party/CompanionService.kt:180~",
     "Foo.kt:12-20",
     "README.md:3",
     "application.yml:10",

@@ -1,11 +1,11 @@
 package com.dogGetDrunk.meetjyou.convention
 
 import com.dogGetDrunk.meetjyou.chat.participant.ChatParticipantRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.notification.push.PushTokenRepository
-import com.dogGetDrunk.meetjyou.party.PartyRepository
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.UserPreferenceRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 
@@ -17,11 +17,11 @@ import io.kotest.matchers.collections.shouldBeEmpty
  */
 class UnusedRepositoryMethodRemovalTest : BehaviorSpec({
     val removedMethodsByRepository: Map<Class<*>, Set<String>> = mapOf(
-        PartyRepository::class.java to setOf(
+        PostRepository::class.java to setOf(
             "findAllByPlan_Uuid",
             "existsByPlan_Uuid",
         ),
-        UserPartyRepository::class.java to setOf(
+        CompanionMemberRepository::class.java to setOf(
             "findAllByUser_Uuid",
             "findAllByParty_Uuid",
             "existsByPartyUuidAndUser_Uuid",

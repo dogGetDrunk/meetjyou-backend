@@ -3,6 +3,7 @@ package com.dogGetDrunk.meetjyou.chat.connection
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccess
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomAccessRow
+import com.dogGetDrunk.meetjyou.chat.room.ChatRoomCompanion
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.auth.UnauthenticatedException
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
@@ -10,11 +11,11 @@ import com.dogGetDrunk.meetjyou.common.exception.business.jwt.CustomExpiredJwtEx
 import com.dogGetDrunk.meetjyou.common.exception.business.jwt.InvalidJwtException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnException
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.UserStatus
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
@@ -32,18 +33,19 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
 
     private val jwtProvider = mockk<JwtProvider>()
     private val chatRoomRepository = mockk<ChatRoomRepository>()
-    private val userPartyRepository = mockk<UserPartyRepository>()
+    private val companionMemberRepository = mockk<CompanionMemberRepository>()
     private val userRepository = mockk<UserRepository>()
     private val channel = mockk<MessageChannel>()
     private val chatRoomEntry = mockk<ChatRoomEntry>(relaxed = true)
     private val sut = ChatStompInterceptor(
-        jwtProvider, chatRoomRepository, userPartyRepository, userRepository, chatRoomEntry,
+        jwtProvider, chatRoomRepository, companionMemberRepository, userRepository, chatRoomEntry,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private val roomUuid = UUID.randomUUID()
     private val partyUuid = UUID.randomUUID()
+    private val postUuid = UUID.randomUUID()
 
     private fun connectMessage(token: String) =
         StompHeaderAccessor.create(StompCommand.CONNECT).run {
@@ -58,6 +60,8 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
     private fun accessRow(membershipId: Long?, memberStatus: MemberStatus?) = object : ChatRoomAccessRow {
         override val roomId = ROOM_ID
         override val partyUuid = this@ChatStompInterceptorConnectTest.partyUuid
+        override val postUuid = this@ChatStompInterceptorConnectTest.postUuid
+        override val hidden = false
         override val userId: Long? = USER_ID
         override val membershipId = membershipId
         override val memberStatus = memberStatus
@@ -83,7 +87,10 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
 
                     verify(exactly = 1) {
                         chatRoomEntry.enter(
-                            ChatRoomAccess(roomUuid, ROOM_ID, partyUuid, MEMBERSHIP_ID, user.uuid, USER_ID),
+                            ChatRoomAccess(
+                                roomUuid, ROOM_ID, ChatRoomCompanion(partyUuid, postUuid),
+                                MEMBERSHIP_ID, user.uuid, USER_ID,
+                            ),
                             SESSION_ID,
                         )
                     }

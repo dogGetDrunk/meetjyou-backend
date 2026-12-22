@@ -11,20 +11,16 @@ object ExitCode {
 
 data class CleanupOptions(val partiesPerTx: Int, val usersPerTx: Int)
 
-private val BLOCKERS = listOf(
-    "blocker.joined-real-party",
-    "blocker.real-party-fake-plan",
-    "blocker.real-post-fake-plan",
-)
+private val BLOCKERS = listOf("blocker.joined-real-companion")
 
-private val PARTY_PHASE = listOf(
-    "chat_message", "chat_participant", "party_application", "post_view_logs", "post_view_counts",
-    "comp_preference", "post", "user_party", "party_plan_marker", "party_plan", "chat_room", "party",
-).map { "party.$it" }
+private val POST_PHASE = listOf(
+    "chat_message", "chat_participant", "chat_room", "companion_application", "companion_member",
+    "companion_plan_marker", "companion_plan", "post_view_logs", "post_view_counts", "comp_preference", "post",
+).map { "post.$it" }
 
 private val USER_PHASE = listOf(
-    "chat_message", "chat_participant", "party_application", "user_party", "post_view_logs", "marker", "plan",
-    "user_social_account", "user_preference", "user_terms", "user_notification_preference", "refresh_token",
+    "chat_message", "chat_participant", "companion_application", "companion_member", "post_view_logs", "marker",
+    "plan", "user_social_account", "user_preference", "user_terms", "user_notification_preference", "refresh_token",
     "push_token", "notification", "notification_outbox", "idempotency_key", "user",
 ).map { "user.$it" }
 
@@ -52,9 +48,9 @@ class Planner(private val connection: Connection, private val sql: SqlCatalog, p
 }
 
 /**
- * Deletes the whole synthetic closure, user rows included. Party phase first (each chunk of parties in
+ * Deletes the whole synthetic closure, user rows included. Post phase first (each chunk of posts in
  * one transaction), then user phase (each chunk of users in one transaction), so an interrupted run
- * leaves only whole parties and whole users and a rerun picks up the rest. Ends by checking that no
+ * leaves only whole companions and whole users and a rerun picks up the rest. Ends by checking that no
  * synthetic row is left and that every real row present at the start still exists.
  */
 class Cleaner(
@@ -73,7 +69,7 @@ class Cleaner(
         val closure = FakeClosure(connection, sql)
         val realBefore = report.realKeys()
         TableReport.printCounts(out, report.counts())
-        deleteInChunks("party", PARTY_PHASE, closure.partyIds(), options.partiesPerTx)
+        deleteInChunks("post", POST_PHASE, closure.postIds(), options.partiesPerTx)
         deleteInChunks("user", USER_PHASE, closure.userIds(), options.usersPerTx)
         return verify(report, realBefore)
     }

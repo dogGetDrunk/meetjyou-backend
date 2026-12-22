@@ -1,15 +1,18 @@
 package com.dogGetDrunk.meetjyou.post
 
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanMarkerRepository
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanReader
-import com.dogGetDrunk.meetjyou.party.plan.PartyPlanRepository
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.party.PartyService
-import com.dogGetDrunk.meetjyou.partyapplication.ApplicationInboxRepository
-import com.dogGetDrunk.meetjyou.partyapplication.PartyApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.CompanionService
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanMarkerRepository
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanReader
+import com.dogGetDrunk.meetjyou.companion.plan.CompanionPlanRepository
+import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.post.dto.GetPostResponse
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
@@ -19,9 +22,6 @@ import com.dogGetDrunk.meetjyou.support.SharedMySql
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -32,9 +32,6 @@ import io.kotest.matchers.longs.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
-import java.time.Instant
-import java.time.temporal.ChronoUnit
-import java.util.UUID
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -51,6 +48,9 @@ import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.UUID
 
 /**
  * The post lists show one page, so the rows MySQL examines for them must follow the page size, not the
@@ -69,13 +69,13 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
     class Config
 
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
-    @Autowired private lateinit var partyPlanRepository: PartyPlanRepository
-    @Autowired private lateinit var partyPlanMarkerRepository: PartyPlanMarkerRepository
+    @Autowired private lateinit var parties: PostRepository
+    @Autowired private lateinit var companionPlanRepository: CompanionPlanRepository
+    @Autowired private lateinit var companionPlanMarkerRepository: CompanionPlanMarkerRepository
     @Autowired private lateinit var posts: PostRepository
     @Autowired private lateinit var rooms: ChatRoomRepository
-    @Autowired private lateinit var memberships: UserPartyRepository
-    @Autowired private lateinit var partyApplications: PartyApplicationRepository
+    @Autowired private lateinit var memberships: CompanionMemberRepository
+    @Autowired private lateinit var companionApplications: CompanionApplicationRepository
     @Autowired private lateinit var applicationInbox: ApplicationInboxRepository
     @Autowired private lateinit var compPreferences: CompPreferenceRepository
     @Autowired private lateinit var preferences: PreferenceRepository
@@ -83,16 +83,16 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
     @Autowired private lateinit var jdbc: JdbcTemplate
     private val provider = mockk<CurrentUserProvider>()
     private val tx by lazy { TransactionTemplate(manager) }
-    private val partyPlanReader by lazy {
-        PartyPlanReader(partyPlanRepository, partyPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
+    private val companionPlanReader by lazy {
+        CompanionPlanReader(companionPlanRepository, companionPlanMarkerRepository, PlaceTestDoubles.regionCatalog())
     }
-    private val partyService by lazy {
-        PartyService(parties, posts, partyPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
-            memberships, partyApplications, applicationInbox, users, mockk(relaxed = true),
+    private val companionService by lazy {
+        CompanionService(parties, companionPlanReader, rooms, mockk(relaxed = true), mockk(relaxed = true),
+            memberships, companionApplications, applicationInbox, users, mockk(relaxed = true),
             provider, PlaceTestDoubles.regionCatalog())
     }
     private val service by lazy {
-        PostService(posts, users, compPreferences, preferences, partyService, parties, partyPlanReader, memberships,
+        PostService(posts, users, compPreferences, preferences, companionService, companionPlanReader, memberships,
             mockk(relaxed = true), provider, rooms, mockk(relaxed = true), PlaceTestDoubles.regionCatalog())
     }
     private lateinit var viewer: UUID
@@ -107,11 +107,14 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
     }
 
     private fun hostedPost(host: User): Long {
-        val party = parties.save(Party(itinStart = START, itinFinish = FINISH, destination = LOCATION,
-            joined = 1, capacity = CAPACITY, name = "Party"))
-        memberships.save(UserParty(party, host, PartyRole.HOST))
-        val post = Post(party, false, "title", "content")
-        post.author = host
+        val party = Post(
+            itinStart = START, itinFinish = FINISH, destination = LOCATION,
+            joined = 1, capacity = CAPACITY, title = "Party",
+        )
+        party.author = host
+        parties.save(party)
+        memberships.save(CompanionMember(party, host, CompanionRole.HOST))
+        val post = party.also { it.publish(host, "title", "content", isInstant = false) }
         return posts.save(post).id
     }
 
@@ -127,7 +130,7 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
         }
         // One distinct second per post, newest = highest id, so the expected order is known.
         jdbc.update("UPDATE post SET created_at = TIMESTAMPADD(SECOND, id, ?)", BASE_TIME)
-        jdbc.execute("ANALYZE TABLE post, party, plan, user, place, user_party")
+        jdbc.execute("ANALYZE TABLE post, plan, user, place, companion_member")
         newestFirst = jdbc.queryForList("SELECT id FROM post ORDER BY created_at DESC, id DESC", Long::class.java)
     }
 
@@ -154,7 +157,8 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
             `when`("전체 모집글 목록 한 페이지를 읽으면") {
                 then("글 쿼리가 읽는 행이 페이지 크기만큼으로 묶인다") {
                     val examined = rowsExamined(mysql) { read { service.getAllPosts(page(0)) } }
-                    examined shouldBeLessThanOrEqual MAX_ROWS_ALL_POSTS
+                    examined.page shouldBeLessThanOrEqual MAX_ROWS_ALL_POSTS
+                    examined.count shouldBeLessThanOrEqual newestFirst.size.toLong()
                 }
             }
         }
@@ -163,7 +167,7 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
             `when`("그 파티장의 모집글 목록 한 페이지를 읽으면") {
                 then("글 쿼리가 읽는 행이 페이지 크기만큼으로 묶인다") {
                     val examined = rowsExamined(mysql) { read { service.getPostsByHostUuid(busyHost, page(0)) } }
-                    examined shouldBeLessThanOrEqual MAX_ROWS_HOST_LIST
+                    (examined.page + examined.count) shouldBeLessThanOrEqual MAX_ROWS_HOST_LIST
                 }
             }
         }
@@ -230,7 +234,8 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
         private const val BUSY_HOST_POSTS = 15
         private const val PAGE_SIZE = 10
         // Per statement: id page <= page size + 1 index entries, fetch <= 5 rows per item (post, party,
-        // author, place, party plan), the all-posts count examines none.
+        // author, place, party plan). The all-posts count has its own limit, one index entry per post: it
+        // filters on hidden, so MySQL reports the entries it reads (an unfiltered COUNT reports none).
         private const val MAX_ROWS_ALL_POSTS = 6L * 10
         // Id page <= 1 user + k memberships + k posts, fetch <= 5 per item, count <= 1 + 2k (k = 15 parties).
         private const val MAX_ROWS_HOST_LIST = 5L * 10 + 4 * 15 + 2
@@ -244,27 +249,34 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
 }
 
 private const val POST_STATEMENT_TOTALS = """
-    SELECT COALESCE(SUM(COUNT_STAR), 0), COALESCE(SUM(SUM_ROWS_EXAMINED), 0)
+    SELECT COALESCE(SUM(COUNT_STAR), 0),
+        COALESCE(SUM(IF(DIGEST_TEXT LIKE 'SELECT COUNT %', 0, SUM_ROWS_EXAMINED)), 0),
+        COALESCE(SUM(IF(DIGEST_TEXT LIKE 'SELECT COUNT %', SUM_ROWS_EXAMINED, 0)), 0)
     FROM performance_schema.events_statements_summary_by_digest
     WHERE SCHEMA_NAME = ? AND DIGEST_TEXT LIKE '%FROM `post` %'
 """
 
 private const val RESET_DIGESTS = "TRUNCATE performance_schema.events_statements_summary_by_digest"
 
-private data class StatementTotals(val statements: Long, val rowsExamined: Long)
+private data class StatementTotals(val statements: Long, val examined: RowsExamined)
+
+private data class RowsExamined(val page: Long, val count: Long)
 
 // Rows examined by statements reading the post table in this spec's database while [block] runs.
 // Fails when no such statement was counted, so a filter that stops matching can't pass by measuring 0.
 // The digest table holds a fixed number of digests for the whole server and every spec's database adds
 // its own, so late in a full run it is full and new digests are not counted: it is emptied first. Specs
 // run one at a time, and the only other reader (JdbcSessionStateRoundTripDockerTest) empties it too.
-private fun rowsExamined(mysql: MySqlDatabase, block: () -> Unit): Long {
+private fun rowsExamined(mysql: MySqlDatabase, block: () -> Unit): RowsExamined {
     mysql.rootConnection().use { connection -> connection.createStatement().use { it.execute(RESET_DIGESTS) } }
     val before = postStatementTotals(mysql)
     block()
     val after = postStatementTotals(mysql)
     (after.statements - before.statements) shouldBeGreaterThan 0L
-    return after.rowsExamined - before.rowsExamined
+    return RowsExamined(
+        page = after.examined.page - before.examined.page,
+        count = after.examined.count - before.examined.count,
+    )
 }
 
 private fun postStatementTotals(mysql: MySqlDatabase): StatementTotals =
@@ -273,7 +285,7 @@ private fun postStatementTotals(mysql: MySqlDatabase): StatementTotals =
             statement.setString(1, mysql.name)
             statement.executeQuery().use { rows ->
                 rows.next()
-                StatementTotals(rows.getLong(1), rows.getLong(2))
+                StatementTotals(rows.getLong(1), RowsExamined(rows.getLong(2), rows.getLong(3)))
             }
         }
     }

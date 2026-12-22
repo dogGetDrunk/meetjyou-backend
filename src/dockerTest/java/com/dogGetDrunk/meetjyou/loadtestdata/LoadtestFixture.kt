@@ -75,7 +75,7 @@ class RowSet {
 }
 
 /** Ids of the rows one user's footprint consists of. */
-data class Footprint(val user: Long, val party: Long, val post: Long, val plan: Long)
+data class Footprint(val user: Long, val post: Long, val room: Long)
 
 /**
  * Inserts rows by plain SQL and records their keys: [fake] for rows inside the synthetic closure,
@@ -110,24 +110,23 @@ class LoadtestFixture(private val connection: Connection) {
         return user
     }
 
-    /** One row in every cleanup table, owned by [user]: account rows, a plan, a hosted party with its own plan, post and chat. */
+    /** One row in every cleanup table, owned by [user]: account rows, a plan, a hosted post with its own plan and chat. */
     fun footprint(user: Long, synthetic: Boolean): Footprint {
         val rows = if (synthetic) fake else real
         accountRows(user, rows)
         val plan = insert(rows, "plan", PLAN_SQL, uuid(), user)
         insert(rows, "marker", "INSERT INTO marker (uuid, lat, lng, date, day_num, idx, place, plan_id) VALUES (?, 37.5, 127.0, NOW(), 1, 0, 'p', ?)", uuid(), plan)
-        val party = insert(rows, "party", PARTY_SQL, uuid())
-        val partyPlan = insert(rows, "party_plan", PARTY_PLAN_SQL, uuid(), party)
-        insert(rows, "party_plan_marker", PARTY_PLAN_MARKER_SQL, uuid(), partyPlan)
-        insertKeyed(rows, "chat_room", party, "INSERT INTO chat_room (room_id, uuid) VALUES (?, ?)", party, uuid())
-        insert(rows, "user_party", "INSERT INTO user_party (role, party_id, user_id) VALUES ('HOST', ?, ?)", party, user)
-        insert(rows, "chat_participant", "INSERT INTO chat_participant (user_id, room_id) VALUES (?, ?)", user, party)
-        insert(rows, "chat_message", MESSAGE_SQL, uuid(), party, user)
-        val post = insert(rows, "post", "INSERT INTO post (uuid, title, content, author_id, party_id) VALUES (?, 't', 'c', ?, ?)", uuid(), user, party)
+        val post = insert(rows, "post", POST_SQL, uuid(), uuid(), user)
+        val companionPlan = insert(rows, "companion_plan", COMPANION_PLAN_SQL, uuid(), post)
+        insert(rows, "companion_plan_marker", COMPANION_PLAN_MARKER_SQL, uuid(), companionPlan)
+        val room = insert(rows, "chat_room", "INSERT INTO chat_room (post_id, uuid) VALUES (?, ?)", post, uuid())
+        insert(rows, "companion_member", "INSERT INTO companion_member (role, post_id, user_id) VALUES ('HOST', ?, ?)", post, user)
+        insert(rows, "chat_participant", "INSERT INTO chat_participant (user_id, room_id) VALUES (?, ?)", user, room)
+        insert(rows, "chat_message", MESSAGE_SQL, uuid(), room, user)
         insert(rows, "comp_preference", "INSERT INTO comp_preference (post_id, preference_id) VALUES (?, ?)", post, preferenceId)
         insertKeyed(rows, "post_view_counts", post, "INSERT INTO post_view_counts (post_id, views) VALUES (?, 1)", post)
         insertKeyed(rows, "post_view_logs", "$user:$post", VIEW_SQL, user, post)
-        return Footprint(user, party, post, plan)
+        return Footprint(user, post, room)
     }
 
     /**
@@ -137,15 +136,15 @@ class LoadtestFixture(private val connection: Connection) {
     fun crossRows(synthetic: Footprint, realUser: Footprint) {
         val fakeUser = synthetic.user
         val realId = realUser.user
-        recordRealOwned("party_application", insert(fake, "party_application", APPLICATION_SQL, synthetic.party, realId))
-        recordRealOwned("user_party", insert(fake, "user_party", "INSERT INTO user_party (role, party_id, user_id) VALUES ('MEMBER', ?, ?)", synthetic.party, realId))
-        recordRealOwned("chat_participant", insert(fake, "chat_participant", "INSERT INTO chat_participant (user_id, room_id) VALUES (?, ?)", realId, synthetic.party))
-        recordRealOwned("chat_message", insert(fake, "chat_message", MESSAGE_SQL, uuid(), synthetic.party, realId))
+        recordRealOwned("companion_application", insert(fake, "companion_application", APPLICATION_SQL, synthetic.post, realId))
+        recordRealOwned("companion_member", insert(fake, "companion_member", "INSERT INTO companion_member (role, post_id, user_id) VALUES ('MEMBER', ?, ?)", synthetic.post, realId))
+        recordRealOwned("chat_participant", insert(fake, "chat_participant", "INSERT INTO chat_participant (user_id, room_id) VALUES (?, ?)", realId, synthetic.room))
+        recordRealOwned("chat_message", insert(fake, "chat_message", MESSAGE_SQL, uuid(), synthetic.room, realId))
         recordRealOwned("post_view_logs", insertKeyed(fake, "post_view_logs", "$realId:${synthetic.post}", VIEW_SQL, realId, synthetic.post))
-        insert(fake, "party_application", APPLICATION_SQL, realUser.party, fakeUser)
-        insert(fake, "user_party", "INSERT INTO user_party (role, member_status, party_id, user_id) VALUES ('MEMBER', 'LEFT', ?, ?)", realUser.party, fakeUser)
-        insert(fake, "chat_participant", "INSERT INTO chat_participant (user_id, room_id) VALUES (?, ?)", fakeUser, realUser.party)
-        insert(fake, "chat_message", MESSAGE_SQL, uuid(), realUser.party, fakeUser)
+        insert(fake, "companion_application", APPLICATION_SQL, realUser.post, fakeUser)
+        insert(fake, "companion_member", "INSERT INTO companion_member (role, member_status, post_id, user_id) VALUES ('MEMBER', 'LEFT', ?, ?)", realUser.post, fakeUser)
+        insert(fake, "chat_participant", "INSERT INTO chat_participant (user_id, room_id) VALUES (?, ?)", fakeUser, realUser.room)
+        insert(fake, "chat_message", MESSAGE_SQL, uuid(), realUser.room, fakeUser)
         insertKeyed(fake, "post_view_logs", "$fakeUser:${realUser.post}", VIEW_SQL, fakeUser, realUser.post)
     }
 
@@ -193,12 +192,12 @@ class LoadtestFixture(private val connection: Connection) {
         const val HASH_LENGTH = 64
         val NICKNAMES = AtomicInteger()
         const val PLAN_SQL = "INSERT INTO plan (uuid, itin_start, itin_finish, destination, center_lat, center_lng, owner_id) VALUES (?, NOW(), NOW(), 'd', 37.5, 127.0, ?)"
-        const val PARTY_SQL = "INSERT INTO party (uuid, itin_start, itin_finish, destination, joined, capacity, name) VALUES (?, NOW(), NOW(), 'd', 1, 4, 'n')"
-        const val PARTY_PLAN_SQL = "INSERT INTO party_plan (uuid, title, destination, center_lat, center_lng, party_id) VALUES (?, 't', 'd', 37.5, 127.0, ?)"
-        const val PARTY_PLAN_MARKER_SQL = "INSERT INTO party_plan_marker (uuid, lat, lng, date, day_num, idx, place, party_plan_id) VALUES (?, 37.5, 127.0, NOW(), 1, 0, 'p', ?)"
+        const val POST_SQL = "INSERT INTO post (uuid, legacy_party_uuid, title, content, author_id, itin_start, itin_finish, destination, joined, capacity) VALUES (?, ?, 't', 'c', ?, NOW(), NOW(), 'd', 1, 4)"
+        const val COMPANION_PLAN_SQL = "INSERT INTO companion_plan (uuid, title, destination, center_lat, center_lng, post_id) VALUES (?, 't', 'd', 37.5, 127.0, ?)"
+        const val COMPANION_PLAN_MARKER_SQL = "INSERT INTO companion_plan_marker (uuid, lat, lng, date, day_num, idx, place, companion_plan_id) VALUES (?, 37.5, 127.0, NOW(), 1, 0, 'p', ?)"
         const val MESSAGE_SQL = "INSERT INTO chat_message (uuid, room_id, sender_id, body) VALUES (?, ?, ?, 'hi')"
         const val VIEW_SQL = "INSERT INTO post_view_logs (user_id, post_id, viewed_at) VALUES (?, ?, NOW())"
-        const val APPLICATION_SQL = "INSERT INTO party_application (party_id, applicant_id, status) VALUES (?, ?, 'PENDING')"
+        const val APPLICATION_SQL = "INSERT INTO companion_application (post_id, applicant_id, status) VALUES (?, ?, 'PENDING')"
 
         fun uuid(): String = UUID.randomUUID().toString()
     }

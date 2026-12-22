@@ -1,14 +1,22 @@
 package com.dogGetDrunk.meetjyou.post.dto
 
+import com.dogGetDrunk.meetjyou.companion.dto.CompanionInfoRequest
+import com.fasterxml.jackson.annotation.JsonIgnore
+import com.fasterxml.jackson.annotation.JsonInclude
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
+import jakarta.validation.constraints.AssertTrue
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.util.UUID
 
-// A post is attached to an existing party by its current host. Capacity, itinerary, destination and
-// plan come from the party; the post only chooses whether the party's plan is shown publicly.
+/**
+ * Exactly one of two shapes. [companion]: the post and its companion are made together. [partyUuid]: the
+ * old app's second step, which publishes the companion `POST /parties` made; its capacity, itinerary,
+ * destination and plan are already there, and the post only chooses whether the plan is shown publicly.
+ */
 data class CreatePostRequest(
-    val partyUuid: UUID,
+    val partyUuid: UUID? = null,
     @field:Size(max = 20)
     @field:NotBlank
     val title: String,
@@ -19,4 +27,14 @@ data class CreatePostRequest(
     @field:Valid
     val companionSpec: CompanionSpec?,
     val isPlanPublic: Boolean? = null,
-)
+    // Left out of the Idempotency-Key request hash while absent, so an old-shape body keeps its hash and a
+    // retry of a create recorded before this field existed still matches.
+    @field:Valid
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val companion: CompanionInfoRequest? = null,
+) {
+    @AssertTrue(message = "partyUuid와 companion 중 정확히 하나를 보내야 합니다.")
+    @Schema(hidden = true)
+    @JsonIgnore
+    fun isExactlyOneTarget(): Boolean = (partyUuid == null) != (companion == null)
+}

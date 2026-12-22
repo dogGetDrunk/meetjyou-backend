@@ -1,15 +1,15 @@
 package com.dogGetDrunk.meetjyou.common.idempotency
 
-import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
-import com.dogGetDrunk.meetjyou.party.plan.support.PartyPlanTestDoubles
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.business.idempotency.IdempotencyKeyConflictException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.CompanionService
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.plan.support.CompanionPlanTestDoubles
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.party.PartyRepository
-import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.place.support.PlaceTestDoubles
 import com.dogGetDrunk.meetjyou.plan.MarkerRepository
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.plan.PlanService
@@ -24,7 +24,6 @@ import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
@@ -48,20 +47,19 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
     private val userRepository = mockk<UserRepository>(relaxed = true)
     private val compPreferenceRepository = mockk<CompPreferenceRepository>(relaxed = true)
     private val preferenceRepository = mockk<PreferenceRepository>(relaxed = true)
-    private val partyService = mockk<PartyService>(relaxed = true)
+    private val companionService = mockk<CompanionService>(relaxed = true)
     private val planRepository = mockk<PlanRepository>(relaxed = true)
     private val markerRepository = mockk<MarkerRepository>(relaxed = true)
-    private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
+    private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val postViewService = mockk<PostViewService>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
-    private val partyRepository = mockk<PartyRepository>(relaxed = true)
     private val idempotencyKeyService = mockk<IdempotencyKeyService>(relaxed = true)
     private val idempotencyKeyRepository = mockk<IdempotencyKeyRepository>(relaxed = true)
 
     private val postSut = PostService(
         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-        partyService, partyRepository, PartyPlanTestDoubles.noPlanReader(), userPartyRepository, postViewService,
+        companionService, CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository, postViewService,
         currentUserProvider, chatRoomRepository, idempotencyKeyService, PlaceTestDoubles.regionCatalog(),
     )
     private val planSut = PlanService(
@@ -116,7 +114,7 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
 
         val user = UserFixtures.user()
         val party = NotificationCenterFixtures.party()
-        val chatRoom = ChatRoom(party = party)
+        val chatRoom = ChatRoom(post = party)
 
         beforeEach {
             every { currentUserProvider.uuid } returns user.uuid
@@ -145,9 +143,9 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
 
                     postSut.resolveAfterConflict(postRequest(), KEY) shouldBe null
 
-                    verify(exactly = 0) { postRepository.findByUuid(any()) }
+                    verify(exactly = 0) { postRepository.findVisibleByUuid(any()) }
                     verify(exactly = 0) { compPreferenceRepository.findAllByPost(any()) }
-                    verify(exactly = 0) { chatRoomRepository.findByParty_Uuid(any()) }
+                    verify(exactly = 0) { chatRoomRepository.findByPostLegacyPartyUuid(any()) }
                 }
             }
         }
@@ -156,7 +154,7 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
 
     private fun registerPostExisting(
         user: com.dogGetDrunk.meetjyou.user.User,
-        party: com.dogGetDrunk.meetjyou.party.Party,
+        party: Post,
         chatRoom: ChatRoom,
     ) {
         given("AT-003-2 PostService.resolveAfterConflict에서 resolveExisting이 기존 UUID를 반환하면") {
@@ -166,9 +164,9 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
                     every {
                         idempotencyKeyService.resolveExisting(IdempotencyScope.CREATE_POST, user, KEY, REQUEST_HASH)
                     } returns existing.uuid
-                    every { postRepository.findByUuid(existing.uuid) } returns existing
+                    every { postRepository.findVisibleByUuid(existing.uuid) } returns existing
                     every { compPreferenceRepository.findAllByPost(existing) } returns emptyList()
-                    every { chatRoomRepository.findByParty_Uuid(party.uuid) } returns chatRoom
+                    every { chatRoomRepository.findByPostLegacyPartyUuid(party.legacyPartyUuid) } returns chatRoom
 
                     val result = postSut.resolveAfterConflict(postRequest(), KEY)
 
@@ -262,7 +260,7 @@ class ConflictRecoveryServiceTest : BehaviorSpec() {
                     val realKeys = realKeyServiceWithStoredHash(IdempotencyScope.CREATE_POST, user, UUID.randomUUID())
                     val sut = PostService(
                         postRepository, userRepository, compPreferenceRepository, preferenceRepository,
-                        partyService, partyRepository, PartyPlanTestDoubles.noPlanReader(), userPartyRepository,
+                        companionService, CompanionPlanTestDoubles.noPlanReader(), companionMemberRepository,
                         postViewService,
                         currentUserProvider, chatRoomRepository, realKeys, PlaceTestDoubles.regionCatalog(),
                     )

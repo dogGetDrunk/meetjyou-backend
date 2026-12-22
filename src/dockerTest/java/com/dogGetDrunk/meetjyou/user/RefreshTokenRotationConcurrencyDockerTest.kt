@@ -20,13 +20,13 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
 import org.springframework.context.annotation.Bean
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.transaction.PlatformTransactionManager
@@ -46,11 +46,13 @@ import org.springframework.transaction.support.TransactionTemplate
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
+@ContextConfiguration(classes = [RefreshTokenRotationConcurrencyDockerTest.Config::class])
 class RefreshTokenRotationConcurrencyDockerTest : BehaviorSpec() {
 
     // Only the user and refresh-token packages: the application class's
     // @ConfigurationPropertiesScan would bind properties classes this slice has no values for.
-    @SpringBootConfiguration
+    // Plain class named by @ContextConfiguration, not a @Configuration: component scanning of the full
+    // application contexts in this source set would pick that up and swap in the mocked services below.
     @EntityScan(basePackageClasses = [User::class, RefreshToken::class])
     @EnableJpaRepositories(basePackageClasses = [UserRepository::class, RefreshTokenRepository::class])
     class Config {

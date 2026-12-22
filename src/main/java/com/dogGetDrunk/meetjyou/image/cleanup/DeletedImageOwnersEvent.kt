@@ -3,10 +3,10 @@ package com.dogGetDrunk.meetjyou.image.cleanup
 import java.util.UUID
 
 /**
- * Parties and posts whose rows a transaction deleted. Published inside that transaction; their images
+ * Posts a transaction deleted or hid, by the uuid their images are named after. Published inside that
+ * transaction; their images
  * are deleted only after it commits ([DeletedImageCleanupListener]).
  */
 data class DeletedImageOwnersEvent(
-    val partyUuids: Set<UUID>,
-    val postUuids: Set<UUID> = emptySet(),
+    val postUuids: Set<UUID>,
 )

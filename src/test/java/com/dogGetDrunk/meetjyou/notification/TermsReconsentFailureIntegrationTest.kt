@@ -1,6 +1,5 @@
 package com.dogGetDrunk.meetjyou.notification
 
-import com.dogGetDrunk.meetjyou.terms.TermsContentKeys
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
@@ -10,6 +9,7 @@ import com.dogGetDrunk.meetjyou.common.discord.DiscordAlertService
 import com.dogGetDrunk.meetjyou.notification.dispatcher.NotificationDispatcher
 import com.dogGetDrunk.meetjyou.notification.event.TermsReconsentEventHandler
 import com.dogGetDrunk.meetjyou.terms.Terms
+import com.dogGetDrunk.meetjyou.terms.TermsContentKeys
 import com.dogGetDrunk.meetjyou.terms.TermsContentUrlGenerator
 import com.dogGetDrunk.meetjyou.terms.TermsRepository
 import com.dogGetDrunk.meetjyou.terms.TermsStatus

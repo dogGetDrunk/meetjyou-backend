@@ -23,14 +23,6 @@ enum class ImageTarget {
     POST_THUMBNAIL {
         override fun toObjectName(uuid: UUID): String =
             "image/post/${uuid}-thumbnail.jpg"
-    },
-    PARTY_ORIGINAL {
-        override fun toObjectName(uuid: UUID): String =
-            "image/party/${uuid}-original.jpg"
-    },
-    PARTY_THUMBNAIL {
-        override fun toObjectName(uuid: UUID): String =
-            "image/party/${uuid}-thumbnail.jpg"
     };
 
     abstract fun toObjectName(uuid: UUID): String

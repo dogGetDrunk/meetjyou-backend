@@ -2,10 +2,9 @@ package com.dogGetDrunk.meetjyou.cloud.oracle
 
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.BulkRequest
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
-import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PartyImgService
 import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PostImgService
-import com.dogGetDrunk.meetjyou.party.PartyImageDownloadService
-import com.dogGetDrunk.meetjyou.party.PartyService
+import com.dogGetDrunk.meetjyou.companion.CompanionImageService
+import com.dogGetDrunk.meetjyou.companion.CompanionService
 import com.dogGetDrunk.meetjyou.post.PostService
 import com.dogGetDrunk.meetjyou.user.UserProfileImageService
 import io.swagger.v3.oas.annotations.Operation
@@ -25,10 +24,9 @@ import java.util.UUID
 @Tag(name = "이미지 API", description = "프로필, 모집글, 파티 이미지 관련 API를 제공합니다.")
 class OracleObjectStorageController(
     private val postImgService: PostImgService,
-    private val partyImgService: PartyImgService,
     private val postService: PostService,
-    private val partyService: PartyService,
-    private val partyImageDownloadService: PartyImageDownloadService,
+    private val companionService: CompanionService,
+    private val companionImageService: CompanionImageService,
     private val userProfileImageService: UserProfileImageService,
 ) {
     @Operation(
@@ -126,27 +124,27 @@ class OracleObjectStorageController(
 
     @Operation(
         summary = "파티 이미지 업로드 PAR URL 생성",
-        description = "파티 이미지(원본 및 썸네일) 업로드를 위한 PAR URL을 생성합니다.",
+        description = "파티의 모집글 이미지(원본 및 썸네일) 업로드를 위한 PAR URL을 생성합니다.",
     )
     @PostMapping("/parties/{partyUuid}/img/par/upload")
     fun createPartyImgUploadPar(
         @PathVariable partyUuid: UUID,
     ): ResponseEntity<List<ParResponse>> {
-        partyService.assertCurrentUserIsHost(partyUuid)
+        val postUuid = companionService.requireHostedImageOwner(partyUuid)
 
-        val response = partyImgService.createPartyImgUploadPars(partyUuid)
+        val response = postImgService.createPostImgUploadPars(postUuid)
         return ResponseEntity.ok(response)
     }
 
     @Operation(
         summary = "파티 원본 이미지 다운로드 PAR URL 생성",
-        description = "파티가 자체 이미지를 보유하지 않은 경우 연결된 모집글의 이미지를 대신 반환하며, 호스트가 이미지를 삭제한 경우 204를 반환합니다.",
+        description = "모집글의 이미지를 반환하며, 공개된 모집글이 없으면 204를 반환합니다.",
     )
     @PostMapping("/parties/{partyUuid}/img/original/par/download")
     fun createPartyOriginalImgDownloadPar(
         @PathVariable partyUuid: UUID,
     ): ResponseEntity<ParResponse> {
-        val response = partyImageDownloadService.resolveOriginal(partyUuid)
+        val response = companionImageService.resolveOriginal(partyUuid)
             ?: return ResponseEntity.noContent().build()
         return ResponseEntity.ok(response)
     }
@@ -159,22 +157,21 @@ class OracleObjectStorageController(
     fun createPartyThumbnailImgDownloadPar(
         @Valid @RequestBody request: BulkRequest,
     ): ResponseEntity<List<ParResponse?>> {
-        val response = partyImageDownloadService.resolveThumbnails(request.uuid)
+        val response = companionImageService.resolveThumbnails(request.uuid)
         return ResponseEntity.ok(response)
     }
 
     @Operation(
         summary = "파티 이미지 삭제",
-        description = "파티 이미지(원본 및 썸네일)를 삭제합니다.",
+        description = "파티의 모집글 이미지(원본 및 썸네일)를 삭제합니다.",
     )
     @DeleteMapping("/parties/{partyUuid}/img")
     fun deletePartyImg(
         @PathVariable partyUuid: UUID,
     ): ResponseEntity<Unit> {
-        partyService.assertCurrentUserIsHost(partyUuid)
+        val postUuid = companionService.requireHostedImageOwner(partyUuid)
 
-        partyImgService.deletePartyImg(partyUuid)
-        partyService.clearPartyImageState(partyUuid)
+        postImgService.deletePostImg(postUuid)
         return ResponseEntity.noContent().build()
     }
 }

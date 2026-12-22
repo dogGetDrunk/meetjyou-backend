@@ -4,11 +4,11 @@ import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.ErrorResponse
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
 import com.dogGetDrunk.meetjyou.image.ImageTarget
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
-import com.dogGetDrunk.meetjyou.party.Party
-import com.dogGetDrunk.meetjyou.party.PartyImageState
-import com.dogGetDrunk.meetjyou.party.PartyRepository
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.support.EXTERNAL_CALL_H2_URL
@@ -16,9 +16,6 @@ import com.dogGetDrunk.meetjyou.support.ExternalCallTestConfig
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
-import com.dogGetDrunk.meetjyou.userparty.UserParty
-import com.dogGetDrunk.meetjyou.userparty.PartyRole
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
@@ -73,9 +70,9 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
     @Autowired private lateinit var rest: TestRestTemplate
     @Autowired private lateinit var jwt: JwtProvider
     @Autowired private lateinit var users: UserRepository
-    @Autowired private lateinit var parties: PartyRepository
+    @Autowired private lateinit var parties: PostRepository
     @Autowired private lateinit var posts: PostRepository
-    @Autowired private lateinit var memberships: UserPartyRepository
+    @Autowired private lateinit var memberships: CompanionMemberRepository
     @Autowired private lateinit var dataSource: DataSource
     @Autowired private lateinit var objectMapper: ObjectMapper
 
@@ -88,7 +85,7 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
         val activeConnections: Int,
     )
 
-    private data class Scene(val user: User, val party: Party, val post: Post)
+    private data class Scene(val user: User, val party: Post, val post: Post)
 
     private val calls = mutableListOf<OciCall>()
 
@@ -117,14 +114,13 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
     }
 
     // Fresh uuids per case keep the download PAR cache from answering instead of OCI.
-    private fun scene(state: PartyImageState = PartyImageState.CUSTOM): Scene {
+    private fun scene(published: Boolean = true): Scene {
         val tag = UUID.randomUUID().toString().take(NICKNAME_LENGTH)
         val user = users.save(User(null, tag, AuthProvider.KAKAO, tag))
         val party = NotificationCenterFixtures.party()
-        party.imageState = state
         parties.save(party)
-        val post = posts.save(NotificationCenterFixtures.post(party, user))
-        memberships.save(NotificationCenterFixtures.hostUserParty(party, user))
+        val post = if (published) posts.save(NotificationCenterFixtures.post(party, user)) else party
+        memberships.save(NotificationCenterFixtures.hostCompanionMember(party, user))
         return Scene(user, party, post)
     }
 
@@ -139,9 +135,11 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
     private fun moveHost(s: Scene): User {
         val tag = UUID.randomUUID().toString().take(NICKNAME_LENGTH)
         val newHost = users.save(User(null, tag, AuthProvider.KAKAO, tag))
-        memberships.findByParty_UuidAndUser_Uuid(s.party.uuid, s.user.uuid)?.let { memberships.delete(it) }
-        memberships.save(UserParty(s.party, s.user, PartyRole.MEMBER))
-        memberships.save(UserParty(s.party, newHost, PartyRole.HOST))
+        memberships.findByPostLegacyPartyUuidAndUserUuid(s.party.legacyPartyUuid, s.user.uuid)?.let {
+            memberships.delete(it)
+        }
+        memberships.save(CompanionMember(s.party, s.user, CompanionRole.MEMBER))
+        memberships.save(CompanionMember(s.party, newHost, CompanionRole.HOST))
         return newHost
     }
 
@@ -193,11 +191,11 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
             }
             then("파티: 호스트 확인 뒤 원본과 썸네일 PAR을 커넥션 없이 발급") {
                 val s = scene()
-                call(s.user, HttpMethod.POST, "/parties/${s.party.uuid}/img/par/upload")
+                call(s.user, HttpMethod.POST, "/parties/${s.party.legacyPartyUuid}/img/par/upload")
                     .statusCode shouldBe HttpStatus.OK
                 assertOciCalls(
-                    PAR to ImageTarget.PARTY_ORIGINAL.toObjectName(s.party.uuid),
-                    PAR to ImageTarget.PARTY_THUMBNAIL.toObjectName(s.party.uuid),
+                    PAR to ImageTarget.POST_ORIGINAL.toObjectName(s.post.uuid),
+                    PAR to ImageTarget.POST_THUMBNAIL.toObjectName(s.post.uuid),
                 )
             }
         }
@@ -240,30 +238,30 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
         }
 
         given("파티 원본 다운로드 PAR") {
-            then("CUSTOM이면 파티 원본 PAR") {
-                val s = scene(PartyImageState.CUSTOM)
-                call(s.user, HttpMethod.POST, "/parties/${s.party.uuid}/img/original/par/download")
-                    .statusCode shouldBe HttpStatus.OK
-                assertOciCalls(PAR to ImageTarget.PARTY_ORIGINAL.toObjectName(s.party.uuid))
-            }
-            then("INHERITED이면 모집글 원본 PAR") {
-                val s = scene(PartyImageState.INHERITED)
-                call(s.user, HttpMethod.POST, "/parties/${s.party.uuid}/img/original/par/download")
+            then("모집글 원본 PAR") {
+                val s = scene()
+                call(s.user, HttpMethod.POST, "/parties/${s.party.legacyPartyUuid}/img/original/par/download")
                     .statusCode shouldBe HttpStatus.OK
                 assertOciCalls(PAR to ImageTarget.POST_ORIGINAL.toObjectName(s.post.uuid))
+            }
+            then("모집글이 숨어 있으면 204, OCI 호출 없음") {
+                val s = scene(published = false)
+                call(s.user, HttpMethod.POST, "/parties/${s.party.legacyPartyUuid}/img/original/par/download")
+                    .statusCode shouldBe HttpStatus.NO_CONTENT
+                assertOciCalls()
             }
         }
 
         given("파티 썸네일 일괄 다운로드 PAR") {
-            then("CUSTOM과 INHERITED를 섞어도 호출마다 커넥션 없음") {
-                val custom = scene(PartyImageState.CUSTOM)
-                val inherited = scene(PartyImageState.INHERITED)
-                val body = mapOf("uuid" to listOf(custom.party.uuid, inherited.party.uuid))
-                call(custom.user, HttpMethod.POST, "/parties/img/thumbnail/par/download", body)
+            then("여러 파티를 한 번에 물어도 호출마다 커넥션 없음") {
+                val first = scene()
+                val second = scene()
+                val body = mapOf("uuid" to listOf(first.party.legacyPartyUuid, second.party.legacyPartyUuid))
+                call(first.user, HttpMethod.POST, "/parties/img/thumbnail/par/download", body)
                     .statusCode shouldBe HttpStatus.OK
                 assertOciCalls(
-                    PAR to ImageTarget.PARTY_THUMBNAIL.toObjectName(custom.party.uuid),
-                    PAR to ImageTarget.POST_THUMBNAIL.toObjectName(inherited.post.uuid),
+                    PAR to ImageTarget.POST_THUMBNAIL.toObjectName(first.post.uuid),
+                    PAR to ImageTarget.POST_THUMBNAIL.toObjectName(second.post.uuid),
                 )
             }
         }
@@ -312,11 +310,11 @@ class ImageParConnectionIntegrationTest : BehaviorSpec() {
             }
             then("파티: 호스트 확인 뒤 원본과 썸네일 삭제") {
                 val s = scene()
-                call(s.user, HttpMethod.DELETE, "/parties/${s.party.uuid}/img")
+                call(s.user, HttpMethod.DELETE, "/parties/${s.party.legacyPartyUuid}/img")
                     .statusCode shouldBe HttpStatus.NO_CONTENT
                 assertOciCalls(
-                    DELETE to ImageTarget.PARTY_ORIGINAL.toObjectName(s.party.uuid),
-                    DELETE to ImageTarget.PARTY_THUMBNAIL.toObjectName(s.party.uuid),
+                    DELETE to ImageTarget.POST_ORIGINAL.toObjectName(s.post.uuid),
+                    DELETE to ImageTarget.POST_THUMBNAIL.toObjectName(s.post.uuid),
                 )
             }
             then("프로필: 원본과 썸네일 삭제") {

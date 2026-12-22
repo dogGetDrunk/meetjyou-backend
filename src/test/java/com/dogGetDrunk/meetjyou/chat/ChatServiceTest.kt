@@ -10,11 +10,11 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatRoomAccessDeniedException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnException
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
+import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
-import com.dogGetDrunk.meetjyou.userparty.MemberStatus
-import com.dogGetDrunk.meetjyou.userparty.UserPartyRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
@@ -31,20 +31,20 @@ class ChatServiceTest : BehaviorSpec() {
     private val chatMessageRepository = mockk<ChatMessageRepository>(relaxed = true)
     private val chatRoomRepository = mockk<ChatRoomRepository>(relaxed = true)
     private val userRepository = mockk<UserRepository>(relaxed = true)
-    private val userPartyRepository = mockk<UserPartyRepository>(relaxed = true)
+    private val companionMemberRepository = mockk<CompanionMemberRepository>(relaxed = true)
     private val chatSessionTracker = mockk<ChatSessionTracker>(relaxed = true)
     private val chatReadService = mockk<ChatReadService>(relaxed = true)
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val sut = ChatService(
         chatMessageRepository, chatRoomRepository,
-        userRepository, userPartyRepository,
+        userRepository, companionMemberRepository,
         chatSessionTracker, chatReadService, publisher,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private fun joinedMembers(room: ChatRoom) =
-        userPartyRepository.findAllWithUserAndPartyByPartyIdAndMemberStatus(room.id, MemberStatus.JOINED)
+        companionMemberRepository.findAllWithUserAndPostByPostIdAndMemberStatus(room.id, MemberStatus.JOINED)
 
     init {
         beforeEach { clearAllMocks() }
@@ -52,8 +52,8 @@ class ChatServiceTest : BehaviorSpec() {
         given("handleChatMessage 호출 시") {
             val sender = UserFixtures.user()
             val senderUuid = sender.uuid
-            val party = NotificationCenterFixtures.party()
-            val room = ChatRoom(party = party)
+            val post = NotificationCenterFixtures.party()
+            val room = ChatRoom(post = post)
             val roomUuid = room.uuid
             val request = ChatMessageRequest(roomUuid = roomUuid, message = "hello")
 
@@ -66,7 +66,7 @@ class ChatServiceTest : BehaviorSpec() {
 
             `when`("JOINED 상태 멤버가 메시지를 전송하면") {
                 then("메시지가 저장되고 커밋 후 전송용 이벤트가 발행된다") {
-                    val membership = NotificationCenterFixtures.hostUserParty(party, sender)
+                    val membership = NotificationCenterFixtures.hostCompanionMember(post, sender)
                     every { joinedMembers(room) } returns listOf(membership)
                     every { chatMessageRepository.save(any()) } returns mockk(relaxed = true)
 
@@ -85,7 +85,7 @@ class ChatServiceTest : BehaviorSpec() {
             // Only active users get past CONNECT and SEND, so the sender is never masked here.
             `when`("JOINED 상태 멤버의 메시지가 브로드캐스트되면") {
                 then("페이로드에 발신자 닉네임과 isWithdrawn=false가 담긴다") {
-                    val membership = NotificationCenterFixtures.hostUserParty(party, sender)
+                    val membership = NotificationCenterFixtures.hostCompanionMember(post, sender)
                     every { joinedMembers(room) } returns listOf(membership)
                     every { chatMessageRepository.save(any()) } answers { firstArg() }
                     val events = mutableListOf<Any>()
@@ -104,7 +104,7 @@ class ChatServiceTest : BehaviorSpec() {
                 then("재저장/재알림 없이 조용히 무시한다") {
                     val clientMessageId = java.util.UUID.randomUUID()
                     val retryRequest = request.copy(clientMessageId = clientMessageId)
-                    val membership = NotificationCenterFixtures.hostUserParty(party, sender)
+                    val membership = NotificationCenterFixtures.hostCompanionMember(post, sender)
                     every { joinedMembers(room) } returns listOf(membership)
                     every {
                         chatMessageRepository.findByRoom_UuidAndSender_UuidAndClientMessageId(roomUuid, senderUuid, clientMessageId)
@@ -130,7 +130,7 @@ class ChatServiceTest : BehaviorSpec() {
             `when`("강퇴된 멤버가 메시지를 전송하면") {
                 then("ChatRoomAccessDeniedException을 던진다") {
                     // Banned rows are filtered out by the joined-members query: only another member is left.
-                    val other = NotificationCenterFixtures.memberUserParty(party, UserFixtures.user())
+                    val other = NotificationCenterFixtures.memberCompanionMember(post, UserFixtures.user())
                     every { joinedMembers(room) } returns listOf(other)
 
                     shouldThrow<ChatRoomAccessDeniedException> {
@@ -142,7 +142,7 @@ class ChatServiceTest : BehaviorSpec() {
             `when`("탈퇴한 유저가 이미 열려 있던 세션으로 메시지를 전송하면") {
                 then("UserWithdrawnException을 던지고 저장하지 않는다") {
                     sender.withdraw(Instant.now())
-                    val membership = NotificationCenterFixtures.hostUserParty(party, sender)
+                    val membership = NotificationCenterFixtures.hostCompanionMember(post, sender)
                     every { joinedMembers(room) } returns listOf(membership)
 
                     shouldThrow<UserWithdrawnException> {
@@ -166,7 +166,7 @@ class ChatServiceTest : BehaviorSpec() {
             `when`("COMPLETED 상태 파티의 채팅방에 메시지를 전송하면") {
                 then("ChatRoomAccessDeniedException을 던진다") {
                     val completedParty = NotificationCenterFixtures.party().also { it.complete() }
-                    val membership = NotificationCenterFixtures.hostUserParty(completedParty, sender)
+                    val membership = NotificationCenterFixtures.hostCompanionMember(completedParty, sender)
                     every { joinedMembers(room) } returns listOf(membership)
 
                     shouldThrow<ChatRoomAccessDeniedException> {

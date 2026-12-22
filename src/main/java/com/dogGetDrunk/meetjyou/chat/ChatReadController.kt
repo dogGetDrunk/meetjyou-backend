@@ -4,6 +4,7 @@ import com.dogGetDrunk.meetjyou.chat.dto.GetChatMessagesResponse
 import com.dogGetDrunk.meetjyou.chat.dto.GetChatRoomsResponse
 import com.dogGetDrunk.meetjyou.chat.dto.GetUnreadCountResponse
 import com.dogGetDrunk.meetjyou.config.RestControllerV1
+import io.swagger.v3.oas.annotations.Operation
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -20,6 +21,11 @@ class ChatReadController(
     private val chatReadService: ChatReadService,
 ) {
 
+    @Operation(
+        summary = "채팅 메시지 내역 조회",
+        description = "noticeUpdatedAt은 동행 계획서 공지의 내용이 마지막으로 바뀐 시각이고, 공지가 없으면 null입니다. " +
+            "앱이 마지막으로 확인한 시각과 비교해 점 배지를 띄웁니다.",
+    )
     @GetMapping("/rooms/{roomUuid}/messages")
     fun getMessages(
         @PathVariable roomUuid: UUID,

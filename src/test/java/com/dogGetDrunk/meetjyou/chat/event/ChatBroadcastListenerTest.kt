@@ -53,6 +53,7 @@ class ChatBroadcastListenerTest : BehaviorSpec() {
                 type = ChatRoomEventType.MEMBER_LEFT,
                 roomUuid = roomUuid,
                 partyUuid = UUID.randomUUID(),
+                postUuid = UUID.randomUUID(),
                 actorUserUuid = UUID.randomUUID(),
             )
 

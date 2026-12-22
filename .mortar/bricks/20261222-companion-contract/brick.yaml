@@ -1,0 +1,8 @@
+key: 20261222-companion-contract
+title: 옛 파티 테이블과 칸, 파티 이미지 삭제
+size: S
+mode: single
+engine: 0.0.0
+created: '2026-12-22'
+links:
+  issue: dogGetDrunk/meetjyou-backend#388
