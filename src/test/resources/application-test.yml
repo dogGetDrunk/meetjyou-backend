@@ -1,7 +1,19 @@
+# A test server on the wildcard address can be given a port that another local program already holds on
+# 127.0.0.1, and requests to localhost then reach that program. On the loopback address the OS refuses it.
+server:
+  address: 127.0.0.1
+
+management:
+  server:
+    address: 127.0.0.1
+
 spring:
   datasource:
     driver-class-name: org.h2.Driver
-    url: jdbc:h2:mem:testdb;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER,VALUE
+    # Every context gets a database of its own: create-drop drops the tables when the context cache closes
+    # a context, which would break every other context on the same database. The placeholder gives a new
+    # value on each read, so take the name from the DataSource, never from this property.
+    url: jdbc:h2:mem:${random.uuid};MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER,VALUE
     username: sa
     password:
     # application.yml pins minimum-idle to the production pool size (50), so every cached test context

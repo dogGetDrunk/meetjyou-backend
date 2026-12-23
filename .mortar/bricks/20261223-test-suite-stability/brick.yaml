@@ -1,0 +1,9 @@
+key: 20261223-test-suite-stability
+title: 자동 테스트가 가끔 멈추거나 실패하는 문제 해결
+size: M
+mode: single
+engine: 1.0.0
+created: '2026-12-23'
+links:
+  notion: https://app.notion.com/p/43e56d9a97d9813a9c49ca67a9654ee2
+  issue: dogGetDrunk/meetjyou-backend#376

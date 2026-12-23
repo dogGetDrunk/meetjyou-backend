@@ -1,0 +1,8 @@
+allprojects { afterEvaluate { p ->
+  p.tasks.withType(Test).configureEach { t ->
+    (p.findProperty('diag.sys') ?: '').toString().split('@@').findAll { it.contains('=') }.each { def (k,v)=it.split('=',2); t.systemProperty(k,v) }
+    if (p.findProperty('diag.heap')) t.maxHeapSize = p.findProperty('diag.heap').toString()
+    t.outputs.upToDateWhen { false }
+    t.jvmArgs "-Xlog:gc:file=${p.findProperty('diag.gc')}"
+    t.doFirst { def a = t.classpath.files.find { it.name.startsWith('byte-buddy-agent') }; t.jvmArgumentProviders.add({ ["-javaagent:" + a] } as CommandLineArgumentProvider) }
+  } } }

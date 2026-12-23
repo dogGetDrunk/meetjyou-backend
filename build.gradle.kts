@@ -176,8 +176,7 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
-    // Spring caches one context per distinct test configuration; at Gradle's 512m default the
-    // suite ran out of heap once two more contexts were added (2026-11-26, #298/#299).
+    // Gradle's 512m default is too small for the cached Spring contexts (2026-11-26, #298/#299).
     maxHeapSize = "1g"
     // Deploy tests read these files at run time; without declaring them, editing only the
     // workflow or the script leaves the test task up to date (or restored from cache) and stale.
@@ -195,6 +194,16 @@ tasks.withType<Test> {
             }
         }
     })
+}
+
+// Spring keeps one context per distinct test configuration and closes the oldest only above this cap. At
+// its default of 32 the suite's 33 contexts filled the 1g heap (630 MB left after a full GC, 381 MB at 8).
+// Closing one is safe because every context has its own H2 database (application-test.yml). dockerTest
+// has few contexts and keeps the default.
+val contextCacheMaxProperty = "spring.test.context.cache.maxSize"
+val testTaskContextCacheMax = 8
+tasks.named<Test>("test") {
+    systemProperty(contextCacheMaxProperty, testTaskContextCacheMax)
 }
 
 // Tests under src/dockerTest need a Docker daemon (Testcontainers). They live in their own
@@ -361,15 +370,16 @@ val pitestTimeoutFactor = "2.0"
 
 // Measurement-only settings. They reach PIT's worker JVM and a test task run with -Pkover, never a
 // regular test run, so the suite CI runs stays exactly as it is.
-//   -PtestContextCacheMax=<n>  Spring test context cache cap (0 = Spring's default of 32, no override)
+//   -PtestContextCacheMax=<n>  Spring test context cache cap (0 = Spring's default of 32)
 //   -PpitestHeap=<size>        worker heap (also the test heap under -Pkover)
 //   -PpitestThreads=<n>        PIT worker count; each worker holds its own contexts, so heap x threads
 //                              has to fit in memory next to Docker's MySQL for dockerTest
-// No cap by default: the H2 suite needs about 31 distinct contexts, and a smaller LRU cache evicts on
-// every full-matrix pass, so PIT spent about half of its time restarting contexts (auth package, cap 8).
-// The 3g worker heap holds all of them; a rise in PIT MEMORY_ERROR results is the signal to cap again.
-// Never evicting also means never recreating the shared H2 tables, which the per-class reset below covers.
+// Not the regular test task's cap: a small LRU cache evicts on every full-matrix pass, so PIT spent about
+// half of its time restarting contexts (auth package, cap 8). The 3g worker heap holds 32 of them; a rise
+// in PIT MEMORY_ERROR results is the signal to lower it. A context that stays cached never recreates its
+// H2 tables, which the per-class reset below covers.
 val defaultTestContextCacheMax = "0"
+val springDefaultContextCacheMax = 32
 val defaultMeasurementHeap = "3g"
 val defaultPitestThreads = "4"
 val testContextCacheMax = providers.gradleProperty("testContextCacheMax").getOrElse(defaultTestContextCacheMax).toInt()
@@ -406,29 +416,12 @@ fun measurementSystemProperties(sourceSetName: String): Map<String, String> {
     properties["server.address"] = "127.0.0.1"
     // Marks a measurement run for the support code (failure lines, Spring context registry).
     properties[measurementProperty] = if (measurementResetOn) "reset" else "noreset"
-    // Without eviction no context restarts, so nothing recreates the shared H2 tables between mutants and
-    // rows left by one test make another fail on a later pass. MeasurementH2ResetListener (test support)
-    // empties them whenever a new test class starts. The database name must match application-test.yml;
-    // the URL carries no options because PIT splits its JVM arguments at commas.
-    if (sourceSetName == "test" && measurementResetOn) {
-        properties["meetjyou.measurement.h2ResetUrl"] = "jdbc:h2:mem:testdb"
-    }
     if (sourceSetName == "dockerTest") {
         measurementMysql.forEach { (key, value) -> if (value != null) properties["meetjyou.measurement.mysql.$key"] = value }
     }
-    if (testContextCacheMax > 0) {
-        properties["spring.test.context.cache.maxSize"] = testContextCacheMax.toString()
-        // H2 tests share one in-memory database, and create-drop drops its tables when an evicted
-        // context closes, breaking every context still alive. create rebuilds them on start-up as
-        // today and leaves them on close, which is what a run that never evicts already sees.
-        // dockerTest runs Flyway on MySQL with ddl-auto=none, so it gets the cap alone.
-        // -PtestContextCacheDdl=keep leaves create-drop in place, for the diagnostic run that lists
-        // the tests a cap alone breaks.
-        val keepDdl = providers.gradleProperty("testContextCacheDdl").orNull == "keep"
-        if (sourceSetName == "test" && !keepDdl) {
-            properties["spring.jpa.hibernate.ddl-auto"] = "create"
-        }
-    }
+    // Always explicit, so a -Pkover run does not inherit the regular test task's lower cap.
+    val contextCacheMax = if (testContextCacheMax > 0) testContextCacheMax else springDefaultContextCacheMax
+    properties[contextCacheMaxProperty] = contextCacheMax.toString()
     return properties
 }
 

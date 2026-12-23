@@ -82,8 +82,8 @@ class MeasurementContextRegistry : ApplicationContextInitializer<ConfigurableApp
 
         /**
          * One data source per in-memory H2 database an active context uses, keyed by the database URL
-         * without its options. Test classes that need their own database (`spring.datasource.url`) keep
-         * it apart from the shared one, so emptying the shared database alone leaves their rows behind.
+         * without its options. Every context has a database of its own, so these are all the databases
+         * a reset has to empty.
          */
         fun h2DataSources(): Map<String, DataSource> {
             contexts.removeIf { !it.isActive }

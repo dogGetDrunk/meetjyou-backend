@@ -1,0 +1,6 @@
+allprojects { afterEvaluate { p ->
+  def x = p.extensions.findByName('pitest'); if (x == null) return
+  def agent = p.configurations.getByName('testRuntimeClasspath').files.find { it.name.startsWith('byte-buddy-agent') }
+  x.jvmArgs.addAll(["-javaagent:" + agent, "-Djava.io.tmpdir=" + System.getenv('TMPDIR')])
+  x.mainProcessJvmArgs.addAll(["-Djava.io.tmpdir=" + System.getenv('TMPDIR')])
+} }
