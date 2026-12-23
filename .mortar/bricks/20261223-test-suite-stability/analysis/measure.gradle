@@ -4,5 +4,5 @@ allprojects { afterEvaluate { p ->
     if (p.findProperty('diag.heap')) t.maxHeapSize = p.findProperty('diag.heap').toString()
     t.outputs.upToDateWhen { false }
     t.jvmArgs "-Xlog:gc:file=${p.findProperty('diag.gc')}"
-    t.doFirst { t.jvmArgs "-javaagent:" + t.classpath.files.find { it.name.startsWith('byte-buddy-agent') } }
+    t.doFirst { def a = t.classpath.files.find { it.name.startsWith('byte-buddy-agent') }; t.jvmArgumentProviders.add({ ["-javaagent:" + a] } as CommandLineArgumentProvider) }
   } } }
