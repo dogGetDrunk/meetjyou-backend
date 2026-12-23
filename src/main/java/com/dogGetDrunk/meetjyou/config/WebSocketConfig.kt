@@ -3,20 +3,24 @@ package com.dogGetDrunk.meetjyou.config
 import com.dogGetDrunk.meetjyou.chat.connection.ChatStompErrorHandler
 import com.dogGetDrunk.meetjyou.chat.connection.ChatStompInterceptor
 import com.dogGetDrunk.meetjyou.chat.connection.ChatWebSocketSessionRegistry
+import com.dogGetDrunk.meetjyou.chat.connection.ErrorDeliveringWebSocketSession
 import com.dogGetDrunk.meetjyou.config.property.WebSocketProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.messaging.simp.config.ChannelRegistration
 import org.springframework.messaging.simp.config.MessageBrokerRegistry
+import org.springframework.messaging.support.AbstractSubscribableChannel
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
-import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker
+import org.springframework.web.socket.WebSocketHandler
+import org.springframework.web.socket.WebSocketSession
+import org.springframework.web.socket.config.annotation.DelegatingWebSocketMessageBrokerConfiguration
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer
 import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration
+import org.springframework.web.socket.messaging.SubProtocolWebSocketHandler
 
 @Configuration
-@EnableWebSocketMessageBroker
 @EnableConfigurationProperties(WebSocketProperties::class)
 class WebSocketConfig(
     private val chatStompInterceptor: ChatStompInterceptor,
@@ -86,5 +90,29 @@ class WebSocketConfig(
         const val OUTBOUND_THREADS = 4
         const val INBOUND_THREAD_PREFIX = "chat-inbound-"
         const val OUTBOUND_THREAD_PREFIX = "chat-outbound-"
+    }
+}
+
+/**
+ * Takes the place of @EnableWebSocketMessageBroker, which only imports the parent class; Spring also
+ * supports extending it. The one difference is the session each connection gets, so that a refused
+ * command's ERROR is not lost: see [ErrorDeliveringWebSocketSession]. Once
+ * spring-projects/spring-framework#37328 is fixed, delete both classes and put the annotation back.
+ */
+@Configuration(proxyBeanMethods = false)
+class ChatMessageBrokerConfiguration : DelegatingWebSocketMessageBrokerConfiguration() {
+
+    // Same as the parent's bean apart from decorateSession.
+    @Bean
+    override fun subProtocolWebSocketHandler(
+        clientInboundChannel: AbstractSubscribableChannel,
+        clientOutboundChannel: AbstractSubscribableChannel,
+    ): WebSocketHandler {
+        val handler = object : SubProtocolWebSocketHandler(clientInboundChannel, clientOutboundChannel) {
+            override fun decorateSession(session: WebSocketSession): WebSocketSession =
+                ErrorDeliveringWebSocketSession(session, sendTimeLimit, sendBufferSizeLimit)
+        }
+        handler.phase = phase
+        return handler
     }
 }
