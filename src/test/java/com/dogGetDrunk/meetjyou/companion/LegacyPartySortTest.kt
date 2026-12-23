@@ -14,8 +14,7 @@ class LegacyPartySortTest : BehaviorSpec({
     val translations = mapOf(
         "name" to Sort.Order.asc("title"),
         "uuid" to Sort.Order.asc("legacyPartyUuid"),
-        "recruitmentStatus" to Sort.Order.desc("status"),
-        "id" to Sort.Order.asc("id"),
+                "id" to Sort.Order.asc("id"),
         "itinStart" to Sort.Order.asc("itinStart"),
         "itinFinish" to Sort.Order.asc("itinFinish"),
         "destination" to Sort.Order.asc("destination"),
@@ -23,7 +22,6 @@ class LegacyPartySortTest : BehaviorSpec({
         "capacity" to Sort.Order.asc("capacity"),
         "createdAt" to Sort.Order.asc("createdAt"),
         "lastEditedAt" to Sort.Order.asc("lastEditedAt"),
-        "progressStatus" to Sort.Order.asc("progressStatus"),
         "regionCode" to Sort.Order.asc("regionCode"),
         "tourContentId" to Sort.Order.asc("tourContentId"),
         "place.name" to Sort.Order.asc("place.name"),
@@ -40,6 +38,29 @@ class LegacyPartySortTest : BehaviorSpec({
                         listOf(expected.withProperty("post.${expected.property}"))
                 }
             }
+        }
+
+        then("상태로 정렬하면 같은 상태끼리 페이지마다 순서가 달라지지 않게 id가 마지막 정렬과 같은 방향으로 붙는다") {
+            mapOf(
+                "recruitmentStatus" to Sort.Order.desc("recruitmentOrder"),
+                "progressStatus" to Sort.Order.asc("progressOrder"),
+            ).forEach { (old, expected) ->
+                withClue(old) {
+                    val onPost = listOf(expected, expected.withProperty("id"))
+                    LegacyPartySort.ofPartyList(sorted(Sort.Order.asc(old))).sort.toList() shouldBe onPost
+                    LegacyPartySort.ofPostList(sorted(Sort.Order.asc("party.$old"))).sort.toList() shouldBe onPost
+                    LegacyPartySort.ofPartyChildList(sorted(Sort.Order.asc("party.$old"))).sort.toList() shouldBe
+                        onPost.map { it.withProperty("post.${it.property}") }
+                }
+            }
+            LegacyPartySort.ofPartyList(sorted(Sort.Order.asc("progressStatus"), Sort.Order.desc("id")))
+                .sort.toList() shouldBe listOf(Sort.Order.asc("progressOrder"), Sort.Order.desc("id"))
+        }
+
+        then("모집글 목록이 직접 받던 상태 이름도 옛 순서의 필드로 바뀐다") {
+            LegacyPartySort.ofPostList(sorted(Sort.Order.desc("status"), Sort.Order.asc("progressStatus")))
+                .sort.toList() shouldBe
+                listOf(Sort.Order.desc("recruitmentOrder"), Sort.Order.asc("progressOrder"), Sort.Order.asc("id"))
         }
 
         then("페이지와 다른 정렬 키는 그대로고, 값이 하나뿐인 이미지 상태는 빠진다") {

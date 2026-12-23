@@ -26,6 +26,9 @@ data class CreatePostRequest(
     val isInstant: Boolean,
     @field:Valid
     val companionSpec: CompanionSpec?,
+    // Absent means public. Left out of the request hash while absent, for the same reason as companion.
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val isPublic: Boolean? = null,
     val isPlanPublic: Boolean? = null,
     // Left out of the Idempotency-Key request hash while absent, so an old-shape body keeps its hash and a
     // retry of a create recorded before this field existed still matches.

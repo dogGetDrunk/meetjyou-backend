@@ -20,6 +20,7 @@ import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import org.hibernate.annotations.Check
 import org.hibernate.annotations.DynamicUpdate
+import org.hibernate.annotations.Formula
 import org.hibernate.annotations.JdbcTypeCode
 import java.sql.Types
 import java.time.Instant
@@ -39,7 +40,12 @@ import java.util.UUID
 @Entity
 @DynamicUpdate
 @Check(name = "chk_post_single_place", constraints = "place_id IS NULL OR tour_content_id IS NULL")
-@Table(indexes = [Index(name = "idx_post_hidden_created_at", columnList = "hidden, createdAt")])
+@Table(
+    indexes = [
+        Index(name = "idx_post_hidden_created_at", columnList = "hidden, createdAt"),
+        Index(name = "idx_post_lounge", columnList = "hidden, isPublic, createdAt"),
+    ],
+)
 class Post(
     itinStart: Instant,
     itinFinish: Instant,
@@ -96,7 +102,16 @@ class Post(
             field = edited(field, value)
         }
 
-    // Whether the companion's plan copy is shown on the post; null while it has none.
+    // Whether the post can be found: a private one is left out of the lounge list, search and the host's
+    // profile, and nothing else. Whoever has its uuid still reads it. Not [hidden], which is a draft.
+    @Column(nullable = false)
+    var isPublic: Boolean = PUBLIC_BY_DEFAULT
+        set(value) {
+            field = edited(field, value)
+        }
+
+    // Whether the companion's plan copy is shown on the post; null while it has none, never true on a
+    // private post.
     @Column(columnDefinition = "TINYINT(1) DEFAULT 1")
     var isPlanPublic: Boolean? = null
         set(value) {
@@ -109,12 +124,13 @@ class Post(
             field = edited(field, value)
         }
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
-    var progressStatus: CompanionProgressStatus = CompanionProgressStatus.PLANNING
-        set(value) {
-            field = edited(field, value)
-        }
+    // Sort keys only, as of the last read. Clients sort by the old two-value fields, and no order of the
+    // three names gives theirs: a completed companion counts as closed, and as the only completed one.
+    @Formula("CASE WHEN status = 'RECRUITING' THEN 0 ELSE 1 END")
+    val recruitmentOrder: Int = 0
+
+    @Formula("CASE WHEN status = 'COMPLETED' THEN 0 ELSE 1 END")
+    val progressOrder: Int = 1
 
     @Column(nullable = false)
     var itinStart: Instant = itinStart
@@ -165,13 +181,23 @@ class Post(
     companion object {
         /** The old party name limit. A rename through the old route writes the title. */
         const val NAME_MAX_LENGTH = 20
+
+        /** Until every app sends the choice; then the create request requires it. */
+        const val PUBLIC_BY_DEFAULT = true
     }
 
     /** The uuid a client may use on post routes; null while there is no post for it to see. */
     val publicUuid: UUID?
         get() = if (hidden) null else uuid
 
-    /** Whether someone who is not a member may read the plan copy. */
+    /** What the old responses call progress. */
+    val progressStatus: CompanionProgressStatus
+        get() = if (isCompleted) CompanionProgressStatus.COMPLETED else CompanionProgressStatus.PLANNING
+
+    private val isCompleted: Boolean
+        get() = status == PostStatus.COMPLETED
+
+    /** Whether someone who is not a member may read the plan copy, its notice included. */
     val showsPlan: Boolean
         get() = !hidden && isPlanPublic == true
 
@@ -187,18 +213,13 @@ class Post(
     }
 
     fun complete() {
-        progressStatus = CompanionProgressStatus.COMPLETED
-        completeRecruitment()
-    }
-
-    fun completeRecruitment() {
-        status = PostStatus.RECRUITMENT_COMPLETED
+        status = PostStatus.COMPLETED
     }
 
     // The one place a write to a completed companion is refused (409). Writes it still allows (leaving,
     // retries of a state already reached, the caller's own read state) are listed in ApiErrorDocs.
     fun requireNotCompleted() {
-        if (progressStatus == CompanionProgressStatus.COMPLETED) throw PartyCompletedException(legacyPartyUuid)
+        if (isCompleted) throw PartyCompletedException(legacyPartyUuid)
     }
 
     // Plain assignment: the caller holds the post row lock and validates capacity against joined.
@@ -226,9 +247,10 @@ class Post(
 
     // Follows whether the companion has a plan. Visibility is kept while a plan stays (also when the host
     // switches to another one), defaults to private when one is newly attached, and is cleared with it. A
-    // hidden post never holds a value: a stale "public" would expose the plan once it is published.
+    // hidden post never holds a value: a stale "public" would expose the plan once it is published. A
+    // private post keeps its plan private, and turning public again does not open it.
     fun followPlan(hasPlan: Boolean, requestedPublic: Boolean?) {
-        isPlanPublic = if (hasPlan && !hidden) requestedPublic ?: isPlanPublic ?: false else null
+        isPlanPublic = if (hasPlan && !hidden) isPublic && (requestedPublic ?: isPlanPublic ?: false) else null
     }
 
     // An edit moves the time only when it changes something, as a dirty check would. Hibernate reads and

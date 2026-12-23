@@ -39,18 +39,20 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueri
     @Query("DELETE FROM Post p WHERE p.id IN :ids")
     fun deleteAllByIdIn(@Param("ids") ids: Collection<Long>): Int
 
-    // Visible posts of the companions [hostUuid] currently hosts (HOST && JOINED).
+    // Visible posts of the companions [hostUuid] currently hosts (HOST && JOINED). Private ones only for the
+    // host: [includePrivate].
     @Query(
         value = """
             SELECT p FROM Post p LEFT JOIN FETCH p.place
             LEFT JOIN FETCH p.author
-            WHERE p.hidden = false AND EXISTS (
+            WHERE p.hidden = false AND (:includePrivate = true OR p.isPublic = true) AND EXISTS (
                 SELECT 1 FROM CompanionMember up WHERE up.post = p AND up.user.uuid = :hostUuid
                 AND up.role = :role AND up.memberStatus = :memberStatus
             )
         """,
         countQuery = """
-            SELECT COUNT(p) FROM Post p WHERE p.hidden = false AND EXISTS (
+            SELECT COUNT(p) FROM Post p
+            WHERE p.hidden = false AND (:includePrivate = true OR p.isPublic = true) AND EXISTS (
                 SELECT 1 FROM CompanionMember up WHERE up.post = p AND up.user.uuid = :hostUuid
                 AND up.role = :role AND up.memberStatus = :memberStatus
             )
@@ -60,6 +62,7 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueri
         @Param("hostUuid") hostUuid: UUID,
         @Param("role") role: CompanionRole,
         @Param("memberStatus") memberStatus: MemberStatus,
+        @Param("includePrivate") includePrivate: Boolean,
         pageable: Pageable,
     ): Page<Post>
 

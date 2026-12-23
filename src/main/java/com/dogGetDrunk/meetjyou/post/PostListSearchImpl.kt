@@ -55,7 +55,7 @@ class PostListSearchImpl(private val entityManager: EntityManager) : PostListSea
         query: AbstractQuery<*>,
         post: Root<Post>,
     ): Predicate {
-        var all = cb.isFalse(post.get(Post::hidden.name))
+        var all = cb.and(cb.isFalse(post.get(Post::hidden.name)), cb.isTrue(post.get(Post::isPublic.name)))
         conditions.isInstant?.let { all = cb.and(all, cb.equal(post.get<Boolean>(Post::isInstant.name), it)) }
         conditions.keyword?.let { all = cb.and(all, matchesKeyword(it, post)) }
         conditions.preferences.forEach { (type, names) -> all = cb.and(all, welcomes(type, names, query, post)) }

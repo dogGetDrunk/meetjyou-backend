@@ -20,6 +20,8 @@ data class UpdatePostRequest(
     val isInstant: Boolean,
     @field:Valid
     val companionSpec: CompanionSpec?,
+    // Absent keeps the stored value: an app that does not know it must not publish a private post.
+    val isPublic: Boolean? = null,
     val isPlanPublic: Boolean? = null,
     @field:Valid
     val companion: CompanionInfoRequest? = null,

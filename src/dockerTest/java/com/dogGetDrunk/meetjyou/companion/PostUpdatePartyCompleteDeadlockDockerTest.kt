@@ -318,7 +318,7 @@ class PostUpdatePartyCompleteDeadlockDockerTest : BehaviorSpec() {
                             val post = postRepository.findVisibleByUuid(seed.postUuid) ?: error("post missing")
                             val party = postRepository.findByLegacyPartyUuid(seed.partyUuid) ?: error("party missing")
                             party.progressStatus shouldBe CompanionProgressStatus.COMPLETED
-                            post.status shouldBe PostStatus.RECRUITMENT_COMPLETED
+                            post.status shouldBe PostStatus.COMPLETED
                             post.title shouldBe "Old title"
                             party.capacity shouldBe CAPACITY
                             party.destination shouldBe LOCATION

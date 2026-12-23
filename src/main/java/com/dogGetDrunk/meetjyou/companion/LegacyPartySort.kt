@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.companion
 
+import com.dogGetDrunk.meetjyou.post.Post
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
@@ -15,11 +16,23 @@ object LegacyPartySort {
     private const val PLACE = "place"
     private const val IMAGE_STATE = "imageState"
     private const val RECRUITMENT_STATUS = "recruitmentStatus"
+    private const val PROGRESS_STATUS = "progressStatus"
+    private const val ID = "id"
 
-    private val RENAMED = mapOf("name" to "title", "uuid" to "legacyPartyUuid", RECRUITMENT_STATUS to "status")
+    // Post's own fields a client could always sort post lists by, before both became one column.
+    private val POST_STATUS_ORDERS = mapOf(
+        "status" to Post::recruitmentOrder.name, PROGRESS_STATUS to Post::progressOrder.name,
+    )
+
+    private val STATUS_ORDERS = POST_STATUS_ORDERS.values.toSet()
+
+    private val RENAMED = mapOf(
+        "name" to "title", "uuid" to "legacyPartyUuid",
+        RECRUITMENT_STATUS to Post::recruitmentOrder.name, PROGRESS_STATUS to Post::progressOrder.name,
+    )
     private val SAME_NAME = setOf(
         "id", "itinStart", "itinFinish", "destination", "joined", "capacity", "createdAt", "lastEditedAt",
-        "progressStatus", "regionCode", "tourContentId", PLACE,
+        "regionCode", "tourContentId", PLACE,
     )
 
     /** For lists of parties, now read from the post itself: `X`. */
@@ -31,6 +44,8 @@ object LegacyPartySort {
     fun ofPostList(pageable: Pageable): Pageable = translate(pageable) { order ->
         when {
             order.property == PARTY -> order.withProperty("id")
+            order.property in POST_STATUS_ORDERS ->
+                order.withProperty(POST_STATUS_ORDERS.getValue(order.property))
             else -> partyPropertyOf(order)?.let { toPostOrder(order, it, prefix = "") } ?: order
         }
     }
@@ -49,7 +64,16 @@ object LegacyPartySort {
     private fun translate(pageable: Pageable, translateOrder: (Sort.Order) -> Sort.Order): Pageable {
         if (pageable.isUnpaged) return pageable
         val orders = pageable.sort.toList().filterNot { isImageState(it) }.map(translateOrder)
-        return PageRequest.of(pageable.pageNumber, pageable.pageSize, Sort.by(orders))
+        return PageRequest.of(pageable.pageNumber, pageable.pageSize, Sort.by(withTieBreak(orders)))
+    }
+
+    // Most posts share a status, and the database may order equal rows differently for each page, so a post
+    // could show up on two pages or on none. The other sorts keep their order: created_at is read off an index.
+    // The id runs in the last order's direction, as the lounge list has always ended its sorts.
+    private fun withTieBreak(orders: List<Sort.Order>): List<Sort.Order> {
+        val byStatus = orders.firstOrNull { it.property.substringAfterLast('.') in STATUS_ORDERS } ?: return orders
+        val id = byStatus.property.replaceAfterLast('.', ID, missingDelimiterValue = ID)
+        return if (orders.any { it.property == id }) orders else orders.plus(Sort.Order(orders.last().direction, id))
     }
 
     // Every party answers the same image state now, so ordering by it orders nothing.
@@ -64,7 +88,7 @@ object LegacyPartySort {
             ?: partyProperty.takeIf { it in SAME_NAME || it.startsWith("$PLACE.") }
             ?: return null
         val translated = order.withProperty("$prefix$postProperty")
-        // CLOSED sorts before OPEN, but RECRUITING before RECRUITMENT_COMPLETED.
+        // CLOSED sorts before OPEN, but the post's order puts recruiting first.
         return if (partyProperty == RECRUITMENT_STATUS) translated.with(opposite(order.direction)) else translated
     }
 

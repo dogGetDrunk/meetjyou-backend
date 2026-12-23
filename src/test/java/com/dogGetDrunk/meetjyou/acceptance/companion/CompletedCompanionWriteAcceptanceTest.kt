@@ -60,10 +60,9 @@ class CompletedCompanionWriteAcceptanceTest : BehaviorSpec() {
             then("AC18 완료 상태가 모집글 행에 있다") {
                 val done = completed()
                 val row = api.jdbc.queryForMap(
-                    "SELECT progress_status, status FROM post WHERE legacy_party_uuid = ?", done.party.toString(),
+                    "SELECT status FROM post WHERE legacy_party_uuid = ?", done.party.toString(),
                 )
-                row["progress_status"] shouldBe "COMPLETED"
-                row["status"] shouldBe "RECRUITMENT_COMPLETED"
+                row["status"].toString() shouldBe "COMPLETED"
             }
         }
     }

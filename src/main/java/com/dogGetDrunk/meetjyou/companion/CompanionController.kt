@@ -188,8 +188,8 @@ class CompanionController(
 
     @Operation(
         summary = "동행 계획서 공지 조회",
-        description = "멤버만 조회합니다(완료된 동행 포함). 공지가 없으면 content와 noticeUpdatedAt은 null입니다. " +
-            "계획을 공개한 모집글의 열람자도 멤버가 아니면 403. 계획서가 없으면 404.",
+        description = "멤버와 계획 공개 모집글의 열람자가 조회합니다(완료된 동행 포함). 공지가 없으면 content와 noticeUpdatedAt은 null입니다. " +
+            "계획이 비공개면 멤버가 아닌 사람은 403. 계획서가 없으면 404.",
     )
     @GetMapping("/plan/notice")
     fun getPlanNotice(

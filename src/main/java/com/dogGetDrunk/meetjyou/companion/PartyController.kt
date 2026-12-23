@@ -226,7 +226,7 @@ class PartyController(
     @Operation(
         summary = "파티 계획서 공지 조회",
         description = "파티원(파티장 포함, 종료된 파티 포함)이 파티 계획서의 공지를 조회합니다. 공지가 없으면 content는 null입니다. " +
-            "계획을 공개한 모집글 열람자도 볼 수 없습니다(파티원이 아니면 403). 계획서가 없으면 404.",
+            "계획을 공개한 모집글 열람자도 볼 수 있고, 비공개면 파티원이 아닌 사람은 403. 계획서가 없으면 404.",
     )
     @GetMapping("/{partyUuid}/plan/notice")
     fun getPartyPlanNotice(@PathVariable partyUuid: UUID): PartyNoticeResponse {

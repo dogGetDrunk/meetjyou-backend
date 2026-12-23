@@ -169,6 +169,9 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
 
     private fun previousVersion(): String = (companionVersion() - 1).toString()
 
+    /** An empty database right after the companion migration, whatever later migrations change. */
+    private fun migratedDb(): PlaceDb = PlaceDb(target = companionVersion().toString())
+
     private fun count(db: PlaceDb, sql: String): Long = db.jdbc.queryForObject(sql, Long::class.java) ?: -1L
 
     private fun tables(db: PlaceDb, names: List<String>): List<String> = db.jdbc.queryForList(
@@ -310,7 +313,7 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
                 tables(db, NEW_TABLES).sorted() shouldBe NEW_TABLES.sorted()
             }
             then("AC2 아무것도 없는 DB에서 처음부터 끝까지 돈다") {
-                val db = PlaceDb(target = companionVersion().toString())
+                val db = migratedDb()
                 succeeded(db) shouldBe true
                 tables(db, LEGACY_TABLES).shouldBeEmpty()
             }
@@ -318,7 +321,7 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
 
         given("AC3 migration 뒤 스키마") {
             then("AC3 옛 테이블 5개와 post.party_id, post.plan_id가 없고 일정, 정원, 여행지, 인원 수, 진행 상태가 모집글에 있다") {
-                val db = PlaceDb()
+                val db = migratedDb()
                 tables(db, LEGACY_TABLES).shouldBeEmpty()
                 val postColumns = columns(db, "post")
                 postColumns.filter { it in listOf("party_id", "plan_id") }.shouldBeEmpty()
@@ -326,12 +329,12 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
                 columns(db, "chat_room") shouldContainAll listOf("room_id", "uuid", "post_id")
             }
             then("AC3 멤버십, 신청, 계획서 사본, 채팅방의 부모는 모집글뿐이고 이들이 모집글을 가리키는 외래 키는 연쇄 삭제가 없다") {
-                val db = PlaceDb()
+                val db = migratedDb()
                 PARENTS.forEach { (table, expected) -> withClue(table) { parents(db, table) shouldBe expected } }
                 cascadingCompanionKeys(db).shouldBeEmpty()
             }
             then("AC3 정해진 제약과 인덱스가 있고 옛 인덱스는 없다") {
-                val db = PlaceDb()
+                val db = migratedDb()
                 CONSTRAINTS.forEach { (table, names) -> withClue(table) { constraints(db, table) shouldContainAll names } }
                 INDEXES.forEach { (table, names) -> withClue(table) { indexes(db, table) shouldContainAll names } }
                 indexes(db, "post").filter { it in listOf("idx_post_created_at", "uk_post_party") }.shouldBeEmpty()
@@ -342,7 +345,7 @@ class CompanionMigrationAcceptanceDockerTest : BehaviorSpec() {
                 ) shouldBe listOf("hidden", "created_at")
             }
             then("AC3 장소 CHECK 셋이 상점과 관광공사 값을 함께 가진 행을 거절한다") {
-                val db = PlaceDb()
+                val db = migratedDb()
                 shouldRejectBoth(db, POST_INSERT, "chk_post_single_place") { place, tour ->
                     listOf(newUuid(), place, tour)
                 }

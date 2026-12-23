@@ -22,7 +22,7 @@ internal class PostListPages(
         val namedSort = NamedPostSort.of(translated.sort)
         val conditions = conditionsOf(filter)
         val ordered = if (namedSort == null) translated.withIdTieBreak() else translated
-        // The plain list keeps its own query: it reads the (hidden, created_at) index backwards.
+        // The plain list keeps its own query: it reads the (hidden, is_public, created_at) index backwards.
         val ids = if (namedSort == null && conditions.isEmpty) {
             findAllIds(ordered)
         } else {

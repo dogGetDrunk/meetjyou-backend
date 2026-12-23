@@ -14,7 +14,8 @@ data class UpdatePostResponse(
     val content: String,
     val createdAt: Instant,
     val lastEditedAt: Instant,
-    val postStatus: PostStatus,
+    val postStatus: PostRecruitmentStatus,
+    val status: PostStatus,
     val authorUuid: UUID,
     val isInstant: Boolean,
     val itinStart: Instant,
@@ -29,6 +30,7 @@ data class UpdatePostResponse(
     // Same label the read responses carry: the app names a post by its party, not a person.
     val partyName: String,
     val planUuid: UUID?,
+    val isPublic: Boolean,
     val isPlanPublic: Boolean?,
 ) {
     companion object {
@@ -45,7 +47,8 @@ data class UpdatePostResponse(
                 content = post.content,
                 createdAt = post.createdAt,
                 lastEditedAt = post.lastEditedAt,
-                postStatus = post.status,
+                postStatus = PostRecruitmentStatus.of(post.status),
+                status = post.status,
                 authorUuid = host.uuid,
                 isInstant = post.isInstant,
                 itinStart = post.itinStart,
@@ -59,6 +62,7 @@ data class UpdatePostResponse(
                 companionSpec = companionSpec,
                 partyName = post.title,
                 planUuid = planUuid,
+                isPublic = post.isPublic,
                 isPlanPublic = post.isPlanPublic,
             )
         }

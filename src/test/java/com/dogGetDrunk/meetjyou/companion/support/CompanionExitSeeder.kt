@@ -9,7 +9,6 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
-import com.dogGetDrunk.meetjyou.companion.CompanionProgressStatus
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.companion.member.CompanionRole
@@ -23,6 +22,7 @@ import com.dogGetDrunk.meetjyou.plan.Plan
 import com.dogGetDrunk.meetjyou.plan.PlanRepository
 import com.dogGetDrunk.meetjyou.post.Post
 import com.dogGetDrunk.meetjyou.post.PostRepository
+import com.dogGetDrunk.meetjyou.post.PostStatus
 import com.dogGetDrunk.meetjyou.post.view.PostViewCount
 import com.dogGetDrunk.meetjyou.post.view.PostViewCountRepository
 import com.dogGetDrunk.meetjyou.post.view.PostViewLog
@@ -124,8 +124,10 @@ class CompanionExitSeeder(private val context: ApplicationContext) {
 
     /** A post with a companion preference, a view count and a view log, so a party delete must clear them. */
     fun post(party: Post, author: User, isPlanPublic: Boolean? = null): Post {
+        // Publishing opens recruitment, and the app never publishes a completed companion.
+        val completed = party.status == PostStatus.COMPLETED
         party.publish(author, "모집", "같이 가요", isInstant = false)
-        if (party.progressStatus == CompanionProgressStatus.COMPLETED) party.completeRecruitment()
+        if (completed) party.complete()
         party.followPlan(
             bean<CompanionPlanRepository>().existsByPostLegacyPartyUuid(party.legacyPartyUuid), isPlanPublic,
         )

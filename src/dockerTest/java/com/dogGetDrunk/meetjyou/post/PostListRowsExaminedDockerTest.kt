@@ -130,8 +130,12 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
         }
         // One distinct second per post, newest = highest id, so the expected order is known.
         jdbc.update("UPDATE post SET created_at = TIMESTAMPADD(SECOND, id, ?)", BASE_TIME)
+        // Private posts among the newest: the page must not read past them one by one.
+        jdbc.update("UPDATE post SET is_public = FALSE ORDER BY id DESC LIMIT ?", PRIVATE_POSTS)
         jdbc.execute("ANALYZE TABLE post, plan, user, place, companion_member")
-        newestFirst = jdbc.queryForList("SELECT id FROM post ORDER BY created_at DESC, id DESC", Long::class.java)
+        newestFirst = jdbc.queryForList(
+            "SELECT id FROM post WHERE is_public = TRUE ORDER BY created_at DESC, id DESC", Long::class.java,
+        )
     }
 
     private fun page(number: Int, sort: Sort = NEWEST) = PageRequest.of(number, PAGE_SIZE, sort)
@@ -232,10 +236,11 @@ class PostListRowsExaminedDockerTest : BehaviorSpec() {
         private const val TAG_LENGTH = 8
         private const val OTHER_POSTS = 300
         private const val BUSY_HOST_POSTS = 15
+        private const val PRIVATE_POSTS = 100
         private const val PAGE_SIZE = 10
         // Per statement: id page <= page size + 1 index entries, fetch <= 5 rows per item (post, party,
         // author, place, party plan). The all-posts count has its own limit, one index entry per post: it
-        // filters on hidden, so MySQL reports the entries it reads (an unfiltered COUNT reports none).
+        // filters on hidden and is_public, so MySQL reports the entries it reads (an unfiltered COUNT reports none).
         private const val MAX_ROWS_ALL_POSTS = 6L * 10
         // Id page <= 1 user + k memberships + k posts, fetch <= 5 per item, count <= 1 + 2k (k = 15 parties).
         private const val MAX_ROWS_HOST_LIST = 5L * 10 + 4 * 15 + 2

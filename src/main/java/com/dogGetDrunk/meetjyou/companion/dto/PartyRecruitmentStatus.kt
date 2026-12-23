@@ -11,7 +11,7 @@ enum class PartyRecruitmentStatus {
     companion object {
         fun of(status: PostStatus): PartyRecruitmentStatus = when (status) {
             PostStatus.RECRUITING -> OPEN
-            PostStatus.RECRUITMENT_COMPLETED -> CLOSED
+            PostStatus.RECRUITMENT_COMPLETED, PostStatus.COMPLETED -> CLOSED
         }
     }
 }

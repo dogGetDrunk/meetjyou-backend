@@ -39,8 +39,8 @@ class CompanionPlan(
 ) : PlanFields(title, destination, centerLat, centerLng) {
     // The party's notice is part of its plan (83rd weekly meeting, item 10): it lives on this row, so
     // unlinking or replacing the plan (the row is deleted) takes the notice with it and a new copy starts
-    // without one. Kept off PlanFields, which personal plans share, and off the plan responses, which
-    // viewers of a plan-public post also read: only JOINED members read it.
+    // without one. Kept off PlanFields, which personal plans share, and off the plan responses: it has its
+    // own route, read by whoever may read the plan (canViewPlan).
     @Column(columnDefinition = "TEXT")
     var notice: String? = null
         protected set

@@ -117,7 +117,7 @@ class UpdatePostStatusServiceTest : BehaviorSpec() {
                     shouldThrow<PartyCompletedException> {
                         sut.updatePostStatus(post.uuid, UpdatePostStatusRequest(PostStatus.RECRUITING))
                     }
-                    post.status shouldBe PostStatus.RECRUITMENT_COMPLETED
+                    post.status shouldBe PostStatus.COMPLETED
                 }
             }
 
