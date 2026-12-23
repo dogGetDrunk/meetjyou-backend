@@ -103,5 +103,5 @@ class AppVersionCacheCommitTest : BehaviorSpec() {
     }
 }
 
-// Its own in-memory database, so this context's create-drop schema never touches the shared testdb.
+// Used by this configuration alone: a second live context on the same name fails to start (H2DatabaseOwnership).
 private const val H2_URL = "jdbc:h2:mem:appversioncache;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER,VALUE"
