@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.chat
 
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.support.ChatTestDataHelper
+import com.dogGetDrunk.meetjyou.chat.support.ConnectedWriteHold
 import com.dogGetDrunk.meetjyou.chat.support.RawStompClient
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.user.Role
@@ -39,6 +40,9 @@ import java.util.concurrent.TimeUnit
  * ChatStompInterceptor. A SEND to a broker destination would skip ChatService's membership check and
  * reach every subscriber; a second CONNECT (or STOMP) would rebind the connection to another room
  * so a kick from the first room no longer closes it.
+ *
+ * Also guards #402: the refusal's ERROR has to reach the app even when the server is still writing
+ * another frame, instead of a close that gives no reason.
  */
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 @ActiveProfiles("test")
@@ -65,6 +69,9 @@ class ChatStompFrameGuardIntegrationTest : BehaviorSpec() {
 
     @Autowired
     private lateinit var subscriptions: SubscriptionRecorder
+
+    @Autowired
+    private lateinit var connectedWrite: ConnectedWriteHold
 
     private val clients = mutableListOf<RawStompClient>()
 
@@ -120,12 +127,16 @@ class ChatStompFrameGuardIntegrationTest : BehaviorSpec() {
     class RecorderConfig {
         @Bean
         fun subscriptionRecorder() = SubscriptionRecorder()
+
+        @Bean
+        fun connectedWriteHold() = ConnectedWriteHold()
     }
 
     init {
         extensions(SpringExtension())
 
         afterEach {
+            connectedWrite.disarm()
             clients.forEach { it.close() }
             clients.clear()
             subscriptions.errorQueueSessionIds.clear()
@@ -156,6 +167,19 @@ class ChatStompFrameGuardIntegrationTest : BehaviorSpec() {
             `when`("AT-005-3 STOMP 뒤에 CONNECT를 보내면") {
                 then("ERROR(INVALID_INPUT_VALUE)와 연결 종료") {
                     verifyDuplicateRejected(RawStompClient.STOMP, RawStompClient.CONNECT)
+                }
+            }
+        }
+
+        given("서버가 CONNECTED를 아직 보내는 중일 때") {
+            `when`("두 번째 CONNECT를 보내면") {
+                then("ERROR(INVALID_INPUT_VALUE)를 받은 뒤 연결이 종료된다") {
+                    verifyRejectedDuringWrite(RawStompClient.CONNECT, ErrorCode.INVALID_INPUT_VALUE)
+                }
+            }
+            `when`("해석할 수 없는 명령을 보내면") {
+                then("ERROR(INTERNAL_SERVER_ERROR)를 받은 뒤 연결이 종료된다") {
+                    verifyRejectedDuringWrite(UNKNOWN_COMMAND, ErrorCode.INTERNAL_SERVER_ERROR)
                 }
             }
         }
@@ -208,6 +232,19 @@ class ChatStompFrameGuardIntegrationTest : BehaviorSpec() {
         client.connect(otherRoomUuid, tokenOf(data.userUuid), secondCommand)
 
         assertRejected(client, ErrorCode.INVALID_INPUT_VALUE)
+    }
+
+    private fun verifyRejectedDuringWrite(command: String, errorCode: ErrorCode) {
+        val data = chatTestDataHelper.createTestData()
+        val client = open()
+        connectedWrite.arm()
+        client.connect(data.roomUuid, tokenOf(data.userUuid))
+        client.awaitFrame("CONNECTED").shouldNotBeNull()
+
+        client.connect(data.roomUuid, tokenOf(data.userUuid), command)
+
+        assertRejected(client, errorCode)
+        connectedWrite.overlapped shouldBe true
     }
 
     // A control frame through the server's own send path proves the subscription is registered and
@@ -263,6 +300,7 @@ class ChatStompFrameGuardIntegrationTest : BehaviorSpec() {
 
     companion object {
         private const val USER_ERROR_QUEUE = "/user${ChatController.ERROR_QUEUE}"
+        private const val UNKNOWN_COMMAND = "NOT_A_STOMP_COMMAND"
         private const val CONTROL = "control-frame"
         private const val FORGED = "forged-frame"
         private const val TIMEOUT_MILLIS = 5000L
