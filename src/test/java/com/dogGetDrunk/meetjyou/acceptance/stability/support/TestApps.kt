@@ -75,9 +75,8 @@ class BareApp
 
 /** Fails while its beans are created, that is during the context refresh. */
 class BrokenApp {
-    init {
-        error(REASON)
-    }
+    // Evaluated by the constructor, so Spring fails when it instantiates this class.
+    val neverAssigned: String = error(REASON)
 
     companion object {
         const val REASON = "acceptance: broken bean"
