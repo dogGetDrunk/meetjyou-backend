@@ -1,0 +1,10 @@
+## Closure
+- V-r1-01: closed — `.mortar/bricks/20261223-test-suite-stability/analysis/results.md:9` records one full run on commit `71fc0d8` with committed settings only: 2020 passed, 0 failed, maximum cache size 8, and 310 and 352 MB after the full GCs. `.mortar/bricks/20261223-test-suite-stability/analysis/results.md:16` adds 0 out-of-memory errors and 54 distinct H2 databases, so AC5 and AC6 are met in the same run and the #402 exception was not widened.
+- V-r1-02: closed — `.mortar/bricks/20261223-test-suite-stability/analysis/results.md:25` records the default Kover run (cap 32, 0 test failures, 2 real database names, 28 tables emptied, 0 reset failures). `.mortar/bricks/20261223-test-suite-stability/analysis/results.md:26` records the cap 2 run, and `.mortar/bricks/20261223-test-suite-stability/analysis/results.md:27` a cap 1 run in which a context is closed before a later reset. `.mortar/bricks/20261223-test-suite-stability/analysis/results.md:28` records the PIT run (cap 32, 0 failures in the mutation-free baseline, same reset record). These are recorded figures; this read-only run did not repeat them.
+- V-r1-03: closed — `src/measurement/kotlin/com/dogGetDrunk/meetjyou/measurement/MeasurementContextRegistry.kt:85` now says every context has a database of its own, and `src/test/java/com/dogGetDrunk/meetjyou/version/AppVersionCacheCommitTest.kt:106` gives the start-up refusal as the reason, which matches the check at `src/test/java/com/dogGetDrunk/meetjyou/support/H2DatabaseOwnership.kt:23`. A search of `src` finds no comment that still mentions `testdb` or a shared H2 database.
+
+No defects found.
+
+## Follow-ups
+- `docs/testing/test-quality-audit.md:163` still lists "공유 DB와 컨텍스트별 DB의 행" as what the H2 reset empties, although no shared H2 database remains.
+- `build.gradle.kts:412` still says `RANDOM_PORT` contexts bind Tomcat on the dual-stack wildcard, although `src/test/resources/application-test.yml:4` now sets the loopback address for contexts on the `test` profile.
