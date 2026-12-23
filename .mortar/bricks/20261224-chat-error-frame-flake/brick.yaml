@@ -1,0 +1,9 @@
+key: 20261224-chat-error-frame-flake
+title: 채팅 테스트가 가끔 실패하는 문제 원인 찾기
+size: S
+mode: single
+engine: 1.0.0
+created: '2026-12-23'
+links:
+  notion: https://app.notion.com/p/43f56d9a97d981e5bc68e78f98ed88cb
+  issue: dogGetDrunk/meetjyou-backend#402
