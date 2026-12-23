@@ -6,40 +6,35 @@ import org.junit.platform.engine.support.descriptor.ClassSource
 import org.junit.platform.launcher.TestExecutionListener
 import org.junit.platform.launcher.TestIdentifier
 import java.sql.Connection
-import java.sql.DriverManager
 import java.sql.SQLException
 
 /**
- * Empties the shared in-memory H2 database, every other in-memory H2 database a cached Spring context
- * uses, and the in-memory state of those contexts (MeasurementContextRegistry), whenever a different
- * test class starts, but only in a measurement run (PIT, Kover) that sets [RESET_URL_PROPERTY]; a
- * regular test run leaves it unset.
+ * Empties the in-memory H2 database of every cached Spring context, and the in-memory state of those
+ * contexts (MeasurementContextRegistry), whenever a different test class starts, but only in a
+ * measurement run (PIT, Kover) with the reset on (MeasurementContextRegistry.RESET_ENABLED).
  *
- * Most H2 contexts share one database, and only a context start-up recreates its tables. PIT runs
- * the covering tests again for every mutant in the same JVM, so once all contexts are cached the
- * rows a test leaves behind pile up, and a later test that expects a clean database fails whatever
- * the mutant does. That failure would be recorded as a kill.
+ * Test classes with the same configuration share a context and its database, and only a context
+ * start-up recreates the tables. PIT runs the covering tests again for every mutant in the same JVM,
+ * so once all contexts are cached the rows a test leaves behind pile up, and a later test that
+ * expects a clean database fails whatever the mutant does. That failure would be recorded as a kill.
  *
  * Tables in [SEEDED_TABLES] keep their rows: Hibernate fills them at schema creation (the import files
  * in application-test.yml), and nothing would fill them again after a truncate.
  */
 class MeasurementH2ResetListener : TestExecutionListener {
 
-    private val resetUrl: String? = System.getProperty(RESET_URL_PROPERTY)
     private var lastClassName: String? = null
     private var reportedTables = false
     private var reportedState = false
     private val reportedDatabases = mutableSetOf<String>()
 
     override fun executionStarted(testIdentifier: TestIdentifier) {
-        val url = resetUrl ?: return
+        if (!MeasurementContextRegistry.RESET_ENABLED) return
         val className = newClassName(testIdentifier) ?: return
         if (lastClassName == null) println(ACTIVE_MARKER)
         lastClassName = className
         resetInMemoryState()
-        resetDatabase(className, url) { DriverManager.getConnection(url, H2_USER, "") }
         MeasurementContextRegistry.h2DataSources()
-            .filterKeys { name -> name != url }
             .forEach { (name, dataSource) -> resetDatabase(className, name) { dataSource.connection } }
     }
 
@@ -105,13 +100,12 @@ class MeasurementH2ResetListener : TestExecutionListener {
     }
 
     companion object {
-        const val RESET_URL_PROPERTY = "meetjyou.measurement.h2ResetUrl"
         private const val FAILURE_MARKER = "MEASUREMENT_H2_RESET_FAILED"
 
         // Printed once per JVM, so a run's log shows the reset was really in effect.
         private const val ACTIVE_MARKER = "MEASUREMENT_H2_RESET_ACTIVE"
 
-        // Printed once per JVM with the table count, so a run's log shows the reset reached the shared tables.
+        // Printed once per JVM with the table count, so a run's log shows the reset reached real tables.
         private const val TABLES_MARKER = "MEASUREMENT_H2_RESET_TABLES"
 
         // Printed once per launcher with what the in-memory reset cleared (MeasurementContextRegistry).
@@ -122,7 +116,6 @@ class MeasurementH2ResetListener : TestExecutionListener {
         // One line per failed test in a measurement run, with the first line of its failure.
         private const val TEST_FAILED_MARKER = "MEASUREMENT_TEST_FAILED"
         private const val FAILURE_MESSAGE_MAX = 400
-        private const val H2_USER = "sa"
 
         // Filled from the region seed migration at schema creation (hbm2ddl import_files), never by a test.
         private val SEEDED_TABLES = setOf("REGION")

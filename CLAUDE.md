@@ -50,6 +50,7 @@ SPRING_PROFILES_ACTIVE=dev,db,secrets \
 - Run full `./gradlew test` before finalizing any change; report actual output
 - dockerTest lock-wait detection: poll `performance_schema.data_lock_waits`, never `information_schema.innodb_trx.trx_state` (cached view, misses real waits → flaky CI)
 - dockerTest runs one MySQL container per test JVM (`SharedMySql`) and gives each spec its own new database: a spec takes a database, not a container (only `LoadtestSeedDockerTest` starts its own, for its small buffer pool), and never shares a database with another spec
+- H2 tests: every Spring context gets its own database (`application-test.yml`), so the `test` task's context cache cap of 8 can close contexts safely. Don't name an H2 database in a test; a name that two live contexts share fails at start-up (`H2DatabaseOwnership`)
 - CI (`.github/workflows/ci.yml`): the merge queue run checks merged code, so a push to main runs only when a Gradle cache key file or `ci.yml` changed, to save the cache. Docs-only PRs (`scripts/ci-docs-only.sh`) skip the Gradle steps but still run the required `build-and-test` job. Rejected: `paths-ignore`, since a required check that never starts blocks the PR forever
 
 ## Verification Workflow

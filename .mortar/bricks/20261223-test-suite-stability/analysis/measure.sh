@@ -1,8 +1,9 @@
 #!/bin/zsh
-# usage: run.sh <label> [extra sys props]
+# usage: MEASURE_OUT=<dir> [MEASURE_DIR=<checkout>] measure.sh <label> [extra system properties, joined by @@]
 S=${MEASURE_OUT:?}
-cd /Users/serendipity/projects/meetjyou-backend-bricks/20261223-test-suite-stability
-( time ./gradlew test --no-build-cache --continue --init-script .mortar/bricks/20261223-test-suite-stability/analysis/measure.gradle -Pkotlin.compiler.execution.strategy=in-process "-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -Djava.io.tmpdir=$TMPDIR" "-Pdiag.sys=logging.level.org.springframework.test.context.cache=DEBUG@@java.io.tmpdir=$TMPDIR@@$2" -Pdiag.gc=$S/gc-$1.log ) > $S/$1.log 2>&1
+cd "${MEASURE_DIR:-.}"
+( time ./gradlew --no-daemon test --no-build-cache --continue --init-script .mortar/bricks/20261223-test-suite-stability/analysis/measure.gradle -Pkotlin.compiler.execution.strategy=in-process "-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -Djava.io.tmpdir=$TMPDIR" "-Pdiag.sys=logging.level.org.springframework.test.context.cache=DEBUG@@java.io.tmpdir=$TMPDIR@@$2" -Pdiag.gc=$S/gc-$1.log ) > $S/$1.log 2>&1
+grep -rhoE 'url=jdbc:h2:mem:[^ ;]+' build/test-results/test/*.xml | sort -u | wc -l | sed 's/^/distinct H2 databases: /'
 python3 - $1 <<'P'
 import glob,re,sys,xml.etree.ElementTree as E,collections
 t=f=0;m=[];c=collections.Counter()
