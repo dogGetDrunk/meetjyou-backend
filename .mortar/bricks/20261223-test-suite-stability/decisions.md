@@ -33,3 +33,4 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
+| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/support/TestApps.kt` | `mortar gate` 가 detekt에서 멈춤: `UtilityClassWithPublicConstructor` 1건(이 파일의 클래스가 companion object만 가짐, object로 바꾸거나 인스턴스 멤버를 둘 것). 프로젝트 규칙상 baseline에 새 항목을 더할 수 없음. 단언과 케이스는 바꿀 필요 없음 | | |
