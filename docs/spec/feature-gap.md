@@ -2,7 +2,7 @@
 
 - 기준: Notion 기능 정의서 2026-05-13판 (현행 문서: 온보딩·Home(라운지)·채팅·여행·마이페이지 + 약관), 코드 `518686a`(2026-12-06 대조)
 - 코드 위치는 파일 경로와 심볼 이름(함수, 클래스, 상수)으로 가리킴. 줄 번호는 주변 수정으로 밀려 조용히 틀려지므로 쓰지 않음(빌드 검사 `LineReferenceConventionTest`)
-- 1-4(회원 탈퇴)는 구현돼 부록 A로 옮김. 다른 항목의 번호는 유지
+- 1-4(회원 탈퇴)와 1-7(채팅방 목록)은 구현돼 부록 A로 옮김. 다른 항목의 번호는 유지
 - 범위: **구현 완료 기능은 제외** — 미구현·불일치·보류 항목만 기재 (완료 판정 근거는 부록 A)
 - `(미사용)`·`(기존)` 표기 정의서 4종은 폐기본이라 제외
 - 정의서 자체 모순은 디자이너 확인 대기 — 해당 항목은 **선행 조건**에 명시
@@ -19,7 +19,7 @@
   - 7일·24h를 상수로 추출
 - 영향 모듈: party, userparty (`MemberStatus`), notificationcenter (보낸 신청 목록에서 `CANCELED` 제외 확인)
 - 테스트 포인트: 취소 직후 재신청 거절 / 7일 경과 후 재신청 성공 / 취소 건이 받은·보낸 신청 목록에 미노출
-- 선행 조건: 없음
+- 선행 조건: **팀 결정** — 재신청 제한 기간(정의서는 7일)을 팀 안건으로 확정한 뒤 진행(#406)
 
 ### 1-2. ⚠️ 파티장 탈퇴 시 채팅방 파티장 변경 이벤트
 - 정의서 (채팅 › 파티장 탈퇴 정책): 파티장도 탈퇴 가능, 남은 파티원 중 **가장 먼저 들어온 1명**에게 자동 위임
@@ -55,23 +55,12 @@
 - 영향 모듈: terms, user(`/me/marketing-consent`), notification(마케팅 수신 판정), Flyway 마이그레이션, `docs/terms/`
 - 선행 조건: **디자이너 확인** — 서비스 내 사용자 위치 사용처가 계획서 미니맵 초기 화면뿐이라 필수 동의 근거가 약함 (디자이너 공유 문서 참조). 선택 약관 "개인정보 수집·이용"과 마케팅 동의의 본문 중복도 함께 확인
 
-### 1-7. ⚠️ 채팅방 목록 — 진행중 / 지난 일정 구분
-- 정의서 (채팅 › 채팅방 리스트): 일정 진행중 목록 + 디바이더 + "지난 일정" 목록, 라벨 = 모집글 제목, 여행 기간 표시
-- 현재 코드
-  - 채팅방 목록 응답 `chat/dto/ChatRoomSummaryResponse.kt` 의 `ChatRoomSummaryResponse` — `partyName`·마지막 메시지·미읽음 수만 포함
-  - 내 파티 목록 `/users/me/parties`(`party/dto/GetMyPartyResponse.kt` 의 `GetMyPartyResponse`)는 `progressStatus`, `itinStart`, `itinFinish`, `roomUuid` 를 이미 줌. 다만 모집글 제목 라벨과 마지막 메시지가 한 응답에 없음
-- 목표 동작: 응답에 `progressStatus`, `itinStart`·`itinFinish`, 모집글 제목 추가 (배치 로딩 유지 — `ChatReadService`의 `associateBy` 패턴)
-- 영향 모듈: chat, party, post
-- 테스트 포인트: 종료 파티가 지난 일정으로 구분 / 모집글 삭제된 파티의 라벨 fallback / 쿼리 수 고정(N+1 없음)
-- 선행 조건: 없음
-
-### 1-8. ⚠️ 신청 내역 개별 읽음 처리
+### 1-8. ⚠️ 받은 신청 개별 읽음 처리
 - 정의서 (Home › 신청 내역): 상태 업데이트 안내 바 제거 조건 = "사용자가 각 파티 별 확인 / 클릭 한 경우" + "모두 확인" 일괄 처리
-- 현재 코드: `notificationcenter/NotificationCenterService.kt` 의 `markSentApplicationsRead` — 일괄 읽음만 존재 (받은 신청 `markReceivedApplicationsRead` 도 동일)
-- 목표 동작: 파티 단위 읽음 엔드포인트 추가 (본인 신청 건만 — IDOR 방지 소유권 검사)
-- 영향 모듈: notificationcenter, userparty
-- 테스트 포인트: 단건 읽음 후 changedCount 감소 / 타인 신청 건 읽음 시도 거절
-- 선행 조건: 없음
+- 보낸 신청은 완료(부록 A). 남은 것: 받은 신청의 건별 읽음
+- 현재 코드: `notificationcenter/NotificationCenterService.kt` 의 `markReceivedApplicationsRead` — 일괄 읽음만 존재
+- 영향 모듈: notificationcenter, companion
+- 선행 조건: **기획 확인** — 무엇을 확인하면 받은 신청을 읽은 것으로 볼지
 
 ## 2. 미구현
 
@@ -116,6 +105,8 @@
 - 거절 후 24h 재신청 — `party/PartyService.kt` 의 `applyJoinRequestState` `REJECTED` 분기
 - 파티 종료 시 모집글 모집완료 + 계획서 스냅샷 — `party/PartyService.kt` 의 `completeParty` 와 `snapshotPlan`
 - 종료 파티 읽기 전용 / 채팅 전송 차단 — 쓰기 API는 `Party.requireNotCompleted()`(409 `PARTY_COMPLETED`), 채팅 전송은 `chat/ChatService.kt` 의 `validateMessageSendPermission` 이 종료 파티를 전송 권한 없음으로 거절
+- 채팅방 목록의 진행 중 / 지난 일정 구분(이 문서의 옛 1-7) — `chat/dto/ChatRoomSummaryResponse.kt` 의 `title`, `status`, `itinStart`, `itinFinish`. 서버는 모집글의 값을 그대로 주고 나누는 기준은 앱이 정함. `chat/ChatReadService.kt` 의 `getChatRooms`
+- 보낸 신청 건별 읽음 — `POST /notification-center/sent-applications/{postUuid}/read`, `notificationcenter/NotificationCenterService.kt` 의 `markSentApplicationRead`. 아직 모집글을 쓰지 않은 옛 방식의 동행은 `postUuid` 가 없어 전체 읽음으로만 지움
 - 메시지별 미읽음 인원 — `chat/message/ChatMessageResponse.kt` `unreadCount`
 - 계획서 목록 마지막 수정순 — `/users/me/plans` `updatedAt DESC`
 - 기간 축소 시 기존 Day 마커 보존 — `PlanService.updatePlan`이 마커 미변경
