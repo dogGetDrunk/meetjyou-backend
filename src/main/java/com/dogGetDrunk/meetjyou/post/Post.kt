@@ -181,6 +181,9 @@ class Post(
     companion object {
         /** The old party name limit. A rename through the old route writes the title. */
         const val NAME_MAX_LENGTH = 20
+        const val TITLE_MAX_LENGTH = 0
+        const val TITLE_COLUMN_LENGTH = 0
+        const val CONTENT_MAX_LENGTH = 0
 
         /** Until every app sends the choice; then the create request requires it. */
         const val PUBLIC_BY_DEFAULT = true

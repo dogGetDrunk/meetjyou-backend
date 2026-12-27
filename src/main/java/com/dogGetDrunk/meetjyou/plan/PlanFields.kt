@@ -63,4 +63,8 @@ abstract class PlanFields(
         place = destination.place
         tourContentId = destination.tourContentId
     }
+
+    companion object {
+        const val TITLE_MAX_LENGTH = 0
+    }
 }

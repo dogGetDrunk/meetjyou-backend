@@ -1,7 +1,7 @@
 package com.dogGetDrunk.meetjyou.notificationcenter
 
-import com.dogGetDrunk.meetjyou.companion.LegacyPartySort
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.companion.LegacyPartySort
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationSort
 import com.dogGetDrunk.meetjyou.notice.NoticeRepository
@@ -18,6 +18,7 @@ import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
+import java.util.UUID
 
 @Service
 class NotificationCenterService(
@@ -118,4 +119,8 @@ class NotificationCenterService(
         applications.filter { !it.applicantRead }.forEach { it.markApplicantRead() }
         log.info("Sent applications marked as read for user={}", userUuid)
     }
+
+    @Suppress("UnusedParameter")
+    @Transactional
+    fun markSentApplicationRead(postUuid: UUID) = Unit
 }

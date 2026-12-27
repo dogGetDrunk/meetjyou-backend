@@ -58,4 +58,8 @@ abstract class MarkerFields(
         placeRef = place
         this.tourContentId = tourContentId
     }
+
+    companion object {
+        const val PLACE_MAX_LENGTH = 0
+    }
 }

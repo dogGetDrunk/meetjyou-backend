@@ -16,10 +16,12 @@ import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFo
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
+import com.dogGetDrunk.meetjyou.post.PostStatus
 import org.slf4j.LoggerFactory
 import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.UUID
 
 @Service
@@ -196,6 +198,10 @@ class ChatReadService(
                 partyUuid = room.post.legacyPartyUuid,
                 postUuid = room.post.publicUuid,
                 partyName = room.post.title,
+                title = "",
+                status = PostStatus.RECRUITING,
+                itinStart = Instant.EPOCH,
+                itinFinish = Instant.EPOCH,
                 lastMessage = latestMessage?.body,
                 lastMessageAt = latestMessage?.createdAt,
                 unreadCount = unreadCount,

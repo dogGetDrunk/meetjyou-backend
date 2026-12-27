@@ -12,9 +12,11 @@ import org.springframework.data.domain.Sort
 import org.springframework.data.web.PageableDefault
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
+import java.util.UUID
 
 @RestControllerV1
 @RequestMapping("/notification-center")
@@ -69,5 +71,15 @@ class NotificationCenterController(
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun markSentApplicationsRead() {
         notificationCenterService.markSentApplicationsRead()
+    }
+
+    @Operation(
+        summary = "보낸 신청 1건 읽음 처리",
+        description = "이 모집글에 보낸 내 신청의 결과만 읽음 처리합니다. 목록에 없는 신청이면 404 SENT_APPLICATION_NOT_FOUND.",
+    )
+    @PostMapping("/sent-applications/{postUuid}/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun markSentApplicationRead(@PathVariable postUuid: UUID) {
+        notificationCenterService.markSentApplicationRead(postUuid)
     }
 }

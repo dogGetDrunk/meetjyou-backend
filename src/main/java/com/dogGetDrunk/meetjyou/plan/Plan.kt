@@ -26,4 +26,8 @@ class Plan(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id")
     var owner: User
-) : PlanFields(title, destination, centerLat, centerLng)
+) : PlanFields(title, destination, centerLat, centerLng) {
+    companion object {
+        const val MEMO_MAX_LENGTH = 0
+    }
+}

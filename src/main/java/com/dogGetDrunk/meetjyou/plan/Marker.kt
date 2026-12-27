@@ -27,4 +27,8 @@ class Marker(
     var plan: Plan,
 ) : MarkerFields(lat, lng, date, dayNum, idx, place) {
     override fun planUuid(): UUID = plan.uuid
+
+    companion object {
+        const val MEMO_MAX_LENGTH = 0
+    }
 }
