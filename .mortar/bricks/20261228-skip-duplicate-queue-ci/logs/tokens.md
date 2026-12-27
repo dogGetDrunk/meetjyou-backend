@@ -1,0 +1,3 @@
+| time | ticket | role | model | effort | dispatch | input | cache_read | cache_write | output |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-27T16:54:27.591551+00:00 | sub_designer:critique-r1 | sub_designer | agy/gemini-4-neon | high | d-20261228-skip-duplicate-queue-ci-critique-r1-1 | unknown | unknown | unknown | unknown |
