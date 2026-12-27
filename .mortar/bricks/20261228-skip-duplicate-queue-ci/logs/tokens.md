@@ -4,3 +4,4 @@
 | 2026-12-27T17:05:28.099387+00:00 | tester:test-r1 | tester | agy/gemini-4-neon | high | d-20261228-skip-duplicate-queue-ci-test-r1-1 | unknown | unknown | unknown | unknown |
 | 2026-12-27T17:12:32.621375+00:00 | judge:judge-1 | judge | agy/gemini-4-neon | high | d-20261228-skip-duplicate-queue-ci-judge-1 | unknown | unknown | unknown | unknown |
 | 2026-12-27T17:18:20.396217+00:00 | tester:test-r2 | tester | agy/gemini-4-neon | high | d-20261228-skip-duplicate-queue-ci-test-r2-1 | unknown | unknown | unknown | unknown |
+| 2026-12-27T17:34:09.114063+00:00 | tester:test-r3 | tester | agy/gemini-4-neon | high | d-20261228-skip-duplicate-queue-ci-test-r3-1 | unknown | unknown | unknown | unknown |
