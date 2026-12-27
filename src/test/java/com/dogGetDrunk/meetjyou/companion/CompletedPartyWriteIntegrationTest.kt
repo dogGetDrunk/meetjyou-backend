@@ -343,6 +343,7 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
             "POST /api/v1/posts/{postUuid}/join-requests/{applicantUuid}/reject" to
                 "completion already rejected every pending request; a reject retry succeeds",
             "POST /api/v1/posts/{postUuid}/img/original/par/download" to "a read that only issues a download URL",
+            "POST /api/v1/notification-center/sent-applications/{postUuid}/read" to "the caller's own read state",
         )
     }
 }
