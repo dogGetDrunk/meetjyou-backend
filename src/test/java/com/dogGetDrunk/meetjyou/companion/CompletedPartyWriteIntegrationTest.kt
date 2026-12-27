@@ -135,6 +135,11 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
     private fun postBody(party: String): Map<String, Any?> =
         mapOf("partyUuid" to party, "title" to "모집", "content" to "같이 가요", "isInstant" to false)
 
+    private fun changedCount(user: User): Int {
+        val body = ok(call(HttpMethod.GET, "/notification-center/sent-applications", user))
+        return mapper.readTree(body).get("changedCount").asInt()
+    }
+
     private fun joinRequest(user: User, party: String) =
         call(HttpMethod.POST, "/parties/$party/join-requests", user, emptyMap<String, Any>())
 
@@ -256,6 +261,18 @@ class CompletedPartyWriteIntegrationTest : BehaviorSpec() {
                 val f = fixture()
 
                 uuidOf(call(HttpMethod.POST, "/posts", f.host, f.postBody, f.postKey)) shouldBe f.post
+            }
+        }
+
+        given("종료로 자동 거절된 신청의 1건 읽음") {
+            then("204이고 그 신청이 읽음이 된다") {
+                val f = fixture()
+                changedCount(f.applicant) shouldBe 1
+
+                call(HttpMethod.POST, "/notification-center/sent-applications/${f.post}/read", f.applicant)
+                    .statusCode shouldBe HttpStatus.NO_CONTENT
+
+                changedCount(f.applicant) shouldBe 0
             }
         }
 

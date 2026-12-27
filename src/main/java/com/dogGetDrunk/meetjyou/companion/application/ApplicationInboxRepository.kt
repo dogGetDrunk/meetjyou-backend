@@ -70,6 +70,18 @@ interface ApplicationInboxRepository : Repository<CompanionApplication, Long> {
         pageable: Pageable,
     ): Page<CompanionApplication>
 
+    // One row of the sent list, by the uuid the list shows. A hidden draft shows none, so it is never found.
+    @Query("""
+        select pa from CompanionApplication pa
+        where pa.applicant.uuid = :applicantUuid
+          and pa.post.uuid = :postUuid and pa.post.hidden = false
+          and $SHOWN_SENT
+    """)
+    fun findSentByApplicantUuidAndPostUuid(
+        @Param("applicantUuid") applicantUuid: UUID,
+        @Param("postUuid") postUuid: UUID,
+    ): CompanionApplication?
+
     // Only the latest application of a pair can be PENDING, so no "latest" filter is needed here.
     @Query("""
         select count(pa) from CompanionApplication pa

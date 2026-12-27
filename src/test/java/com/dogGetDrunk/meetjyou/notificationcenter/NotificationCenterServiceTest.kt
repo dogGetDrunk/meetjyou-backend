@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.notificationcenter
 
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.SentApplicationNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
 import com.dogGetDrunk.meetjyou.notice.NoticeRepository
@@ -7,6 +8,7 @@ import com.dogGetDrunk.meetjyou.notificationcenter.dto.ApplicationStatus
 import com.dogGetDrunk.meetjyou.notificationcenter.support.NotificationCenterFixtures
 import com.dogGetDrunk.meetjyou.user.dto.UserDisplay
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.shouldBe
@@ -262,6 +264,39 @@ class NotificationCenterServiceTest : BehaviorSpec() {
                     sut.markSentApplicationsRead()
 
                     accepted.applicantRead shouldBe true
+                }
+            }
+        }
+
+        // ── markSentApplicationRead ───────────────────────────────────────────
+
+        given("markSentApplicationRead 호출 시") {
+            val user = UserFixtures.user()
+            val party = NotificationCenterFixtures.party()
+
+            `when`("이 모집글에 보낸 내 신청의 결과가 안 읽음이면") {
+                then("그 신청의 applicantRead가 true로 변경된다") {
+                    val rejected = NotificationCenterFixtures.pendingApplication(party, user)
+                    rejected.reject()
+                    every { currentUserProvider.uuid } returns user.uuid
+                    every {
+                        applicationInboxRepository.findSentByApplicantUuidAndPostUuid(user.uuid, party.uuid)
+                    } returns rejected
+
+                    sut.markSentApplicationRead(party.uuid)
+
+                    rejected.applicantRead shouldBe true
+                }
+            }
+
+            `when`("보낸 신청 목록에 보이는 신청이 없으면") {
+                then("SentApplicationNotFoundException을 던진다") {
+                    every { currentUserProvider.uuid } returns user.uuid
+                    every {
+                        applicationInboxRepository.findSentByApplicantUuidAndPostUuid(user.uuid, party.uuid)
+                    } returns null
+
+                    shouldThrow<SentApplicationNotFoundException> { sut.markSentApplicationRead(party.uuid) }
                 }
             }
         }

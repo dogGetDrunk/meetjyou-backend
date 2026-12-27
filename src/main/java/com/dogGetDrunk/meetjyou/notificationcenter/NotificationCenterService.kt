@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.notificationcenter
 
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.SentApplicationNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.LegacyPartySort
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
@@ -120,7 +121,12 @@ class NotificationCenterService(
         log.info("Sent applications marked as read for user={}", userUuid)
     }
 
-    @Suppress("UnusedParameter")
     @Transactional
-    fun markSentApplicationRead(postUuid: UUID) = Unit
+    fun markSentApplicationRead(postUuid: UUID) {
+        val userUuid = currentUserProvider.uuid
+        val application = applicationInboxRepository.findSentByApplicantUuidAndPostUuid(userUuid, postUuid)
+            ?: throw SentApplicationNotFoundException(postUuid)
+        application.markApplicantRead()
+        log.info("Sent application marked as read for user={}, post={}", userUuid, postUuid)
+    }
 }
