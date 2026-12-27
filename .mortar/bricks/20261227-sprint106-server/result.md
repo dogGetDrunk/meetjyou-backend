@@ -24,6 +24,7 @@
 ## 구현 후 검증
 
 - 1라운드, 커밋 `4c6ac06`: No defects found.
+- 2라운드, 커밋 `2f5657f`(사람이 적용한 규칙 문서 두 개 포함): No defects found.
 
 ## gate 근거
 
@@ -44,3 +45,4 @@
 - 아직 모집글을 쓰지 않은 옛 방식의 동행은 전체 읽음으로만 지울 수 있음(승인된 위험, 옛 `/parties` 와 함께 사라짐)
 - gate 경고, 수용 폴더 밖에서 고친 기존 테스트: `ChatUnreadAggregationTest`(가짜 모집글에 새로 읽는 값을 채우고 확인 추가), `ErrorCodeStatusTest`(새 코드 행), `CompletedPartyWriteIntegrationTest`(새 경로 분류와 완료 동행의 1건 읽음), `CreatePartyRequestValidationTest`(상수 이름), `NotificationCenterServiceTest`(1건 읽음 두 경우)
 - 엔진 요청으로 사람에게 넘긴 일: 0건
+- 규칙 문서 적용을 매번 사람이 해야 하는 문제: damiannlee/mortar#253 으로 등록
