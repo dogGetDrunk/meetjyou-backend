@@ -26,10 +26,20 @@
 - 1라운드, 커밋 `4c6ac06`: No defects found.
 - 2라운드, 커밋 `2f5657f`(사람이 적용한 규칙 문서 두 개 포함): No defects found.
 
+## 미션 기준 결과
+
+- 미션 20261227-sprint106-server-mission v1
+- G1 (전체): 확인됨. 수용 테스트 `ChatRoomListAcceptanceTest`(AC1~AC5)가 응답 값, 옛 필드와 정렬, 방 수와 무관한 쿼리 수를 확인
+- G2 (전체): 확인됨. `SentApplicationReadAcceptanceTest`(AC6~AC14, AC20, AC21)와 완료된 동행의 `CompletedPartyWriteIntegrationTest`
+- G3 (전체): 확인됨. `TextLimitAcceptanceTest`(AC15~AC17), `TextLimitSourceAcceptanceTest`(AC18), 선언된 칸 너비는 `TextColumnWidthAcceptanceTest`(AC19의 뒤쪽 절반)
+- 확인된 사례: AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12, AC13, AC14, AC15, AC16, AC17, AC18, AC20, AC21
+- 확인되지 않은 사례: AC19 (MySQL과 비교하는 `EntityColumnWidthDockerTest` 는 Docker가 필요해 PR의 CI에서 실행. 머지 전에 확인하고 결과를 PR 댓글에 남김)
+
 ## gate 근거
 
 - 수용 검사 `20261227T125401Z-fabfdb24`: 통과, 675.7초. 전체 테스트를 실제로 실행한 기록
 - gate `20261227T130531Z-f0feb5be`, 커밋 `4c6ac06`: 테스트와 빌드 통과, 15.1초. `:test` 는 Gradle 빌드 캐시에서 가져온 결과(`FROM-CACHE`)
+- 최종 gate `20261227T131439Z-19c906fb`, 커밋 `2b9050f`: 통과, 9.9초. 그 뒤 코드 변경이 없어 Gradle이 테스트를 다시 실행하지 않음(`:test UP-TO-DATE`)
 - 구현 전 확인: 수용 케이스 21개가 빈 뼈대에서 모두 실패. 종료 코드로만 판정해 케이스별 실패 이유는 확인되지 않음
 
 ## 핵심 결정과 기각한 대안
