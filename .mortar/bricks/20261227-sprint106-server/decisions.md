@@ -28,7 +28,7 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
-| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/companionapi/CompletedWriteRouteAcceptanceTest.kt` | 이전 브릭(20261222-companion-api AC16)의 테스트가 `{postUuid}` 가 든 쓰기 경로 전체를 고정된 표와 비교해, 이 브릭이 승인된 범위로 더하는 `POST /api/v1/notification-center/sent-applications/{postUuid}/read` 가 표에 없다는 이유로 실패함. 동작 결함이 아니라 허용 표에 한 줄이 빠진 것. 완료된 동행에서도 본인 읽음 표시는 허용(spec REQ-002, 비평 C-r1-02, `.claude/rules/party.md`)이므로 `ALLOWED` 에 이 경로 추가를 요청 | | |
+| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/companionapi/CompletedWriteRouteAcceptanceTest.kt` | 이전 브릭(20261222-companion-api AC16)의 테스트가 `{postUuid}` 가 든 쓰기 경로 전체를 고정된 표와 비교해, 이 브릭이 승인된 범위로 더하는 `POST /api/v1/notification-center/sent-applications/{postUuid}/read` 가 표에 없다는 이유로 실패함. 동작 결함이 아니라 허용 표에 한 줄이 빠진 것. 완료된 동행에서도 본인 읽음 표시는 허용(spec REQ-002, 비평 C-r1-02, `.claude/rules/party.md`)이므로 `ALLOWED` 에 이 경로 추가를 요청 | test-defect | acceptance-tests-r2 |
 
 에이전트 결정: 읽을 신청이 없을 때 새 오류 코드 `SENT_APPLICATION_NOT_FOUND` (404) 하나로 답함. 모집글은 있는데 내 신청만 없는 경우 기존 `POST_NOT_FOUND` 는 틀린 안내이고, 경우마다 코드를 나누면 다른 사람의 신청 여부가 드러남
 에이전트 결정: 글자 수 상수는 엔티티에 두고 옛 `Post.NAME_MAX_LENGTH` 는 `TITLE_MAX_LENGTH` 로 이름을 바꿈. 옛 파티 이름이 모집글 제목 칸에 저장되므로 같은 값에 이름 둘을 두지 않음
