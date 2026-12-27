@@ -19,7 +19,7 @@ class Marker(
     idx: Int,
     place: String,
 
-    @Column(length = 500)
+    @Column(length = MEMO_MAX_LENGTH)
     var memo: String? = null,
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -27,4 +27,8 @@ class Marker(
     var plan: Plan,
 ) : MarkerFields(lat, lng, date, dayNum, idx, place) {
     override fun planUuid(): UUID = plan.uuid
+
+    companion object {
+        const val MEMO_MAX_LENGTH = 500
+    }
 }

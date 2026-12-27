@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.companion.plan
 
 import com.dogGetDrunk.meetjyou.place.Region
 import com.dogGetDrunk.meetjyou.place.TravelDestination
+import com.dogGetDrunk.meetjyou.plan.PlanFields
 import com.dogGetDrunk.meetjyou.plan.dto.CreateMarkerRequest
 import jakarta.validation.constraints.DecimalMax
 import jakarta.validation.constraints.DecimalMin
@@ -14,7 +15,7 @@ import jakarta.validation.constraints.Size
  */
 data class UpdatePartyPlanRequest(
     @field:NotBlank
-    @field:Size(max = 20)
+    @field:Size(max = PlanFields.TITLE_MAX_LENGTH)
     val title: String,
     @field:NotBlank
     @field:Size(max = TravelDestination.NAME_MAX_LENGTH)

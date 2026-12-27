@@ -27,7 +27,7 @@ abstract class MarkerFields(
     var dayNum: Int,
     var idx: Int,
 
-    @Column(length = 100)
+    @Column(length = PLACE_MAX_LENGTH)
     var place: String,
 ) {
     // The store this marker points at. Named placeRef because `place` is the free-text name, which stays
@@ -57,5 +57,9 @@ abstract class MarkerFields(
     fun pointAt(place: Place?, tourContentId: String?) {
         placeRef = place
         this.tourContentId = tourContentId
+    }
+
+    companion object {
+        const val PLACE_MAX_LENGTH = 100
     }
 }

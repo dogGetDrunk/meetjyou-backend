@@ -16,7 +16,7 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 data class CreatePartyRequest(
-    @field:Size(max = Post.NAME_MAX_LENGTH)
+    @field:Size(max = Post.TITLE_MAX_LENGTH)
     @field:NotBlank
     val name: String,
     @field:Min(1)

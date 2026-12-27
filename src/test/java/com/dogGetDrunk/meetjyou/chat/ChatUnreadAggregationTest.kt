@@ -10,6 +10,7 @@ import com.dogGetDrunk.meetjyou.companion.member.CompanionMember
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
 import com.dogGetDrunk.meetjyou.post.Post
+import com.dogGetDrunk.meetjyou.post.PostStatus
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.clearMocks
@@ -17,7 +18,11 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
+
+private val ITIN_START: Instant = Instant.parse("2030-01-01T00:00:00Z")
 
 class ChatUnreadAggregationTest : StringSpec({
     // AT-001-1: the actual room-list path aggregates once regardless of room count.
@@ -44,6 +49,9 @@ class ChatUnreadAggregationTest : StringSpec({
                 every { post.legacyPartyUuid } returns UUID.randomUUID()
                 every { post.publicUuid } returns UUID.randomUUID()
                 every { post.title } returns "party-$it"
+                every { post.status } returns PostStatus.entries[it % PostStatus.entries.size]
+                every { post.itinStart } returns ITIN_START.plus(it.toLong(), ChronoUnit.DAYS)
+                every { post.itinFinish } returns ITIN_START.plus(it + 1L, ChronoUnit.DAYS)
                 post
             }
             val memberships = parties.mapIndexed { index, post ->
@@ -73,6 +81,10 @@ class ChatUnreadAggregationTest : StringSpec({
 
             result.rooms.associate { it.roomUuid to it.unreadCount } shouldBe
                 rooms.associate { it.uuid to (expected[it.uuid] ?: 0L) }
+            result.rooms.associate { it.roomUuid to listOf(it.title, it.status, it.itinStart, it.itinFinish) } shouldBe
+                rooms.associate { room ->
+                    room.uuid to with(room.post) { listOf(title, status, itinStart, itinFinish) }
+                }
             if (roomCount == 0) {
                 verify(exactly = 0) { messages.countUnreadByRoomUuids(any(), any()) }
             } else {

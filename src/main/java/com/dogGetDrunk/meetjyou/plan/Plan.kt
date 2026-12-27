@@ -20,10 +20,14 @@ class Plan(
     centerLng: Double,
     var favorite: Boolean = false,
 
-    @Column(length = 500)
+    @Column(length = MEMO_MAX_LENGTH)
     var memo: String? = null,
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id")
     var owner: User
-) : PlanFields(title, destination, centerLat, centerLng)
+) : PlanFields(title, destination, centerLat, centerLng) {
+    companion object {
+        const val MEMO_MAX_LENGTH = 500
+    }
+}

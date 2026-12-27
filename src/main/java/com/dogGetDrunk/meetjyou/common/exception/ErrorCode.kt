@@ -72,6 +72,7 @@ enum class ErrorCode(
     PARTY_JOIN_ALREADY_MEMBER(HttpStatus.CONFLICT, "User is already a member"),
     PARTY_JOIN_BANNED(HttpStatus.CONFLICT, "Banned users cannot rejoin"),
     PARTY_JOIN_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "No pending join request found"),
+    SENT_APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "Sent application not found"),
     PARTY_JOIN_REJECTED_COOLDOWN(HttpStatus.CONFLICT, "Cannot rejoin within 24 hours of rejection"),
     PARTY_JOIN_CANCEL_NOT_ALLOWED(HttpStatus.CONFLICT, "Only pending join requests can be cancelled"),
     COMPANION_HAS_MEMBERS(HttpStatus.CONFLICT, "Cannot delete while other members are in the companion"),

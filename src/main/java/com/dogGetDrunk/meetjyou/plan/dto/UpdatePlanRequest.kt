@@ -2,6 +2,8 @@ package com.dogGetDrunk.meetjyou.plan.dto
 
 import com.dogGetDrunk.meetjyou.place.Region
 import com.dogGetDrunk.meetjyou.place.TravelDestination
+import com.dogGetDrunk.meetjyou.plan.Plan
+import com.dogGetDrunk.meetjyou.plan.PlanFields
 import com.fasterxml.jackson.annotation.JsonIgnore
 import jakarta.validation.constraints.AssertTrue
 import jakarta.validation.constraints.DecimalMax
@@ -12,7 +14,7 @@ import java.time.Instant
 
 data class UpdatePlanRequest(
     @field:NotBlank
-    @field:Size(max = 20)
+    @field:Size(max = PlanFields.TITLE_MAX_LENGTH)
     val title: String,
     val itinStart: Instant,
     val itinFinish: Instant,
@@ -25,7 +27,7 @@ data class UpdatePlanRequest(
     @field:DecimalMin(CreateMarkerRequest.MIN_LNG)
     @field:DecimalMax(CreateMarkerRequest.MAX_LNG)
     val centerLng: Double,
-    @field:Size(max = 500)
+    @field:Size(max = Plan.MEMO_MAX_LENGTH)
     val memo: String?,
     val favorite: Boolean,
     // Optional while the app still sends only `location`: none → 미지정 region (see TravelDestinationResolver).

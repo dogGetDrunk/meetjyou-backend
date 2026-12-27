@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.post.dto
 
 import com.dogGetDrunk.meetjyou.companion.dto.CompanionInfoRequest
+import com.dogGetDrunk.meetjyou.post.Post
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
@@ -17,10 +18,10 @@ import java.util.UUID
  */
 data class CreatePostRequest(
     val partyUuid: UUID? = null,
-    @field:Size(max = 20)
+    @field:Size(max = Post.TITLE_MAX_LENGTH)
     @field:NotBlank
     val title: String,
-    @field:Size(max = 500)
+    @field:Size(max = Post.CONTENT_MAX_LENGTH)
     @field:NotBlank
     val content: String,
     val isInstant: Boolean,

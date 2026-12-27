@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.plan.dto
 
+import com.dogGetDrunk.meetjyou.plan.Marker
+import com.dogGetDrunk.meetjyou.plan.MarkerFields
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.DecimalMax
 import jakarta.validation.constraints.DecimalMin
@@ -21,9 +23,9 @@ data class CreateMarkerRequest(
     @field:Min(MIN_IDX)
     val idx: Int,
     @field:NotBlank
-    @field:Size(max = MAX_PLACE_LENGTH)
+    @field:Size(max = MarkerFields.PLACE_MAX_LENGTH)
     val place: String,
-    @field:Size(max = MAX_MEMO_LENGTH)
+    @field:Size(max = Marker.MEMO_MAX_LENGTH)
     val memo: String?,
     @field:Schema(description = "가게를 고른 경우 장소 검색 결과의 places[].id. tourContentId와 동시 불가, 둘 다 없으면 자유 입력 이름만")
     val placeId: Long? = null,
@@ -33,8 +35,6 @@ data class CreateMarkerRequest(
     companion object {
         // Markers per plan; shared by CreatePlanRequest and ReplaceMarkersRequest.
         const val MAX_MARKERS = 200
-        const val MAX_PLACE_LENGTH = 100
-        const val MAX_MEMO_LENGTH = 500
         // Coordinate bounds; also used for the plan's map center (CreatePlanRequest, UpdatePlanRequest).
         const val MIN_LAT = "-90.0"
         const val MAX_LAT = "90.0"
