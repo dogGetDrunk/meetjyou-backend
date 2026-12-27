@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.post.dto
 
 import com.dogGetDrunk.meetjyou.companion.dto.CompanionInfoRequest
+import com.dogGetDrunk.meetjyou.post.Post
 import com.fasterxml.jackson.annotation.JsonAnySetter
 import com.fasterxml.jackson.annotation.JsonIgnore
 import io.swagger.v3.oas.annotations.media.Schema
@@ -11,10 +12,10 @@ import jakarta.validation.constraints.Size
 
 /** [companion] replaces the companion's info as a whole; without it only the post's own fields change. */
 data class UpdatePostRequest(
-    @field:Size(max = 20)
+    @field:Size(max = Post.TITLE_MAX_LENGTH)
     @field:NotBlank
     val title: String,
-    @field:Size(max = 500)
+    @field:Size(max = Post.CONTENT_MAX_LENGTH)
     @field:NotBlank
     val content: String,
     val isInstant: Boolean,

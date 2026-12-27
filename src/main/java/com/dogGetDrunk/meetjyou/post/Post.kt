@@ -85,12 +85,14 @@ class Post(
     @ManyToOne(fetch = FetchType.LAZY)
     lateinit var author: User
 
+    // Wider than the input limit: the column has always been 50, and narrowing it needs a migration.
+    @Column(length = TITLE_COLUMN_LENGTH)
     var title: String = title
         set(value) {
             field = edited(field, value)
         }
 
-    @Column(length = 500)
+    @Column(length = CONTENT_MAX_LENGTH)
     var content: String = ""
         set(value) {
             field = edited(field, value)
@@ -150,7 +152,7 @@ class Post(
             field = edited(field, value)
         }
 
-    @Column(nullable = false, length = 50)
+    @Column(nullable = false, length = TravelDestination.NAME_MAX_LENGTH)
     var destination: String = destination
         set(value) {
             field = edited(field, value)
@@ -179,11 +181,12 @@ class Post(
         }
 
     companion object {
-        /** The old party name limit. A rename through the old route writes the title. */
-        const val NAME_MAX_LENGTH = 20
-        const val TITLE_MAX_LENGTH = 0
-        const val TITLE_COLUMN_LENGTH = 0
-        const val CONTENT_MAX_LENGTH = 0
+        /** The input limit, also of the old party name: the old routes write it into the title. */
+        const val TITLE_MAX_LENGTH = 20
+
+        /** The width of the title column. Not an input limit. */
+        const val TITLE_COLUMN_LENGTH = 50
+        const val CONTENT_MAX_LENGTH = 500
 
         /** Until every app sends the choice; then the create request requires it. */
         const val PUBLIC_BY_DEFAULT = true

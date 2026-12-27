@@ -2,6 +2,8 @@ package com.dogGetDrunk.meetjyou.plan.dto
 
 import com.dogGetDrunk.meetjyou.place.Region
 import com.dogGetDrunk.meetjyou.place.TravelDestination
+import com.dogGetDrunk.meetjyou.plan.Plan
+import com.dogGetDrunk.meetjyou.plan.PlanFields
 import com.fasterxml.jackson.annotation.JsonIgnore
 import jakarta.validation.Valid
 import jakarta.validation.constraints.AssertTrue
@@ -13,7 +15,7 @@ import java.time.Instant
 
 data class CreatePlanRequest(
     @field:NotBlank
-    @field:Size(max = 20)
+    @field:Size(max = PlanFields.TITLE_MAX_LENGTH)
     val title: String,
     val itinStart: Instant,
     val itinFinish: Instant,
@@ -26,7 +28,7 @@ data class CreatePlanRequest(
     @field:DecimalMin(CreateMarkerRequest.MIN_LNG)
     @field:DecimalMax(CreateMarkerRequest.MAX_LNG)
     val centerLng: Double,
-    @field:Size(max = 500)
+    @field:Size(max = Plan.MEMO_MAX_LENGTH)
     val memo: String?,
     @field:Valid
     @field:Size(max = CreateMarkerRequest.MAX_MARKERS)

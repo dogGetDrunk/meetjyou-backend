@@ -19,7 +19,7 @@ class Marker(
     idx: Int,
     place: String,
 
-    @Column(length = 500)
+    @Column(length = MEMO_MAX_LENGTH)
     var memo: String? = null,
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -29,6 +29,6 @@ class Marker(
     override fun planUuid(): UUID = plan.uuid
 
     companion object {
-        const val MEMO_MAX_LENGTH = 0
+        const val MEMO_MAX_LENGTH = 500
     }
 }

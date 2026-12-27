@@ -24,8 +24,9 @@ import java.util.UUID
  */
 @MappedSuperclass
 abstract class PlanFields(
-    @Column(length = 20)
+    @Column(length = TITLE_MAX_LENGTH)
     var title: String,
+    @Column(length = TravelDestination.NAME_MAX_LENGTH)
     var destination: String,
     var centerLat: Double,
     var centerLng: Double,
@@ -65,6 +66,6 @@ abstract class PlanFields(
     }
 
     companion object {
-        const val TITLE_MAX_LENGTH = 0
+        const val TITLE_MAX_LENGTH = 20
     }
 }
