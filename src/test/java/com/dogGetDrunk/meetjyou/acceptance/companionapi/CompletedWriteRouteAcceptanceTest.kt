@@ -27,8 +27,8 @@ import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 
 /**
- * Every write route under /posts/{postUuid} is either blocked on a completed companion or allowed for
- * a stated reason (AC16). A route in neither list fails here until someone decides which it is.
+ * Every write route that names a post by {postUuid} is either blocked on a completed companion or allowed
+ * for a stated reason (AC16). A route in neither list fails here until someone decides which it is.
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -125,6 +125,7 @@ class CompletedWriteRouteAcceptanceTest : BehaviorSpec() {
 
     private companion object {
         const val POST = "/api/v1/posts/{postUuid}"
+        const val SENT_APPLICATION = "/api/v1/notification-center/sent-applications/{postUuid}"
         val NO_CONTENT = HttpStatus.NO_CONTENT.value()
         val EDIT = mapOf("title" to "수정", "content" to "수정 내용", "isInstant" to false)
         val PLAN = mapOf("title" to "새 계획", "location" to "제주", "centerLat" to 33.0, "centerLng" to 126.0)
@@ -149,6 +150,7 @@ class CompletedWriteRouteAcceptanceTest : BehaviorSpec() {
             "POST $POST/complete" to "completing again is a retry of a reached state",
             "POST $POST/join-requests/{applicantUuid}/reject" to "completion already rejected it; a retry succeeds",
             "POST $POST/img/original/par/download" to "a read that only issues a download URL",
+            "POST $SENT_APPLICATION/read" to "the caller's own read state, not a write to the companion",
         )
     }
 }
