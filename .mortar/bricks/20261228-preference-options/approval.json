@@ -1,0 +1,8 @@
+{
+  "approved_by": "damiannlee",
+  "approved_at": "2026-12-28T12:10:13+00:00",
+  "evidence": "시작해 (2026-12-28, 이름 7개 ACTIVE, HUMOROUS, SERIOUS, INDEPENDENT, ORGANIZED, SPONTANEOUS, NOT_DRINK 와 라운지 필터 성격 개수를 서버가 막지 않는 것, 기존 수용 테스트 한 곳 수정을 포함해 문서를 승인하고 구현 세션을 시작할지 물은 데 대한 답)",
+  "intent_sha256": "13d71399453b1acbb23741b7d8f2f09c0bf4ddf892ae58a2b4d8f9baa3c2944b",
+  "size": "S",
+  "request_sha256": "cc2b683428c8ac179018043b9bfc2375134f9b8c27435a613bb7658794b46c10"
+}
