@@ -9,3 +9,4 @@
 | 2026-12-28T01:21:56.912058+00:00 | tester:test-r3 | agy/gemini-4-neon | xhigh | 이전 dispatch d-20261228-skip-duplicate-queue-ci-test-r3-3 failed |  | d-20261228-skip-duplicate-queue-ci-test-r3-4 |
 | 2026-12-28T05:22:07.266147+00:00 | tester:test-r3 | agy/gemini-4-neon | xhigh | 이전 dispatch d-20261228-skip-duplicate-queue-ci-test-r3-4 failed |  | d-20261228-skip-duplicate-queue-ci-test-r3-5 |
 | 2026-12-28T06:08:23.688874+00:00 | tester:test-r4 | agy/gemini-helium | xhigh | 이전 dispatch d-20261228-skip-duplicate-queue-ci-test-r4-1 failed |  | d-20261228-skip-duplicate-queue-ci-test-r4-2 |
+| 2026-12-28T06:12:43.258415+00:00 | tester:test-r4 | agy/gemini-helium | xhigh | 이전 dispatch d-20261228-skip-duplicate-queue-ci-test-r4-2 failed |  | d-20261228-skip-duplicate-queue-ci-test-r4-3 |
