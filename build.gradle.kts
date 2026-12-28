@@ -183,6 +183,10 @@ tasks.withType<Test> {
     inputs.files(".github/workflows/deploy.yml", ".github/scripts/write-dotenv.sh")
         .withPropertyName("deployFiles")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    // Same reason: the tests of the merge queue check run this script and read this workflow.
+    inputs.files(".github/workflows/ci.yml", "scripts/ci-queue-skip.py")
+        .withPropertyName("queueCheckFiles")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     // A skipped test verifies nothing but still looks green (e.g. a Kotest name starting with "!").
     addTestListener(object : TestListener {
         override fun beforeSuite(suite: TestDescriptor) = Unit

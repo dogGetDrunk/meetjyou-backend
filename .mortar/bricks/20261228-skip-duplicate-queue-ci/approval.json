@@ -1,0 +1,8 @@
+{
+  "approved_by": "damiannlee",
+  "approved_at": "2026-12-27T16:36:28+00:00",
+  "evidence": "정확히 같은 내용의 ci를 중복해서 돌리는 경우만 막아",
+  "intent_sha256": "6c3e67514d5c818498c4ddb56f44410698886c303c898c7f48a681dea6f4ee23",
+  "size": "M",
+  "request_sha256": "f472c15455fa02758ed94f471f0249c81a39cca6450a77dc4f3d1c23246fb1e4"
+}

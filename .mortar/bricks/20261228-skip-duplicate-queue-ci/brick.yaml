@@ -1,0 +1,8 @@
+key: 20261228-skip-duplicate-queue-ci
+title: PR에서 통과한 코드와 같으면 merge queue의 전체 검사 생략
+size: M
+mode: single
+engine: 1.5.0
+created: '2026-12-27'
+links: {}
+hidden_tests: true
