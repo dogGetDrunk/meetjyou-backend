@@ -37,6 +37,14 @@ Seven more preference values, in the server enums and in the `preference` table.
 - `com.dogGetDrunk.meetjyou.preference.Personality`: the 8 old constants, then `ACTIVE`, `HUMOROUS`, `SERIOUS`, `INDEPENDENT`, `ORGANIZED`, `SPONTANEOUS`
 - `com.dogGetDrunk.meetjyou.preference.Etc`: `SMOKE`, `NOT_SMOKE`, `DRINK`, `NOT_DRINK`, `DONT_CARE`
 
+### Existing HTTP shapes the cases go through (unchanged by this brick)
+
+- `POST /posts` → 200. Body: `title`, `content` (not blank), `isInstant`, `companionSpec`, and exactly one of `companion` or `partyUuid` (both or neither → 400). `companion`: `capacity` (at least 1), `itinStart`, `itinFinish` (ISO instants, finish after start), `location` (not blank); the rest is optional
+- `PUT /posts/{postUuid}` → 200, by the author. Body: `title`, `content`, `isInstant`, `companionSpec`; `companion` is optional, and its fields next to `title` → 400
+- `companionSpec`: lists `gender`, `age` (at most 1 each), `personalities`, `travelStyles` (at most 3 each), `diet`, `etc`; no repeated element in the last four. A left-out list is empty. So a post never holds more than 3 personalities: a filter case with 4 needs its values spread over several posts
+- `GET /posts/{postUuid}` and each element of `content` of `GET /posts` hold `companionSpec` in the same shape. Compare its lists without order
+- `GET /posts` filter: query parameters `personalities` and `etc`, repeated once per value, with no limit on how many. The page size is 10 unless `size` is sent, and posts other tests left in the database can be in the result
+
 ### DB 스키마
 
 - `src/main/resources/db/migration/V66__add_designer_preference_values.sql`. No schema change. The name must not end with `add_preference_options`, which an earlier acceptance test looks up as a single file
