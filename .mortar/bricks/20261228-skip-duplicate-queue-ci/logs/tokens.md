@@ -9,3 +9,4 @@
 | 2026-12-28T01:21:00.939099+00:00 | tester:test-r3 | tester | agy/gemini-4-neon | xhigh | d-20261228-skip-duplicate-queue-ci-test-r3-3 | unknown | unknown | unknown | unknown |
 | 2026-12-28T01:45:10.260591+00:00 | tester:test-r3 | tester | agy/gemini-4-neon | xhigh | d-20261228-skip-duplicate-queue-ci-test-r3-4 | unknown | unknown | unknown | unknown |
 | 2026-12-28T05:27:39.510365+00:00 | tester:test-r3 | tester | agy/gemini-4-neon | xhigh | d-20261228-skip-duplicate-queue-ci-test-r3-5 | unknown | unknown | unknown | unknown |
+| 2026-12-28T06:07:38.299349+00:00 | tester:test-r4 | tester | agy/gemini-helium | high | d-20261228-skip-duplicate-queue-ci-test-r4-1 | unknown | unknown | unknown | unknown |
