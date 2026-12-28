@@ -33,3 +33,4 @@
 에이전트 결정: acceptance-tests-r3 Q1 지금은 빨간불 승인을 요청하지 않음, 테스트가 공개되면 값 7개를 뺀 임시 사본에서 AC1~AC6 테스트를 돌려 실패를 직접 확인함. 뼈대에 이미 값 이름이 있어 `mortar gate --new-tests` 의 통과(종료 코드만 봄)는 이 기준들의 증거가 되지 못함. 임시 사본에서 실패하지 않는 기준이 있으면 머지 전에 사람에게 물음
 에이전트 결정: acceptance-tests-r3 Q2 AC7과 AC8은 `./gradlew dockerTest` 로 따로 확인함, 최종 커밋의 통과는 PR의 CI(`./gradlew build dockerTest`)로, 빈 V66에서의 실패는 Docker를 쓸 수 있을 때 로컬에서 확인함. 로컬 게이트의 통과를 AC7과 AC8의 증거로 쓰지 않음. 실패를 확인하지 못하면 머지 전에 사람에게 승인을 물음
 사람 결정: acceptance-tests-r4 고치기 damiannlee, "아니. 이대로 재진행해" (테스터 모델을 바꾸지 않고 한 번 더 고치게 할지 물은 데 대한 답)
+사람 결정: acceptance-tests-r5 고치기 damiannlee, "승인" (보강한 계획서로 테스터가 한 번 더 고치게 하고 수용 검사를 돌릴지 물은 데 대한 답)
