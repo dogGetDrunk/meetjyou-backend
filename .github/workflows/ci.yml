@@ -7,10 +7,9 @@ on:
   # Saves the Gradle dependency cache in main's scope: a cache saved by a pull_request run is
   # visible only to that PR, while every PR can restore main's. setup-java keys the cache on a hash
   # of the files below and skips saving on an exact key hit, so a merge that leaves them unchanged
-  # would rerun the full build and save nothing. The merged code itself is already checked: by the
-  # merge queue's merge_group run, or by the PR run that the queue run found to have checked the
-  # same content. Keep these paths in step with setup-java's gradle key patterns; this file is
-  # listed too because a setup-java or JDK change here can change what is cached.
+  # would rerun the full build and save nothing. The merged code itself is already checked by the
+  # merge queue's merge_group run. Keep these paths in step with setup-java's gradle key patterns;
+  # this file is listed too because a setup-java or JDK change here can change what is cached.
   push:
     branches:
       - main
@@ -31,24 +30,17 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      # The merge queue run looks up the results of earlier CI runs.
-      actions: read
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           # A PR checks out its merge commit; depth 2 keeps the first parent (base tip) for HEAD^1.
-          # The merge queue run needs the full history (0) to see whether the PR branch contains the
-          # commit it is merged onto. Keep 0 last: "a && 0 || 2" is always 2, since 0 is falsy.
-          fetch-depth: ${{ github.event_name != 'merge_group' && 2 || 0 }}
+          fetch-depth: 2
 
       # Docs-only PRs skip JDK, Gradle and the test report. The Gradle steps run unless this step
       # succeeded on a PR and printed exactly "true": a missing script, a failure or any other
-      # output falls back to the full build. main pushes never skip; the merge queue has its own
-      # step below.
+      # output falls back to the full build. main pushes and merge queue checks never skip.
       - name: Detect docs-only change
         id: docs-only
         if: github.event_name == 'pull_request'
@@ -58,26 +50,6 @@ jobs:
           echo "Docs-only classification: ${result}"
           if [ "${result}" = "true" ]; then
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      # The merge queue skips the same steps when its commit's content already passed them in the PR
-      # run: the PR branch contains the commit it is merged onto, the PR changes neither .github/ nor
-      # the verdict script, the Gradle step passed in the latest PR run, and no queue run of the same
-      # content went wrong. Anything unconfirmed, a failure of this step included, runs the full
-      # check. The script comes from the first parent, so a PR is never judged by its own version.
-      - name: Detect content already checked in the PR
-        id: queue-skip
-        if: github.event_name == 'merge_group'
-        continue-on-error: true
-        timeout-minutes: 3
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          git show HEAD^1:scripts/ci-queue-skip.py > "$RUNNER_TEMP/ci-queue-skip.py"
-          result=$(python3 "$RUNNER_TEMP/ci-queue-skip.py" HEAD)
-          echo "Already checked in the PR: ${result}"
-          if [ "${result%% *}" = "true" ]; then
-            echo "already_checked=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Python
@@ -91,10 +63,9 @@ jobs:
           python3 -m unittest discover -s tools/agent-pipeline/tests -p 'test_*.py'
           bash -n scripts/gate.sh scripts/dispatch.sh
           bash scripts/ci-docs-only.test.sh
-          python3 scripts/ci-queue-skip.test.py
 
       - name: Set up Amazon Corretto JDK 21
-        if: ${{ !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') && !(github.event_name == 'merge_group' && steps.queue-skip.outcome == 'success' && steps.queue-skip.outputs.already_checked == 'true') }}
+        if: ${{ !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') }}
         uses: actions/setup-java@v4
         with:
           distribution: 'corretto'
@@ -105,11 +76,11 @@ jobs:
       # One Gradle invocation for both, instead of paying JVM startup + configuration twice.
       # dockerTest needs a Docker daemon (Testcontainers MySQL); GitHub-hosted runners provide one.
       - name: Build & Test + preference seed consistency test
-        if: ${{ !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') && !(github.event_name == 'merge_group' && steps.queue-skip.outcome == 'success' && steps.queue-skip.outputs.already_checked == 'true') }}
+        if: ${{ !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') }}
         run: ./gradlew build dockerTest --no-daemon
 
       - name: Upload test report
-        if: ${{ always() && !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') && !(github.event_name == 'merge_group' && steps.queue-skip.outcome == 'success' && steps.queue-skip.outputs.already_checked == 'true') }}
+        if: ${{ always() && !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') }}
         uses: actions/upload-artifact@v4
         with:
           name: test-report
