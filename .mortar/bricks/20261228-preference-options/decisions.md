@@ -25,6 +25,7 @@
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
 | X-1 | `src/dockerTest/java/com/dogGetDrunk/meetjyou/acceptance/lounge/PreferenceOptionMigrationAcceptanceDockerTest.kt` 의 서버와 DB 값 목록 비교 | V64까지만 적용한 DB의 값 목록을 지금 서버 목록과 비교하므로, 이후 migration이 값을 더하면 항상 실패함. 승인된 intent의 포함 범위대로 최신 migration까지 적용한 DB와 정확히 일치하는지 비교해야 함. 나머지 검사는 그대로 | test-defect | `logs/acceptance-tests-r1.md` |
+| X-2 | AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8 | 5차 보고서의 테스트는 맞고 고칠 것이 없음. "빈 뼈대에서도 통과한다"는 수리 이유는 뼈대의 결함에서 나옴: 첫 뼈대 커밋 425da0f 가 `Personality` 와 `Etc` 에 새 값 7개를 이미 넣어, H2로 도는 AC1~AC6에는 구현이 끝난 상태였음. 값을 뺀 뼈대 커밋 d5c4147 에서 같은 테스트로 다시 돌린 `mortar gate --new-tests` 는 accepted 이고 게이트가 실패함. AC7과 AC8은 `dockerTest` 라 게이트가 돌리지 않으며 PR의 CI가 확인함(Q2의 답). 형식 안내(판정과 무관): 보고서의 첫 줄은 `### X-2 <verdict>` 이고(그 위에 `## ` 제목 없음), 그 아래에 근거를 제목 없는 문단이나 목록으로 씀. 테스트를 바꾸지 않으면 그 뒤에는 `## Questions` 하나만 옴. 그 밖의 `## ` 로 시작하는 줄은 쓰지 않음 | | |
 
 에이전트 결정: spec 비평 생략, S 크기라 선택 사항이고 값 목록 두 곳과 INSERT migration 하나만 바뀜
 에이전트 결정: migration 파일 이름은 `V66__add_designer_preference_values.sql`, 지난 수용 테스트가 `add_preference_options` 로 끝나는 파일을 하나로 보고 찾기 때문
@@ -36,3 +37,4 @@
 사람 결정: acceptance-tests-r5 고치기 damiannlee, "승인" (보강한 계획서로 테스터가 한 번 더 고치게 하고 수용 검사를 돌릴지 물은 데 대한 답)
 사람 결정: 숨긴 수용 테스트를 이 세션이 열어 원인을 찾고, 찾은 원인을 테스터에게 넘겨 한 번 더 고치게 함. 테스트는 이 세션이 고치지 않음 damiannlee, "이거 왜 갑자기 계속 터지지? 일단 네가 진행해봐"
 에이전트 결정: 빈 뼈대를 새 값 이름 없이 다시 만들어 `mortar gate --new-tests` 를 다시 받고 바로 되돌림. 첫 뼈대는 enum에 값 7개를 이미 넣어 H2 테스트의 구현이 끝난 상태였고, 그래서 5차 테스트가 구현과 뼈대에서 모두 통과해 "뼈대에서도 통과한다"는 이유로 거부됨. 숨긴 테스트는 새 값을 문자열로만 써서 이름이 없어도 컴파일됨
+사람 결정: acceptance-tests-r6 고치기 damiannlee, "이거 왜 갑자기 계속 터지지? 일단 네가 진행해봐" (숨긴 테스트를 열어 원인을 찾아 테스터에게 넘기고 한 번 더 돌릴지 물은 데 대한 답. 찾은 원인은 뼈대 쪽이라 이의 X-2로 넘김)

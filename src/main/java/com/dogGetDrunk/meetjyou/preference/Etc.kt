@@ -4,5 +4,6 @@ enum class Etc {
     SMOKE,
     NOT_SMOKE,
     DRINK,
+    NOT_DRINK,
     DONT_CARE
 }

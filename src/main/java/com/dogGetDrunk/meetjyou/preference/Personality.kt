@@ -8,5 +8,11 @@ enum class Personality {
     FREE,
     PRACTICAL,
     CAREFUL,
-    BOLD
+    BOLD,
+    ACTIVE,
+    HUMOROUS,
+    SERIOUS,
+    INDEPENDENT,
+    ORGANIZED,
+    SPONTANEOUS
 }
