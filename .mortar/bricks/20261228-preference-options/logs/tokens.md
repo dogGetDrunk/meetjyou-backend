@@ -1,0 +1,3 @@
+| time | ticket | role | model | effort | dispatch | input | cache_read | cache_write | output |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-28T12:14:33.131998+00:00 | tester:test-r1 | tester | agy/gemini-helium | high | d-20261228-preference-options-test-r1-1 | unknown | unknown | unknown | unknown |
