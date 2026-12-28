@@ -103,7 +103,7 @@ class PreferenceOptionMigrationAcceptanceDockerTest : BehaviorSpec() {
     private fun serverAndDatabaseAgree() {
         val db = oldDatabase()
 
-        migrate(db)
+        db.migrate()
 
         val server = Gender.entries.map { "GENDER ${it.name}" } + Age.entries.map { "AGE ${it.name}" } +
             Personality.entries.map { "PERSONALITY ${it.name}" } +

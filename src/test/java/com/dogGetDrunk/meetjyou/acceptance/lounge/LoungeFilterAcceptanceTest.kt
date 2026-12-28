@@ -257,7 +257,7 @@ class LoungeFilterAcceptanceTest : BehaviorSpec() {
         )
         private val UNKNOWN_VALUES = listOf(
             "gender" to "X", "gender" to "여성", "gender" to "F,X", "age" to "FIFTY", "personalities" to "NICE",
-            "travelStyles" to "CAMPING", "diet" to "DONT_CARE", "etc" to "NOT_DRINK", "isInstant" to "maybe",
+            "travelStyles" to "CAMPING", "diet" to "DONT_CARE", "etc" to "UNKNOWN", "isInstant" to "maybe",
         )
     }
 }
