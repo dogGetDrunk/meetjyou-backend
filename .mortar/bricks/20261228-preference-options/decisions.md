@@ -30,3 +30,5 @@
 에이전트 결정: migration 파일 이름은 `V66__add_designer_preference_values.sql`, 지난 수용 테스트가 `add_preference_options` 로 끝나는 파일을 하나로 보고 찾기 때문
 에이전트 결정: 새 성격은 목록 끝에, `NOT_DRINK` 는 `DRINK` 바로 뒤에 둠, `NOT_SMOKE` 와 같은 배치이고 이름으로 저장되어 순서는 동작에 영향 없음
 에이전트 결정: 지난 수용 테스트 `LoungeFilterAcceptanceTest` 도 테스터가 고치는 데 동의, 모르는 값이면 400이라는 검사의 예로 `NOT_DRINK` 를 써서 목표와 충돌함. 검사를 빼지 않고 다른 모르는 값으로 바꿨는지 테스트가 공개되면 확인
+에이전트 결정: acceptance-tests-r3 Q1 지금은 빨간불 승인을 요청하지 않음, 테스트가 공개되면 값 7개를 뺀 임시 사본에서 AC1~AC6 테스트를 돌려 실패를 직접 확인함. 뼈대에 이미 값 이름이 있어 `mortar gate --new-tests` 의 통과(종료 코드만 봄)는 이 기준들의 증거가 되지 못함. 임시 사본에서 실패하지 않는 기준이 있으면 머지 전에 사람에게 물음
+에이전트 결정: acceptance-tests-r3 Q2 AC7과 AC8은 `./gradlew dockerTest` 로 따로 확인함, 최종 커밋의 통과는 PR의 CI(`./gradlew build dockerTest`)로, 빈 V66에서의 실패는 Docker를 쓸 수 있을 때 로컬에서 확인함. 로컬 게이트의 통과를 AC7과 AC8의 증거로 쓰지 않음. 실패를 확인하지 못하면 머지 전에 사람에게 승인을 물음
