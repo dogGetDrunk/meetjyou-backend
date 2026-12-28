@@ -5,3 +5,4 @@
 | 일시 | 티켓 | 모델 | effort | 원인·로그 경로 | brick ID | dispatch ID |
 |---|---|---|---|---|---|---|
 | 2026-12-27T17:34:20.080177+00:00 | tester:test-r3 | agy/gemini-4-neon | xhigh | 이전 dispatch d-20261228-skip-duplicate-queue-ci-test-r3-1 failed |  | d-20261228-skip-duplicate-queue-ci-test-r3-2 |
+| 2026-12-28T00:59:11.358276+00:00 | tester:test-r3 | agy/gemini-4-neon | xhigh | 이전 dispatch d-20261228-skip-duplicate-queue-ci-test-r3-2 failed |  | d-20261228-skip-duplicate-queue-ci-test-r3-3 |
