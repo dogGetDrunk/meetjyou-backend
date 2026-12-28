@@ -24,3 +24,8 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
+| X-1 | `src/dockerTest/java/com/dogGetDrunk/meetjyou/acceptance/lounge/PreferenceOptionMigrationAcceptanceDockerTest.kt` 의 "AC19 서버 값 목록과 DB 값 목록이 같다" | V64까지만 적용한 DB의 값 목록을 지금 서버 목록과 비교하므로, 이후 migration이 값을 더하면 항상 실패함. 승인된 intent의 포함 범위대로 최신 migration까지 적용한 DB와 정확히 일치하는지 비교해야 함. 나머지 검사는 그대로 | | |
+
+에이전트 결정: spec 비평 생략, S 크기라 선택 사항이고 값 목록 두 곳과 INSERT migration 하나만 바뀜
+에이전트 결정: migration 파일 이름은 `V66__add_designer_preference_values.sql`, 지난 수용 테스트가 `add_preference_options` 로 끝나는 파일을 하나로 보고 찾기 때문
+에이전트 결정: 새 성격은 목록 끝에, `NOT_DRINK` 는 `DRINK` 바로 뒤에 둠, `NOT_SMOKE` 와 같은 배치이고 이름으로 저장되어 순서는 동작에 영향 없음
