@@ -3,3 +3,4 @@
 | 2026-12-28T12:14:33.131998+00:00 | tester:test-r1 | tester | agy/gemini-helium | high | d-20261228-preference-options-test-r1-1 | unknown | unknown | unknown | unknown |
 | 2026-12-28T12:31:00.730603+00:00 | judge:judge-1 | judge | agy/gemini-helium | high | d-20261228-preference-options-judge-1 | unknown | unknown | unknown | unknown |
 | 2026-12-28T12:33:12.487480+00:00 | tester:test-r2 | tester | agy/gemini-helium | high | d-20261228-preference-options-test-r2-1 | unknown | unknown | unknown | unknown |
+| 2026-12-28T12:50:40.662545+00:00 | tester:test-r3 | tester | agy/gemini-helium | high | d-20261228-preference-options-test-r3-1 | unknown | unknown | unknown | unknown |
