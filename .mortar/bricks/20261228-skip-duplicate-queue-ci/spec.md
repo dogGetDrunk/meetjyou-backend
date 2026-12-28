@@ -38,6 +38,7 @@ Any exception (git failure, HTTP error, timeout, empty body, invalid JSON, missi
 ### REQ-003 Documents (AC13)
 
 - Root `CLAUDE.md`, the CI bullet: when the queue skips, and that anything unconfirmed runs the full check.
+- `build.gradle.kts`: the test tasks declare `ci.yml` and `scripts/ci-queue-skip.py` as inputs. The acceptance tests read both at run time; undeclared, Gradle restores an old pass from its cache when only those files change.
 - `ci.yml` comments: the "merge queue checks never skip" sentence and the push comment that says the queue's run checks the merged code are corrected.
 
 ### Tests
