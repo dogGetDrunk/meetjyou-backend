@@ -120,6 +120,28 @@ class AuthRateLimitFilterTest : BehaviorSpec() {
             }
         }
 
+        given("소셜 계정 경로에 반복 요청이 들어올 때") {
+            fun passed(method: String, times: Int): Int {
+                val filter = AuthRateLimitFilter(ObjectMapper().registerKotlinModule())
+                var passedCount = 0
+                val chain = FilterChain { _, _ -> passedCount++ }
+                repeat(times) {
+                    val request = MockHttpServletRequest(method, "/api/v1/users/me/social-accounts")
+                    request.remoteAddr = "127.0.0.1"
+                    filter.doFilter(request, MockHttpServletResponse(), chain)
+                }
+                return passedCount
+            }
+
+            then("계정 연결(POST)은 분당 5회까지만 통과한다") {
+                passed("POST", 6) shouldBe 5
+            }
+
+            then("연결 목록 조회(GET)는 한도 대상이 아니다") {
+                passed("GET", 20) shouldBe 20
+            }
+        }
+
         given("한도 대상이 아닌 경로에 요청이 들어올 때") {
             `when`("반복 요청해도") {
                 then("항상 필터 체인을 통과시킨다") {

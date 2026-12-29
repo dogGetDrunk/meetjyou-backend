@@ -8,6 +8,11 @@ management:
     address: 127.0.0.1
 
 spring:
+  data:
+    web:
+      pageable:
+        # Tests that page through a whole list ask for more than production allows.
+        max-page-size: 2000
   datasource:
     driver-class-name: org.h2.Driver
     # Every context gets a database of its own: create-drop drops the tables when the context cache closes

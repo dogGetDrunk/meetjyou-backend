@@ -1,6 +1,11 @@
 spring:
   application:
     name: meetjyou
+  data:
+    web:
+      pageable:
+        # The most rows one list request returns; a larger size is answered with this many.
+        max-page-size: 100
   jpa:
     # Boot's own open-in-view interceptor is replaced by OpenInViewConfig, which keeps it on every path but
     # the place search: there it would hold a pooled connection through the live 관광공사 call.

@@ -1,0 +1,9 @@
+key: 20261229-request-limits
+title: 요청 제한, 정렬 허용 목록, 목록 최대 100건
+size: M
+mode: single
+engine: 57b0532763160640b53263ca0911e2a26aaeaa03
+created: '2026-12-29'
+links:
+  issue: dogGetDrunk/meetjyou-backend#413
+hidden_tests: true
