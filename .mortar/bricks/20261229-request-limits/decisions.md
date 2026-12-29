@@ -35,3 +35,5 @@
 에이전트 결정: 빈 뼈대 필요 없음 확정 인터페이스에 새 공개 타입이 없고 테스트는 HTTP 요청과 설정 값으로만 확인해, 새 코드 없이 로드됨
 
 에이전트 결정: SocialAuthConnectionIntegrationTest 는 케이스마다 다른 클라이언트 IP로 소셜 계정을 연결하게 고침. 같은 IP에서 1분에 6번 연결해 새 한도(AC3)에 걸리며, 확인하는 내용은 그대로임
+
+mission 20261229-security-perf-convention-mission v2: 승인된 intent 그대로 맞음. 2판은 푸시 발송 기준(G9)만 바꾸고 이 브릭의 G3, G4, G5 문구와 범위는 같음. 다른 브릭 담당이라 사람에게 물을 것이 없음
