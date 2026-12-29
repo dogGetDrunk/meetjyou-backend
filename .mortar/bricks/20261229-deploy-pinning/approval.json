@@ -1,0 +1,8 @@
+{
+  "approved_by": "damiannlee",
+  "approved_at": "2026-12-29T09:21:46.283774+00:00",
+  "evidence": "승인 (2026-12-29, 이 세션에서 'SSH 외부 액션을 러너의 ssh, scp 로 바꾸고, 나머지 액션을 커밋으로 고정하고, 서버 신원 확인과 로그 상한을 넣는 이 intent를 승인하시겠어요?'에 대한 답)",
+  "intent_sha256": "df0172692f69673ba035d39151a42a91a15a42a94add796f803d0fbd6b6839c2",
+  "size": "S",
+  "request_sha256": "1af61086d711f18f5382276365f3cb855f171f566dd3df4be0845fe10ed50784"
+}
