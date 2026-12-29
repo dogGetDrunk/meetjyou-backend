@@ -21,6 +21,9 @@ import java.time.Instant
 import kotlin.math.min
 
 @Service
+// Skeleton only: the new collaborators are used by the implementation commit.
+// The constructor is the settled contract of the dispatcher.
+@Suppress("UnusedPrivateProperty", "LongParameterList")
 class NotificationDispatcher(
     private val outboxRepository: NotificationOutboxRepository,
     private val targetResolver: NotificationTargetResolver,

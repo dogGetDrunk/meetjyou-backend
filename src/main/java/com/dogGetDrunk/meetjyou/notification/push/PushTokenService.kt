@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 
 @Service
+// Skeleton only: the new collaborators are used by the implementation commit.
+@Suppress("UnusedPrivateProperty")
 class PushTokenService(
     private val pushTokenRepository: PushTokenRepository,
     private val appVersionRepository: AppVersionRepository,

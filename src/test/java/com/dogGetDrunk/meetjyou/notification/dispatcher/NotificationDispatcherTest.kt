@@ -31,7 +31,8 @@ class NotificationDispatcherTest : BehaviorSpec() {
     private val objectMapper = ObjectMapper()
     private val transactionTemplate = TransactionTemplate(mockk<PlatformTransactionManager>(relaxed = true))
     private val sut = NotificationDispatcher(
-        outboxRepository, targetResolver, pushTokenRepository, sender, objectMapper, transactionTemplate, mockk<DiscordAlertService>(relaxed = true), PushDeliveryProperties(),
+        outboxRepository, targetResolver, pushTokenRepository, sender, objectMapper, transactionTemplate,
+        mockk<DiscordAlertService>(relaxed = true), PushDeliveryProperties(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf

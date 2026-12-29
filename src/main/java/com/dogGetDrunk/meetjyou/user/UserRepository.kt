@@ -13,6 +13,8 @@ import java.time.Instant
 import java.util.UUID
 
 @Repository
+// One query over the threshold: the push token cap needs the user row lock here.
+@Suppress("TooManyFunctions")
 interface UserRepository : JpaRepository<User, Long> {
     fun findByUuid(uuid: UUID): User?
 
