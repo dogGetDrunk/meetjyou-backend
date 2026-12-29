@@ -27,8 +27,6 @@ class JwtAuthFilter(
     private val jwtProvider: JwtProvider,
     private val objectMapper: ObjectMapper,
     private val authenticatedUserCache: AuthenticatedUserCache,
-    // Used once the filter hands unexpected failures over.
-    @Suppress("UnusedPrivateProperty")
     @Qualifier("handlerExceptionResolver") private val handlerExceptionResolver: HandlerExceptionResolver,
 ) : OncePerRequestFilter() {
 
@@ -68,6 +66,7 @@ class JwtAuthFilter(
     }
 
     // Returns whether the request continues down the chain; false means an error response was written.
+    @Suppress("TooGenericExceptionCaught")
     private fun tryAuthenticate(
         token: String,
         request: HttpServletRequest,
@@ -87,7 +86,16 @@ class JwtAuthFilter(
                 writeErrorResponse(response, e)
                 false
             }
+        } catch (e: Exception) {
+            handOver(e, request, response)
+            false
         }
+
+    // Anything else is a server fault, such as no database connection. Left to escape, the container would
+    // answer 401 on its error dispatch; the global handler answers it and raises the alert instead.
+    private fun handOver(e: Exception, request: HttpServletRequest, response: HttpServletResponse) {
+        handlerExceptionResolver.resolveException(request, response, null, e) ?: throw e
+    }
 
     // Filter-level failures never reach GlobalExceptionHandler, so this mirrors it: any domain
     // exception, status from its ErrorCode. Catching only the JWT family would let a non-JWT
