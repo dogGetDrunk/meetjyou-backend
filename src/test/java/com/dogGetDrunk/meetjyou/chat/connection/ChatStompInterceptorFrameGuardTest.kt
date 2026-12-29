@@ -3,9 +3,8 @@ package com.dogGetDrunk.meetjyou.chat.connection
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
-import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
-import com.dogGetDrunk.meetjyou.config.property.WebSocketProperties
 import com.dogGetDrunk.meetjyou.user.UserRepository
+import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
@@ -28,12 +27,8 @@ class ChatStompInterceptorFrameGuardTest : BehaviorSpec() {
     private val userRepository = mockk<UserRepository>()
     private val channel = mockk<MessageChannel>()
     private val chatRoomEntry = mockk<ChatRoomEntry>(relaxed = true)
-    private val sessionLimits = ChatSessionLimits(WebSocketProperties())
     private val sut = ChatStompInterceptor(
-        ChatConnectHandler(jwtProvider, chatRoomRepository, userRepository, chatRoomEntry),
-        ChatSubscriptionHandler(chatRoomRepository, companionMemberRepository, sessionLimits),
-        sessionLimits,
-        mockk<ChatErrorQueueSender>(),
+        jwtProvider, chatRoomRepository, companionMemberRepository, userRepository, chatRoomEntry,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
@@ -41,8 +36,7 @@ class ChatStompInterceptorFrameGuardTest : BehaviorSpec() {
     private fun sendMessage(destination: String?): Message<ByteArray> =
         StompHeaderAccessor.create(StompCommand.SEND).run {
             destination?.let { setDestination(it) }
-            // A connected session: before CONNECT every SEND is refused whatever its destination.
-            setSessionAttributes(mutableMapOf<String, Any>(ChatSessionAttributes.USER_UUID to UUID.randomUUID()))
+            setSessionAttributes(mutableMapOf())
             setLeaveMutable(true)
             MessageBuilder.createMessage(ByteArray(0), messageHeaders)
         }

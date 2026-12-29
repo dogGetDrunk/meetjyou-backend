@@ -10,11 +10,8 @@ import com.dogGetDrunk.meetjyou.common.exception.business.auth.UnauthenticatedEx
 import com.dogGetDrunk.meetjyou.common.exception.violatedConstraintName
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.messaging.MessagingException
-import org.springframework.messaging.converter.MessageConversionException
 import org.springframework.messaging.handler.annotation.MessageExceptionHandler
 import org.springframework.messaging.handler.annotation.MessageMapping
-import org.springframework.messaging.handler.annotation.support.MethodArgumentNotValidException
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor
 import org.springframework.messaging.simp.annotation.SendToUser
 import org.springframework.stereotype.Controller
@@ -47,18 +44,6 @@ class ChatController(
     fun handleBusinessException(e: BusinessException): ErrorResponse {
         log.info("Chat message rejected: {}", e.errorCode)
         return ErrorResponse(e.errorCode, e.value)
-    }
-
-    /**
-     * A body that can't be read is the sender's input error. Only the two exceptions the body itself
-     * raises: their parent MethodArgumentResolutionException also covers server bugs in other
-     * arguments. The body stays out of the reply and the log.
-     */
-    @MessageExceptionHandler(MessageConversionException::class, MethodArgumentNotValidException::class)
-    @SendToUser(ERROR_QUEUE, broadcast = false)
-    fun handleUnreadableBody(e: MessagingException): ErrorResponse {
-        log.info("Chat message rejected: unreadable body ({})", e.javaClass.simpleName)
-        return ErrorResponse(ErrorCode.INVALID_INPUT_VALUE)
     }
 
     /**

@@ -13,7 +13,6 @@ import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ChatRoomNotFo
 import com.dogGetDrunk.meetjyou.common.exception.business.user.UserWithdrawnException
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import com.dogGetDrunk.meetjyou.companion.member.MemberStatus
-import com.dogGetDrunk.meetjyou.config.property.WebSocketProperties
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.UserStatus
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
@@ -38,12 +37,8 @@ class ChatStompInterceptorConnectTest : BehaviorSpec() {
     private val userRepository = mockk<UserRepository>()
     private val channel = mockk<MessageChannel>()
     private val chatRoomEntry = mockk<ChatRoomEntry>(relaxed = true)
-    private val sessionLimits = ChatSessionLimits(WebSocketProperties())
     private val sut = ChatStompInterceptor(
-        ChatConnectHandler(jwtProvider, chatRoomRepository, userRepository, chatRoomEntry),
-        ChatSubscriptionHandler(chatRoomRepository, companionMemberRepository, sessionLimits),
-        sessionLimits,
-        mockk<ChatErrorQueueSender>(),
+        jwtProvider, chatRoomRepository, companionMemberRepository, userRepository, chatRoomEntry,
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
