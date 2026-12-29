@@ -1,0 +1,9 @@
+key: 20261229-push-delivery
+title: 푸시 전체 장애 뒤 재발송과 사용자별 토큰 상한
+size: M
+mode: single
+engine: 57b0532763160640b53263ca0911e2a26aaeaa03
+created: '2026-12-29'
+links:
+  issue: dogGetDrunk/meetjyou-backend#415
+hidden_tests: true
