@@ -84,8 +84,8 @@ enum class ErrorCode(
     EMPTY_CHAT_MESSAGE(HttpStatus.BAD_REQUEST, "Chat message is empty"),
     CHAT_MESSAGE_TOO_LONG(HttpStatus.BAD_REQUEST, "Chat message is too long"),
     CHAT_MESSAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "Chat message not found"),
-    CHAT_COMMAND_NOT_ALLOWED(HttpStatus.INTERNAL_SERVER_ERROR, ""),
-    CHAT_SUBSCRIPTION_LIMIT_EXCEEDED(HttpStatus.INTERNAL_SERVER_ERROR, ""),
+    CHAT_COMMAND_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "Chat command is not allowed"),
+    CHAT_SUBSCRIPTION_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "Too many subscriptions on this connection"),
 
     // Push token
     PUSH_TOKEN_NOT_FOUND(HttpStatus.NOT_FOUND, "Push token not found"),
