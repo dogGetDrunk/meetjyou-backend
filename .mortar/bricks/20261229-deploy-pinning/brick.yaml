@@ -1,0 +1,9 @@
+key: 20261229-deploy-pinning
+title: 배포 워크플로 고정과 컨테이너 로그 상한
+size: S
+mode: single
+engine: 57b0532763160640b53263ca0911e2a26aaeaa03
+created: '2026-12-29'
+links:
+  issue: dogGetDrunk/meetjyou-backend#416
+hidden_tests: true
