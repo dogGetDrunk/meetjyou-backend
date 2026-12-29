@@ -6,3 +6,4 @@
 | 2026-12-29T08:22:07.388390+00:00 | judge:judge-1 | judge | agy/gemini-helium | high | d-20261229-chat-frame-guard-judge-1 | unknown | unknown | unknown | unknown |
 | 2026-12-29T08:24:42.731157+00:00 | tester:test-r3 | tester | agy/gemini-helium | high | d-20261229-chat-frame-guard-test-r3-1 | unknown | unknown | unknown | unknown |
 | 2026-12-29T08:58:41.307597+00:00 | verifier:verify-r1 | verifier | agy/gemini-helium | high | d-20261229-chat-frame-guard-verify-r1-1 | unknown | unknown | unknown | unknown |
+| 2026-12-29T09:21:25.182981+00:00 | verifier:verify-r2 | verifier | agy/gemini-helium | high | d-20261229-chat-frame-guard-verify-r2-1 | unknown | unknown | unknown | unknown |
