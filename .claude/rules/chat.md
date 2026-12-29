@@ -11,7 +11,7 @@ paths:
 STOMP over WebSocket (`/ws-chat`, pub `/pub/**`, sub `/sub/**`). Key classes:
 - `ChatRoom` / `ChatMessage` / `ChatParticipant` — core domain (`room/`, `message/`, `participant/`)
 - `ChatService` — message handling; `ChatReadService` — read/unread state
-- `connection/` — `ChatStompInterceptor`, `ChatSessionTracker` (presence), `WebSocketEventListener`, `ChatWebSocketSessionRegistry` (open sessions, for server-side close)
+- `connection/` — `ChatStompInterceptor` (with `ChatConnectHandler`, `ChatSubscriptionHandler`), `ChatSessionLimits`, `ChatSessionTracker` (presence), `WebSocketEventListener`, `ChatWebSocketSessionRegistry` (open sessions, for server-side close)
 - `event/ChatRoomEventBroadcaster` — room events to subscribers
 
 **Channel threads:** the inbound and outbound STOMP channels run on their own executor beans (`WebSocketConfig.chatInboundChannelExecutor` 8 threads, `chatOutboundChannelExecutor` 4). Boot puts the app's only `AsyncTaskExecutor` bean (otherwise the one named `applicationTaskExecutor`) on both channels, and that overrides `registration.taskExecutor()`, so adding, removing or renaming an executor bean anywhere can silently move chat onto other threads. That once put chat on the two `@Scheduled` threads, which made STOMP the first API to fail under load (task 20261207-loadtest-round-3). `ChatChannelExecutorIntegrationTest` pins the wiring. The `preSend` interceptor still runs on the Tomcat thread; only `@MessageMapping` handlers and frame delivery use these pools
@@ -31,7 +31,13 @@ STOMP over WebSocket (`/ws-chat`, pub `/pub/**`, sub `/sub/**`). Key classes:
 - SEND rechecks membership and `User.isActive()` per message — covers the gap between commit and close
 - Accepted race: a CONNECT validated just before the removal commits can set its attributes after the close scan and stay open until it reconnects (#221 PR)
 
-**Connect entry:** presence, participant row and read cursor run on CONNECT (`ChatRoomEntry`, called last in the interceptor's CONNECT check), never in a `SessionConnectEvent` listener. Spring publishes that event after the CONNECT went through and only logs a listener's exception, so a failure there left an open, untracked connection (push while in the room, cursor stuck). A failure here becomes an ERROR frame and the connection closes; presence is undone, a committed participant row stays (each step has its own transaction so a lost unique race can be absorbed)
+**Entry rules** (`ChatStompInterceptor.preSend`, an allowlist — a new command has to be listed there):
+- Heartbeats and DISCONNECT always pass (the server sends its own DISCONNECT through the same channel). CONNECT / STOMP run the connect check. SUBSCRIBE, UNSUBSCRIBE, SEND, ACK, NACK need a connected session (`UNAUTHENTICATED`). Everything else is `CHAT_COMMAND_NOT_ALLOWED`: the simple broker forwards a client's MESSAGE frame to subscribers
+- Limits are per connection (`app.websocket.*`, defaults in `WebSocketProperties`), counted in session attributes (`ChatSessionLimits`). Over the SEND rate: the frame is dropped and `RATE_LIMIT_EXCEEDED` goes to the sender's error queue (`ChatErrorQueueSender`), connection kept. Over the live subscription count, or a SUBSCRIBE without an `id`: ERROR and close
+- A user with several connections gets the rate on each. Rejected: capping connections per user, since a dead one stays open for a while and would lock out a reconnect
+- A socket that hasn't passed CONNECT within `connect-timeout` is closed (1008 `CONNECT_TIMEOUT`, `ChatWebSocketSessionRegistry`) on the broker's scheduler, not the `@Scheduled` one
+
+**Connect entry:** presence, participant row and read cursor run on CONNECT (`ChatRoomEntry`, called last in `ChatConnectHandler`'s CONNECT check), never in a `SessionConnectEvent` listener. Spring publishes that event after the CONNECT went through and only logs a listener's exception, so a failure there left an open, untracked connection (push while in the room, cursor stuck). A failure here becomes an ERROR frame and the connection closes; presence is undone, a committed participant row stays (each step has its own transaction so a lost unique race can be absorbed)
 
 **Round trips per request:** CONNECT and SEND were the first APIs past the 1s p95 in the production load baseline (each request went to the DB a dozen times in a row). `ChatStompQueryCountIntegrationTest` pins their statement counts
 - CONNECT resolves room, post and membership once (`ChatRoomRepository.findAccess` → `ChatRoomAccess`) and the entry steps reuse it; the read step rechecks the membership on the row it locks for the cursor (`ChatReadCursorStore.lockMembership`)
@@ -44,8 +50,9 @@ STOMP over WebSocket (`/ws-chat`, pub `/pub/**`, sub `/sub/**`). Key classes:
 - Send takes room → membership rows; party exit and deletion lock membership rows, then delete the room (`CompanionExitService` → `CompanionBulkDeleter`), so a send overlapping a party's deletion can deadlock. Rare, handled like the party rules' accepted deadlocks (409 `CONCURRENT_REQUEST_CONFLICT`)
 
 **Errors to the client:** throw domain exceptions (`BusinessException`), never `IllegalArgumentException` — the app branches on `errorCode`
-- CONNECT / SUBSCRIBE rejected in `ChatStompInterceptor` → `ChatStompErrorHandler` sends an ERROR frame (`message` header = errorCode, body = `ErrorResponse` JSON) and the connection closes. JWT exceptions pass through unchanged: `EXPIRED_TOKEN` means refresh and reconnect
+- CONNECT / SUBSCRIBE rejected in `ChatStompInterceptor` (checks in `ChatConnectHandler` and `ChatSubscriptionHandler`) → `ChatStompErrorHandler` sends an ERROR frame (`message` header = errorCode, body = `ErrorResponse` JSON) and the connection closes. JWT exceptions pass through unchanged: `EXPIRED_TOKEN` means refresh and reconnect
+- A body that can't be read is `INVALID_INPUT_VALUE`. Only the body's two exceptions are handled, not their parent `MethodArgumentResolutionException`
 - A failed SEND (`@MessageMapping`) keeps the connection: `ChatController`'s `@MessageExceptionHandler` replies to the sender only on `/user/queue/errors` (needs `/queue` on the simple broker)
 
 **Testing:** `@SpringBootTest(webEnvironment = RANDOM_PORT)` + `WebSocketStompClient` — see `ChatIntegrationTest`.
-- CONNECTED means the room entry is done: `ChatRoomEntry` (presence, `chat_participant` row, read cursor) runs inside `ChatStompInterceptor`'s CONNECT check, before the broker answers. Older tests still call `ChatTestDataHelper.awaitParticipant` after connecting; it returns at once now and is harmless
+- CONNECTED means the room entry is done: `ChatRoomEntry` (presence, `chat_participant` row, read cursor) runs inside `ChatConnectHandler`'s CONNECT check, before the broker answers. Older tests still call `ChatTestDataHelper.awaitParticipant` after connecting; it returns at once now and is harmless

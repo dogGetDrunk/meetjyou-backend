@@ -1,6 +1,8 @@
 package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.common.exception.ErrorResponse
+import com.dogGetDrunk.meetjyou.common.web.SortableBy
+import com.dogGetDrunk.meetjyou.common.web.SortableList
 import com.dogGetDrunk.meetjyou.companion.CompanionExitService
 import com.dogGetDrunk.meetjyou.companion.CompanionRouteResolver
 import com.dogGetDrunk.meetjyou.config.RestControllerV1
@@ -124,6 +126,7 @@ class PostController(
     @GetMapping
     fun getAllPosts(
         @ParameterObject
+        @SortableBy(SortableList.LOUNGE_POSTS)
         @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
         @Valid
@@ -156,6 +159,7 @@ class PostController(
     fun getPostsByAuthorId(
         @PathVariable authorUuid: UUID,
         @ParameterObject
+        @SortableBy(SortableList.HOST_POSTS)
         @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable
     ): Page<GetPostResponse> {

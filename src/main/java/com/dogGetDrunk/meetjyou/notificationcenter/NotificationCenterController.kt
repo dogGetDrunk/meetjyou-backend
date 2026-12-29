@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.notificationcenter
 
+import com.dogGetDrunk.meetjyou.common.web.SortableBy
+import com.dogGetDrunk.meetjyou.common.web.SortableList
 import com.dogGetDrunk.meetjyou.config.RestControllerV1
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.NoticesSectionResponse
 import com.dogGetDrunk.meetjyou.notificationcenter.dto.ReceivedApplicationsSectionResponse
@@ -29,6 +31,7 @@ class NotificationCenterController(
     @GetMapping("/notices")
     fun getNotices(
         @ParameterObject
+        @SortableBy(SortableList.NOTICES)
         @PageableDefault(size = 20, sort = ["createdAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): NoticesSectionResponse {
         return notificationCenterService.getNotices(pageable)
@@ -45,6 +48,7 @@ class NotificationCenterController(
     @GetMapping("/received-applications")
     fun getReceivedApplications(
         @ParameterObject
+        @SortableBy(SortableList.APPLICATIONS)
         @PageableDefault(size = 20, sort = ["joinedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): ReceivedApplicationsSectionResponse {
         return notificationCenterService.getReceivedApplications(pageable)
@@ -61,6 +65,7 @@ class NotificationCenterController(
     @GetMapping("/sent-applications")
     fun getSentApplications(
         @ParameterObject
+        @SortableBy(SortableList.APPLICATIONS)
         @PageableDefault(size = 20, sort = ["statusChangedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): SentApplicationsSectionResponse {
         return notificationCenterService.getSentApplications(pageable)

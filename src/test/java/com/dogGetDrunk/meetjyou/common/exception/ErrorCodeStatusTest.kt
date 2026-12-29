@@ -53,6 +53,8 @@ private val EXPECTED_STATUS: Map<ErrorCode, HttpStatus> = mapOf(
     // 404
     ErrorCode.CHATROOM_NOT_FOUND to HttpStatus.NOT_FOUND,
     ErrorCode.CHAT_MESSAGE_NOT_FOUND to HttpStatus.NOT_FOUND,
+    ErrorCode.CHAT_COMMAND_NOT_ALLOWED to HttpStatus.BAD_REQUEST,
+    ErrorCode.CHAT_SUBSCRIPTION_LIMIT_EXCEEDED to HttpStatus.CONFLICT,
     ErrorCode.NOTICE_NOT_FOUND to HttpStatus.NOT_FOUND,
     ErrorCode.NOT_FOUND to HttpStatus.NOT_FOUND,
     ErrorCode.PARTY_JOIN_REQUEST_NOT_FOUND to HttpStatus.NOT_FOUND,

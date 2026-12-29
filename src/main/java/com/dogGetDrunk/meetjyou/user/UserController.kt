@@ -1,13 +1,17 @@
 package com.dogGetDrunk.meetjyou.user
 
+import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.common.web.SortableBy
+import com.dogGetDrunk.meetjyou.common.web.SortableList
 import com.dogGetDrunk.meetjyou.companion.CompanionListService
-import com.dogGetDrunk.meetjyou.companion.dto.MyCompanionResponse
-import com.dogGetDrunk.meetjyou.notification.preference.NotificationPreferenceService
-import com.dogGetDrunk.meetjyou.notification.preference.dto.NotificationSettingsResponse
-import com.dogGetDrunk.meetjyou.notification.preference.dto.UpdateNotificationSettingsRequest
 import com.dogGetDrunk.meetjyou.companion.CompanionService
 import com.dogGetDrunk.meetjyou.companion.dto.GetMyPartyResponse
 import com.dogGetDrunk.meetjyou.companion.dto.MyApplicationResponse
+import com.dogGetDrunk.meetjyou.companion.dto.MyCompanionResponse
+import com.dogGetDrunk.meetjyou.config.RestControllerV1
+import com.dogGetDrunk.meetjyou.notification.preference.NotificationPreferenceService
+import com.dogGetDrunk.meetjyou.notification.preference.dto.NotificationSettingsResponse
+import com.dogGetDrunk.meetjyou.notification.preference.dto.UpdateNotificationSettingsRequest
 import com.dogGetDrunk.meetjyou.plan.PlanService
 import com.dogGetDrunk.meetjyou.plan.dto.PlanSummaryResponse
 import com.dogGetDrunk.meetjyou.post.POST_LIST_MARKERS_NOTE
@@ -31,17 +35,15 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.domain.Sort
 import org.springframework.data.web.PageableDefault
 import org.springframework.http.ResponseEntity
+import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.ErrorResponse
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
-import com.dogGetDrunk.meetjyou.config.RestControllerV1
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
-import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
-import org.springframework.security.access.prepost.PreAuthorize
 import java.util.UUID
 
 @RestControllerV1
@@ -115,6 +117,7 @@ class UserController(
     @GetMapping("/{uuid}/advanced-info")
     fun getAdvancedUserProfile(
         @PathVariable uuid: UUID,
+        @SortableBy(SortableList.HOST_POSTS)
         @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): ResponseEntity<AdvancedUserResponse> {
         val publicUserResponse: PublicUserResponse = userService.getPublicUserProfile(uuid)
@@ -192,6 +195,7 @@ class UserController(
     @Operation(summary = "[admin] 모든 유저 프로필 조회")
     fun allUsersProfile(
         @ParameterObject
+        @SortableBy(SortableList.USERS)
         @PageableDefault(size = 20, sort = ["id"])
         pageable: Pageable,
     ): ResponseEntity<Page<BasicUserResponse>> {
@@ -224,6 +228,7 @@ class UserController(
     @GetMapping("/me/plans")
     fun getMyPlans(
         @ParameterObject
+        @SortableBy(SortableList.MY_PLANS)
         @PageableDefault(size = 10, sort = ["updatedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): Page<PlanSummaryResponse> {
         return planService.getMyPlans(pageable)
@@ -234,6 +239,7 @@ class UserController(
     @GetMapping("/me/parties")
     fun getMyParties(
         @ParameterObject
+        @SortableBy(SortableList.MEMBERSHIPS)
         @PageableDefault(size = 20, sort = ["joinedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): Page<GetMyPartyResponse> {
         return companionService.getMyParties(pageable)
@@ -246,6 +252,7 @@ class UserController(
     @GetMapping("/me/companions")
     fun getMyCompanions(
         @ParameterObject
+        @SortableBy(SortableList.MEMBERSHIPS)
         @PageableDefault(size = 20, sort = ["joinedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): Page<MyCompanionResponse> {
         return companionListService.getMyCompanions(pageable)
@@ -256,6 +263,7 @@ class UserController(
     @GetMapping("/me/applications")
     fun getMyApplications(
         @ParameterObject
+        @SortableBy(SortableList.APPLICATIONS)
         @PageableDefault(size = 20, sort = ["statusChangedAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): Page<MyApplicationResponse> {
         return companionService.getMyApplications(pageable)
@@ -269,6 +277,7 @@ class UserController(
     @GetMapping("/me/posts")
     fun getMyPosts(
         @ParameterObject
+        @SortableBy(SortableList.HOST_POSTS)
         @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): Page<GetPostResponse> {
         val uuid = currentUserProvider.uuid
