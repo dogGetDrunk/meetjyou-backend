@@ -6,3 +6,4 @@
 |---|---|---|---|---|---|---|
 | 2026-12-29T11:13:25.556413+00:00 | tester:test-r5 | agy/gemini-helium | xhigh | 이전 dispatch d-20261229-outage-response-test-r5-1 failed |  | d-20261229-outage-response-test-r5-2 |
 | 2026-12-29T11:23:42.328441+00:00 | tester:test-r5 | agy/gemini-helium | xhigh | 이전 dispatch d-20261229-outage-response-test-r5-2 failed |  | d-20261229-outage-response-test-r5-3 |
+| 2026-12-29T11:33:43.279761+00:00 | tester:test-r5 | agy/gemini-helium | xhigh | 이전 dispatch d-20261229-outage-response-test-r5-3 failed |  | d-20261229-outage-response-test-r5-4 |
