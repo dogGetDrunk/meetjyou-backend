@@ -6,3 +6,4 @@
 | 2026-12-29T10:28:46.867044+00:00 | tester:test-r2 | tester | agy/gemini-helium | high | d-20261229-push-delivery-test-r2-1 | unknown | unknown | unknown | unknown |
 | 2026-12-29T10:35:46.850180+00:00 | tester:test-r2 | tester | agy/gemini-helium | xhigh | d-20261229-push-delivery-test-r2-2 | unknown | unknown | unknown | unknown |
 | 2026-12-29T10:42:49.581570+00:00 | tester:test-r2 | tester | agy/gemini-helium | xhigh | d-20261229-push-delivery-test-r2-3 | unknown | unknown | unknown | unknown |
+| 2026-12-29T11:12:52.429201+00:00 | tester:test-r2 | tester | claude-opus-5-6 | xhigh | d-20261229-push-delivery-test-r2-4 | 20 | 1440372 | 214364 | 95142 |

@@ -7,7 +7,7 @@ Push delivery during a provider outage, delivery validity periods, broadcast res
 ### REQ-001 Outage detection and pause (AC1-AC10)
 
 - 요구사항:
-  - A claimed row has one outcome for outage tracking: `RESPONDED` when any target answered for the device (success or a rejection of that device), else `UNAVAILABLE` when any target failed because the service did not answer, else none (only ignored results, no targets, or a server-side error outside `send`).
+  - A claimed row has one outcome for outage tracking: `RESPONDED` when any target answered for the device (success or a rejection of that device), else `UNAVAILABLE` when any target failed because the service did not answer, else none (only ignored results, no targets, a server-side error outside `send`, or a failed result write).
   - `RESPONDED` resets the run and ends an outage. `UNAVAILABLE` extends the run. No outcome neither extends nor resets it.
   - An outage starts when either rule holds: (a) `outageBatchFailures` consecutive `UNAVAILABLE` rows inside the current batch, or (b) at least `outageMinFailures` consecutive `UNAVAILABLE` rows, counted across batches, and at least `outageMinDurationSeconds` since the first of the run. (b) applies whatever the number of pending rows.
   - On start by rule (a): every row of the current batch that failed in this run goes back to `PENDING` with the attempts it had before the claim. On start by rule (b) only: just the row whose failure started the outage does (AC2: attempts stop increasing from that failure). When one failure satisfies both rules, (a) applies. A refunded row that had just reached the attempt limit is `PENDING`, not `DEAD`. The rows not yet sent are released the same way. Rows failed in earlier batches keep their counted attempts.

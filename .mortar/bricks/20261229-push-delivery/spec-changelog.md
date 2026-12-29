@@ -7,3 +7,4 @@
 | 2026-12-29 | REQ-004 | Non-unique dedup_key and resend key stated | C-r1-03 | Claude |
 | 2026-12-29 | REQ-005 | Tie-break is id descending | C-r1-07 | Claude |
 | 2026-12-29 | REQ-001 | NotificationDispatcherRecordFailureTest added to changed tests | C-r1-09 | Claude |
+| 2026-12-29 | REQ-001 | A failed result write gives the row no outcome, as intent AC6 says | acceptance-tests-r2 Q1 | Claude |

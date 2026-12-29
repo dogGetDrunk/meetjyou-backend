@@ -39,3 +39,5 @@
 |---|---|---|---|---|
 
 사람 결정: acceptance-tests-r2 작성자를 `--designer agy` 표기로 claude-opus-5-6 에 맡김 (agy/gemini-helium 실행 3회가 보고서 형식 위반으로 실패) 사용자, "그래"
+
+에이전트 결정: acceptance-tests-r2 Q1 결과 저장에 실패한 건은 연속 실패에 세지도 끊지도 않음. 승인된 intent의 AC6이 그렇게 정했고 spec의 REQ-001 문장이 빠뜨린 것이라 spec을 맞춤. 구현은 이미 저장이 성공한 뒤에만 셈(`NotificationDispatcher.dispatchRow`)

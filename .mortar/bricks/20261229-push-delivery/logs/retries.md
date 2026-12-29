@@ -6,3 +6,4 @@
 |---|---|---|---|---|---|---|
 | 2026-12-29T10:28:56.465617+00:00 | tester:test-r2 | agy/gemini-helium | xhigh | 이전 dispatch d-20261229-push-delivery-test-r2-1 failed |  | d-20261229-push-delivery-test-r2-2 |
 | 2026-12-29T10:36:09.399869+00:00 | tester:test-r2 | agy/gemini-helium | xhigh | 이전 dispatch d-20261229-push-delivery-test-r2-2 failed |  | d-20261229-push-delivery-test-r2-3 |
+| 2026-12-29T11:01:46.631223+00:00 | tester:test-r2 | claude-opus-5-6 | xhigh | 이전 dispatch d-20261229-push-delivery-test-r2-3 failed |  | d-20261229-push-delivery-test-r2-4 |
