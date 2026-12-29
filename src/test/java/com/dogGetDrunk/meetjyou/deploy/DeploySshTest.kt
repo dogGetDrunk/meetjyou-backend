@@ -5,6 +5,7 @@ import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -78,6 +79,7 @@ class DeploySshTest : BehaviorSpec({
         Then("모든 ssh와 scp가 신원을 확인하는 설정을 쓴다") {
             val commands = steps.flatMap { "${it["run"] ?: ""}".lines() }.map { it.trim() }
                 .filter { SSH_COMMAND.containsMatchIn(it) }
+            commands.shouldNotBeEmpty()
             commands.filterNot { it.contains(HOST_ALIAS) }.shouldBeEmpty()
             commands.filter { SSH_OPTION.containsMatchIn(it) }.shouldBeEmpty()
         }
