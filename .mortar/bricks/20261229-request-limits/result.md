@@ -2,7 +2,7 @@
 
 ## 결과 요약
 
-로그인 계열 요청 제한이 같은 처리로 가는 모든 요청과 소셜 계정 연결에 걸리고, 목록 20개는 정해 둔 정렬 이름만 받으며, 한 번에 100건까지만 답함. 수용 테스트와 전체 빌드는 통과했고, Docker가 필요한 `dockerTest` 는 PR의 CI가 실행함.
+로그인 계열 요청 제한이 같은 처리로 가는 모든 요청과 소셜 계정 연결에 걸리고, 목록 20개는 정해 둔 정렬 이름만 받으며, 한 번에 100건까지만 답함. 수용 테스트와 전체 빌드, PR CI의 `dockerTest` 까지 통과함.
 
 ## 변경 내용
 
@@ -53,7 +53,7 @@
   - `SocialAuthConnectionIntegrationTest`: 케이스마다 다른 IP를 쓰게 함. 확인 항목은 같음
 - 검증의 Follow-ups(원문): "The five committed acceptance test files match `logs/acceptance-tests-r1.md` in every case, input, and assertion, with only compilation, line-length, and helper-extraction adjustments (`object : SocialVerifier` in `AuthRateLimitHttpAcceptanceTest.kt` because `SocialVerifier` is not a `fun interface`, `FilterHarness` in `AuthRateLimitFilterAcceptanceTest.kt`, `SortListCatalog`/seed helpers in `SortAllowlistAcceptanceTest.kt`, and line wrapping in `PageSizeLimitAcceptanceTest.kt` and `ServerDefaultSortErrorAcceptanceTest.kt`)."
 - 검증의 Follow-ups(원문): "`SortAllowlistAcceptanceTest.kt` checks exact UUID lists for `GET /posts` (AC7, AC10) and `GET /notices` (AC8) without a scoping filter; it is isolated today by its `@MockBean` `discordAlertService` context, but would become sensitive if another test sharing that context seeded posts or notices."
-- `dockerTest`(MySQL 정렬 테스트와 큰 목록 테스트 포함)는 로컬에 Docker가 없어 PR의 CI에서 실행
+- `dockerTest` 는 로컬에 Docker가 없어 PR의 CI에서 실행해 통과(실행 52465877871, `./gradlew build dockerTest`)
 - 관리자 목록에 관리자가 아닌 사용자가 허용되지 않은 정렬을 보내면 403이 아니라 400(정렬 검사가 권한 검사보다 먼저). 허용된 정렬이나 정렬 없이는 지금처럼 403
 - 규칙 문서 반영(convention-checks 브릭 몫): 새 목록 파라미터에는 `@SortableBy` 를 선언해야 클라이언트 정렬을 받음
 
@@ -63,5 +63,5 @@
 - G3 (전부): 확인됨. 6개 경로의 한도, 같은 처리로 가는 요청의 합산, 소셜 계정 연결 6번째 429, 다른 경로와 IP는 영향 없음, 시간이 지나면 다시 받음을 수용 테스트로 실행
 - G4 (전부): 확인됨. 목록 20개의 허용 이름은 200, 그 밖의 이름과 형식 오류는 400, 서버가 정한 정렬의 결함은 500과 알림임을 수용 테스트로 실행
 - G5 (전부): 확인됨. 운영 값 100에서 101건 이상 요청은 100건으로 줄고 다음 페이지에 나머지가 나옴을 수용 테스트로 실행
-- 확인된 사례: AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12, AC13, AC14, AC15, AC16
-- 확인되지 않은 사례: AC17 (500건 이상을 받는 기존 수용 테스트 중 `dockerTest` 쪽은 로컬에 Docker가 없어 PR의 CI에서 실행)
+- 확인된 사례: AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12, AC13, AC14, AC15, AC16, AC17
+- 확인되지 않은 사례: 없음
