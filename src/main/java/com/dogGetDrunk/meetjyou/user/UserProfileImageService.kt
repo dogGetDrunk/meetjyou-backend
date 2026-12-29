@@ -1,6 +1,8 @@
 package com.dogGetDrunk.meetjyou.user
 
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
+import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
+import com.dogGetDrunk.meetjyou.common.exception.business.ExternalServiceException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ProfileImageNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.UserImgService
@@ -46,8 +48,12 @@ class UserProfileImageService(
         return userUuids.map { uuid -> if (uuid in shown) createThumbnailPar(uuid) else null }
     }
 
+    // The flag stays on until both files are gone, so a failed delete can be retried.
     fun delete() {
-        userImgService.deleteUserProfileImg(currentUserProvider.uuid)
+        val uuid = currentUserProvider.uuid
+        if (!userImgService.deleteUserProfileImg(uuid)) {
+            throw ExternalServiceException(ErrorCode.IMAGE_STORAGE_UNAVAILABLE, uuid.toString())
+        }
         userService.clearProfileImage()
     }
 
