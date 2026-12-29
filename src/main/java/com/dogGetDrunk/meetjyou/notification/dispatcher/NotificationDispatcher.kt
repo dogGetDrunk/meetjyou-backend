@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.notification.dispatcher
 
+import com.dogGetDrunk.meetjyou.common.discord.DiscordAlertService
+import com.dogGetDrunk.meetjyou.notification.PushDeliveryProperties
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutbox
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutbox.DeliveryStatus
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository
@@ -14,6 +16,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
+import java.time.Clock
 import java.time.Instant
 import kotlin.math.min
 
@@ -25,6 +28,9 @@ class NotificationDispatcher(
     private val sender: PushNotificationSender,
     private val objectMapper: ObjectMapper,
     private val transactionTemplate: TransactionTemplate,
+    private val discordAlertService: DiscordAlertService,
+    private val properties: PushDeliveryProperties,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     private val log = LoggerFactory.getLogger(NotificationDispatcher::class.java)
     private val backoffSeconds = listOf(5L, 15L, 60L, 180L, 600L)

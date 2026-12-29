@@ -15,6 +15,7 @@ import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
 import org.hibernate.annotations.JdbcTypeCode
 import java.sql.Types
+import java.time.Instant
 import java.util.UUID
 
 @Entity
@@ -42,6 +43,12 @@ class PushToken(
 
     @JdbcTypeCode(Types.VARCHAR)
     val uuid: UUID = UUID.randomUUID()
+
+    @Column(name = "last_updated_at")
+    var lastRegisteredAt: Instant? = null
+
+    @Column(name = "created_at", updatable = false)
+    val createdAt: Instant = Instant.now()
 
     enum class PushPlatform { ANDROID, IOS, WEB }
 

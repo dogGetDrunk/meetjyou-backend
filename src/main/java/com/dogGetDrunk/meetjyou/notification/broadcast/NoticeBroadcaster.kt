@@ -47,6 +47,8 @@ class NoticeBroadcaster(
         return rows.size
     }
 
+    fun resend(noticeUuid: UUID, critical: Boolean): Int = 0
+
     // Critical notices ignore the category setting, but the global switch (notified) still applies.
     // The lookup still runs once for them, so every broadcast costs exactly one preference query.
     private fun resolveRecipients(critical: Boolean): List<User> {

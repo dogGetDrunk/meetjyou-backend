@@ -6,19 +6,25 @@ import com.dogGetDrunk.meetjyou.common.exception.business.auth.UnauthenticatedEx
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PushTokenNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.VersionNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.notification.PushDeliveryProperties
 import com.dogGetDrunk.meetjyou.notification.push.dto.PushTokenResponse
+import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.notification.push.dto.RegisterPushTokenRequest
 import com.dogGetDrunk.meetjyou.version.AppVersionRepository
 import com.dogGetDrunk.meetjyou.version.Platform
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
 
 @Service
 class PushTokenService(
     private val pushTokenRepository: PushTokenRepository,
     private val appVersionRepository: AppVersionRepository,
     private val currentUserProvider: CurrentUserProvider,
+    private val userRepository: UserRepository,
+    private val properties: PushDeliveryProperties,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     private val log = LoggerFactory.getLogger(PushTokenService::class.java)
 

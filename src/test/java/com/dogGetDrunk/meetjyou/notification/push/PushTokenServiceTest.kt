@@ -3,7 +3,9 @@ package com.dogGetDrunk.meetjyou.notification.push
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
+import com.dogGetDrunk.meetjyou.notification.PushDeliveryProperties
 import com.dogGetDrunk.meetjyou.notification.push.dto.RegisterPushTokenRequest
+import com.dogGetDrunk.meetjyou.user.UserRepository
 import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.dogGetDrunk.meetjyou.version.AppVersion
 import com.dogGetDrunk.meetjyou.version.AppVersionRepository
@@ -21,7 +23,10 @@ class PushTokenServiceTest : BehaviorSpec() {
     private val pushTokenRepository = mockk<PushTokenRepository>(relaxed = true)
     private val appVersionRepository = mockk<AppVersionRepository>(relaxed = true)
     private val currentUserProvider = mockk<CurrentUserProvider>(relaxed = true)
-    private val sut = PushTokenService(pushTokenRepository, appVersionRepository, currentUserProvider)
+    private val userRepository = mockk<UserRepository>(relaxed = true)
+    private val sut = PushTokenService(
+        pushTokenRepository, appVersionRepository, currentUserProvider, userRepository, PushDeliveryProperties(),
+    )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
