@@ -1,6 +1,6 @@
 package com.dogGetDrunk.meetjyou.notification.broadcast
 
-import com.dogGetDrunk.meetjyou.common.exception.business.duplicate.BroadcastAlreadySentException
+import com.dogGetDrunk.meetjyou.common.exception.business.notification.BroadcastAlreadySentException
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutbox
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutbox.DeliveryStatus
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository

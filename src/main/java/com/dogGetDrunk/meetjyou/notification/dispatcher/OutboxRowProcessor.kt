@@ -33,10 +33,9 @@ internal class OutboxRowProcessor(
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(OutboxRowProcessor::class.java)
-    private val backoffSeconds = listOf(5L, 15L, 60L, 180L, 600L)
 
     fun needsSend(item: NotificationOutbox, batch: DispatchBatch): Boolean =
-        !isExpired(item) && item.attempts < backoffSeconds.size && batch.targetsOf(item).isNotEmpty()
+        !isExpired(item) && item.attempts < BACKOFF_SECONDS.size && batch.targetsOf(item).isNotEmpty()
 
     // For a row that needsSend refused: expiry first, then the attempt limit, then no active token.
     fun close(item: NotificationOutbox, batch: DispatchBatch) {
@@ -44,7 +43,7 @@ internal class OutboxRowProcessor(
             isExpired(item) -> expiredStatus(item, batch.targetsOf(item))
             // A row only reaches the attempt limit without a recorded result when every claim died
             // mid-send; sending it again would repeat whatever keeps killing the worker.
-            item.attempts >= backoffSeconds.size -> DeliveryStatus.DEAD
+            item.attempts >= BACKOFF_SECONDS.size -> DeliveryStatus.DEAD
             else -> DeliveryStatus.SENT
         }
         log.info("Close outbox row without sending. outboxId={}, status={}", item.id, status)
@@ -80,11 +79,11 @@ internal class OutboxRowProcessor(
 
     fun retry(item: NotificationOutbox, deliveredJson: String?, batch: DispatchBatch) {
         val nextAttempts = item.attempts + 1
-        if (nextAttempts >= backoffSeconds.size) {
+        if (nextAttempts >= BACKOFF_SECONDS.size) {
             mark(item, DeliveryStatus.DEAD, nextAttempts, deliveredJson, batch)
             return
         }
-        val nextAt = clock.instant().plusSeconds(backoffSeconds[nextAttempts])
+        val nextAt = clock.instant().plusSeconds(BACKOFF_SECONDS[nextAttempts])
         outboxRepository.updateResult(item.id, DeliveryStatus.PENDING, nextAttempts, nextAt, deliveredJson)
     }
 
@@ -127,6 +126,10 @@ internal class OutboxRowProcessor(
     private fun readDeliveredTokenIds(item: NotificationOutbox): Set<Long> {
         val json = item.deliveredTokenIds ?: return emptySet()
         return objectMapper.readValue(json, object : TypeReference<Set<Long>>() {})
+    }
+
+    private companion object {
+        val BACKOFF_SECONDS = listOf(5L, 15L, 60L, 180L, 600L)
     }
 }
 

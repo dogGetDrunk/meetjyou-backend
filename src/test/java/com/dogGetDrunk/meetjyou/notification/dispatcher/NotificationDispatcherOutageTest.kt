@@ -11,7 +11,7 @@ import com.dogGetDrunk.meetjyou.notification.sender.PushNotificationSender
 import com.dogGetDrunk.meetjyou.notification.sender.SendResult
 import com.dogGetDrunk.meetjyou.notification.target.NotificationTargetResolver
 import com.dogGetDrunk.meetjyou.notification.target.PushTarget
-import com.dogGetDrunk.meetjyou.support.UserFixtures
+import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import com.fasterxml.jackson.databind.ObjectMapper
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
