@@ -5,6 +5,12 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 연결 실패 판별에 `SQLRecoverableException`(MySQL 통신 끊김의 상위 타입)과 `CannotGetJdbcConnectionException` 이 빠져 있었음. 둘을 더하고 원인 사슬 순환을 막음 | claude | |
+| 1 | C-r1-02 | 수용 | 조회 제한을 어느 층에서 받는지와 만료된 묶음의 답이 없었음. 완성된 `JWKSource` 바깥에서 받고, 묶음이 없거나 허용 기간이 지났으면 `KeySourceException`, 묶음과 시각은 한 객체로 저장 | claude | |
+| 1 | C-r1-03 | 수용 | Discord 연결 제한은 상수 비교로는 배선을 확인할 수 없음. 연결 제한을 읽을 수 있는 `HttpClient` 를 쓰고 경고 로그와 비대기 확인을 테스트 계획에 더함 | claude | |
+| 1 | C-r1-04 | 수용 | 묶음의 저장소 호출 생략, 중복 uuid, 트랜잭션 방식이 적혀 있지 않았음. 크기 검증은 지금도 `@Valid` 로 먼저 걸리며 그 위에 나머지를 명시함 | claude | |
+| 1 | C-r1-05 | 수용 | 삭제 두 번의 단락 평가 금지, 없는 파일의 성공 처리, AC22와 AC24의 검증 위치를 명시함 | claude | |
+| 1 | C-r1-06 | 수용 | `HandlerExceptionResolver` 빈이 둘 이상일 수 있어 `@Qualifier` 를 명시함 | claude | |
 
 ## 구현 후 검증 결정
 
