@@ -1,6 +1,9 @@
 package com.dogGetDrunk.meetjyou.notice
 
 import com.dogGetDrunk.meetjyou.common.exception.ErrorResponse
+import com.dogGetDrunk.meetjyou.common.web.SortableBy
+import com.dogGetDrunk.meetjyou.common.web.SortableList
+import com.dogGetDrunk.meetjyou.config.RestControllerV1
 import com.dogGetDrunk.meetjyou.notice.dto.NoticeRequest
 import com.dogGetDrunk.meetjyou.notice.dto.NoticeResponse
 import com.dogGetDrunk.meetjyou.notice.dto.ResendNoticeBroadcastRequest
@@ -25,7 +28,6 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
-import com.dogGetDrunk.meetjyou.config.RestControllerV1
 import org.springframework.web.bind.annotation.RequestMapping
 import java.util.UUID
 
@@ -52,6 +54,7 @@ class NoticeController(
     @GetMapping
     fun getAllNotices(
         @ParameterObject
+        @SortableBy(SortableList.NOTICES)
         @PageableDefault(size = 20, sort = ["createdAt"], direction = Sort.Direction.DESC) pageable: Pageable,
     ): ResponseEntity<Page<NoticeResponse>> {
         val result = noticeService.getAllNotices(pageable)

@@ -54,6 +54,10 @@ class SocialAuthConnectionIntegrationTest : BehaviorSpec() {
         return users.save(user)
     }
 
+    // Account linking is rate limited per client IP; each case sends from its own address.
+    private var clientIp = ""
+    private var caseCount = 0
+
     private fun jsonHeaders(): HttpHeaders {
         val headers = HttpHeaders()
         headers.contentType = MediaType.APPLICATION_JSON
@@ -68,6 +72,7 @@ class SocialAuthConnectionIntegrationTest : BehaviorSpec() {
     private fun link(user: User, provider: AuthProvider): ResponseEntity<String> {
         val headers = jsonHeaders()
         headers.setBearerAuth(jwt.generateAccessToken(user.uuid, user.role))
+        headers.set(FORWARDED_FOR, clientIp)
         val request = HttpEntity(tokenBody(provider), headers)
         return rest.postForEntity("/api/v1/users/me/social-accounts", request, String::class.java)
     }
@@ -87,6 +92,7 @@ class SocialAuthConnectionIntegrationTest : BehaviorSpec() {
         extensions(SpringExtension())
 
         beforeEach {
+            clientIp = "10.2.0.${++caseCount}"
             probe.observations.clear()
             probe.subject = UUID.randomUUID().toString()
         }
@@ -125,6 +131,7 @@ class SocialAuthConnectionIntegrationTest : BehaviorSpec() {
 
     private companion object {
         const val NICKNAME_LENGTH = 10
+        const val FORWARDED_FOR = "X-Forwarded-For"
         val PROVIDERS = listOf(AuthProvider.KAKAO, AuthProvider.GOOGLE, AuthProvider.APPLE)
     }
 }

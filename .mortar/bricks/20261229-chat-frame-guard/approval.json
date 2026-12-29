@@ -1,0 +1,8 @@
+{
+  "approved_by": "민석",
+  "approved_at": "2026-12-29T05:01:43.329096+00:00",
+  "evidence": "승인 (2026-12-29, 새 오류 코드 2개와 전송 상한이 연결마다 적용되는 한계를 포함한 intent 승인 요청에 대한 답)",
+  "intent_sha256": "aa7ee743f34d29875ccce319e061baafada4e51eeba06f515d99edcaf33b27eb",
+  "size": "M",
+  "request_sha256": "78728340e78f614407974eab37b98a29d1671834592720369230483e95df628f"
+}
