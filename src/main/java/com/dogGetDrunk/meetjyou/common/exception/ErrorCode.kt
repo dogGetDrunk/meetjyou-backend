@@ -108,6 +108,7 @@ enum class ErrorCode(
     // External service (provider outage, not the client's fault)
     SOCIAL_PROVIDER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Social login provider is unavailable"),
     IMAGE_STORAGE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Image storage is unavailable"),
+    DATABASE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Database is unavailable"),
 
     // Notification
     BROADCAST_ALREADY_SENT(HttpStatus.CONFLICT, "Broadcast was already sent"),
