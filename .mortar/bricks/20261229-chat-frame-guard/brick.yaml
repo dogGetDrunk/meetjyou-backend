@@ -1,0 +1,9 @@
+key: 20261229-chat-frame-guard
+title: '채팅 입구: 허용한 명령만 처리하고 전송과 구독 상한 두기'
+size: M
+mode: single
+engine: 57b0532763160640b53263ca0911e2a26aaeaa03
+created: '2026-12-29'
+links:
+  issue: dogGetDrunk/meetjyou-backend#412
+hidden_tests: true
