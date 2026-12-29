@@ -12,7 +12,7 @@
 | 1 | C-r1-05 | 수용 | 삭제 두 번의 단락 평가 금지, 없는 파일의 성공 처리, AC22와 AC24의 검증 위치를 명시함 | claude | |
 | 1 | C-r1-06 | 수용 | `HandlerExceptionResolver` 빈이 둘 이상일 수 있어 `@Qualifier` 를 명시함 | claude | |
 
-사람 결정: acceptance-tests-r3 repair 별도 에이전트가 숨은 테스트를 열어 실패 원인만 알리고, 그 원인을 적어 테스터가 한 번 더 고침 (민석, "진행해", 2026-12-29)
+사람 결정: acceptance-tests-r4 고치기 민석, "진행해" (2026-12-29. 별도 에이전트가 숨은 테스트를 열어 실패 원인만 알리고, 그 원인을 적어 테스터가 한 번 더 고치는 안의 승인)
 에이전트 결정: 수용 테스트 3회차가 실행되지 않은 원인은 컴파일 오류임. `ErrorCode.DATABASE_UNAVAILABLE` 은 뼈대에 더했고, 남은 것은 Kotest `eventually` 가 suspend 함수라 일반 함수에서 부를 수 없는 오류(`TimeoutAcceptanceTest`)임. `src/test` 에는 detekt(`LongMethod` 30줄, `MaxLineLength`)가 걸리며 걸리면 테스트가 실행되지 않음
 
 ## 구현 후 검증 결정
