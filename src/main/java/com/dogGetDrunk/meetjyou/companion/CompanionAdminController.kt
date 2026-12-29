@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.companion
 
+import com.dogGetDrunk.meetjyou.common.web.SortableBy
+import com.dogGetDrunk.meetjyou.common.web.SortableList
 import com.dogGetDrunk.meetjyou.companion.dto.CompanionSummaryResponse
 import com.dogGetDrunk.meetjyou.config.RestControllerV1
 import io.swagger.v3.oas.annotations.Operation
@@ -25,7 +27,7 @@ class CompanionAdminController(
     @PreAuthorize("hasAuthority('ADMIN')")
     @GetMapping("/companions")
     fun getAllCompanions(
-        @ParameterObject @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
+        @ParameterObject @SortableBy(SortableList.PARTIES) @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<CompanionSummaryResponse> = companionListService.getAllCompanions(pageable)
 
@@ -34,7 +36,7 @@ class CompanionAdminController(
     @GetMapping("/users/{userUuid}/companions")
     fun getCompanionsByUserUuid(
         @PathVariable userUuid: UUID,
-        @ParameterObject @PageableDefault(size = 10, sort = ["party.createdAt"], direction = Sort.Direction.DESC)
+        @ParameterObject @SortableBy(SortableList.MEMBERSHIPS) @PageableDefault(size = 10, sort = ["party.createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<CompanionSummaryResponse> = companionListService.getCompanionsByUserUuid(userUuid, pageable)
 
@@ -43,7 +45,7 @@ class CompanionAdminController(
     @GetMapping("/plans/{planUuid}/companions")
     fun getCompanionsByPlanUuid(
         @PathVariable planUuid: UUID,
-        @ParameterObject @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
+        @ParameterObject @SortableBy(SortableList.PARTIES) @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<CompanionSummaryResponse> = companionListService.getCompanionsByPlanUuid(planUuid, pageable)
 }

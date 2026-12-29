@@ -1,0 +1,7 @@
+# The dockerTest source set does not see src/test/resources, so only this override lives here.
+spring:
+  data:
+    web:
+      pageable:
+        # Tests that page through a whole list ask for more than production allows.
+        max-page-size: 2000
