@@ -97,7 +97,8 @@ class PartyController(
     @PreAuthorize("hasAuthority('ADMIN')")
     @GetMapping
     fun getAllParties(
-        @ParameterObject @SortableBy(SortableList.PARTIES) @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
+        @ParameterObject @SortableBy(SortableList.PARTIES)
+        @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<GetPartyResponse> {
         return companionService.getAllParties(pageable)
@@ -108,7 +109,8 @@ class PartyController(
     @GetMapping("/user/{userUuid}")
     fun getPartiesByUserUuid(
         @PathVariable userUuid: UUID,
-        @ParameterObject @SortableBy(SortableList.MEMBERSHIPS) @PageableDefault(size = 10, sort = ["party.createdAt"], direction = Sort.Direction.DESC)
+        @ParameterObject @SortableBy(SortableList.MEMBERSHIPS)
+        @PageableDefault(size = 10, sort = ["party.createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<GetPartyResponse> {
         return companionService.getPartiesByUserUuid(userUuid, pageable)
@@ -119,7 +121,8 @@ class PartyController(
     @GetMapping("/plan/{planUuid}")
     fun getPartiesByPlanUuid(
         @PathVariable planUuid: UUID,
-        @ParameterObject @SortableBy(SortableList.PARTIES) @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
+        @ParameterObject @SortableBy(SortableList.PARTIES)
+        @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<GetPartyResponse> {
         return companionService.getPartiesByPlanUuid(planUuid, pageable)

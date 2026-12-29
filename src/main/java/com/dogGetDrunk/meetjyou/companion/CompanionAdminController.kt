@@ -27,7 +27,8 @@ class CompanionAdminController(
     @PreAuthorize("hasAuthority('ADMIN')")
     @GetMapping("/companions")
     fun getAllCompanions(
-        @ParameterObject @SortableBy(SortableList.PARTIES) @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
+        @ParameterObject @SortableBy(SortableList.PARTIES)
+        @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<CompanionSummaryResponse> = companionListService.getAllCompanions(pageable)
 
@@ -36,7 +37,8 @@ class CompanionAdminController(
     @GetMapping("/users/{userUuid}/companions")
     fun getCompanionsByUserUuid(
         @PathVariable userUuid: UUID,
-        @ParameterObject @SortableBy(SortableList.MEMBERSHIPS) @PageableDefault(size = 10, sort = ["party.createdAt"], direction = Sort.Direction.DESC)
+        @ParameterObject @SortableBy(SortableList.MEMBERSHIPS)
+        @PageableDefault(size = 10, sort = ["party.createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<CompanionSummaryResponse> = companionListService.getCompanionsByUserUuid(userUuid, pageable)
 
@@ -45,7 +47,8 @@ class CompanionAdminController(
     @GetMapping("/plans/{planUuid}/companions")
     fun getCompanionsByPlanUuid(
         @PathVariable planUuid: UUID,
-        @ParameterObject @SortableBy(SortableList.PARTIES) @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
+        @ParameterObject @SortableBy(SortableList.PARTIES)
+        @PageableDefault(size = 10, sort = ["createdAt"], direction = Sort.Direction.DESC)
         pageable: Pageable,
     ): Page<CompanionSummaryResponse> = companionListService.getCompanionsByPlanUuid(planUuid, pageable)
 }
