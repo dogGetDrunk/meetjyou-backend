@@ -23,6 +23,8 @@
 
 에이전트 결정: acceptance-tests-r5 원인 3 (AC28): 원인 사슬이 순환하는 예외를 웹 요청에 태우면 Spring 이 처리기를 고르다 `StackOverflowError` 를 냄. 순환 확인은 `Throwable.isDatabaseConnectionFailure()` 를 직접 부르는 단위 확인으로 함(intent 의 AC28 은 순환 사슬의 웹 응답을 요구하지 않음)
 
+에이전트 결정: acceptance-tests-r5 보고서는 역할 지시의 절(Verdicts, Technique tables, Tests, Removed, Earlier tests, Questions, Dependency proposal) 제목만 쓰고, 위 원인에 대한 답이나 수리 내역을 새 절로 만들지 않음. 이유: 앞의 두 실행이 없는 절을 더해 실패함
+
 ## 구현 후 검증 결정
 
 > `logs/impl-verify-rN.md`의 `V-rN-NN` 항목. 값과 승인 규칙은 위와 같음. 구현을 결정에 맞게 고치면 `수용`, 이탈을 남기거나 결정을 코드에 맞춰 바꾸면 `기각-감수`(사람 승인).

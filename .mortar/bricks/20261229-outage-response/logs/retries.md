@@ -4,3 +4,4 @@
 
 | 일시 | 티켓 | 모델 | effort | 원인·로그 경로 | brick ID | dispatch ID |
 |---|---|---|---|---|---|---|
+| 2026-12-29T11:13:25.556413+00:00 | tester:test-r5 | agy/gemini-helium | xhigh | 이전 dispatch d-20261229-outage-response-test-r5-1 failed |  | d-20261229-outage-response-test-r5-2 |
