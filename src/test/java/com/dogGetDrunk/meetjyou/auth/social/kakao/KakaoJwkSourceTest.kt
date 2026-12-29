@@ -82,6 +82,31 @@ class KakaoJwkSourceTest : BehaviorSpec() {
             }
         }
 
+        given("받아 둔 키 없이 재조회 제한에 걸릴 만큼 조회하면") {
+            `when`("Kakao JWKS 조회가 계속 실패하면") {
+                then("매번 키 소스 오류다") {
+                    val origin = FakeOrigin(JWKSet(KEY_1.toPublicJWK())).apply { failing = true }
+                    val cache = KakaoJwkSource.create(origin, LONG_TTL)
+
+                    repeat(REPEATED_LOOKUPS) { shouldThrow<KeySourceException> { cache.getRsaKeyByKid(KID_1) } }
+                }
+            }
+        }
+
+        given("받아 둔 키의 사용 기간이 지난 채 재조회 제한에 걸리면") {
+            `when`("그 키로 서명된 토큰이 오면") {
+                then("키 없음(401)이 아니라 계속 공급자 장애다") {
+                    val origin = FakeOrigin(JWKSet(KEY_1.toPublicJWK()))
+                    val cache = KakaoJwkSource.create(origin, SHORT_TTL, SHORT_OUTAGE_TOLERANCE, NARROW_RATE_LIMIT)
+                    cache.getRsaKeyByKid(KID_1) shouldNotBe null
+                    origin.failing = true
+                    Thread.sleep(PAST_OUTAGE_TOLERANCE_MILLIS)
+
+                    repeat(REPEATED_LOOKUPS) { shouldThrow<KeySourceException> { cache.getRsaKeyByKid(KID_1) } }
+                }
+            }
+        }
+
         given("Kakao가 키를 교체했을 때") {
             `when`("새 kid로 서명된 토큰이 오면") {
                 then("재조회해서 새 키를 찾는다") {
@@ -125,6 +150,8 @@ class KakaoJwkSourceTest : BehaviorSpec() {
 
         // Nimbus rate limiter allows two fetches per window: the initial load plus one kid-miss refresh.
         const val MAX_FETCHES_PER_RATE_LIMIT_WINDOW = 2
+        const val REPEATED_LOOKUPS = 5
+        val NARROW_RATE_LIMIT: Duration = Duration.ofMillis(80)
 
         val SHORT_TTL: Duration = Duration.ofMillis(100)
         val LONG_TTL: Duration = Duration.ofMinutes(10)
