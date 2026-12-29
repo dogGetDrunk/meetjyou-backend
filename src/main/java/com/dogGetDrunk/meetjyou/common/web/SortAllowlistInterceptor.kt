@@ -17,7 +17,7 @@ import org.springframework.web.servlet.HandlerInterceptor
 class SortAllowlistInterceptor : HandlerInterceptor {
 
     // The parser the paged arguments are resolved with, so what is checked is what would be sorted by.
-    private val sortResolver = SortHandlerMethodArgumentResolver()
+    private val sortResolver = SortParser()
 
     override fun preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any): Boolean {
         if (handler !is HandlerMethod) return true
@@ -28,12 +28,17 @@ class SortAllowlistInterceptor : HandlerInterceptor {
     }
 
     private fun validateSort(request: HttpServletRequest, parameter: MethodParameter) {
-        if (request.getParameterValues(sortResolver.getSortParameter(parameter)) == null) return
+        if (request.getParameterValues(sortResolver.parameterName(parameter)) == null) return
         val allowed = parameter.getParameterAnnotation(SortableBy::class.java)?.list?.names.orEmpty()
         val sort = sortResolver.resolveArgument(parameter, null, ServletWebRequest(request), null)
         if (sort.any { it.property !in allowed || it.isIgnoreCase }) {
             throw InvalidInputException(value = SORT_VALUE, message = "Sort is not allowed on this list.")
         }
+    }
+
+    /** Also names the request parameter a paged argument reads, which a qualifier changes. */
+    private class SortParser : SortHandlerMethodArgumentResolver() {
+        fun parameterName(parameter: MethodParameter): String = getSortParameter(parameter)
     }
 
     private companion object {
