@@ -5,6 +5,13 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | 경로 해석 방식을 spec에 적음: `RequestPath.parse(requestURI, contextPath)` 를 MVC 기본값 `PathPatternParser.defaultInstance` 로 매칭. 인코딩과 `;` 뒤 매개변수는 `PathContainer` 가 컨트롤러 매핑과 같게 처리하고, `//` 와 `..` 는 그 앞의 방화벽이 거절함 | 메인 설계자 | |
+| 1 | C-r1-02 | 수용 | 필터는 지금도 `JwtAuthFilter` 앞에 등록되어 인증 거절 전에 셈(`SecurityConfig` 의 `addFilterBefore`). 그 순서를 유지한다고 spec에 적음 | 메인 설계자 | |
+| 1 | C-r1-03 | 기각-오판 | `@SortDefault` 와 `@Qualifier` 를 쓰는 파라미터가 없어(`grep` 0건) 지적한 오류 가림이 생기지 않음. 빈 조각(`createdAt,`)은 이름이 아니라 지금처럼 무시하며, AC11의 형식 오류는 이름, 방향, `ignorecase` 에 관한 것이고 AC12는 빈 이름을 기본 정렬로 둠 | 메인 설계자 | |
+| 1 | C-r1-04 | 수용 | `dockerTest` 소스 세트는 `src/test/resources` 를 포함하지 않아(`build.gradle.kts`) 가려지는 설정이 없음. 그 사실과 새 파일에는 이 키만 둔다는 것을 spec에 적음 | 메인 설계자 | |
+| 1 | C-r1-05 | 수용 | `application.yml` 의 기본 문서에 두고, 테스트가 기본 문서의 값이 100이며 다른 문서와 프로필 파일(시크릿 파일 제외)에 같은 키가 없음을 확인함 | 메인 설계자 | |
+| 1 | C-r1-06 | 기각-오판 | 컨트롤러의 `Pageable` 파라미터는 20개이고 모두 spec에 적은 7개 파일에 있음(`grep`). `CompanionController` 에는 없고 `/users/me/companions` 는 `UserController` 에 있음 | 메인 설계자 | |
+| 1 | C-r1-07 | 수용 | 기준별 테스트 대응을 spec에 적음 | 메인 설계자 | |
 
 ## 구현 후 검증 결정
 
