@@ -15,6 +15,8 @@
 사람 결정: acceptance-tests-r4 고치기 민석, "진행해" (2026-12-29. 별도 에이전트가 숨은 테스트를 열어 실패 원인만 알리고, 그 원인을 적어 테스터가 한 번 더 고치는 안의 승인)
 에이전트 결정: 수용 테스트 3회차가 실행되지 않은 원인은 컴파일 오류임. `ErrorCode.DATABASE_UNAVAILABLE` 은 뼈대에 더했고, 남은 것은 Kotest `eventually` 가 suspend 함수라 일반 함수에서 부를 수 없는 오류(`TimeoutAcceptanceTest`)임. `src/test` 에는 detekt(`LongMethod` 30줄, `MaxLineLength`)가 걸리며 걸리면 테스트가 실행되지 않음
 
+사람 결정: acceptance-tests-r5 고치기 민석, "진행해" (2026-12-29. 별도 에이전트가 숨은 테스트를 열어 실패 원인만 알리고, 테스트 쪽 원인이면 테스터가 한 번 더 고치는 안의 승인)
+
 ## 구현 후 검증 결정
 
 > `logs/impl-verify-rN.md`의 `V-rN-NN` 항목. 값과 승인 규칙은 위와 같음. 구현을 결정에 맞게 고치면 `수용`, 이탈을 남기거나 결정을 코드에 맞춰 바꾸면 `기각-감수`(사람 승인).

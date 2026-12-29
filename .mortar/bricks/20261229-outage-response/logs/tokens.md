@@ -5,3 +5,4 @@
 | 2026-12-29T05:36:56.776191+00:00 | tester:test-r2 | tester | agy/gemini-helium | high | d-20261229-outage-response-test-r2-1 | unknown | unknown | unknown | unknown |
 | 2026-12-29T05:42:26.756425+00:00 | tester:test-r3 | tester | agy/gemini-helium | high | d-20261229-outage-response-test-r3-1 | unknown | unknown | unknown | unknown |
 | 2026-12-29T06:09:12.747672+00:00 | tester:test-r4 | tester | agy/gemini-helium | high | d-20261229-outage-response-test-r4-1 | unknown | unknown | unknown | unknown |
+| 2026-12-29T10:39:47.656283+00:00 | judge:judge-1 | judge | agy/gemini-helium | high | d-20261229-outage-response-judge-1 | unknown | unknown | unknown | unknown |
