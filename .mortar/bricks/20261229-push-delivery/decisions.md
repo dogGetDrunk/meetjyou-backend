@@ -15,6 +15,10 @@
 | 1 | C-r1-08 | 수용 | Spec now follows AC2 as written: rule (b) refunds only the failure that started the outage; rule (a) refunds the run in the batch (AC1). | Claude | |
 | 1 | C-r1-09 | 수용 | Its constructor call was confirmed; added to the test list. | Claude | |
 
+에이전트 결정: acceptance-tests-r1 Q1 `lastProbeAt` does not advance when no row of the claimed batch ends `RESPONDED` or `UNAVAILABLE`; only such a send is a probe. Each ignored or errored row gets its own backoff, so this cannot spin.
+에이전트 결정: acceptance-tests-r1 Q2 No startup validation of `PushDeliveryProperties`; the values come from code defaults and no requirement asks for it.
+에이전트 결정: acceptance-tests-r1 Q3 `PushTokenService(pushTokenRepository, appVersionRepository, currentUserProvider, userRepository: UserRepository, properties: PushDeliveryProperties, clock: Clock = Clock.systemUTC())`, the existing parameters first.
+
 ## 구현 후 검증 결정
 
 > `logs/impl-verify-rN.md`의 `V-rN-NN` 항목. 값과 승인 규칙은 위와 같음. 구현을 결정에 맞게 고치면 `수용`, 이탈을 남기거나 결정을 코드에 맞춰 바꾸면 `기각-감수`(사람 승인).
