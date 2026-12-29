@@ -27,6 +27,8 @@ class JwtAuthFilter(
     private val jwtProvider: JwtProvider,
     private val objectMapper: ObjectMapper,
     private val authenticatedUserCache: AuthenticatedUserCache,
+    // Used once the filter hands unexpected failures over.
+    @Suppress("UnusedPrivateProperty")
     @Qualifier("handlerExceptionResolver") private val handlerExceptionResolver: HandlerExceptionResolver,
 ) : OncePerRequestFilter() {
 
