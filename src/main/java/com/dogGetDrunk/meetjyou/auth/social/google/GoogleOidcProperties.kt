@@ -5,7 +5,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 @ConfigurationProperties(prefix = "auth.google")
 data class GoogleOidcProperties(
     val issuer: String,
-    val clients: Map<String, String>
+    val clients: Map<String, String>,
+    val certsUrl: String = "",
 ) {
     // Fail at startup instead of at the first login: the binder keeps an unresolved env
     // placeholder as the literal "${...}" string, so a missing env var would otherwise

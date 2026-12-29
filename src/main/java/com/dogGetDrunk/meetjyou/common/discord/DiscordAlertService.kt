@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import java.net.http.HttpClient
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
@@ -125,10 +126,15 @@ class DiscordAlertService(props: DiscordProperties) {
         )
     }
 
-    private companion object {
-        const val SERVER_ERROR_MIN_STATUS = 500
+    internal val httpClient: HttpClient = HttpClient.newHttpClient()
+
+    companion object {
+        val CONNECT_TIMEOUT: Duration = Duration.ZERO
+        val READ_TIMEOUT: Duration = Duration.ZERO
+
+        private const val SERVER_ERROR_MIN_STATUS = 500
 
         // Shown as a server error: the user saw success, but an operation needs attention.
-        const val OPERATIONAL_STATUS = 500
+        private const val OPERATIONAL_STATUS = 500
     }
 }
