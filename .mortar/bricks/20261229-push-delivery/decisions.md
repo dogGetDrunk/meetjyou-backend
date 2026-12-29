@@ -5,6 +5,15 @@
 
 | 라운드 (최대 2) | 항목 | 수용/기각 | 근거 | 메인 설계자 | 사람 승인 |
 |---|---|---|---|---|---|
+| 1 | C-r1-01 | 수용 | Spec now fixes what a returned row is written with: the attempts and available_at read by the claim query. | Claude | |
+| 1 | C-r1-02 | 기각-오판 | NotificationDispatcher.processItem marks a user with no active token SENT; DEAD is for a row whose every target failed permanently. The spec matches the code; the rule file wording is clarified in milestone 5. | Claude | |
+| 1 | C-r1-03 | 수용 | Checked V1 and V43: no unique index on dedup_key. Spec states it and the resend key. | Claude | |
+| 1 | C-r1-04 | 수용 | Spec gives the order: expiry, attempt limit, no active token, send. | Claude | |
+| 1 | C-r1-05 | 수용 | Spec fixes the initial probe cursor, ascending ids and the empty probe batch. | Claude | |
+| 1 | C-r1-06 | 수용 | Pending is counted after the rows are returned. | Claude | |
+| 1 | C-r1-07 | 수용 | Spec says id descending, matching AC24. | Claude | |
+| 1 | C-r1-08 | 수용 | Spec now follows AC2 as written: rule (b) refunds only the failure that started the outage; rule (a) refunds the run in the batch (AC1). | Claude | |
+| 1 | C-r1-09 | 수용 | Its constructor call was confirmed; added to the test list. | Claude | |
 
 ## 구현 후 검증 결정
 
