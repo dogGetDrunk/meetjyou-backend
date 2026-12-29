@@ -246,7 +246,7 @@ class TermsReconsentBroadcastApiIntegrationTest : FunSpec() {
                 repository.findFirstByTypeAndEffectiveAtLessThanEqualOrderByEffectiveAtDescIdDesc(equal.type, now)
             } returns equal
             every { repository.existsByTypeAndIdNotAndEffectiveAtLessThanEqual(equal.type, equal.id, now) } returns true
-            every { box.findAllByDedupKeyStartingWith(any()) } returns emptyList()
+            every { box.existsByDedupKeyStartingWith(any()) } returns false
             every { userTerms.findLatestByTermsType(equal.type, TermsAgreementAction.AGREED) } returns emptyList()
             every { prefs.findDisabledUserIdsByType(NotificationType.TERMS_RECONSENT) } returns emptySet()
             every { box.saveAll(any<Iterable<NotificationOutbox>>()) } returns emptyList()
@@ -255,11 +255,11 @@ class TermsReconsentBroadcastApiIntegrationTest : FunSpec() {
                 repository.findByUuidForUpdate(equal.uuid)
                 repository.findFirstByTypeAndEffectiveAtLessThanEqualOrderByEffectiveAtDescIdDesc(equal.type, now)
                 repository.existsByTypeAndIdNotAndEffectiveAtLessThanEqual(equal.type, equal.id, now)
-                box.findAllByDedupKeyStartingWith("terms_reconsent:${equal.uuid}:")
+                box.existsByDedupKeyStartingWith("terms_reconsent:${equal.uuid}:")
             }
             shouldThrow<TermsReconsentNotApplicableException> { broadcaster.resend(future.uuid) }
             verify(exactly = 1) { repository.findByUuidForUpdate(future.uuid) }
-            verify(exactly = 0) { box.findAllByDedupKeyStartingWith("terms_reconsent:${future.uuid}:") }
+            verify(exactly = 0) { box.existsByDedupKeyStartingWith("terms_reconsent:${future.uuid}:") }
         }
     }
 

@@ -62,6 +62,4 @@ interface NotificationOutboxRepository : JpaRepository<NotificationOutbox, Long>
     fun existsByDedupKey(dedupKey: String): Boolean
 
     fun existsByDedupKeyStartingWith(prefix: String): Boolean
-
-    fun findAllByDedupKeyStartingWith(prefix: String): List<NotificationOutbox>
 }

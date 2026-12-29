@@ -69,7 +69,7 @@ class NoticeService(
     // No outer transaction on purpose: the broadcaster runs REQUIRES_NEW, and an outer one
     // would hold a second connection for the whole broadcast.
     fun resendBroadcast(uuid: UUID, request: ResendNoticeBroadcastRequest): BroadcastResultResponse {
-        val count = noticeBroadcaster.resend(uuid, request.critical)
+        val count = noticeBroadcaster.broadcast(uuid, request.critical)
         log.info("Notice broadcast resent: uuid={}, critical={}, recipients={}", uuid, request.critical, count)
         return BroadcastResultResponse.of(count)
     }

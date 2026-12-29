@@ -26,7 +26,6 @@ class PushToken(
     @Enumerated(EnumType.STRING)
     val platform: PushPlatform,
 
-    @Column(length = PushToken.DEVICE_MODEL_LENGTH)
     var deviceModel: String? = null,
 
     @Column(name = "is_active")
@@ -55,6 +54,5 @@ class PushToken(
 
     companion object {
         const val UNIQUE_TOKEN = "uk_push_token_token"
-        const val DEVICE_MODEL_LENGTH = 64
     }
 }

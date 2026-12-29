@@ -41,3 +41,5 @@
 사람 결정: acceptance-tests-r2 작성자를 `--designer agy` 표기로 claude-opus-5-6 에 맡김 (agy/gemini-helium 실행 3회가 보고서 형식 위반으로 실패) 사용자, "그래"
 
 에이전트 결정: acceptance-tests-r2 Q1 결과 저장에 실패한 건은 연속 실패에 세지도 끊지도 않음. 승인된 intent의 AC6이 그렇게 정했고 spec의 REQ-001 문장이 빠뜨린 것이라 spec을 맞춤. 구현은 이미 저장이 성공한 뒤에만 셈(`NotificationDispatcher.dispatchRow`)
+
+에이전트 결정: 수리된 수용 테스트를 빈 뼈대에서 다시 확인(`mortar gate --new-tests`)하려고, 최신 main 위에 구현을 뺀 뼈대 커밋을 만들고 확인 뒤 되돌림. 엔진이 옛 뼈대 커밋의 복사본에 지금 origin/main 을 가리키려다 실패해(`git update-ref` nonexistent object) 수용 검사를 끝낼 수 없었음

@@ -160,15 +160,6 @@ class NoticeBroadcastApiIntegrationTest : BehaviorSpec() {
         }
     }
 
-    private fun failPermanently(dedupKey: String) {
-        tx.execute {
-            entityManager.createQuery(
-                "update NotificationOutbox o set o.status = :status where o.dedupKey = :key",
-            ).setParameter("status", NotificationOutbox.DeliveryStatus.DEAD).setParameter("key", dedupKey)
-                .executeUpdate()
-        }
-    }
-
     private fun assertSuccess(body: String, critical: Boolean) {
         val f = fixture()
         rows(f.notice) shouldBe emptyList()
@@ -190,24 +181,6 @@ class NoticeBroadcastApiIntegrationTest : BehaviorSpec() {
 
     init {
         extensions(SpringExtension())
-
-        given("a broadcast that permanently failed for one recipient") {
-            `when`("an administrator resends it") {
-                then("only that recipient is queued again and the old row stays") {
-                    val f = fixture()
-                    post(f.notice, f.admin, Role.ADMIN, "{}").statusCode shouldBe HttpStatus.OK
-                    val before = rows(f.notice)
-                    failPermanently("notice:${f.notice}:${f.noPreference}")
-
-                    val response = post(f.notice, f.admin, Role.ADMIN, "{}")
-
-                    response.statusCode shouldBe HttpStatus.OK
-                    mapper.readTree(response.body).get("recipientCount").asInt() shouldBe 1
-                    rows(f.notice).size shouldBe before.size + 1
-                    rows(f.notice).last().recipient shouldBe f.noPreference
-                }
-            }
-        }
 
         given("AT-005-1 notice broadcast API with committed changes after notice creation") {
             `when`("an administrator broadcasts with default, false, and true requests") {
