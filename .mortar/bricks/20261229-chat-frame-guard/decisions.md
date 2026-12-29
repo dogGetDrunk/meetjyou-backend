@@ -19,6 +19,8 @@
 
 에이전트 결정: acceptance-tests-r1 Q2 `send-rate-per-second` 가 `send-burst` 보다 커도 기동을 허용함. 한꺼번에 받는 양은 `send-burst` 로 막히고 다시 차는 속도만 빨라져 동작이 정해져 있음. 거절할 근거가 intent에 없음
 
+mission 20261229-security-perf-convention-mission v2: 바뀐 것은 푸시 발송 브릭의 기준(G9)뿐이고 이 브릭이 맡은 G1, G2의 문장은 그대로라, 승인된 intent로 계속 진행함
+
 ## 구현 후 검증 결정
 
 > `logs/impl-verify-rN.md`의 `V-rN-NN` 항목. 값과 승인 규칙은 위와 같음. 구현을 결정에 맞게 고치면 `수용`, 이탈을 남기거나 결정을 코드에 맞춰 바꾸면 `기각-감수`(사람 승인).
