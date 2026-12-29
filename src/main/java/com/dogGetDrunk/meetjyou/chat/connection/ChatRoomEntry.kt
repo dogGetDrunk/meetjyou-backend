@@ -10,7 +10,7 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Component
 
 /**
- * The side effects of an accepted CONNECT, run by [ChatStompInterceptor] before the broker answers.
+ * The side effects of an accepted CONNECT, run by [ChatConnectHandler] before the broker answers.
  * Spring publishes SessionConnectEvent only after the CONNECT went through and swallows a listener's
  * exception, so running them there left a failed entry as an open but untracked connection (pushes
  * while in the room, cursor stuck). Here a failure rejects the CONNECT with an ERROR frame instead,
