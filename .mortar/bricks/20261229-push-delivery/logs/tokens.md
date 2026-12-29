@@ -4,3 +4,4 @@
 | 2026-12-29T06:22:56.957642+00:00 | tester:test-r1 | tester | agy/gemini-helium | high | d-20261229-push-delivery-test-r1-1 | unknown | unknown | unknown | unknown |
 | 2026-12-29T10:22:09.923028+00:00 | judge:judge-1 | judge | agy/gemini-helium | high | d-20261229-push-delivery-judge-1 | unknown | unknown | unknown | unknown |
 | 2026-12-29T10:28:46.867044+00:00 | tester:test-r2 | tester | agy/gemini-helium | high | d-20261229-push-delivery-test-r2-1 | unknown | unknown | unknown | unknown |
+| 2026-12-29T10:35:46.850180+00:00 | tester:test-r2 | tester | agy/gemini-helium | xhigh | d-20261229-push-delivery-test-r2-2 | unknown | unknown | unknown | unknown |
