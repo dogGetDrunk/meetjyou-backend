@@ -17,6 +17,12 @@
 
 사람 결정: acceptance-tests-r5 고치기 민석, "진행해" (2026-12-29. 별도 에이전트가 숨은 테스트를 열어 실패 원인만 알리고, 테스트 쪽 원인이면 테스터가 한 번 더 고치는 안의 승인)
 
+에이전트 결정: acceptance-tests-r5 원인 1 (AC1~AC5, AC9, AC21, AC23): `TestRestTemplate` 이 쓰는 Apache HttpClient 5 가 503 응답을 스스로 한 번 더 보내, 요청 하나가 서버에 두 번 닿음. 자동 재시도를 끈 클라이언트를 모든 수용 테스트에 씀. 근거: 원인 진단 에이전트의 보고(엔진 실행 기록의 서버 로그 간격에서 추론)
+
+에이전트 결정: acceptance-tests-r5 원인 2 (AC12~AC14, AC27): 키 라이브러리(`JWKSourceBuilder`)는 재조회 제한 간격이 캐시 수명보다 짧아야 생성됨. 간격 < 캐시 수명으로 잡고 대기 시간과 호출 횟수 구간을 그 값에 맞춤. AC27 상태는 처음 키를 받은 뒤 키 서버가 실패해야 만들어지며, 기대는 intent 대로 로그인 성공이나 503
+
+에이전트 결정: acceptance-tests-r5 원인 3 (AC28): 원인 사슬이 순환하는 예외를 웹 요청에 태우면 Spring 이 처리기를 고르다 `StackOverflowError` 를 냄. 순환 확인은 `Throwable.isDatabaseConnectionFailure()` 를 직접 부르는 단위 확인으로 함(intent 의 AC28 은 순환 사슬의 웹 응답을 요구하지 않음)
+
 ## 구현 후 검증 결정
 
 > `logs/impl-verify-rN.md`의 `V-rN-NN` 항목. 값과 승인 규칙은 위와 같음. 구현을 결정에 맞게 고치면 `수용`, 이탈을 남기거나 결정을 코드에 맞춰 바꾸면 `기각-감수`(사람 승인).
