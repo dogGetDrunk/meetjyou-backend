@@ -35,6 +35,6 @@
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
 | X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/support/StoredRows.kt` | `save()` 가 만드는 이름(`row-` + UUID)이 40자인데 MySQL의 선호 이름 칸은 20자임. 승인된 intent는 엔티티에 20자를 적게 하므로(AC1) 이 도우미를 쓰는 두 테스트 클래스 6건이 저장 단계에서 실패함. 20자 이하의 겹치지 않는 이름으로 바꾸면 되고 확인하는 내용은 그대로 둠(intent "위험과 처리 방식"에서 사람이 승인) | test-defect | acceptance-tests-r1 |
-| X-2 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/ContextDatabaseAcceptanceTest.kt`, `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/NamedDatabaseAcceptanceTest.kt` | 두 테스트는 X-1의 도우미 `StoredRows` 를 컴파일할 때부터 씀. 숨긴 테스트 없이 돌리는 확인용 복사본에는 바뀔 `StoredRows.kt` 만 빠져 두 파일이 컴파일되지 않고, 그래서 어떤 구현으로도 확인을 통과할 수 없음(`mortar gate --new-tests` 결과 `gate-failed`). 40자 이름이 AC1과 부딪히는 것은 두 테스트가 실제로 저장하는 값이므로 도우미와 함께 옮겨야 함. X-1의 `StoredRows.kt` 와 이 두 파일을 모두 `## Earlier tests` 에 `Contradicts: AC1` 로 내고, 두 테스트의 내용과 확인하는 것은 글자 그대로 두면 됨 | | |
+| X-2 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/ContextDatabaseAcceptanceTest.kt`, `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/NamedDatabaseAcceptanceTest.kt` | 두 테스트는 X-1의 도우미 `StoredRows` 가 있어야 컴파일되고 40자 이름을 실제로 저장함(AC1과 부딪힘). 확인용 복사본에서 `StoredRows.kt` 만 빠지면 두 파일이 컴파일되지 않아 구현 전 확인이 시작되지 못함. 그래서 X-1의 도우미와 이 두 파일을 함께 교체해야 함. 두 파일은 지금 내용 그대로 다시 내면 되고 확인하는 것은 바꾸지 않음 | | |
 
 에이전트 결정: 제약 이름을 읽는 `violatedConstraintName()` 이 H2 모양도 알아보게 함. AC3이 H2에서 지금 오류 코드로 바뀌는 것을 요구하고, 이 이름이 있어야 경합 처리를 H2 테스트로 재현할 수 있음. MySQL에서 읽는 이름은 그대로임

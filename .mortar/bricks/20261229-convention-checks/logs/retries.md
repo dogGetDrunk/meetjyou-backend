@@ -4,3 +4,4 @@
 
 | 일시 | 티켓 | 모델 | effort | 원인·로그 경로 | brick ID | dispatch ID |
 |---|---|---|---|---|---|---|
+| 2026-12-30T03:41:34.793005+00:00 | tester:test-r2 | agy/gemini-helium | xhigh | 이전 dispatch d-20261229-convention-checks-test-r2-1 failed |  | d-20261229-convention-checks-test-r2-2 |
