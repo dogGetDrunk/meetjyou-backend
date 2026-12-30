@@ -55,7 +55,7 @@
 - 요구사항: no change to `db/migration` or the Flyway settings. The migration history written by Flyway 10.20.1 passes validation on the new version and nothing is applied again.
 - 수용 기준: AC13
 - 수용 테스트 ID: AT-004
-- 테스트: new dockerTest. Existing ones only migrate an empty database with the current Flyway. A database from `SharedMySql.newMigratedDatabase()` gets the checksums that Flyway 10.20.1 computes, from the committed file `src/dockerTest/resources/flyway/history-flyway-10.20.1.tsv` (tab-separated, no header: version, description, script, checksum; 64 rows), written over its `flyway_schema_history` rows with the same version. The file was generated with Flyway 10.20.1 before the version change (milestone 1) and is never regenerated. The test fails unless every row of the file matches exactly one history row with the same version, description and script. Then a Flyway configured like the application (location `classpath:db/migration`, `baselineOnMigrate`, baseline version 1) validates and migrates it: 0 migrations executed, history rows unchanged. Migrations newer than the file keep the row they have, so later migrations do not break the test.
+- 테스트: new dockerTest. Existing ones only migrate an empty database with the current Flyway. A database from `SharedMySql.newMigratedDatabase()` gets the checksums that Flyway 10.20.1 computes, from the committed file `src/dockerTest/resources/flyway/history-flyway-10.20.1.tsv` (tab-separated, no header: version, description, script, checksum; 64 rows), written over its `flyway_schema_history` rows with the same version. The file was generated with Flyway 10.20.1 before the version change and is never regenerated. Until the implementation starts it lies in this brick's folder under the same file name; the implementation adds an identical copy at the path above, and the test reads it from the class path (`/flyway/history-flyway-10.20.1.tsv`). The test fails unless every row of the file matches exactly one history row with the same version, description and script. Then a Flyway configured like the application (location `classpath:db/migration`, `baselineOnMigrate`, baseline version 1) validates and migrates it: 0 migrations executed, history rows unchanged. Migrations newer than the file keep the row they have, so later migrations do not break the test.
 
 ### REQ-005 HTTP answers to requests the framework refuses
 
@@ -92,9 +92,9 @@
 
 ## 마일스톤
 
-1. Fixture for REQ-004 (data only)
+1. Fixture for REQ-004 generated with Flyway 10.20.1 (done, in the brick folder)
 2. Acceptance tests by the tester
-3. REQ-001 and REQ-003 together, so no commit leaves the chat answers changed
+3. The fixture's copy under `src/dockerTest/resources/flyway/`, then REQ-001 and REQ-003 together, so no commit leaves the chat answers changed
 4. REQ-006, gate, verification, PR (CI runs dockerTest)
 
 ## Accepted side effects
