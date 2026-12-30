@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.acceptance.reapplylimit
 
+import com.dogGetDrunk.meetjyou.MeetjyouApplication
 import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoom
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
@@ -32,6 +33,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.sql.Connection
@@ -48,7 +50,15 @@ import java.util.concurrent.TimeUnit
  * Contenders are ordered deterministically with JDBC row locks and verified via
  * performance_schema.data_lock_waits.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    classes = [MeetjyouApplication::class],
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = [
+        "spring.config.additional-location=file:./src/test/resources/",
+        "spring.main.allow-bean-definition-overriding=true",
+    ],
+)
+@ActiveProfiles("test")
 @MockBean(
     FirebaseApp::class,
     AuthenticationDetailsProvider::class,
@@ -338,11 +348,13 @@ class CancelApplicationRaceDockerAcceptanceTest : BehaviorSpec() {
         @JvmStatic
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
+            registry.add("spring.datasource.driver-class-name") { "com.mysql.cj.jdbc.Driver" }
             registry.add("spring.datasource.url") { mysql.jdbcUrl }
             registry.add("spring.datasource.username") { mysql.username }
             registry.add("spring.datasource.password") { mysql.password }
             registry.add("spring.datasource.hikari.maximum-pool-size") { POOL_SIZE }
             registry.add("spring.datasource.hikari.minimum-idle") { MIN_IDLE }
+            registry.add("spring.jpa.database-platform") { "org.hibernate.dialect.MySQLDialect" }
             registry.add("spring.flyway.enabled") { "false" }
             registry.add("spring.jpa.hibernate.ddl-auto") { "none" }
             registry.add("spring.security.user.name") { "test" }
