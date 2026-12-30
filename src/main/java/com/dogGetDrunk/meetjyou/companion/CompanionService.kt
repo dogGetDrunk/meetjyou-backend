@@ -399,7 +399,9 @@ class CompanionService(
         requireActiveHostMembership(partyUuid, hostUuid)
 
         // Locked read so a racing approve is either seen as ACCEPTED or waits and then sees REJECTED.
-        // Only the application row is locked (approve locks post → application), so no lock cycle.
+        // The post is not locked first, but the status UPDATE takes a shared lock on its row (the foreign
+        // key shares the (post_id, status) index). Overlapping approve or cancel can deadlock: one side
+        // is rolled back and answers 409 CONCURRENT_REQUEST_CONFLICT.
         val request = lockLatestApplication(partyUuid, applicantUuid)
             ?: throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
 

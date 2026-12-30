@@ -15,3 +15,4 @@
 | 2026-12-30T09:50:50.183295+00:00 | tester:test-r4 | tester | agy/gemini-helium | high | d-20261230-reapply-limit-test-r4-1 | unknown | unknown | unknown | unknown |
 | 2026-12-30T10:19:24.821271+00:00 | verifier:verify-r1 | verifier | agy/gemini-helium | high | d-20261230-reapply-limit-verify-r1-1 | unknown | unknown | unknown | unknown |
 | 2026-12-30T10:32:15.406312+00:00 | tester:test-r5 | tester | agy/gemini-helium | high | d-20261230-reapply-limit-test-r5-1 | unknown | unknown | unknown | unknown |
+| 2026-12-30T11:13:43.236294+00:00 | tester:test-r6 | tester | agy/gemini-helium | high | d-20261230-reapply-limit-test-r6-1 | unknown | unknown | unknown | unknown |

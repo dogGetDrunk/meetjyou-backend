@@ -74,7 +74,7 @@ class CompanionApplication private constructor(
     fun accept(now: Instant = Instant.now()) = decide(ApplicationStatus.ACCEPTED, now)
     fun reject(now: Instant = Instant.now()) = decide(ApplicationStatus.REJECTED, now)
 
-    /** Keeps the note, times and read flags: the row only tells later when the applicant may apply again. */
+    /** Keeps the note, appliedAt and read flags: the row only tells later when the applicant may apply again. */
     fun cancel(now: Instant = Instant.now()) {
         status = ApplicationStatus.CANCELLED
         statusChangedAt = now

@@ -180,6 +180,21 @@ class CancelApplicationRaceDockerAcceptanceTest : BehaviorSpec() {
         return connection
     }
 
+    private fun holdRejectGapLock(postId: Long): Connection {
+        val connection = mysql.rootConnection()
+        connection.autoCommit = false
+        connection.prepareStatement(LOCK_REJECTED_GAP_SQL).use { statement ->
+            statement.setLong(1, postId)
+            statement.setString(2, STATUS_REJECTED)
+            statement.executeQuery().use { rs ->
+                while (rs.next()) {
+                    rs.getLong(1)
+                }
+            }
+        }
+        return connection
+    }
+
     private fun awaitLockWaits(table: String, expected: Int) {
         val deadline = System.currentTimeMillis() + LOCK_WAIT_TIMEOUT_MILLIS
         while (System.currentTimeMillis() < deadline) {
@@ -228,14 +243,17 @@ class CancelApplicationRaceDockerAcceptanceTest : BehaviorSpec() {
     }
 
     private fun raceRejectWinsOverCancel(s: Scene): Pair<ResponseEntity<String>, ResponseEntity<String>> {
-        val executor = Executors.newSingleThreadExecutor()
-        val holder = holdRowLock(TABLE_POST, s.post.id)
+        val executor = Executors.newFixedThreadPool(2)
+        val holder = holdRejectGapLock(s.post.id)
         try {
+            val rejectFuture = executor.submit<ResponseEntity<String>> { reject(s) }
+            awaitLockWaits(TABLE_APPLICATION, 1)
             val cancelFuture = executor.submit<ResponseEntity<String>> { cancel(s) }
             awaitLockWaits(TABLE_POST, 1)
-            val rejectResponse = reject(s)
             holder.rollback()
-            return cancelFuture.get(TIMEOUT_SECONDS, TimeUnit.SECONDS) to rejectResponse
+            val rejectResponse = rejectFuture.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            val cancelResponse = cancelFuture.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            return cancelResponse to rejectResponse
         } finally {
             holder.close()
             executor.shutdownNow()
@@ -407,6 +425,7 @@ class CancelApplicationRaceDockerAcceptanceTest : BehaviorSpec() {
 
         private const val TABLE_APPLICATION = "companion_application"
         private const val TABLE_POST = "post"
+        private const val INDEX_POST_STATUS = "idx_companion_application_post_status"
         private const val STATUS_ACCEPTED = "ACCEPTED"
         private const val STATUS_REJECTED = "REJECTED"
         private const val STATUS_CANCELLED = "CANCELLED"
@@ -414,6 +433,13 @@ class CancelApplicationRaceDockerAcceptanceTest : BehaviorSpec() {
         private const val TYPE_REJECTED = "PARTY_JOIN_REJECTED"
         private const val CODE_REQUEST_NOT_FOUND = "PARTY_JOIN_REQUEST_NOT_FOUND"
         private const val CODE_CANCEL_NOT_ALLOWED = "PARTY_JOIN_CANCEL_NOT_ALLOWED"
+
+        private val LOCK_REJECTED_GAP_SQL = """
+            SELECT id FROM $TABLE_APPLICATION
+            FORCE INDEX ($INDEX_POST_STATUS)
+            WHERE post_id = ? AND status = ?
+            FOR UPDATE
+        """.trimIndent()
 
         private const val TIMEOUT_SECONDS = 30L
         private const val LOCK_WAIT_TIMEOUT_MILLIS = 10_000L
