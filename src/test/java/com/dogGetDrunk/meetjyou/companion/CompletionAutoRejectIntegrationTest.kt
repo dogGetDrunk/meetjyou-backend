@@ -149,7 +149,7 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
 
     private fun applicationStatus(party: Post, user: User): ApplicationStatus? =
         companionApplications
-            .findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(party.legacyPartyUuid, user.uuid)?.status
+            .findLatestNotCancelled(party.legacyPartyUuid, user.uuid)?.status
 
     private fun outbox(users: Collection<User>, type: String): List<OutboxRow> =
         jdbc.query(
@@ -160,7 +160,7 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
             type, "join_rejected:%",
         ).filter { row -> users.any { it.id == row.userId } }
 
-    /** Moves the stored rejection time past the 24h re-apply cooldown. */
+    /** Moves the stored rejection time past the 3-day re-apply cooldown. */
     private fun backdateRejection(party: Post, applicant: User) {
         jdbc.update(
             "UPDATE companion_application SET status_changed_at = ? WHERE post_id = ? AND applicant_id = ?",
@@ -272,7 +272,7 @@ class CompletionAutoRejectIntegrationTest : BehaviorSpec() {
         const val TRIP_DAYS = 3L
         const val CAPACITY = 6
         const val PARTY_NAME = "제주 동행"
-        const val COOLDOWN_PASSED_HOURS = 25L
+        const val COOLDOWN_PASSED_HOURS = 73L
         const val AUTO_REJECTED = "PARTY_JOIN_AUTO_REJECTED"
         const val REJECTED = "PARTY_JOIN_REJECTED"
     }

@@ -7,4 +7,4 @@ import java.util.UUID
 class PartyJoinRejectedCooldownException(
     partyUuid: UUID,
     userUuid: UUID,
-) : InvalidInputException(ErrorCode.PARTY_JOIN_REJECTED_COOLDOWN, userUuid.toString(), "User $userUuid cannot rejoin party $partyUuid within 24 hours of rejection")
+) : InvalidInputException(ErrorCode.PARTY_JOIN_REJECTED_COOLDOWN, userUuid.toString(), "User $userUuid cannot rejoin party $partyUuid within 3 days of rejection")

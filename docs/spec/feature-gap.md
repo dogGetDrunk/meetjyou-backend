@@ -2,24 +2,13 @@
 
 - 기준: Notion 기능 정의서 2026-05-13판 (현행 문서: 온보딩·Home(라운지)·채팅·여행·마이페이지 + 약관), 코드 `518686a`(2026-12-06 대조)
 - 코드 위치는 파일 경로와 심볼 이름(함수, 클래스, 상수)으로 가리킴. 줄 번호는 주변 수정으로 밀려 조용히 틀려지므로 쓰지 않음(빌드 검사 `LineReferenceConventionTest`)
-- 1-4(회원 탈퇴)와 1-7(채팅방 목록)은 구현돼 부록 A로 옮김. 다른 항목의 번호는 유지
+- 1-1(재신청 제한), 1-4(회원 탈퇴), 1-7(채팅방 목록)은 구현돼 부록 A로 옮김. 다른 항목의 번호는 유지
 - 범위: **구현 완료 기능은 제외** — 미구현·불일치·보류 항목만 기재 (완료 판정 근거는 부록 A)
 - `(미사용)`·`(기존)` 표기 정의서 4종은 폐기본이라 제외
 - 정의서 자체 모순은 디자이너 확인 대기 — 해당 항목은 **선행 조건**에 명시
 - 범례: ⚠️ 불일치(코드가 정의서와 다르게 동작) / ❌ 미구현 / ⏸ 보류 / 🖥️ 서버 범위 밖
 
 ## 1. 불일치 — 정의서 기준 수정 명세
-
-### 1-1. ⚠️ 파티 신청 취소 후 7일 재신청 제한
-- 정의서 (Home › 신청 내역 보기): "상태 업데이트 전 취소 한다면 해당 파티에 대한 재신청 불가 (7일 간)"
-- 현재 코드: `party/PartyService.kt` 의 `cancelJoinRequest` — 취소 시 `UserParty` 행 삭제 → 즉시 재신청 가능
-- 목표 동작
-  - 취소 시 행 삭제 대신 `MemberStatus.CANCELED` 전환 + `statusChangedAt` 기록
-  - 신청 상태 분기(`party/PartyService.kt` 의 `applyJoinRequestState`, `requestJoinParty` 가 호출)에 `CANCELED` 추가: 7일 이내면 쿨다운 예외, 경과 시 `pending()` 재사용 (REJECTED 24h 분기와 동일 패턴)
-  - 7일·24h를 상수로 추출
-- 영향 모듈: party, userparty (`MemberStatus`), notificationcenter (보낸 신청 목록에서 `CANCELED` 제외 확인)
-- 테스트 포인트: 취소 직후 재신청 거절 / 7일 경과 후 재신청 성공 / 취소 건이 받은·보낸 신청 목록에 미노출
-- 선행 조건: **팀 결정** — 재신청 제한 기간(정의서는 7일)을 팀 안건으로 확정한 뒤 진행(#406)
 
 ### 1-2. ⚠️ 파티장 탈퇴 시 채팅방 파티장 변경 이벤트
 - 정의서 (채팅 › 파티장 탈퇴 정책): 파티장도 탈퇴 가능, 남은 파티원 중 **가장 먼저 들어온 1명**에게 자동 위임
@@ -102,7 +91,7 @@
 
 ## 부록 A. 완료 판정 근거 (재조사 방지)
 - 닉네임 2~8자·한/영/숫자, 한줄소개 30자, 성격 1~3개 필수 — `user/dto/UserUpdateRequest.kt`, `user/dto/RegistrationRequest.kt`
-- 거절 후 24h 재신청 — `party/PartyService.kt` 의 `applyJoinRequestState` `REJECTED` 분기
+- 동행 재신청 제한(이 문서의 옛 1-1) — 같은 동행에 직접 취소하면 30분 뒤부터 횟수 제한 없이, 거절되면 3일 뒤부터 한 번만 더, 두 번 거절되면 불가. 정의서의 취소 후 재신청 불가 기간을 대신하는 팀 결정(#406). 판단은 `companion/application/ReapplicationRule.kt` 의 `blockOf`, 막힌 이유는 409 `PARTY_JOIN_CANCELLED_COOLDOWN`, `PARTY_JOIN_REJECTED_COOLDOWN`, `PARTY_JOIN_REAPPLY_EXHAUSTED`. 취소한 신청은 `CANCELLED` 로 남고 이 판단에만 쓰임
 - 파티 종료 시 모집글 모집완료 + 계획서 스냅샷 — `party/PartyService.kt` 의 `completeParty` 와 `snapshotPlan`
 - 종료 파티 읽기 전용 / 채팅 전송 차단 — 쓰기 API는 `Party.requireNotCompleted()`(409 `PARTY_COMPLETED`), 채팅 전송은 `chat/ChatService.kt` 의 `validateMessageSendPermission` 이 종료 파티를 전송 권한 없음으로 거절
 - 채팅방 목록의 진행 중 / 지난 일정 구분(이 문서의 옛 1-7) — `chat/dto/ChatRoomSummaryResponse.kt` 의 `title`, `status`, `itinStart`, `itinFinish`. 서버는 모집글의 값을 그대로 주고 나누는 기준은 앱이 정함. `chat/ChatReadService.kt` 의 `getChatRooms`

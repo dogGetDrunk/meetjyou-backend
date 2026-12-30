@@ -69,7 +69,7 @@ class RejectJoinRequestTest : BehaviorSpec() {
 
             fun givenLatest(application: CompanionApplication): CompanionApplication {
                 every {
-                    companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+                    companionApplicationRepository.findLatestNotCancelled(
                         post.legacyPartyUuid, applicant.uuid,
                     )
                 } returns application
@@ -119,10 +119,24 @@ class RejectJoinRequestTest : BehaviorSpec() {
                 }
             }
 
+            `when`("신청을 읽은 뒤 잠글 때 신청자가 먼저 취소했으면") {
+                then("PartyJoinRequestNotFoundException을 던지고 거절로 바꾸지도 알리지도 않는다") {
+                    val cancelled = givenLatest(
+                        NotificationCenterFixtures.pendingApplication(post, applicant, id = 1).also { it.cancel() },
+                    )
+
+                    shouldThrow<PartyJoinRequestNotFoundException> {
+                        sut.rejectJoinRequest(post.legacyPartyUuid, applicant.uuid)
+                    }
+                    cancelled.status shouldBe ApplicationStatus.CANCELLED
+                    verify(exactly = 0) { publisher.publishEvent(any<Any>()) }
+                }
+            }
+
             `when`("신청이 없으면") {
                 then("PartyJoinRequestNotFoundException을 던진다") {
                     every {
-                        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+                        companionApplicationRepository.findLatestNotCancelled(
                             post.legacyPartyUuid, applicant.uuid,
                         )
                     } returns null

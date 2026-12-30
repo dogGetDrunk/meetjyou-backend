@@ -1,0 +1,9 @@
+key: 20261230-reapply-limit
+title: 동행 재신청 제한(취소 30분, 거절 3일 뒤 1회)
+size: M
+mode: single
+engine: fb8f7f5fc093c12423847750849e7b030d53d4af
+created: '2026-12-30'
+links: {}
+hidden_tests: true
+critique_outcomes: true

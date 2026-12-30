@@ -116,7 +116,7 @@ class WithdrawalCompanionExitFreshReadDockerTest : BehaviorSpec() {
     /** What a concurrent approve commits: the application is accepted, a JOINED row appears, joined goes up. */
     private fun approveInAnotherTransaction(party: Post, applicant: User) = newTx.executeWithoutResult {
         val application = companionApplicationRepository
-            .findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(party.legacyPartyUuid, applicant.uuid)
+            .findLatestNotCancelled(party.legacyPartyUuid, applicant.uuid)
             ?: error("application missing")
         application.accept()
         val locked = postRepository.findByLegacyPartyUuid(party.legacyPartyUuid) ?: error("party missing")

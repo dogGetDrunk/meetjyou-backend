@@ -140,7 +140,13 @@ class PartyController(
         return companionService.updatePartyName(partyUuid, request)
     }
 
-    @Operation(summary = "파티 가입 신청", description = "현재 로그인한 유저가 파티 가입을 신청합니다. 호스트 승인 후 참여가 확정됩니다.")
+    @Operation(
+        summary = "파티 가입 신청",
+        description = "현재 로그인한 유저가 파티 가입을 신청합니다. 호스트 승인 후 참여가 확정됩니다. " +
+            "재신청 제한은 409: 직접 취소하고 30분 안이면 `PARTY_JOIN_CANCELLED_COOLDOWN`, " +
+            "거절되고 3일 안이면 `PARTY_JOIN_REJECTED_COOLDOWN`, " +
+            "거절 뒤에는 한 번만 더 신청할 수 있어 두 번 거절되면 `PARTY_JOIN_REAPPLY_EXHAUSTED`.",
+    )
     @PostMapping("/{partyUuid}/join-requests")
     fun requestJoinParty(
         @PathVariable partyUuid: UUID,
@@ -157,7 +163,11 @@ class PartyController(
         companionService.confirmPartyImage(partyUuid)
     }
 
-    @Operation(summary = "파티 가입 신청 취소", description = "현재 로그인한 유저가 PENDING 상태인 자신의 파티 가입 신청을 취소합니다.")
+    @Operation(
+        summary = "파티 가입 신청 취소",
+        description = "현재 로그인한 유저가 PENDING 상태인 자신의 파티 가입 신청을 취소합니다. " +
+            "취소하고 30분이 지나면 다시 신청할 수 있습니다.",
+    )
     @DeleteMapping("/{partyUuid}/join-requests/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun cancelJoinRequest(@PathVariable partyUuid: UUID) {
@@ -273,7 +283,11 @@ class PartyController(
         companionService.approveJoinRequest(partyUuid, applicantUuid)
     }
 
-    @Operation(summary = "참여 신청 거절", description = "HOST가 특정 유저의 참여 신청을 거절합니다.")
+    @Operation(
+        summary = "참여 신청 거절",
+        description = "HOST가 특정 유저의 참여 신청을 거절합니다. 신청자는 3일 뒤부터 한 번만 더 신청할 수 있고, " +
+            "두 번째로 거절되면 이 파티에는 더 신청할 수 없습니다.",
+    )
     @PostMapping("/{partyUuid}/join-requests/{applicantUuid}/reject")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun rejectJoinRequest(

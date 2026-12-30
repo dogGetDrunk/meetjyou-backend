@@ -66,8 +66,8 @@ class JoinRequestRouteAcceptanceTest : BehaviorSpec() {
                 scenes.onBoth(::rejected) shouldBe listOf(DONE, DONE, COOLDOWN)
             }
             then("AC8 거절 23시간 뒤 재신청은 409다") { scenes.onBoth { reapply(it, 23) } shouldBe COOLDOWN }
-            then("AC8 거절 25시간 뒤 재신청은 새 신청이고 호스트가 다시 알림을 받는다") {
-                scenes.onBoth { reapply(it, 25) } shouldBe Answer(CREATED, null)
+            then("AC8 거절 73시간 뒤 재신청은 새 신청이고 호스트가 다시 알림을 받는다") {
+                scenes.onBoth { reapply(it, 73) } shouldBe Answer(CREATED, null)
             }
             then("AC8 정원이 차면 다른 대기 신청의 승인은 409이고 그 신청은 대기로 남는다") {
                 statuses(scenes.onBoth(::full)) shouldBe listOf(NO_CONTENT, CONFLICT)

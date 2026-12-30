@@ -134,8 +134,13 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
     private fun preloadApplication(fixture: Fixture): CompanionApplication =
         storedApplication(fixture) ?: error("application missing")
 
+    private fun storedStatuses(fixture: Fixture): List<ApplicationStatus> =
+        companionApplicationRepository
+            .findAllByPostLegacyPartyUuidAndApplicantUuid(fixture.partyUuid, fixture.applicant.uuid)
+            .map { it.status }
+
     private fun storedApplication(fixture: Fixture): CompanionApplication? =
-        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+        companionApplicationRepository.findLatestNotCancelled(
             fixture.partyUuid, fixture.applicant.uuid,
         )
 
@@ -275,7 +280,7 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
 
             `when`("그 사이 신청자가 신청 취소를 먼저 커밋하면") {
                 then("승인은 신청 없음으로 거절되고 멤버십이 되살아나지 않는다") {
-                    // Pins behavior only: H2's READ COMMITTED already hides the deleted row from a
+                    // Pins behavior only: H2's READ COMMITTED already shows the cancelled row to a
                     // plain re-query. The REPEATABLE READ case is CompanionMemberLockFreshReadDockerTest.
                     val fixture = createPartyWithApplicant(asMember = false)
 
@@ -289,7 +294,7 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
                         }
                     }
 
-                    storedApplication(fixture) shouldBe null
+                    storedStatuses(fixture) shouldBe listOf(ApplicationStatus.CANCELLED)
                     storedMembership(fixture) shouldBe null
                     storedJoined(fixture) shouldBe INITIAL_JOINED
                 }

@@ -89,6 +89,7 @@ class CompanionExitSeeder(private val context: ApplicationContext) {
         when (status) {
             ApplicationStatus.ACCEPTED -> application.accept()
             ApplicationStatus.REJECTED -> application.reject()
+            ApplicationStatus.CANCELLED -> application.cancel()
             ApplicationStatus.PENDING -> Unit
         }
         return bean<CompanionApplicationRepository>().save(application)

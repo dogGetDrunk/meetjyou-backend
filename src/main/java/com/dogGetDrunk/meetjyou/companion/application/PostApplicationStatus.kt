@@ -25,7 +25,7 @@ enum class PostApplicationStatus {
                 null -> when (latestApplication) {
                     ApplicationStatus.PENDING -> PENDING
                     ApplicationStatus.REJECTED -> REJECTED
-                    ApplicationStatus.ACCEPTED, null -> null
+                    ApplicationStatus.ACCEPTED, ApplicationStatus.CANCELLED, null -> null
                 }
             }
     }

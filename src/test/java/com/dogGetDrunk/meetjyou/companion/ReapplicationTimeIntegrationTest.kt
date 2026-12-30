@@ -107,7 +107,7 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         afterEach { cleanup() }
 
         given("먼저 신청했다가 거절된 신청자와 나중에 신청한 대기자가 있을 때") {
-            `when`("거절된 신청자가 24시간 뒤 다시 신청하면") {
+            `when`("거절된 신청자가 3일 뒤 다시 신청하면") {
                 then("모든 신청 목록이 재신청 시각을 보여주고 받은 신청은 재신청이 맨 위로 온다") {
                     val scene = seedRejectedThenOtherPending()
                     actAs(scene.reapplicant)
@@ -345,7 +345,7 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
     }
 
     private fun storedApplicationTime(scene: Scene, user: User): Instant =
-        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+        companionApplicationRepository.findLatestNotCancelled(
             scene.partyUuid, user.uuid,
         )
             ?.appliedAt
@@ -415,7 +415,7 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         const val PAGE_SIZE = 20
         const val FIRST_APPLIED_HOURS_AGO = 72L
         const val OTHER_APPLIED_HOURS_AGO = 48L
-        const val REJECTED_HOURS_AGO = 25L
+        const val REJECTED_HOURS_AGO = 73L
         const val APPROVED_HOURS_LATER = 5L
         const val APPLIED_AT = "appliedAt"
         const val OLD_REQUESTED_AT = "requestedAt"

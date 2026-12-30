@@ -159,7 +159,7 @@ class CompletionJoinRaceDockerTest : BehaviorSpec() {
     }
 
     private fun applicationStatus(seed: Seed): ApplicationStatus? =
-        companionApplications.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(seed.partyUuid, seed.applicant.uuid)
+        companionApplications.findLatestNotCancelled(seed.partyUuid, seed.applicant.uuid)
             ?.status
 
     private fun pendingCount(seed: Seed): Int =

@@ -29,6 +29,11 @@ class PostApplicationStatusTest : BehaviorSpec({
                 PostApplicationStatus.of(null, ApplicationStatus.PENDING) shouldBe PostApplicationStatus.PENDING
             }
         }
+        `when`("최근 신청이 취소됐으면") {
+            then("null이다") {
+                PostApplicationStatus.of(null, ApplicationStatus.CANCELLED) shouldBe null
+            }
+        }
         `when`("최근 신청이 거절됐으면") {
             then("REJECTED다") {
                 PostApplicationStatus.of(null, ApplicationStatus.REJECTED) shouldBe PostApplicationStatus.REJECTED

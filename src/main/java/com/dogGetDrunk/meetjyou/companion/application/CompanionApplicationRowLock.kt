@@ -8,7 +8,7 @@ import java.util.UUID
 interface CompanionApplicationRowLock {
     /**
      * Locks one application by primary key (`SELECT ... FOR UPDATE`) and returns its committed state,
-     * or null if it was deleted meanwhile (a concurrent cancel). A primary-key lookup takes a record
+     * or null if it was deleted meanwhile (a concurrent withdrawal). A primary-key lookup takes a record
      * lock only, never a gap lock, so it cannot block another applicant's insert. Discards unflushed
      * changes on that application, so call it before modifying it.
      */
