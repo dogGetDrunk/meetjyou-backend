@@ -9,3 +9,4 @@
 | 2026-12-30T08:56:13.226070+00:00 | tester:test-r3 | agy/gemini-helium | xhigh | 이전 dispatch d-20261230-reapply-limit-test-r3-3 failed |  | d-20261230-reapply-limit-test-r3-4 |
 | 2026-12-30T09:11:49.377490+00:00 | tester:test-r3 | agy/gemini-helium | xhigh | 이전 dispatch d-20261230-reapply-limit-test-r3-4 failed |  | d-20261230-reapply-limit-test-r3-5 |
 | 2026-12-30T09:21:44.265740+00:00 | tester:test-r3 | agy/gemini-helium | xhigh | 이전 dispatch d-20261230-reapply-limit-test-r3-5 failed |  | d-20261230-reapply-limit-test-r3-6 |
+| 2026-12-30T09:28:10.569540+00:00 | tester:test-r3 | agy/gemini-helium | xhigh | 이전 dispatch d-20261230-reapply-limit-test-r3-6 failed |  | d-20261230-reapply-limit-test-r3-7 |
