@@ -56,7 +56,7 @@ SPRING_PROFILES_ACTIVE=dev,db,secrets \
 - Run full `./gradlew test` before finalizing any change; report actual output. No hook enforces this: these rules and the `./gradlew build` checks are the gate (history: `docs/agent-process/README.md`)
 - Test databases (dockerTest, H2) and the exact scope of each check: `.claude/rules/testing.md`
 - dockerTest lock-wait detection: poll `performance_schema.data_lock_waits`, never `information_schema.innodb_trx.trx_state` (cached view, misses real waits → flaky CI)
-- CI: the comments in `.github/workflows/ci.yml` say when a push to main, a merge queue run or a docs-only PR skips the Gradle steps; anything unconfirmed runs the full check. Renaming the job or the Gradle step means changing the constants in `scripts/ci-queue-skip.py` too. Rejected: `paths-ignore`, since a required check that never starts blocks the PR forever
+- CI: a push to main runs only when a Gradle cache key file or `ci.yml` changed; the comments in `.github/workflows/ci.yml` say when a merge queue run or a docs-only PR skips the Gradle steps; anything unconfirmed runs the full check. Renaming the job or the Gradle step means changing the constants in `scripts/ci-queue-skip.py` too. Rejected: `paths-ignore`, since a required check that never starts blocks the PR forever
 
 ## Conventions
 
@@ -141,8 +141,8 @@ com.dogGetDrunk.meetjyou/
 ├── version/            # app version check / forced update → version.md
 ├── preference/         # user preferences + compatibility matching
 ├── image/, cloud/      # OCI Object Storage PAR URLs (thumbnails are made client-side); image/cleanup/ → party.md
-├── config/             # Spring config + @ConfigurationProperties → auth.md (SecurityConfig), chat.md (WebSocketConfig), notification.md (ScheduleConfig)
-└── common/             # exceptions, utilities, idempotency → post-plan.md (idempotency/)
+├── config/             # Spring config + @ConfigurationProperties → auth.md (SecurityConfig, KakaoOidcConfig), chat.md (WebSocketConfig, ScheduleConfig), notification.md (ScheduleConfig)
+└── common/             # exceptions, utilities, idempotency → post-plan.md (idempotency/), auth.md (filter/AuthRateLimitFilter)
 ```
 Tests (`src/test/`, `src/dockerTest/`) → testing.md
 
