@@ -118,7 +118,7 @@ A column with a length limit carries `@Column(length = ...)`. Without it H2 crea
 A new rule here names the check that enforces it, or says "no automatic check".
 - Repository call in a loop (`ConventionTest`): follows functions of the same file by name, so two overloads count as one. Not caught: a call that goes through another file, and a method reference (`ids.map(repository::find)`). Deliberate calls are listed with their reason in `LOOP_CALL_REASONS`; an entry that matches nothing fails
 - Korean comment (`ConventionTest`): two or more Korean words in a row outside quotes, production Kotlin only. Not caught: a single Korean word. Official names are listed in `OFFICIAL_KOREAN_NAMES`
-- Unique constraint name (`ConventionTest`): every `UniqueConstraint` has a name, and every name in `UniqueConstraintConflicts` is declared on an entity, except those only MySQL can express (`MYSQL_ONLY_CONSTRAINTS`). That the name exists in the Flyway schema is checked by `UniqueConstraintConflictsDockerTest`
+- Unique constraint name (`ConventionTest`): every `UniqueConstraint` on an entity has a name, and every name mapped to a 409 (`UniqueConstraintConflicts`, `UserUniqueConstraints`) is declared on an entity, except those only MySQL can express (`MYSQL_ONLY_CONSTRAINTS`). `UniqueConstraintConflictsDockerTest` (`dockerTest`) checks that every name declared on an entity, mapped or not, is a unique index in the Flyway schema
 - Column length: `EntityColumnWidthDockerTest`, see "Column length"
 
 ### Replacing a collection
