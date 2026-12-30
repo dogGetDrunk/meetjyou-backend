@@ -32,12 +32,10 @@ class NotificationDispatcherOutageTest : BehaviorSpec() {
     private val targetResolver = mockk<NotificationTargetResolver>()
     private val sender = mockk<PushNotificationSender>()
     private val alerts = mockk<DiscordAlertService>(relaxed = true)
-    private val clock = MovableClock(Instant.now())
-    private val sut = NotificationDispatcher(
-        outboxRepository, targetResolver, mockk<PushTokenRepository>(relaxed = true), sender, ObjectMapper(),
-        TransactionTemplate(mockk<PlatformTransactionManager>(relaxed = true)), alerts,
-        PushDeliveryProperties(outageBatchFailures = BATCH_FAILURES), clock,
-    )
+    // Rebuilt for every test: kotest can run several leaves on one spec instance, and the dispatcher keeps
+    // the outage it saw.
+    private lateinit var clock: MovableClock
+    private lateinit var sut: NotificationDispatcher
 
     private val user = UserFixtures.user()
 
@@ -71,6 +69,16 @@ class NotificationDispatcherOutageTest : BehaviorSpec() {
         verify(exactly = count) { sender.send(any(), any(), any(), any()) }
     }
 
+    private fun buildDispatcher() = NotificationDispatcher(
+        outboxRepository, targetResolver, mockk<PushTokenRepository>(relaxed = true), sender, ObjectMapper(),
+        TransactionTemplate(mockk<PlatformTransactionManager>(relaxed = true)), alerts,
+        PushDeliveryProperties(outageBatchFailures = BATCH_FAILURES), clock,
+    )
+
+    private fun failResultWrite(item: NotificationOutbox) {
+        every { outboxRepository.updateResult(item.id, any(), any(), any(), any()) } throws IllegalStateException("db")
+    }
+
     private fun startOutage(vararg items: NotificationOutbox) {
         claim(*items)
         items.forEach { answer(it, DOWN) }
@@ -78,7 +86,11 @@ class NotificationDispatcherOutageTest : BehaviorSpec() {
     }
 
     init {
-        beforeEach { clearAllMocks() }
+        beforeEach {
+            clearAllMocks()
+            clock = MovableClock(Instant.now())
+            sut = buildDispatcher()
+        }
 
         given("an unreachable push service") {
             val first = row(1, attempts = 4)
@@ -133,6 +145,30 @@ class NotificationDispatcherOutageTest : BehaviorSpec() {
                     clock.advance(Duration.ofSeconds(PROBE_SECONDS))
                     sut.dispatchBatch(1)
 
+                    verify(exactly = 1) { alerts.sendOperationalAlert(any(), any(), any(), any()) }
+                }
+            }
+        }
+
+        given("rows whose result cannot be saved") {
+            val down = row(1)
+            val unsavedDown = row(2)
+            val unsavedSent = row(3)
+            val nextDown = row(4)
+            val rest = row(5)
+
+            `when`("they sit between two failed rows") {
+                then("they neither add to the run of failures nor end it") {
+                    claim(down, unsavedDown, unsavedSent, nextDown, rest)
+                    listOf(down, unsavedDown, nextDown).forEach { answer(it, DOWN) }
+                    answer(unsavedSent, SendResult(ok = true))
+                    listOf(unsavedDown, unsavedSent).forEach { failResultWrite(it) }
+
+                    sut.dispatchBatch(5)
+
+                    verifySends(4)
+                    verifyRecorded(down, DeliveryStatus.PENDING, 0)
+                    verifyRecorded(nextDown, DeliveryStatus.PENDING, 0)
                     verify(exactly = 1) { alerts.sendOperationalAlert(any(), any(), any(), any()) }
                 }
             }
