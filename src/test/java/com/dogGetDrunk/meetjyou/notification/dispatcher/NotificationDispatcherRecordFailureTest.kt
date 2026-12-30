@@ -1,6 +1,8 @@
 package com.dogGetDrunk.meetjyou.notification.dispatcher
 
+import com.dogGetDrunk.meetjyou.common.discord.DiscordAlertService
 import com.dogGetDrunk.meetjyou.notification.NotificationType
+import com.dogGetDrunk.meetjyou.notification.PushDeliveryProperties
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutbox
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutbox.DeliveryStatus
 import com.dogGetDrunk.meetjyou.notification.outbox.NotificationOutboxRepository
@@ -29,6 +31,7 @@ class NotificationDispatcherRecordFailureTest : BehaviorSpec() {
     private val transactionTemplate = TransactionTemplate(mockk<PlatformTransactionManager>(relaxed = true))
     private val sut = NotificationDispatcher(
         outboxRepository, targetResolver, pushTokenRepository, sender, ObjectMapper(), transactionTemplate,
+        mockk<DiscordAlertService>(relaxed = true), PushDeliveryProperties(),
     )
 
     override fun isolationMode() = IsolationMode.InstancePerLeaf

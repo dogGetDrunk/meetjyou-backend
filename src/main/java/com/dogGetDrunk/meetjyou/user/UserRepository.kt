@@ -13,8 +13,15 @@ import java.time.Instant
 import java.util.UUID
 
 @Repository
+// One query over the threshold: the push token cap needs the user row lock here.
+@Suppress("TooManyFunctions")
 interface UserRepository : JpaRepository<User, Long> {
     fun findByUuid(uuid: UUID): User?
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.uuid = :uuid")
+    fun findByUuidForUpdate(@Param("uuid") uuid: UUID): User?
+
     fun findAllByStatusNot(status: UserStatus, pageable: Pageable): Page<User>
     fun findByEmail(email: String): User?
 
