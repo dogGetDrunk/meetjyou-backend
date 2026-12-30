@@ -32,3 +32,4 @@
 
 에이전트 결정: 취소와 동시에 들어온 승인이나 거절이 지면 404로 답함(앞서 거절된 신청이 있어도 같음) 지금 취소로 행이 지워졌을 때의 응답과 같고, 취소가 끝난 뒤 새로 들어온 요청만 AC20을 따름
 에이전트 결정: 가장 최근 신청을 찾는 저장소 메서드를 취소 제외 이름(`findLatestNotCancelled`)으로 바꿈 옛 이름을 남기면 취소한 신청까지 읽는 호출이 다시 생길 수 있음
+에이전트 결정: acceptance-tests-r1 Q1 `src/test/java/com/dogGetDrunk/meetjyou/acceptance/companionapi/JoinRequestRouteAcceptanceTest.kt` (the case that re-applies 25 hours after a rejection, and its title) and `src/test/java/com/dogGetDrunk/meetjyou/acceptance/sentread/SentApplicationReadAcceptanceTest.kt` (the `DATEADD(HOUR, -25, status_changed_at)` update before a second application); move both past 3 days, for example 73 hours, and keep every other check; 두 파일의 존재와 옛 값의 위치를 체크아웃에서 확인함
