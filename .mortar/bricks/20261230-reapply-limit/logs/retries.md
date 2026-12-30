@@ -4,3 +4,4 @@
 
 | 일시 | 티켓 | 모델 | effort | 원인·로그 경로 | brick ID | dispatch ID |
 |---|---|---|---|---|---|---|
+| 2026-12-30T08:30:25.036205+00:00 | tester:test-r3 | agy/gemini-helium | xhigh | 이전 dispatch d-20261230-reapply-limit-test-r3-1 failed |  | d-20261230-reapply-limit-test-r3-2 |

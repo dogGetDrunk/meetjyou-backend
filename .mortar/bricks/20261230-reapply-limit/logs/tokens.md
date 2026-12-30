@@ -5,3 +5,4 @@
 | 2026-12-30T07:45:16.263943+00:00 | tester:test-r2 | tester | agy/gemini-helium | high | d-20261230-reapply-limit-test-r2-1 | unknown | unknown | unknown | unknown |
 | 2026-12-30T08:25:02.755742+00:00 | judge:judge-1 | judge | agy/gemini-helium | high | d-20261230-reapply-limit-judge-1 | unknown | unknown | unknown | unknown |
 | 2026-12-30T08:29:45.133691+00:00 | tester:test-r3 | tester | agy/gemini-helium | high | d-20261230-reapply-limit-test-r3-1 | unknown | unknown | unknown | unknown |
+| 2026-12-30T08:36:36.454124+00:00 | tester:test-r3 | tester | agy/gemini-helium | xhigh | d-20261230-reapply-limit-test-r3-2 | unknown | unknown | unknown | unknown |
