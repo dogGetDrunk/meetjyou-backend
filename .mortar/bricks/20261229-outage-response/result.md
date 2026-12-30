@@ -62,9 +62,11 @@
 
 에이전트 결정: "재조회 제한 중 아는 키" 단위 테스트는 키 사용 기간이 지난 뒤의 503을 고정함. 키 라이브러리에서는 캐시 수명이 제한 간격보다 길어야 해서, 사용 기간 안에서 아는 키가 제한에 걸리는 상태가 생기지 않기 때문
 
+에이전트 결정: 미션 20261229-security-perf-convention-mission v2: 승인된 의도를 그대로 씀. 2판은 `push-delivery` 의 G9(푸시 24시간 기한)만 바꾸고 이 브릭의 G6, G7, G8은 같음
+
 ## 미션 기준 결과
 
-- 미션 20261229-security-perf-convention-mission v1
+- 미션 20261229-security-perf-convention-mission v2
 - G6 (outage-response): 확인됨. 수용 테스트 통과(DB 연결 고갈 상태의 503과 알림, 잘못된 토큰 401)
 - G7 (outage-response): 확인됨. 수용 테스트 통과(약관 주소 발급 중 활성 연결 0, 시간 제한, 키 서버 장애 반복 요청 503)
 - G8 (outage-response): 확인됨. 수용 테스트 통과(이미지 주소 404와 null, 삭제 실패 503, 탈퇴 정리)
