@@ -47,6 +47,17 @@ class NoticeBroadcaster(
         return rows.size
     }
 
+    // The admin resend: the same lock, but it may add rows next to the failed ones.
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    fun resend(noticeUuid: UUID, critical: Boolean): Int {
+        val notice = noticeRepository.findByUuidForUpdate(noticeUuid) ?: throw NoticeNotFoundException(noticeUuid)
+        val prefix = dedupPrefix(noticeUuid)
+        val recipients = outboxRepository.resendRecipients(prefix, resolveRecipients(critical))
+        val rows = buildRows(notice, recipients, prefix)
+        outboxRepository.saveAll(rows)
+        return rows.size
+    }
+
     // Critical notices ignore the category setting, but the global switch (notified) still applies.
     // The lookup still runs once for them, so every broadcast costs exactly one preference query.
     private fun resolveRecipients(critical: Boolean): List<User> {

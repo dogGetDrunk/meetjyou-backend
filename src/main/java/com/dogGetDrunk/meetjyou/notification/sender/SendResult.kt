@@ -8,4 +8,6 @@ data class SendResult(
     val tokenInvalid: Boolean = false,
     val messageId: String? = null,
     val error: String? = null,
+    val outageSignal: OutageSignal =
+        if (ok || permanent || tokenInvalid) OutageSignal.RESPONDED else OutageSignal.UNAVAILABLE,
 )

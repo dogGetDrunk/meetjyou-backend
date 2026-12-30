@@ -93,6 +93,25 @@ class FcmNotificationSenderTest : BehaviorSpec() {
             }
         }
 
+        Given("장애 판정 신호는") {
+            val signals = mapOf(
+                MessagingErrorCode.UNREGISTERED to OutageSignal.RESPONDED,
+                MessagingErrorCode.INVALID_ARGUMENT to OutageSignal.RESPONDED,
+                MessagingErrorCode.SENDER_ID_MISMATCH to OutageSignal.RESPONDED,
+                MessagingErrorCode.THIRD_PARTY_AUTH_ERROR to OutageSignal.IGNORED,
+                MessagingErrorCode.QUOTA_EXCEEDED to OutageSignal.UNAVAILABLE,
+                MessagingErrorCode.UNAVAILABLE to OutageSignal.UNAVAILABLE,
+                MessagingErrorCode.INTERNAL to OutageSignal.UNAVAILABLE,
+            )
+
+            Then("기기 거절과 서비스 무응답을 가른다") {
+                signals.forEach { (code, expected) ->
+                    every { messaging.send(any<Message>()) } throws fcmException(ErrorCode.UNKNOWN, code)
+                    send().outageSignal shouldBe expected
+                }
+            }
+        }
+
         Given("FCM 예외가 아닌 오류가 나면") {
             every { messaging.send(any<Message>()) } throws IllegalStateException("boom")
 

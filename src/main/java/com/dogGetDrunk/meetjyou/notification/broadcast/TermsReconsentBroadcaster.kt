@@ -58,7 +58,8 @@ class TermsReconsentBroadcaster(
     fun resend(termsUuid: UUID): Int {
         val terms = lockTerms(termsUuid)
         validateResendable(termsUuid, terms)
-        return writeOnce(termsUuid, terms)
+        val prefix = dedupPrefix(termsUuid)
+        return write(terms, outboxRepository.resendRecipients(prefix, resolveRecipients(terms)), prefix)
     }
 
     private fun lockTerms(termsUuid: UUID): Terms =
@@ -85,7 +86,11 @@ class TermsReconsentBroadcaster(
         if (outboxRepository.existsByDedupKeyStartingWith(prefix)) {
             throw BroadcastAlreadySentException(prefix)
         }
-        val rows = buildRows(terms, resolveRecipients(terms), prefix)
+        return write(terms, resolveRecipients(terms), prefix)
+    }
+
+    private fun write(terms: Terms, recipients: List<User>, prefix: String): Int {
+        val rows = buildRows(terms, recipients, prefix)
         outboxRepository.saveAll(rows)
         return rows.size
     }
