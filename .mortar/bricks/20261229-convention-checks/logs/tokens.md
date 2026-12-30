@@ -9,3 +9,4 @@
 | 2026-12-30T05:18:56.320201+00:00 | judge:judge-1 | judge | agy/gemini-helium | high | d-20261229-convention-checks-judge-1 | unknown | unknown | unknown | unknown |
 | 2026-12-30T05:22:10.275960+00:00 | tester:test-r3 | tester | claude-opus-5-6 | high | d-20261229-convention-checks-test-r3-1 | 10 | 476122 | 129093 | 23874 |
 | 2026-12-30T06:00:30.885451+00:00 | verifier:verify-r1 | verifier | agy/gemini-helium | high | d-20261229-convention-checks-verify-r1-1 | unknown | unknown | unknown | unknown |
+| 2026-12-30T06:02:40.559601+00:00 | verifier:verify-r2 | verifier | agy/gemini-helium | high | d-20261229-convention-checks-verify-r2-1 | unknown | unknown | unknown | unknown |
