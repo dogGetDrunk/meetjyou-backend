@@ -1,0 +1,64 @@
+1	initial schema	V1__initial_schema.sql	1673708950
+2	add refresh token table	V2__add_refresh_token_table.sql	-1039840974
+3	seed preferences	V3__seed_preferences.sql	164333706
+4	add marketing consented	V4__add_marketing_consented.sql	-1669918696
+5	add user notification preference	V5__add_user_notification_preference.sql	668278405
+8	add user party unique constraint	V8__add_user_party_unique_constraint.sql	-1523972579
+9	add user party status changed at	V9__add_user_party_status_changed_at.sql	-1504858330
+10	add platform to app version	V10__add_platform_to_app_version.sql	-1199530129
+11	make post party id not null	V11__make_post_party_id_not_null.sql	-690861946
+12	add notification center fields	V12__add_notification_center_fields.sql	1193874804
+13	seed admin user	V13__seed_admin_user.sql	288128174
+14	AddConstraints	V14__AddConstraints.sql	-1999383483
+15	add indexes	V15__add_indexes.sql	483858429
+16	add post view tables	V16__add_post_view_tables.sql	-1831726334
+17	split marketing consent columns	V17__split_marketing_consent_columns.sql	486218899
+18	add action to user terms	V18__add_action_to_user_terms.sql	-1870165485
+19	reduce etc preference options	V19__reduce_etc_preference_options.sql	-1133305389
+20	replace profile image urls with flag	V20__replace_profile_image_urls_with_flag.sql	-1751313185
+21	add party image state and plan snapshot	V21__add_party_image_state_and_plan_snapshot.sql	-144463858
+22	add plan title and timestamps	V22__add_plan_title_and_timestamps.sql	1308125930
+23	backfill plan title	V23__backfill_plan_title.sql	-1167088215
+24	drop chat participant last read at	V24__drop_chat_participant_last_read_at.sql	2098379382
+25	add platform store url and version message	V25__add_platform_store_url_and_version_message.sql	1216885291
+26	add store released to app version	V26__add_store_released_to_app_version.sql	1661811008
+27	add post created at index	V27__add_post_created_at_index.sql	507037906
+28	add user withdrawn at	V28__add_user_withdrawn_at.sql	-1906990516
+29	backfill missing chat rooms	V29__backfill_missing_chat_rooms.sql	29471200
+30	add refresh token rotation grace	V30__add_refresh_token_rotation_grace.sql	171149310
+31	create idempotency key	V31__create_idempotency_key.sql	1264553461
+32	add chat message client message id	V32__add_chat_message_client_message_id.sql	-995562232
+33	drop post joined column	V33__drop_post_joined_column.sql	-95515370
+34	backfill missing personality	V34__backfill_missing_personality.sql	265365643
+35	add outbox delivered token ids	V35__add_outbox_delivered_token_ids.sql	-708414476
+36	drop user email unique	V36__drop_user_email_unique.sql	-1206696010
+37	create user social account	V37__create_user_social_account.sql	694901958
+38	add user withdrawn at check	V38__add_user_withdrawn_at_check.sql	-608069419
+39	make social email nullable	V39__make_social_email_nullable.sql	351441336
+40	name user unique indexes	V40__name_user_unique_indexes.sql	511494341
+41	allow repeated user terms actions	V41__allow_repeated_user_terms_actions.sql	-650334378
+42	name push token and chat participant unique indexes	V42__name_push_token_and_chat_participant_unique_indexes.sql	649518438
+43	add notification outbox dedup key index	V43__add_notification_outbox_dedup_key_index.sql	-228105222
+44	create region and place	V44__create_region_and_place.sql	2146007698
+45	seed region	V45__seed_region.sql	-1775391884
+46	add travel destination refs	V46__add_travel_destination_refs.sql	-1330474871
+47	place region search index	V47__place_region_search_index.sql	1582491088
+48	add post tour content id	V48__add_post_tour_content_id.sql	1816534579
+49	add party tour content id	V49__add_party_tour_content_id.sql	216935562
+50	add plan tour content id	V50__add_plan_tour_content_id.sql	-886838995
+51	drop post party duplicates	V51__drop_post_party_duplicates.sql	819607743
+52	add party notice	V52__add_party_notice.sql	-286308738
+53	drop user external id unique	V53__drop_user_external_id_unique.sql	692570367
+54	terms single active per type	V54__terms_single_active_per_type.sql	-65251265
+55	drop unused party application	V55__drop_unused_party_application.sql	-909826114
+56	split party application	V56__split_party_application.sql	1180538747
+57	add refresh token session id	V57__add_refresh_token_session_id.sql	-37478933
+58	add marker place ref	V58__add_marker_place_ref.sql	843771910
+59	widen party plan snapshot	V59__widen_party_plan_snapshot.sql	844759381
+60	party owned plan	V60__party_owned_plan.sql	1019157809
+61	party plan notice	V61__party_plan_notice.sql	211767671
+62	companion on post	V62__companion_on_post.sql	592940388
+63	companion plan notice updated at	V63__companion_plan_notice_updated_at.sql	-345746559
+64	add preference options	V64__add_preference_options.sql	171077611
+65	post visibility and single status	V65__post_visibility_and_single_status.sql	-2015692113
+66	add designer preference values	V66__add_designer_preference_values.sql	324811932
