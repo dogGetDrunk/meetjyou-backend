@@ -44,10 +44,15 @@ class ChatStompErrorHandlerTest : BehaviorSpec() {
     init {
         given("a frame Spring refused before the interceptor") {
             val session = listOf(
-                StompCommand.SUBSCRIBE, StompCommand.UNSUBSCRIBE, StompCommand.SEND, StompCommand.ACK, StompCommand.NACK,
+                StompCommand.SUBSCRIBE,
+                StompCommand.UNSUBSCRIBE,
+                StompCommand.SEND,
+                StompCommand.ACK,
+                StompCommand.NACK,
             ).map { it to ErrorCode.UNAUTHENTICATED }
             val login = listOf(StompCommand.CONNECT, StompCommand.STOMP).map { it to ErrorCode.INVALID_INPUT_VALUE }
-            val other = listOf(StompCommand.MESSAGE, StompCommand.BEGIN).map { it to ErrorCode.CHAT_COMMAND_NOT_ALLOWED }
+            val other = listOf(StompCommand.MESSAGE, StompCommand.BEGIN)
+                .map { it to ErrorCode.CHAT_COMMAND_NOT_ALLOWED }
 
             (session + login + other).forEach { (command, errorCode) ->
                 `when`("it is $command") {
