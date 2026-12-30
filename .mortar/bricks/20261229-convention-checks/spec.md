@@ -1,18 +1,106 @@
 # Spec
 
+> Public repository: this file describes the behaviour after the change only.
+
+## Background facts (checked 2026-12-30)
+
+- H2 schemas are built from the entity annotations; production and `dockerTest` use Flyway on MySQL.
+- `AC` ids are those of `intent.md`. No app response, no migration and no error code changes.
+- `PushToken.deviceModel` already declares its length. Eight string columns are left.
+- With all lengths and constraints added, 13 test classes fail on H2 because their data is longer than MySQL allows (nickname over 10, preference name over 20). No failure came from a new unique constraint.
+- `kotlin-compiler-embeddable` is already on the test runtime classpath through Konsist; the scans below need it at compile time too.
+- Every user preference insert is one statement (`IDENTITY`), so AC5 and AC6 count SELECTs on `preference` and DELETEs on `user_preference`, never all statements.
+
 ## 요구사항
 
-### REQ-001
+### REQ-001 Column lengths
+
+- 요구사항: `@Column(length = ...)` on `Notice.title` 50, `Preference.name` 20, `Terms.version` 20, `Terms.contentHash` 64, `User.nickname` 10, `User.externalId` 100, `User.bio` 50, `AppVersion.version` 20. Numbers are named constants where the project already has one, otherwise a literal in the annotation like the other entities.
+- 수용 기준: AC1. On H2 a value of exactly the width is stored and one character more is rejected by the database.
+- 수용 테스트 ID: AT-001
+- 테스트: new; no test stores boundary values into these columns. Test data of the 11 unlocked classes is shortened, their assertions stay.
+
+### REQ-002 Column width check in both directions
+
+- 요구사항: `EntityColumnWidthDockerTest` fails when a bounded string column is mapped narrower or wider than its MySQL column and names `table.column` with both widths. Skipped: enum attributes, UUID attributes, columns with a `columnDefinition`. TEXT and JSON columns keep the present rule (mapped at least 4000).
+- 수용 기준: AC2, AC14.
+- 수용 테스트 ID: AT-002
+- 테스트: changed: `EntityColumnWidthDockerTest`. The comparison moves into `ColumnWidths` (below), whose spec needs no Docker.
+
+### REQ-003 Unique constraints on entities
+
+- 요구사항: named `UniqueConstraint`s: `UserPreference` (`user_id`, `preference_id`) `uq_user_preference`; `UserNotificationPreference` (`user_id`, `notification_type`) `uk_unp_user_type`; `AppVersion` (`version`, `platform`) `uk_version_platform`; `Terms` (`type`, `version`) `uk_terms_type_version`. Each name is a constant on its entity and `UniqueConstraintConflicts` uses that constant.
+- 수용 기준: AC3. A second identical row is rejected on H2 and `UniqueConstraintConflicts.errorCodeFor` returns the code it has today (409 conflict for the first two, duplicate version, duplicate terms version).
+- 수용 테스트 ID: AT-003
+- 테스트: new for H2; `UniqueConstraintConflictsDockerTest` stays as the MySQL proof.
+
+### REQ-004 Constraint name check
+
+- 요구사항: `UniqueConstraintNames` (below) in the `test` task reports an entity `@Table(uniqueConstraints)` entry without a name and a name in `UniqueConstraintConflicts` that no entity declares. `uk_terms_active_type` is the one MySQL-only name (generated column). `unique = true` columns are out. In `UniqueConstraintConflictsDockerTest` every declared name must exist as a unique index in the migrated MySQL schema.
+- 수용 기준: AC4, AC14.
+- 수용 테스트 ID: AT-004
+- 테스트: new scan spec plus one changed docker test.
+
+### REQ-005 Preferences saved in one read
+
+- 요구사항: `PostService.saveCompPreference` and `UserService.createUser` / `updateUser` read all needed `preference` rows with one query and match them by (type, name): the same name under another type is not a match. `updateUser` deletes the old rows of the six types with one bulk delete (`deleteByUserIdAndTypeIn`) before the inserts. A missing row keeps today's errors: `PreferenceNotFoundException` for a post, `IllegalStateException` for a user, thrown before any preference is written or deleted. An empty selection writes nothing, and on update still clears that type. Nothing selected at all: no read.
+- 수용 기준: AC5, AC6, AC7.
+- 수용 테스트 ID: AT-005
+- 테스트: new integration tests that count statements; existing `UserServiceTest` cases for the per-type helpers move to the new batch behaviour without losing a check.
+
+### REQ-006 Repository call in a loop check
+
+- 요구사항: `RepositoryCallsInLoops` (below), run over production Kotlin by `ConventionTest`. A loop is `for`, `while`, `do`, `repeat` and a lambda given to a collection operation (`forEach`, `map`, `filter`, `associate` and their relatives); the range of a `for` is not inside it. A repository call is a call on a receiver whose name ends in `Repository`, or a call without receiver inside an extension function of a `...Repository` type that is not a function of that file or a scope function. A call in a loop to a function of the same file that reaches a repository call, directly or through other functions of that file, counts too. Reported as `path:line`. Exceptions are a list of `File.function` entries, each with its reason; an entry that matches nothing fails the check.
+- 수용 기준: AC8, AC14. Known limits (other files, method references) are written in `CLAUDE.md`.
+- 수용 테스트 ID: AT-006
+- 테스트: new; the existing Konsist checks read lines and cannot see nesting.
+
+### REQ-007 Korean comment check
+
+- 요구사항: `KoreanComments` (below), run over production Kotlin by `ConventionTest`. Quoted text (`"…"`, `'…'`, backticks) is dropped from each comment line; the line is reported when two or more Hangul words follow each other with only spaces or `/ ( ) ,` between them. Exceptions are exact official names or category labels in a list. Every reported comment is rewritten in English, or deleted when it only asks a question.
+- 수용 기준: AC9, AC10, AC14.
+- 수용 테스트 ID: AT-007
+- 테스트: new.
+
+### REQ-008 Null checks, logs, comments, rules
 
 - 요구사항:
-- 수용 기준:
-- 수용 테스트 ID: AT-001
-- 테스트(기존 테스트와 방법: 그대로, 고침, 합침. 새로 만들면 기존 테스트로 확인할 수 없는 이유):
+  - The two region checks and the companion member check use `?.takeIf { … } ?: throw` with today's exceptions.
+  - The sign-up log keeps only the uuid, the social login log only the provider, the two dev login logs only the uuid.
+  - `CompanionPlanNoticeService` KDoc: members read the notice, and so do viewers of a post that shows its plan. `AccountExitService` KDoc: the DB change commits first, but the request may still hold its connection (open-in-view) while Apple is called.
+  - `CLAUDE.md`: the four checks, their exceptions and limits, the `+` exception for annotation descriptions, the corrected column length sentence, and "a new rule names the check that enforces it, or says it has none".
+- 수용 기준: AC11, AC12, AC13.
+- 수용 테스트 ID: AT-008
+- 테스트: existing API tests for the null checks where they cover both unknown and unsearchable regions, otherwise new cases; new log capture tests. AC13 is read by a person.
 
 ## 확정 인터페이스
 
 ### API 시그니처·DTO
 
+Production:
+
+- `UserPreferenceRepository.deleteByUserIdAndTypeIn(userId: Long, types: Collection<PreferenceType>)`
+- `UniqueConstraintConflicts.constraintNames: Set<String>` (the mapped names)
+- `PreferenceRepository.findAllByTypeAndNameIn` stays (test helpers use it)
+
+Test support, `src/test/java/com/dogGetDrunk/meetjyou/convention`, package `com.dogGetDrunk.meetjyou.convention`:
+
+- `data class SourceText(val path: String, val text: String)`
+- `object RepositoryCallsInLoops { fun find(sources: List<SourceText>, exceptions: Set<String> = emptySet()): List<String> }`: `path:line` of each call; an exception is `FileNameWithoutExtension.functionName`
+- `object KoreanComments { fun find(sources: List<SourceText>, exceptions: Set<String> = emptySet()): List<String> }`: `path:line`
+- `object UniqueConstraintNames { fun unnamed(entities: Collection<Class<*>>): List<String>; fun undeclared(names: Set<String>, entities: Collection<Class<*>>, mySqlOnly: Set<String> = emptySet()): List<String> }`: `unnamed` returns entity simple names, `undeclared` the constraint names
+
+Docker test support, `src/dockerTest/java/com/dogGetDrunk/meetjyou/schema`:
+
+- `data class ColumnWidth(val key: String, val width: Long)` and `object ColumnWidths { fun mismatches(mapped: List<ColumnWidth>, mySqlBounded: Map<String, Long>, mySqlUnbounded: Set<String>): List<String> }`: each entry starts with `table.column`
+
 ### DB 스키마
 
+No migration.
+
 ## 마일스톤
+
+1. Lengths, constraints, test data
+2. Preference batch read
+3. The scans and the comment, null check and log fixes
+4. `CLAUDE.md`
