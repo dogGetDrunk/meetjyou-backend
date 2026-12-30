@@ -42,3 +42,5 @@
 사람 결정: acceptance-tests-r2 작성자를 `--designer agy` 표기로 claude-opus-5-6 에 맡김 (agy/gemini-helium 실행 3회가 보고서 형식 위반으로 실패) 사용자, "테스트 작성 모델을 claude-opus-5-6으로 바꿔 다시 돌리고, 통과하면 머지까지 이어 가"
 
 에이전트 결정: 반복문 검사 예외에 `NotificationDispatcher.dispatchBatch` 추가. 장애가 시작될 때 알림 한 번을 위해서만 대기 건수를 세고(`.claude/rules/notification.md` 의 "Push service outage and validity"), 그때 남은 줄을 비워 반복도 끝남
+
+에이전트 결정: 숨긴 테스트를 고치는 실행(AC6, AC7, AC12)도 `--designer agy` 표기로 claude-opus-5-6 에 맡김. 사용자가 이미 승인한 작성 모델 변경을 그대로 따름
