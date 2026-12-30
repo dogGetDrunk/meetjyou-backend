@@ -29,6 +29,11 @@ version = "0.0.1-SNAPSHOT"
 // 1.21.4 is the 1.x release that negotiates the API version; 2.x renames the artifacts.
 extra["testcontainers.version"] = "1.21.4"
 
+// Boot 3.5.16 is the last free 3.5 release and stays on Tomcat 10.1.55, without the security fixes
+// that came after it. Delete this line once the Boot version in use manages 10.1.63 or newer;
+// otherwise it would hold Tomcat back.
+extra["tomcat.version"] = "10.1.63"
+
 // The Gatling simulations under src/gatling are self-contained (java.net.http + Gatling DSL
 // only) and don't reuse any main/test classes. Keeping the default includeMainOutput=true would
 // pull io.spring.dependency-management's project-wide Netty version pin into the gatling

@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.chat.connection
 
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.ErrorResponse
+import com.dogGetDrunk.meetjyou.common.exception.business.BusinessException
 import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
 import com.dogGetDrunk.meetjyou.common.exception.business.auth.UnauthenticatedException
 import com.dogGetDrunk.meetjyou.common.exception.business.chat.ChatCommandNotAllowedException
@@ -27,7 +28,22 @@ class ChatStompInterceptor(
 
     // An allowlist: the simple broker forwards a command it was never meant to get from a client (a
     // MESSAGE, say) to every subscriber, so anything not listed here is refused.
-    override fun preSend(message: Message<*>, channel: MessageChannel): Message<*>? {
+    override fun preSend(message: Message<*>, channel: MessageChannel): Message<*>? = checkFrame(message)
+
+    /**
+     * Why [message] is refused on a connection without a login, or null if it isn't. For a frame that
+     * Spring's own check stopped before it reached [preSend]: it carries no session attributes, so the
+     * rules below see a connection that never logged in. Not for CONNECT, which would run the login.
+     */
+    fun refusalWithoutLogin(message: Message<*>): BusinessException? =
+        try {
+            checkFrame(message)
+            null
+        } catch (e: BusinessException) {
+            e
+        }
+
+    private fun checkFrame(message: Message<*>): Message<*>? {
         val accessor = StompHeaderAccessor.wrap(message)
         // A frame without a command is a heartbeat.
         val command = accessor.command ?: return message
