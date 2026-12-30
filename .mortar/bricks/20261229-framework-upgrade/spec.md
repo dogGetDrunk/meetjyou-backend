@@ -69,7 +69,7 @@
 | Malformed UUID in a path, authenticated | 400 | `INVALID_INPUT_VALUE` |
 | Private path without a token | 401 | `MISSING_AUTHORIZATION_HEADER` |
 
-- The whole body is compared: `status`, `errorCode`, the `message` of that `ErrorCode`, and `values` as the current version returns them (an empty list where there is no value).
+- The whole body is compared: `status`, `errorCode`, `message` (the 404 and 401 rows carry the message of their `ErrorCode`; the 405 row and both 400 rows carry the standard HTTP reason phrase, `Method Not Allowed` and `Bad Request`, which `GlobalExceptionHandler.handleExceptionInternal` uses), and `values` as the current version returns them (an empty list where there is no value).
 - 수용 기준: AC14
 - 수용 테스트 ID: AT-005
 - 테스트: existing tests cover some of these as unit tests of `GlobalExceptionHandler`; a new test sends real HTTP requests, since the embedded server and the filter chain are what changes. Expected values are the ones the code before the upgrade returns; the test passes both before and after the version change.
