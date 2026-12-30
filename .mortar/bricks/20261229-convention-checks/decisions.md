@@ -40,3 +40,5 @@
 에이전트 결정: 제약 이름을 읽는 `violatedConstraintName()` 이 H2 모양도 알아보게 함. AC3이 H2에서 지금 오류 코드로 바뀌는 것을 요구하고, 이 이름이 있어야 경합 처리를 H2 테스트로 재현할 수 있음. MySQL에서 읽는 이름은 그대로임
 
 사람 결정: acceptance-tests-r2 작성자를 `--designer agy` 표기로 claude-opus-5-6 에 맡김 (agy/gemini-helium 실행 3회가 보고서 형식 위반으로 실패) 사용자, "테스트 작성 모델을 claude-opus-5-6으로 바꿔 다시 돌리고, 통과하면 머지까지 이어 가"
+
+에이전트 결정: 반복문 검사 예외에 `NotificationDispatcher.dispatchBatch` 추가. 장애가 시작될 때 알림 한 번을 위해서만 대기 건수를 세고(`.claude/rules/notification.md` 의 "Push service outage and validity"), 그때 남은 줄을 비워 반복도 끝남

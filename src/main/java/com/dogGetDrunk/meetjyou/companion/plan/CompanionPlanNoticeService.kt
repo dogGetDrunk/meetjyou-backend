@@ -17,8 +17,8 @@ import java.time.Instant
 import java.util.UUID
 
 /**
- * The notice of a party's own plan. Only JOINED members read it, never a viewer of a plan-public post,
- * which is why it has its own route instead of riding on the plan response. No notification on change.
+ * The notice of a party's own plan. Read by JOINED members, and by anyone while the post shows its plan
+ * (`canViewPlan`). It is served on its own route only, and a change sends no notification.
  */
 @Service
 class CompanionPlanNoticeService(

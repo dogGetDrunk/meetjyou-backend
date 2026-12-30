@@ -8,23 +8,28 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import org.hibernate.annotations.JdbcTypeCode
 import java.sql.Types
 import java.time.Instant
 import java.util.UUID
 
 @Entity
-@Table(name = "terms")
+@Table(
+    name = "terms",
+    uniqueConstraints = [UniqueConstraint(name = Terms.UNIQUE_TYPE_VERSION, columnNames = ["type", "version"])],
+)
 class Terms(
     @Enumerated(EnumType.STRING)
     val type: TermsType,
+    @Column(length = 20)
     val version: String,
     @Column(name = "display_text")
     val displayText: String,
     val required: Boolean,
     @Column(name = "content_object_key")
     val contentObjectKey: String,
-    @Column(name = "content_hash")
+    @Column(name = "content_hash", length = 64)
     val contentHash: String,
     @Enumerated(EnumType.STRING)
     var status: TermsStatus = TermsStatus.ACTIVE,
@@ -47,6 +52,8 @@ class Terms(
         protected set
 
     companion object {
+        const val UNIQUE_TYPE_VERSION = "uk_terms_type_version"
+
         // MySQL-only (V54): unique over a generated column that holds `type` while the row is ACTIVE
         // and NULL otherwise, so each type has at most one ACTIVE row. H2 builds the schema from this
         // entity and lacks it; src/dockerTest pins it.

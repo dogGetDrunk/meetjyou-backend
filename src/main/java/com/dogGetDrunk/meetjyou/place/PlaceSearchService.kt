@@ -60,10 +60,8 @@ class PlaceSearchService(
 
     // A 시·도 or city filter covers every district below it, general-gu included.
     private fun resolveRegionFilter(code: String): Set<String> {
-        val region = regionCatalog.find(code)
-        if (region == null || !region.searchable) {
-            throw InvalidInputException(value = code, message = "Unknown region code")
-        }
+        val region = regionCatalog.find(code)?.takeIf { it.searchable }
+            ?: throw InvalidInputException(value = code, message = "Unknown region code")
         return regionCatalog.selfAndDescendants(region.code)
     }
 

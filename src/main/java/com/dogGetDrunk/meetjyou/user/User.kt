@@ -36,9 +36,11 @@ import java.util.UUID
 class User(
     // Contact data only, never identity: null when the provider shared no verified email.
     var email: String?,
+    @Column(length = 10)
     var nickname: String,
     @Enumerated(EnumType.STRING)
     var authProvider: AuthProvider,
+    @Column(length = 100)
     var externalId: String,
     @Enumerated(EnumType.STRING)
     var role: Role = Role.USER,
@@ -50,6 +52,7 @@ class User(
     @Column(nullable = false, unique = true)
     @JdbcTypeCode(Types.VARCHAR)
     val uuid: UUID = UUID.randomUUID()
+    @Column(length = 50)
     var bio: String? = null
     var participation: Int = 0
     var hasProfileImage: Boolean = false

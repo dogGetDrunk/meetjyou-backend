@@ -21,12 +21,13 @@ import org.springframework.messaging.simp.SimpMessagingTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import java.util.UUID
 
 /**
  * H2 tests build their schema from the entity mapping, where a string column without a length becomes
- * VARCHAR(255). A column that is wider on MySQL (Flyway) then rejects valid values only under H2, and an
- * after-commit insert can drop them without a failing test (outbox data_json, #347). Every mapped column
- * is compared with its MySQL definition, so a new wide column has to declare its width on the entity.
+ * VARCHAR(255). Wider than MySQL (Flyway), the tests accept a value production rejects; narrower, H2 rejects
+ * a valid value and an after-commit insert can drop it without a failing test (outbox data_json, #347).
+ * Enum and UUID columns are left out: the code fixes their values, so none can be too long.
  */
 @SpringBootTest(
     properties = [
@@ -46,34 +47,36 @@ class EntityColumnWidthDockerTest : BehaviorSpec() {
     @Autowired private lateinit var entityManagerFactory: EntityManagerFactory
     @Autowired private lateinit var jdbc: JdbcTemplate
 
-    private data class MappedColumn(val key: String, val width: Long)
-
     init {
         extensions(SpringExtension())
 
         given("Flyway가 만든 MySQL 스키마와 엔티티 매핑을 비교하면") {
-            then("MySQL보다 좁게 매핑된 칼럼이 없다") {
-                val requiredWidths = mySqlRequiredWidths()
+            then("길이가 정해진 문자열 칼럼의 폭이 MySQL과 같다") {
                 val mapped = mappedColumns()
+                val widths = mySqlWidths()
                 mapped.shouldNotBeEmpty()
+                widths.shouldNotBeEmpty()
 
-                val narrower = mapped.mapNotNull { column ->
-                    val required = requiredWidths[column.key] ?: return@mapNotNull null
-                    if (column.width >= required) null else "${column.key}: mapped ${column.width}, MySQL needs $required"
-                }
-                withClue(narrower.joinToString("\n")) { narrower.shouldBeEmpty() }
+                val mismatches = ColumnWidths.mismatches(
+                    mapped = mapped,
+                    mySqlBounded = widths.filterNot { it.unbounded }.associate { it.key to it.width },
+                    mySqlUnbounded = widths.filter { it.unbounded }.map { it.key }.toSet(),
+                )
+                withClue(mismatches.joinToString("\n")) { mismatches.shouldBeEmpty() }
             }
         }
     }
 
-    private fun mappedColumns(): List<MappedColumn> {
-        val columns = mutableListOf<MappedColumn>()
+    private data class MySqlWidth(val key: String, val width: Long, val unbounded: Boolean)
+
+    private fun mappedColumns(): List<ColumnWidth> {
+        val columns = mutableListOf<ColumnWidth>()
         val metamodel = entityManagerFactory.unwrap(SessionFactoryImplementor::class.java).mappingMetamodel
         metamodel.forEachEntityDescriptor { entity ->
             entity.forEachAttributeMapping { attribute ->
                 attribute.forEachSelectable { _, column ->
-                    if (!column.isFormula) {
-                        columns += MappedColumn(keyOf(column.containingTableExpression, column.selectionExpression), widthOf(column))
+                    if (!column.isFormula && !hasFixedValues(column)) {
+                        columns += ColumnWidth(keyOf(column.containingTableExpression, column.selectionExpression), widthOf(column))
                     }
                 }
             }
@@ -81,18 +84,25 @@ class EntityColumnWidthDockerTest : BehaviorSpec() {
         return columns
     }
 
-    // A columnDefinition (TEXT, TINYINT(1)) is copied into the H2 DDL as written, so its width is not capped here.
-    private fun widthOf(column: SelectableMapping): Long =
-        if (column.columnDefinition != null) Long.MAX_VALUE else column.length ?: HIBERNATE_DEFAULT_LENGTH
+    private fun hasFixedValues(column: SelectableMapping): Boolean {
+        val type = column.jdbcMapping.mappedJavaType.javaTypeClass
+        return type.isEnum || type == UUID::class.java
+    }
 
-    private fun mySqlRequiredWidths(): Map<String, Long> =
+    // A columnDefinition is copied into the H2 DDL as written: VARCHAR(n) has that width, TEXT has no limit.
+    private fun widthOf(column: SelectableMapping): Long {
+        val definition = column.columnDefinition ?: return column.length ?: HIBERNATE_DEFAULT_LENGTH
+        return CHAR_WIDTH.find(definition)?.groupValues?.get(1)?.toLong() ?: Long.MAX_VALUE
+    }
+
+    private fun mySqlWidths(): List<MySqlWidth> =
         jdbc.query(MYSQL_STRING_COLUMNS_SQL) { rs, _ ->
-            keyOf(rs.getString(1), rs.getString(2)) to requiredWidth(rs.getString(3), rs.getLong(4))
-        }.toMap()
-
-    // TEXT and JSON have no practical limit on MySQL; the H2 mapping only has to hold realistic payloads.
-    private fun requiredWidth(dataType: String, maxLength: Long): Long =
-        if (dataType.lowercase() in UNBOUNDED_TYPES) UNBOUNDED_TYPE_FLOOR else maxLength
+            MySqlWidth(
+                key = keyOf(rs.getString(1), rs.getString(2)),
+                width = rs.getLong(4),
+                unbounded = rs.getString(3).lowercase() in UNBOUNDED_TYPES,
+            )
+        }
 
     private fun keyOf(table: String, column: String): String =
         "${table.trim('`').lowercase()}.${column.trim('`').lowercase()}"
@@ -101,7 +111,7 @@ class EntityColumnWidthDockerTest : BehaviorSpec() {
         private val mysql = SharedMySql.newMigratedDatabase()
 
         private const val HIBERNATE_DEFAULT_LENGTH = 255L
-        private const val UNBOUNDED_TYPE_FLOOR = 4000L
+        private val CHAR_WIDTH = Regex("""CHAR\((\d+)\)""", RegexOption.IGNORE_CASE)
         private val UNBOUNDED_TYPES = setOf("text", "mediumtext", "longtext", "json")
         private const val MYSQL_STRING_COLUMNS_SQL =
             """SELECT table_name, column_name, data_type, character_maximum_length

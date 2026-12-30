@@ -129,8 +129,8 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
             val source = plans.save(Plan("Old plan", START, FINISH, LOCATION, 0.0, 0.0, owner = host))
             val companionPlan = companionPlanLinker.copyInto(post, source)
             post.isPlanPublic = true
-            val oldPreference = preferences.save(Preference(PreferenceType.GENDER, UUID.randomUUID().toString()))
-            val newName = UUID.randomUUID().toString()
+            val oldPreference = preferences.save(Preference(PreferenceType.GENDER, uniquePreferenceName()))
+            val newName = uniquePreferenceName()
             preferences.save(Preference(PreferenceType.GENDER, newName))
             compPreferences.save(CompPreference(post, oldPreference))
             LinkedSeed(seed, companionPlan.uuid, oldPreference.id, newName)
@@ -388,3 +388,7 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
         private val NEW_FINISH = Instant.parse("2030-06-05T00:00:00Z")
     }
 }
+
+private const val PREFERENCE_NAME_LENGTH = 20
+
+private fun uniquePreferenceName(): String = UUID.randomUUID().toString().take(PREFERENCE_NAME_LENGTH)

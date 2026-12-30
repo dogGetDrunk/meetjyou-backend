@@ -1,6 +1,7 @@
 package com.dogGetDrunk.meetjyou.post
 
 import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
+import com.dogGetDrunk.meetjyou.common.exception.business.notFound.PreferenceNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.CompanionService
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
@@ -27,6 +28,7 @@ import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
 import com.oracle.bmc.workrequests.WorkRequestClient
 import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -87,8 +89,8 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
         memberships.save(CompanionMember(party, host, CompanionRole.HOST))
         val post = party.also { it.publish(host, "Title", "content", isInstant = false) }
         posts.save(post)
-        val kept = preferences.save(Preference(PreferenceType.GENDER, UUID.randomUUID().toString()))
-        val added = preferences.save(Preference(PreferenceType.GENDER, UUID.randomUUID().toString()))
+        val kept = preferences.save(Preference(PreferenceType.GENDER, uniquePreferenceName()))
+        val added = preferences.save(Preference(PreferenceType.GENDER, uniquePreferenceName()))
         compPreferences.save(CompPreference(post, kept))
         Seed(host.uuid, post.uuid, kept, added)
     } ?: error("seed failed")
@@ -120,6 +122,27 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
                     }
                 }
             }
+            `when`("선호 항목에 없는 이름을 섞어 수정하면") {
+                then("PreferenceNotFoundException을 던지고 저장된 조건은 그대로다") {
+                    val seed = seed()
+                    every { provider.uuid } returns seed.host
+                    val companion = mockk<CompanionSpec>()
+                    every { companion.formalizeTypesToNames() } returns
+                        mapOf(PreferenceType.GENDER to listOf(seed.added.name, "no-such-name"))
+
+                    shouldThrow<PreferenceNotFoundException> {
+                        tx.executeWithoutResult {
+                            service.updatePost(seed.post, UpdatePostRequest("Title", "content", false, companion))
+                        }
+                    }
+
+                    tx.executeWithoutResult {
+                        val post = posts.findVisibleByUuid(seed.post) ?: error("post missing")
+                        compPreferences.findAllByPost(post).map { it.preference.id } shouldContainExactlyInAnyOrder
+                            listOf(seed.kept.id)
+                    }
+                }
+            }
         }
     }
 
@@ -131,3 +154,7 @@ class UpdatePostCompPreferenceIntegrationTest : BehaviorSpec() {
         private val FINISH = Instant.parse("2030-05-03T00:00:00Z")
     }
 }
+
+private const val PREFERENCE_NAME_LENGTH = 20
+
+private fun uniquePreferenceName(): String = UUID.randomUUID().toString().take(PREFERENCE_NAME_LENGTH)

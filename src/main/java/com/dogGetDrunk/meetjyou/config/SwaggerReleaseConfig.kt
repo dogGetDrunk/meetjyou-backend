@@ -15,7 +15,7 @@ class SwaggerReleaseConfig(
     @Value("\${dns.url}")
     private val dnsUrl: String
 ) {
-    // JWT를 사용하는 경우
+    // Adds the JWT bearer scheme
     @Bean
     fun openAPI(): OpenAPI {
         return OpenAPI()

@@ -86,7 +86,7 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
         return userRepository.save(
             User(
                 email = email,
-                nickname = email.substringBefore("@"),
+                nickname = UUID.randomUUID().toString().take(NICKNAME_LENGTH),
                 authProvider = AuthProvider.KAKAO,
                 externalId = email,
             )
@@ -232,3 +232,5 @@ class UpdatePartyNameIntegrationTest : BehaviorSpec() {
         }
     }
 }
+
+private const val NICKNAME_LENGTH = 10

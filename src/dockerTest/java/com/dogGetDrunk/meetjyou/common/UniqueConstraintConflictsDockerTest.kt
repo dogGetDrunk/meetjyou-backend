@@ -21,7 +21,10 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import jakarta.persistence.EntityManagerFactory
+import jakarta.persistence.Table
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.SpringBootConfiguration
 import org.springframework.boot.autoconfigure.domain.EntityScan
@@ -61,6 +64,9 @@ class UniqueConstraintConflictsDockerTest : BehaviorSpec() {
     private lateinit var jdbcTemplate: JdbcTemplate
 
     @Autowired
+    private lateinit var entityManagerFactory: EntityManagerFactory
+
+    @Autowired
     private lateinit var userRepository: UserRepository
 
     @Autowired
@@ -88,6 +94,15 @@ class UniqueConstraintConflictsDockerTest : BehaviorSpec() {
                     val found = jdbcTemplate.queryForList(FIND_UNIQUE_INDEXES, String::class.java)
 
                     found shouldContainExactlyInAnyOrder MAPPED_CONSTRAINTS
+                }
+            }
+
+            `when`("엔티티가 선언한 유니크 제약 이름을 조회하면") {
+                then("모두 unique 인덱스로 존재한다") {
+                    val declared = declaredConstraintNames()
+                    declared.shouldNotBeEmpty()
+
+                    (declared - jdbcTemplate.queryForList(FIND_ALL_UNIQUE_INDEXES, String::class.java).toSet()).shouldBeEmpty()
                 }
             }
 
@@ -145,6 +160,12 @@ class UniqueConstraintConflictsDockerTest : BehaviorSpec() {
         return userRepository.save(user)
     }
 
+    private fun declaredConstraintNames(): Set<String> =
+        entityManagerFactory.metamodel.entities
+            .flatMap { it.javaType.getAnnotation(Table::class.java)?.uniqueConstraints.orEmpty().toList() }
+            .map { it.name }
+            .toSet()
+
     companion object {
         private val mysql = SharedMySql.newDatabase()
 
@@ -173,6 +194,10 @@ class UniqueConstraintConflictsDockerTest : BehaviorSpec() {
             SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS
             WHERE TABLE_SCHEMA = DATABASE() AND NON_UNIQUE = 0
               AND INDEX_NAME IN (${MAPPED_CONSTRAINTS.joinToString { "'$it'" }})
+        """.trimIndent()
+        private val FIND_ALL_UNIQUE_INDEXES = """
+            SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS
+            WHERE TABLE_SCHEMA = DATABASE() AND NON_UNIQUE = 0
         """.trimIndent()
         private val FIND_AUTO_NAMED_INDEXES = """
             SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS

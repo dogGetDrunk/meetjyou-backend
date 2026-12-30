@@ -206,7 +206,7 @@ class LoadTestTokenServiceTest : BehaviorSpec() {
 
                     types.captured shouldContainExactlyInAnyOrder listOf(PreferenceType.GENDER, PreferenceType.AGE)
                     saved.captured.map { it.preference } shouldContainExactlyInAnyOrder listOf(gender, age)
-                    verify(exactly = 0) { userPreferenceRepository.deleteByUserIdAndType(any(), any()) }
+                    verify(exactly = 0) { userPreferenceRepository.deleteByUserIdAndTypeIn(any(), any()) }
                 }
             }
 

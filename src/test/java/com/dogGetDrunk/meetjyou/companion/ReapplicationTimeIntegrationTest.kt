@@ -321,7 +321,7 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         return userRepository.save(
             User(
                 email = email,
-                nickname = email.substringBefore("@"),
+                nickname = UUID.randomUUID().toString().take(NICKNAME_LENGTH),
                 authProvider = AuthProvider.KAKAO,
                 externalId = email,
             )
@@ -424,3 +424,5 @@ class ReapplicationTimeIntegrationTest : BehaviorSpec() {
         const val PARTIES_IN_JOIN_ORDER_SCENE = 4
     }
 }
+
+private const val NICKNAME_LENGTH = 10

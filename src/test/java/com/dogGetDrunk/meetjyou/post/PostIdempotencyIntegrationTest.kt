@@ -96,7 +96,12 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
     private lateinit var workRequestClient: WorkRequestClient
 
     private fun createTestUser(email: String): User = userRepository.save(
-        User(email = email, nickname = email.substringBefore("@"), authProvider = AuthProvider.KAKAO, externalId = email)
+        User(
+            email = email,
+            nickname = UUID.randomUUID().toString().take(NICKNAME_LENGTH),
+            authProvider = AuthProvider.KAKAO,
+            externalId = email,
+        )
     )
 
     // A post is attached to an existing party its writer hosts.
@@ -217,3 +222,5 @@ class PostIdempotencyIntegrationTest : BehaviorSpec() {
         }
     }
 }
+
+private const val NICKNAME_LENGTH = 10

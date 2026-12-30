@@ -4,7 +4,7 @@ import com.dogGetDrunk.meetjyou.post.dto.CompanionSpec
 import kotlin.enums.enumEntries
 
 fun List<CompPreference>.toCompanionSpec(strict: Boolean = true): CompanionSpec {
-    val namesByType: Map<PreferenceType, Set<String>> = this // DTO 레벨에서 UniqueElements 검증을 하는데 Set이 필요할까?
+    val namesByType: Map<PreferenceType, Set<String>> = this
         .map { it.preference }
         .groupBy({it.type}, {it.name})
         .mapValues { (_, names) -> names.toSet() }

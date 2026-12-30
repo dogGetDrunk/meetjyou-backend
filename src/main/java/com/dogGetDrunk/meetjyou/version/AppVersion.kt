@@ -15,12 +15,15 @@ import java.time.Instant
 @Entity
 @Table(
     name = "app_version",
-    uniqueConstraints = [UniqueConstraint(columnNames = ["version", "platform"])]
+    uniqueConstraints = [
+        UniqueConstraint(name = AppVersion.UNIQUE_VERSION_PLATFORM, columnNames = ["version", "platform"]),
+    ]
 )
 class AppVersion(
     @Enumerated(EnumType.STRING)
     val platform: Platform,
 
+    @Column(length = 20)
     var version: String,
 
     @Column(columnDefinition = "TINYINT(1) DEFAULT 0")
@@ -40,4 +43,8 @@ class AppVersion(
 
     @CreationTimestamp
     val releasedAt: Instant = Instant.now()
+
+    companion object {
+        const val UNIQUE_VERSION_PLATFORM = "uk_version_platform"
+    }
 }

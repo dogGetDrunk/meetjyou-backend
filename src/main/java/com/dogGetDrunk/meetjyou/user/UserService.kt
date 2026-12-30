@@ -12,6 +12,7 @@ import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceType
 import com.dogGetDrunk.meetjyou.preference.UserPreference
 import com.dogGetDrunk.meetjyou.preference.UserPreferenceRepository
+import com.dogGetDrunk.meetjyou.preference.findSelection
 import com.dogGetDrunk.meetjyou.terms.TermsService
 import com.dogGetDrunk.meetjyou.terms.TermsType
 import com.dogGetDrunk.meetjyou.user.dto.BasicUserResponse
@@ -56,16 +57,10 @@ class UserService(
             userRepository.saveAndFlush(buildUser(request, principal))
         }
 
-        saveUserPreference(createdUser, request.gender.name, PreferenceType.GENDER)
-        saveUserPreference(createdUser, request.age.name, PreferenceType.AGE)
-
-        saveUserPreferences(createdUser, request.personalities.map { it.name }, PreferenceType.PERSONALITY)
-        saveUserPreferences(createdUser, request.travelStyles.map { it.name }, PreferenceType.TRAVEL_STYLE)
-        saveUserPreferences(createdUser, request.diet.map { it.name }, PreferenceType.DIET)
-        saveUserPreferences(createdUser, request.etc.map { it.name }, PreferenceType.ETC)
+        saveUserPreferences(createdUser, request.preferenceNamesByType())
         termsService.saveUserTerms(createdUser, agreedTerms)
 
-        log.info("User saved successfully. uuid: {}, email: {}", createdUser.uuid, createdUser.email)
+        log.info("User saved successfully. uuid: {}", createdUser.uuid)
 
         return createdUser
     }
@@ -110,12 +105,7 @@ class UserService(
         }
         user.bio = request.bio.normalizeOrNull()
 
-        updateUserPreference(user, request.gender.name, PreferenceType.GENDER)
-        updateUserPreference(user, request.age.name, PreferenceType.AGE)
-        updateUserPreferences(user, request.personalities.map { it.name }, PreferenceType.PERSONALITY)
-        updateUserPreferences(user, request.travelStyles.map { it.name }, PreferenceType.TRAVEL_STYLE)
-        updateUserPreferences(user, request.diet.map { it.name }, PreferenceType.DIET)
-        updateUserPreferences(user, request.etc.map { it.name }, PreferenceType.ETC)
+        replaceUserPreferences(user, request.preferenceNamesByType())
 
         userRepository.save(user)
         log.info("User profile updated. uuid={}", user.uuid)
@@ -216,38 +206,23 @@ class UserService(
     // the `preference` seed data has drifted out of sync with the enum - a server-side data bug,
     // not bad input. Fail loudly here instead of silently dropping the selection: dropping it would
     // surface later as a confusing 404 when this (or another) user's profile is read.
-    private fun requirePreferences(names: List<String>, type: PreferenceType): Map<String, Preference> {
-        val preferenceByName = preferenceRepository.findAllByTypeAndNameIn(type, names).associateBy { it.name }
-        val missingNames = names.filterNot { preferenceByName.containsKey(it) }
-        if (missingNames.isNotEmpty()) {
-            throw IllegalStateException("$PREFERENCE_NOT_FOUND names=$missingNames, type=$type")
+    private fun requirePreferences(namesByType: Map<PreferenceType, List<String>>): List<Preference> {
+        val selection = preferenceRepository.findSelection(namesByType)
+        if (selection.missing.isNotEmpty()) {
+            error("$PREFERENCE_NOT_FOUND names=${selection.missing}")
         }
-        return preferenceByName
+        return selection.found
     }
 
-    fun saveUserPreference(user: User, preferenceName: String, type: PreferenceType) {
-        val preference = requirePreferences(listOf(preferenceName), type).getValue(preferenceName)
-        userPreferenceRepository.save(UserPreference(user, preference))
+    private fun saveUserPreferences(user: User, namesByType: Map<PreferenceType, List<String>>) {
+        userPreferenceRepository.saveAll(requirePreferences(namesByType).map { UserPreference(user, it) })
     }
 
-    fun saveUserPreferences(user: User, preferenceNames: List<String>, type: PreferenceType) {
-        if (preferenceNames.isEmpty()) return
-        val preferenceByName = requirePreferences(preferenceNames, type)
-        val userPreferences = preferenceNames.map { name -> UserPreference(user, preferenceByName.getValue(name)) }
-        userPreferenceRepository.saveAll(userPreferences)
-    }
-
-    fun updateUserPreferences(user: User, preferenceNames: List<String>, type: PreferenceType) {
-        userPreferenceRepository.deleteByUserIdAndType(user.id, type)
-        saveUserPreferences(user, preferenceNames, type)
-    }
-
-    fun updateUserPreference(user: User, preferenceName: String?, type: PreferenceType) {
-        preferenceName?.let {
-            val preference = requirePreferences(listOf(it), type).getValue(it)
-            userPreferenceRepository.deleteByUserIdAndType(user.id, type)
-            userPreferenceRepository.save(UserPreference(user, preference))
-        }
+    // Reads before it deletes, so a missing row leaves the stored preferences alone.
+    private fun replaceUserPreferences(user: User, namesByType: Map<PreferenceType, List<String>>) {
+        val preferences = requirePreferences(namesByType)
+        userPreferenceRepository.deleteByUserIdAndTypeIn(user.id, namesByType.keys)
+        userPreferenceRepository.saveAll(preferences.map { UserPreference(user, it) })
     }
 
     // Single batch query instead of one findPreference(Name)?ByUserIdAndType call per preference type.

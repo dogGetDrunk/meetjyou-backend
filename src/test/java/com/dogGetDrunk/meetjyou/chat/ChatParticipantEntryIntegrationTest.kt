@@ -61,7 +61,7 @@ class ChatParticipantEntryIntegrationTest : BehaviorSpec() {
                 `when`("AT-001-5 enterRoom runs") {
                     then("it is refused and no row is written") {
                         val data = chatTestDataHelper.createTestData()
-                        val removed = chatTestDataHelper.addMember(data.roomUuid, "removed-member", status)
+                        val removed = chatTestDataHelper.addMember(data.roomUuid, "removed", status)
 
                         shouldThrow<ChatRoomAccessDeniedException> {
                             chatParticipantService.enterRoom(data.roomUuid, removed)

@@ -5,6 +5,7 @@ import com.dogGetDrunk.meetjyou.preference.Diet
 import com.dogGetDrunk.meetjyou.preference.Etc
 import com.dogGetDrunk.meetjyou.preference.Gender
 import com.dogGetDrunk.meetjyou.preference.Personality
+import com.dogGetDrunk.meetjyou.preference.PreferenceType
 import com.dogGetDrunk.meetjyou.preference.TravelStyle
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import jakarta.validation.constraints.AssertTrue
@@ -41,6 +42,15 @@ data class RegistrationRequest(
     val accessToken: String? = null,
     val agreedTermsUuids: List<UUID>
 ) {
+    fun preferenceNamesByType(): Map<PreferenceType, List<String>> = mapOf(
+        PreferenceType.GENDER to listOf(gender.name),
+        PreferenceType.AGE to listOf(age.name),
+        PreferenceType.PERSONALITY to personalities.map { it.name },
+        PreferenceType.TRAVEL_STYLE to travelStyles.map { it.name },
+        PreferenceType.DIET to diet.map { it.name },
+        PreferenceType.ETC to etc.map { it.name },
+    )
+
     @AssertTrue(message = "credential 또는 accessToken 중 하나는 반드시 존재해야 합니다.")
     private fun isValidAuthentication(): Boolean =
         !(idToken.isNullOrBlank() && accessToken.isNullOrBlank())

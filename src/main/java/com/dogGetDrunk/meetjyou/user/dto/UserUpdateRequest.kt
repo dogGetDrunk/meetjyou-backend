@@ -5,6 +5,7 @@ import com.dogGetDrunk.meetjyou.preference.Diet
 import com.dogGetDrunk.meetjyou.preference.Etc
 import com.dogGetDrunk.meetjyou.preference.Gender
 import com.dogGetDrunk.meetjyou.preference.Personality
+import com.dogGetDrunk.meetjyou.preference.PreferenceType
 import com.dogGetDrunk.meetjyou.preference.TravelStyle
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
@@ -31,4 +32,13 @@ data class UserUpdateRequest(
     val diet: List<Diet>,
     @field:UniqueElements
     val etc: List<Etc>
-)
+) {
+    fun preferenceNamesByType(): Map<PreferenceType, List<String>> = mapOf(
+        PreferenceType.GENDER to listOf(gender.name),
+        PreferenceType.AGE to listOf(age.name),
+        PreferenceType.PERSONALITY to personalities.map { it.name },
+        PreferenceType.TRAVEL_STYLE to travelStyles.map { it.name },
+        PreferenceType.DIET to diet.map { it.name },
+        PreferenceType.ETC to etc.map { it.name },
+    )
+}

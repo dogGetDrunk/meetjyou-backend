@@ -57,9 +57,9 @@ class ChatPushRecipientIntegrationTest : BehaviorSpec() {
             `when`("멤버가 메시지를 보내면") {
                 then("푸시 outbox는 보낸 사람을 뺀 JOINED 멤버에게만 쌓인다") {
                     val data = chatTestDataHelper.createTestData()
-                    val joined = chatTestDataHelper.addMember(data.roomUuid, "joinedMember", MemberStatus.JOINED)
+                    val joined = chatTestDataHelper.addMember(data.roomUuid, "joined", MemberStatus.JOINED)
                     INACTIVE_STATUSES.forEach { status ->
-                        chatTestDataHelper.addMember(data.roomUuid, "member${status.name}", status)
+                        chatTestDataHelper.addMember(data.roomUuid, "m${status.name}", status)
                     }
 
                     TransactionTemplate(transactionManager).executeWithoutResult {
@@ -80,7 +80,7 @@ class ChatPushRecipientIntegrationTest : BehaviorSpec() {
             `when`("메시지 2개를 각각 커밋하면") {
                 then("메시지와 수신자 조합마다 키가 다른 outbox 행이 저장되고 키는 100자 이하다") {
                     val data = chatTestDataHelper.createTestData()
-                    val receivers = listOf("receiverOne", "receiverTwo").map { nickname ->
+                    val receivers = listOf("receiver1", "receiver2").map { nickname ->
                         chatTestDataHelper.addMember(data.roomUuid, nickname, MemberStatus.JOINED)
                     }
 

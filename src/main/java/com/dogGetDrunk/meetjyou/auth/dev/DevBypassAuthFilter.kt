@@ -34,20 +34,20 @@ class DevBypassAuthFilter(
     ) {
         val context = SecurityContextHolder.getContext()
 
-        // 1) 이미 인증이 있으면 건드리지 않음
+        // 1) Already authenticated: leave it alone
         if (context.authentication?.isAuthenticated == true) {
             filterChain.doFilter(request, response)
             return
         }
 
-        // 2) Authorization 헤더가 있으면 JWT가 처리하게 둠
+        // 2) An Authorization header is present: the JWT filter handles it
         val authHeader = request.getHeader("Authorization")
         if (!authHeader.isNullOrBlank()) {
             filterChain.doFilter(request, response)
             return
         }
 
-        // 3) dev bypass: 관리자 인증 주입
+        // 3) Dev bypass: authenticate as an admin
         val devAdminUuid = UUID.fromString("00000000-0000-0000-0000-000000000001")
         val authorities = listOf(
             SimpleGrantedAuthority("ADMIN"),

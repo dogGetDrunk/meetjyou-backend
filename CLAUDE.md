@@ -42,7 +42,7 @@ SPRING_PROFILES_ACTIVE=dev,db,secrets \
 - No wildcard imports
 - Logs & comments in English (docs/commits in Korean)
 - Magic numbers / repeated strings → constants
-- Enforced in `./gradlew build`: detekt (`config/detekt/detekt.yml`, existing findings frozen in `baseline.xml` — don't add to it), Konsist `ConventionTest` (`!!`, `requireNotNull`, controller DTO `.of()`, service `SecurityUtil`, SQL that sets autocommit/isolation/read-only and stored routines — the driver caches session state via `useLocalSessionState`; bulk UPDATE/DELETE of the user table — it skips the auth-cache eviction listener), `LineReferenceConventionTest` (a line-number reference — file name, colon and number; a GitHub `#L` line anchor; Korean "N번째 줄" — in any file kept with the code — point by path and symbol instead; task and brick folders (`.pipeline/tasks/`, `.mortar/bricks/`), `docs/adr/` and `docs/agent-process/gap-log.md` are exempt as point-in-time records), and a skipped-test guard (a skipped test fails the build)
+- Enforced in `./gradlew build`: detekt (`config/detekt/detekt.yml`, existing findings frozen in `baseline.xml` — don't add to it), Konsist `ConventionTest` (`!!`, `requireNotNull`, controller DTO `.of()`, service `SecurityUtil`, SQL that sets autocommit/isolation/read-only and stored routines — the driver caches session state via `useLocalSessionState`; bulk UPDATE/DELETE of the user table — it skips the auth-cache eviction listener; repository calls in loops, Korean comments and unique constraint names — limits in "Checks and their limits"), `LineReferenceConventionTest` (a line-number reference — file name, colon and number; a GitHub `#L` line anchor; Korean "N번째 줄" — in any file kept with the code — point by path and symbol instead; task and brick folders (`.pipeline/tasks/`, `.mortar/bricks/`), `docs/adr/` and `docs/agent-process/gap-log.md` are exempt as point-in-time records), and a skipped-test guard (a skipped test fails the build)
 
 ## Testing
 
@@ -95,7 +95,7 @@ Never call a repository inside a loop. Batch-load with `findAllByXxxIn(ids)`, th
 
 ### Scope functions
 No 3-chain scope functions (`.apply{}.also{}.let{}`). Use explicit statements instead.
-String concatenation via template literals only — no `+` operator.
+String concatenation via template literals only — no `+` operator. Exception: a long description string inside an annotation, which needs a compile-time constant.
 
 ### @Transactional
 Read-only methods require `@Transactional(readOnly = true)`. Write methods use `@Transactional`.
@@ -112,7 +112,14 @@ Read-only methods require `@Transactional(readOnly = true)`. Write methods use `
 Every entity UUID column (business key or FK) carries `@JdbcTypeCode(Types.VARCHAR)`. H2 tests don't catch a missing one — the column type silently diverges from MySQL.
 
 ### Column length
-A column with a length limit carries `@Column(length = ...)`. Without it H2 creates 255 characters, so a value too long for a narrower MySQL column passes the tests. `EntityColumnWidthDockerTest` catches only the other direction, a column mapped narrower than MySQL.
+A column with a length limit carries `@Column(length = ...)`. Without it H2 creates 255 characters, so a value too long for a narrower MySQL column passes the tests. `EntityColumnWidthDockerTest` (`dockerTest`) fails when a mapped width differs from MySQL in either direction.
+
+### Checks and their limits
+A new rule here names the check that enforces it, or says "no automatic check".
+- Repository call in a loop (`ConventionTest`): follows functions of the same file by name, so two overloads count as one. Not caught: a call that goes through another file, and a method reference (`ids.map(repository::find)`). Deliberate calls are listed with their reason in `LOOP_CALL_REASONS`; an entry that matches nothing fails
+- Korean comment (`ConventionTest`): two or more Korean words in a row outside quotes, production Kotlin only. Not caught: a single Korean word. Official names are listed in `OFFICIAL_KOREAN_NAMES`
+- Unique constraint name (`ConventionTest`): every `UniqueConstraint` has a name, and every name in `UniqueConstraintConflicts` is declared on an entity, except those only MySQL can express (`MYSQL_ONLY_CONSTRAINTS`). That the name exists in the Flyway schema is checked by `UniqueConstraintConflictsDockerTest`
+- Column length: `EntityColumnWidthDockerTest`, see "Column length"
 
 ### Replacing a collection
 Delete the old rows with a `@Modifying` JPQL bulk delete before inserting the new ones. A derived delete waits for the flush while `IDENTITY` inserts run at once, so a kept row hits its unique index. Exception: plan markers, deleted row by row (`.claude/rules/post-plan.md`).

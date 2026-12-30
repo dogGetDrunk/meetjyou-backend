@@ -144,7 +144,7 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
                 `when`("AT-001 a $status member connects") {
                     then("is refused and no participant row is written") {
                         val data = chatTestDataHelper.createTestData()
-                        val removed = chatTestDataHelper.addMember(data.roomUuid, "removed-member", status)
+                        val removed = chatTestDataHelper.addMember(data.roomUuid, "removed", status)
 
                         shouldThrow<ChatRoomAccessDeniedException> { connect(data.roomUuid, removed) }
                         chatTestDataHelper.hasParticipant(data.roomUuid, removed) shouldBe false
@@ -153,7 +153,7 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
                 `when`("AT-002 a $status member sends") {
                     then("is refused and nothing is broadcast") {
                         val data = chatTestDataHelper.createTestData()
-                        val removed = chatTestDataHelper.addMember(data.roomUuid, "removed-member", status)
+                        val removed = chatTestDataHelper.addMember(data.roomUuid, "removed", status)
 
                         shouldThrow<ChatRoomAccessDeniedException> {
                             send(SendFixture(data.roomUuid, removed, removed))
@@ -200,9 +200,9 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
             `when`("AT-002-3 members' cursors differ") {
                 then("counts unread for joined members behind the message, not the sender or former members") {
                     val room = sendFixture(offlineMembers = 1)
-                    val readerAhead = chatTestDataHelper.addMember(room.roomUuid, "reader-ahead", MemberStatus.JOINED)
-                    val left = chatTestDataHelper.addMember(room.roomUuid, "left-member", MemberStatus.LEFT)
-                    val banned = chatTestDataHelper.addMember(room.roomUuid, "banned-member", MemberStatus.BANNED)
+                    val readerAhead = chatTestDataHelper.addMember(room.roomUuid, "ahead", MemberStatus.JOINED)
+                    val left = chatTestDataHelper.addMember(room.roomUuid, "left", MemberStatus.LEFT)
+                    val banned = chatTestDataHelper.addMember(room.roomUuid, "banned", MemberStatus.BANNED)
                     val earlier = chatTestDataHelper.addMessage(room.roomUuid, room.senderUuid)
                     listOf(readerAhead, left, banned).forEach { moveCursor(room.roomUuid, it, earlier) }
 
@@ -225,11 +225,11 @@ class ChatStompQueryCountIntegrationTest : BehaviorSpec() {
 
     private fun sendFixture(offlineMembers: Int): SendFixture {
         val data = chatTestDataHelper.createTestData()
-        val connectedUuid = chatTestDataHelper.addMember(data.roomUuid, "connected-member", MemberStatus.JOINED)
+        val connectedUuid = chatTestDataHelper.addMember(data.roomUuid, "connected", MemberStatus.JOINED)
         chatSessionTracker.connectUser(data.roomUuid, connectedUuid, SESSION_ID)
         connected += data.roomUuid to connectedUuid
         repeat(offlineMembers) { index ->
-            chatTestDataHelper.addMember(data.roomUuid, "offline-member-$index", MemberStatus.JOINED)
+            chatTestDataHelper.addMember(data.roomUuid, "offline-$index", MemberStatus.JOINED)
         }
         return SendFixture(data.roomUuid, data.userUuid, connectedUuid)
     }
