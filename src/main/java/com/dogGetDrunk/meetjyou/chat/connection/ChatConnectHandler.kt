@@ -58,8 +58,9 @@ class ChatConnectHandler(
         return MessageBuilder.createMessage(message.payload, accessor.messageHeaders)
     }
 
-    // Spring passes a second CONNECT on the same session through to here (#295). Rebinding the
-    // connection to another room would leave it open, still subscribed, after a kick from the first.
+    // Spring refuses a second CONNECT itself but then forgets the connection, so the next one would
+    // get through to here. Rebinding the connection to another room would leave it open, still
+    // subscribed, after a kick from the first (#295).
     private fun rejectIfAlreadyConnected(accessor: StompHeaderAccessor) {
         val boundRoomUuid = accessor.sessionAttributes?.get(ChatSessionAttributes.ROOM_UUID) ?: return
         log.warn(
@@ -113,7 +114,7 @@ class ChatConnectHandler(
         override fun getName(): String = userUuid.toString()
     }
 
-    private companion object {
+    companion object {
         const val ROOM_UUID_HEADER = "roomUuid"
     }
 }

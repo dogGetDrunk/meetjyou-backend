@@ -1,0 +1,10 @@
+key: 20261229-framework-upgrade
+title: Spring Boot 3.5.16과 Tomcat 10.1.63으로 올리기
+size: M
+mode: single
+engine: fb8f7f5fc093c12423847750849e7b030d53d4af
+created: '2026-12-30'
+links:
+  issue: dogGetDrunk/meetjyou-backend#417
+hidden_tests: true
+critique_outcomes: true
