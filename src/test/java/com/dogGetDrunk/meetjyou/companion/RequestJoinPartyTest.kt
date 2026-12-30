@@ -6,6 +6,8 @@ import com.dogGetDrunk.meetjyou.chat.room.ChatRoomRepository
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinAlreadyMemberException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinBannedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinNotAllowedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelledCooldownException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinReapplyExhaustedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRejectedCooldownException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
@@ -76,7 +78,7 @@ class RequestJoinPartyTest : BehaviorSpec() {
                 every {
                     companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, applicantUuid)
                 } returns null
-                every { latestApplication() } returns null
+                every { history() } returns emptyList()
             }
 
             fun pendingApplication(appliedAt: Instant = Instant.now()) =
@@ -124,7 +126,7 @@ class RequestJoinPartyTest : BehaviorSpec() {
             `when`("이미 PENDING 상태인 신청을 다시 제출하면(응답 유실 재시도)") {
                 then("예외 없이 동일한 PENDING 응답을 반환하고 새 행을 만들지 않으며 신청 시각도 그대로다") {
                     val pending = pendingApplication(appliedAt = EARLIER_APPLICATION)
-                    every { latestApplication() } returns pending
+                    every { history() } returns listOf(pending)
 
                     val response = sut.requestJoinParty(partyUuid, "hi")
 
@@ -138,7 +140,7 @@ class RequestJoinPartyTest : BehaviorSpec() {
                 // the same application, so the outbox drops the repeat.
                 then("호스트 알림의 appliedAt, requestedAt은 신청 시각이고 dedupKey는 같은 신청 id다") {
                     givenHost()
-                    every { latestApplication() } returns pendingApplication(appliedAt = EARLIER_APPLICATION)
+                    every { history() } returns listOf(pendingApplication(appliedAt = EARLIER_APPLICATION))
 
                     sut.requestJoinParty(partyUuid, "hi")
 
@@ -149,12 +151,12 @@ class RequestJoinPartyTest : BehaviorSpec() {
                 }
             }
 
-            `when`("거절된 지 24시간이 지난 신청자가 다시 신청하면") {
+            `when`("거절된 지 3일이 지난 신청자가 다시 신청하면") {
                 then("이전 신청은 그대로 두고 새 PENDING 행을 저장하며 알림 dedupKey도 새 신청 기준이다") {
                     givenHost()
                     val rejected = pendingApplication(appliedAt = EARLIER_APPLICATION)
                     rejected.reject(Instant.now().minus(REJECTION_AGE_HOURS, ChronoUnit.HOURS))
-                    every { latestApplication() } returns rejected
+                    every { history() } returns listOf(rejected)
                     every { companionApplicationRepository.save(any()) } answers {
                         firstArg<CompanionApplication>().also { ReflectionTestUtils.setField(it, "id", NEW_ID) }
                     }
@@ -172,16 +174,47 @@ class RequestJoinPartyTest : BehaviorSpec() {
                 }
             }
 
-            `when`("거절된 지 24시간이 안 된 신청자가 다시 신청하면") {
+            `when`("거절된 지 3일이 안 된 신청자가 다시 신청하면") {
                 then("PartyJoinRejectedCooldownException을 던지고 새 행을 만들지 않는다") {
                     val rejected = pendingApplication()
                     rejected.reject(Instant.now().minus(1, ChronoUnit.HOURS))
-                    every { latestApplication() } returns rejected
+                    every { history() } returns listOf(rejected)
 
                     shouldThrow<PartyJoinRejectedCooldownException> {
                         sut.requestJoinParty(partyUuid, "again")
                     }
                     verify(exactly = 0) { companionApplicationRepository.save(any()) }
+                }
+            }
+
+            `when`("취소한 지 30분이 안 된 신청자가 다시 신청하면") {
+                then("PartyJoinCancelledCooldownException을 던지고 새 행도 알림도 만들지 않는다") {
+                    val cancelled = pendingApplication()
+                    cancelled.cancel(Instant.now().minus(29, ChronoUnit.MINUTES))
+                    every { history() } returns listOf(cancelled)
+
+                    shouldThrow<PartyJoinCancelledCooldownException> {
+                        sut.requestJoinParty(partyUuid, "again")
+                    }
+                    verify(exactly = 0) { companionApplicationRepository.save(any()) }
+                    verify(exactly = 0) { publisher.publishEvent(any<NotificationEvent>()) }
+                }
+            }
+
+            `when`("두 번 거절된 신청자가 다시 신청하면") {
+                then("PartyJoinReapplyExhaustedException을 던지고 새 행도 알림도 만들지 않는다") {
+                    val rejections = List(2) {
+                        pendingApplication().also {
+                            it.reject(Instant.now().minus(REJECTION_AGE_HOURS, ChronoUnit.HOURS))
+                        }
+                    }
+                    every { history() } returns rejections
+
+                    shouldThrow<PartyJoinReapplyExhaustedException> {
+                        sut.requestJoinParty(partyUuid, "again")
+                    }
+                    verify(exactly = 0) { companionApplicationRepository.save(any()) }
+                    verify(exactly = 0) { publisher.publishEvent(any<NotificationEvent>()) }
                 }
             }
 
@@ -225,12 +258,12 @@ class RequestJoinPartyTest : BehaviorSpec() {
         }
     }
 
-    private fun MockKMatcherScope.latestApplication() =
-        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(any(), any())
+    private fun MockKMatcherScope.history() =
+        companionApplicationRepository.findAllByPostLegacyPartyUuidAndApplicantUuid(any(), any())
 
     private companion object {
         val EARLIER_APPLICATION: Instant = Instant.parse("2026-11-01T00:00:00Z")
-        const val REJECTION_AGE_HOURS = 25L
+        const val REJECTION_AGE_HOURS = 73L
         const val PENDING_ID = 7L
         const val NEW_ID = 8L
     }

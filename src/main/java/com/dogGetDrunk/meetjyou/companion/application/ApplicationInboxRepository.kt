@@ -104,13 +104,13 @@ interface ApplicationInboxRepository : Repository<CompanionApplication, Long> {
             where h.user.uuid = :hostUuid and h.role = 'HOST' and h.memberStatus = 'JOINED'
         """
 
-        // What the applicant's sent lists show, the same set the single membership row used to give:
-        // the latest application per party, and an accepted one only while the applicant is still a
-        // plain member (a left or banned member's row, and a delegated host's, used to drop out).
+        // What the applicant's sent lists show: the latest application per party, cancelled ones skipped as
+        // if never submitted, and an accepted one only while the applicant is still a plain member (a left
+        // or banned member's row, and a delegated host's, drop out).
         private const val SHOWN_SENT = """
             pa.id = (
                 select max(pa2.id) from CompanionApplication pa2
-                where pa2.post = pa.post and pa2.applicant = pa.applicant
+                where pa2.post = pa.post and pa2.applicant = pa.applicant and pa2.status <> 'CANCELLED'
             )
             and (
                 pa.status <> 'ACCEPTED'

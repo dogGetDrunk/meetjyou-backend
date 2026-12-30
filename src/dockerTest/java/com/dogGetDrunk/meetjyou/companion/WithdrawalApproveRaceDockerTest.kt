@@ -212,7 +212,7 @@ class WithdrawalApproveRaceDockerTest : BehaviorSpec() {
     }
 
     private fun applicationStatus(seed: Seed): ApplicationStatus? = tx.execute {
-        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(seed.partyUuid, seed.applicant.uuid)
+        companionApplicationRepository.findLatestNotCancelled(seed.partyUuid, seed.applicant.uuid)
             ?.status
     }
 

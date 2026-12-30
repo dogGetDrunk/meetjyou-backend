@@ -73,7 +73,7 @@ class ApproveJoinRequestTest : BehaviorSpec() {
                 every { userRepository.findByUuid(applicant.uuid) } returns applicant
                 every { companionMemberRepository.save(any()) } answers { firstArg() }
                 every {
-                    companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+                    companionApplicationRepository.findLatestNotCancelled(
                         post.legacyPartyUuid, applicant.uuid,
                     )
                 } returns null
@@ -81,7 +81,7 @@ class ApproveJoinRequestTest : BehaviorSpec() {
 
             fun givenLatest(application: CompanionApplication): CompanionApplication {
                 every {
-                    companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+                    companionApplicationRepository.findLatestNotCancelled(
                         post.legacyPartyUuid, applicant.uuid,
                     )
                 } returns application
@@ -166,6 +166,21 @@ class ApproveJoinRequestTest : BehaviorSpec() {
                     shouldThrow<PartyJoinRequestNotFoundException> {
                         sut.approveJoinRequest(post.legacyPartyUuid, applicant.uuid)
                     }
+                }
+            }
+
+            `when`("신청을 읽은 뒤 잠글 때 신청자가 먼저 취소했으면") {
+                then("PartyJoinRequestNotFoundException을 던지고 멤버를 만들지 않는다") {
+                    val cancelled = givenLatest(
+                        NotificationCenterFixtures.pendingApplication(post, applicant, id = APPLICATION_ID)
+                            .also { it.cancel() },
+                    )
+
+                    shouldThrow<PartyJoinRequestNotFoundException> {
+                        sut.approveJoinRequest(post.legacyPartyUuid, applicant.uuid)
+                    }
+                    cancelled.status shouldBe ApplicationStatus.CANCELLED
+                    verify(exactly = 0) { companionMemberRepository.save(any()) }
                 }
             }
 

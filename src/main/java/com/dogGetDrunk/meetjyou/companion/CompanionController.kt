@@ -45,7 +45,10 @@ class CompanionController(
     @Operation(
         summary = "동행 참여 신청",
         description = "현재 사용자가 동행 참여를 신청합니다. 호스트가 승인하면 멤버가 됩니다. " +
-            "모집 마감, 정원 초과, 이미 멤버, 강퇴된 사용자, 거절 후 24시간 안의 재신청은 409.",
+            "모집 마감, 정원 초과, 이미 멤버, 강퇴된 사용자는 409. " +
+            "재신청 제한도 409: 직접 취소하고 30분 안이면 `PARTY_JOIN_CANCELLED_COOLDOWN`, " +
+            "거절되고 3일 안이면 `PARTY_JOIN_REJECTED_COOLDOWN`, " +
+            "거절 뒤에는 한 번만 더 신청할 수 있어 두 번 거절되면 `PARTY_JOIN_REAPPLY_EXHAUSTED`.",
     )
     @PostMapping("/join-requests")
     @ResponseStatus(HttpStatus.CREATED)
@@ -57,7 +60,8 @@ class CompanionController(
 
     @Operation(
         summary = "동행 참여 신청 취소",
-        description = "현재 사용자가 대기 중인 자기 신청을 취소합니다. 대기 중인 신청이 없으면 404.",
+        description = "현재 사용자가 대기 중인 자기 신청을 취소합니다. 대기 중인 신청이 없으면 404. " +
+            "취소하고 30분이 지나면 다시 신청할 수 있습니다.",
     )
     @DeleteMapping("/join-requests/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -92,7 +96,8 @@ class CompanionController(
 
     @Operation(
         summary = "참여 신청 거절",
-        description = "호스트가 신청을 거절합니다. 신청자는 24시간 뒤 다시 신청할 수 있습니다.",
+        description = "호스트가 신청을 거절합니다. 신청자는 3일 뒤부터 한 번만 더 신청할 수 있고, " +
+            "두 번째로 거절되면 이 동행에는 더 신청할 수 없습니다.",
     )
     @PostMapping("/join-requests/{applicantUuid}/reject")
     @ResponseStatus(HttpStatus.NO_CONTENT)

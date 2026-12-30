@@ -305,7 +305,7 @@ class PostPartySyncIntegrationTest : BehaviorSpec() {
                     tx.executeWithoutResult {
                         posts.findVisibleByUuid(seed.post)?.status shouldBe PostStatus.RECRUITING
                         parties.findByLegacyPartyUuid(seed.party)?.status shouldBe PostStatus.RECRUITING
-                        companionApplications.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+                        companionApplications.findLatestNotCancelled(
                             seed.party, seed.applicant,
                         )
                             ?.status shouldBe ApplicationStatus.PENDING

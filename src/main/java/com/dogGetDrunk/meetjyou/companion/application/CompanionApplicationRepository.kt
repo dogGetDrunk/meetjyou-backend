@@ -8,11 +8,26 @@ import java.util.UUID
 
 interface CompanionApplicationRepository : JpaRepository<CompanionApplication, Long>, CompanionApplicationRowLock {
 
-    // Plain read on purpose: the request path decides under the post lock, and a locking read that
-    // matches nothing would gap-lock the applicant index and deadlock first applications elsewhere.
-    fun findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
-        partyUuid: UUID,
-        applicantUuid: UUID,
+    /**
+     * Every application of the pair, cancelled ones included: only the re-application rule may read it.
+     * Plain read on purpose: the request path decides under the post lock, and a locking read that
+     * matches nothing would gap-lock the applicant index and deadlock first applications elsewhere.
+     */
+    fun findAllByPostLegacyPartyUuidAndApplicantUuid(partyUuid: UUID, applicantUuid: UUID): List<CompanionApplication>
+
+    /** The pair's latest application as everyone sees it: a cancelled one counts as never submitted. */
+    @Query("""
+        select pa from CompanionApplication pa
+        where pa.id = (
+            select max(pa2.id) from CompanionApplication pa2
+            where pa2.post.legacyPartyUuid = :partyUuid
+              and pa2.applicant.uuid = :applicantUuid
+              and pa2.status <> 'CANCELLED'
+        )
+    """)
+    fun findLatestNotCancelled(
+        @Param("partyUuid") partyUuid: UUID,
+        @Param("applicantUuid") applicantUuid: UUID,
     ): CompanionApplication?
 
     @Query("""
@@ -31,14 +46,14 @@ interface CompanionApplicationRepository : JpaRepository<CompanionApplication, L
         status: ApplicationStatus,
     ): List<CompanionApplication>
 
-    // The viewer's latest application per party; older ones of the same party are history only.
+    // The viewer's latest application per party, cancelled ones skipped; older ones are history only.
     @Query("""
         select pa from CompanionApplication pa
         where pa.applicant.uuid = :applicantUuid
           and pa.post.legacyPartyUuid in :partyUuids
           and pa.id = (
             select max(pa2.id) from CompanionApplication pa2
-            where pa2.post = pa.post and pa2.applicant = pa.applicant
+            where pa2.post = pa.post and pa2.applicant = pa.applicant and pa2.status <> 'CANCELLED'
           )
     """)
     fun findLatestByApplicantUuidAndPartyUuidIn(

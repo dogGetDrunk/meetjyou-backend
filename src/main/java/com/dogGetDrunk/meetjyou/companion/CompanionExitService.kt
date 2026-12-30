@@ -134,7 +134,7 @@ class CompanionExitService(
     // An applicant (pending or rejected) is not a stranger to the party: 409, as when the application
     // was a membership row; a user with no relation to the post → 403.
     private fun rejectNonMemberLeave(partyUuid: UUID, userUuid: UUID): Nothing {
-        companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
+        companionApplicationRepository.findLatestNotCancelled(partyUuid, userUuid)
             ?: throw PartyUpdateAccessDeniedException(partyUuid, userUuid)
         throw InactiveMemberLeaveException(userUuid)
     }

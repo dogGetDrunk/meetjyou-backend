@@ -59,6 +59,22 @@ class CompanionApplicationTest : BehaviorSpec() {
             }
         }
 
+        given("대기 중인 신청을 취소할 때") {
+            `when`("cancel()을 호출하면") {
+                then("CANCELLED가 되고 취소 시각만 기록되며 메모, 신청 시각, 읽음 표시는 그대로다") {
+                    val application = submit()
+                    application.cancel(DECIDED_AT)
+
+                    application.status shouldBe ApplicationStatus.CANCELLED
+                    application.statusChangedAt shouldBe DECIDED_AT
+                    application.note shouldBe NOTE
+                    application.appliedAt shouldBe APPLIED_AT
+                    application.hostRead shouldBe false
+                    application.applicantRead shouldBe true
+                }
+            }
+        }
+
         given("읽음 표시를 바꿀 때") {
             `when`("markHostRead()를 호출하면") {
                 then("파티장 읽음이 켜진다") {

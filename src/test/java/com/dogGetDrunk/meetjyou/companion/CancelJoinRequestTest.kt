@@ -8,6 +8,7 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelN
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRequestNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
 import com.dogGetDrunk.meetjyou.companion.application.ApplicationInboxRepository
+import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
@@ -21,12 +22,14 @@ import com.dogGetDrunk.meetjyou.user.support.UserFixtures
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.IsolationMode
 import io.kotest.core.spec.style.BehaviorSpec
+import io.kotest.matchers.shouldBe
 import io.mockk.clearAllMocks
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
 import org.springframework.context.ApplicationEventPublisher
+import java.time.Instant
 
 class CancelJoinRequestTest : BehaviorSpec() {
 
@@ -66,7 +69,7 @@ class CancelJoinRequestTest : BehaviorSpec() {
 
             fun givenLatest(application: CompanionApplication?) {
                 every {
-                    companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
+                    companionApplicationRepository.findLatestNotCancelled(
                         partyUuid, userUuid,
                     )
                 } returns application
@@ -74,12 +77,14 @@ class CancelJoinRequestTest : BehaviorSpec() {
             }
 
             `when`("PENDING 상태인 신청이 존재하는 경우") {
-                then("그 신청 행이 삭제된다") {
-                    givenLatest(NotificationCenterFixtures.pendingApplication(post, user, id = APPLICATION_ID))
+                then("그 신청이 취소로 바뀌고 행은 지우지 않는다") {
+                    val application = NotificationCenterFixtures.pendingApplication(post, user, id = APPLICATION_ID)
+                    givenLatest(application)
 
                     sut.cancelJoinRequest(partyUuid)
 
-                    verify(exactly = 1) { companionApplicationRepository.deleteAllByIdIn(listOf(APPLICATION_ID)) }
+                    application.status shouldBe ApplicationStatus.CANCELLED
+                    verify(exactly = 0) { companionApplicationRepository.deleteAllByIdIn(any()) }
                 }
                 then("파티 잠금을 신청 읽기보다 먼저 잡는다") {
                     givenLatest(NotificationCenterFixtures.pendingApplication(post, user, id = APPLICATION_ID))
@@ -89,7 +94,7 @@ class CancelJoinRequestTest : BehaviorSpec() {
                     verifyOrder {
                         postRepository.lockByLegacyPartyUuid(partyUuid)
                         companionApplicationRepository
-                            .findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(partyUuid, userUuid)
+                            .findLatestNotCancelled(partyUuid, userUuid)
                         companionApplicationRepository.lockById(APPLICATION_ID)
                     }
                 }
@@ -139,6 +144,19 @@ class CancelJoinRequestTest : BehaviorSpec() {
                 }
             }
 
+            `when`("신청을 읽은 뒤 동시 취소로 잠글 때 이미 취소된 경우") {
+                then("PartyJoinRequestNotFoundException을 던지고 취소 시각을 바꾸지 않는다") {
+                    val cancelled = NotificationCenterFixtures.pendingApplication(post, user, id = APPLICATION_ID)
+                        .also { it.cancel(CANCELLED_AT) }
+                    givenLatest(cancelled)
+
+                    shouldThrow<PartyJoinRequestNotFoundException> {
+                        sut.cancelJoinRequest(partyUuid)
+                    }
+                    cancelled.statusChangedAt shouldBe CANCELLED_AT
+                }
+            }
+
             `when`("신청이 이미 수락된 경우") {
                 then("PartyJoinCancelNotAllowedException을 던지고 지우지 않는다") {
                     givenLatest(
@@ -157,5 +175,6 @@ class CancelJoinRequestTest : BehaviorSpec() {
 
     private companion object {
         const val APPLICATION_ID = 21L
+        val CANCELLED_AT: Instant = Instant.parse("2026-11-01T00:00:00Z")
     }
 }

@@ -18,8 +18,8 @@ import org.hibernate.annotations.DynamicUpdate
 import java.time.Instant
 
 /**
- * One join application: a re-application after a rejection is a new row, so earlier applications
- * keep their note, result and times. Membership itself lives on CompanionMember, created on acceptance.
+ * One join application: a re-application after a rejection or a cancellation is a new row, so earlier
+ * applications keep their note, result and times. Membership itself lives on CompanionMember, created on acceptance.
  */
 // Read flags are written without a lock while status changes under one; a full-column UPDATE from
 // a read-flag write would revert a concurrent accept/reject it never touched (same reason as CompanionMember).
@@ -73,6 +73,12 @@ class CompanionApplication private constructor(
 
     fun accept(now: Instant = Instant.now()) = decide(ApplicationStatus.ACCEPTED, now)
     fun reject(now: Instant = Instant.now()) = decide(ApplicationStatus.REJECTED, now)
+
+    /** Keeps the note, times and read flags: the row only tells later when the applicant may apply again. */
+    fun cancel(now: Instant = Instant.now()) {
+        status = ApplicationStatus.CANCELLED
+        statusChangedAt = now
+    }
 
     fun markHostRead() { hostRead = true }
     fun markHostUnread() { hostRead = false }

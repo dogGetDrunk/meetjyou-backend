@@ -16,6 +16,8 @@ import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinAlready
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinBannedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelNotAllowedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinNotAllowedException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinCancelledCooldownException
+import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinReapplyExhaustedException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRejectedCooldownException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyJoinRequestNotFoundException
 import com.dogGetDrunk.meetjyou.common.exception.business.party.PartyMemberAccessDeniedException
@@ -31,6 +33,8 @@ import com.dogGetDrunk.meetjyou.companion.application.ApplicationStatus
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplication
 import com.dogGetDrunk.meetjyou.companion.application.CompanionApplicationRepository
 import com.dogGetDrunk.meetjyou.companion.application.PostApplicationStatus
+import com.dogGetDrunk.meetjyou.companion.application.ReapplicationBlock
+import com.dogGetDrunk.meetjyou.companion.application.ReapplicationRule
 import com.dogGetDrunk.meetjyou.companion.application.acceptedApplicationTimes
 import com.dogGetDrunk.meetjyou.companion.dto.CompanionJoinRequestsResponse
 import com.dogGetDrunk.meetjyou.companion.dto.CompanionMemberResponse
@@ -69,7 +73,6 @@ import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
-import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -214,20 +217,24 @@ class CompanionService(
     // A plain read, never FOR UPDATE: a locking read that matches no row gap-locks the applicant index
     // and would deadlock two first applications to different parties on their inserts.
     private fun resolveApplication(post: Post, userUuid: UUID, applicationNote: String?): CompanionApplication {
-        val latest = companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
-            post.legacyPartyUuid, userUuid,
-        )
+        val history =
+            companionApplicationRepository.findAllByPostLegacyPartyUuidAndApplicantUuid(post.legacyPartyUuid, userUuid)
         // A lost response can make the client resubmit a request that already landed as PENDING; treat
         // it as the same application, so the notification dedupKey (its id) suppresses the repeat.
-        if (latest?.isPending() == true) return latest
-        if (latest?.status == ApplicationStatus.REJECTED &&
-            latest.statusChangedAt.isAfter(Instant.now().minus(REAPPLY_COOLDOWN))
-        ) {
-            throw PartyJoinRejectedCooldownException(post.legacyPartyUuid, userUuid)
-        }
+        history.firstOrNull { it.isPending() }?.let { return it }
+        validateReapplication(history, post.legacyPartyUuid, userUuid)
         // A new row, never a rewrite: an earlier application keeps its note, result and times.
         val user = userRepository.findByUuid(userUuid) ?: throw UserNotFoundException(userUuid)
         return companionApplicationRepository.save(CompanionApplication.submit(post, user, applicationNote))
+    }
+
+    private fun validateReapplication(history: List<CompanionApplication>, partyUuid: UUID, userUuid: UUID) {
+        val block = ReapplicationRule.blockOf(history, Instant.now()) ?: return
+        throw when (block) {
+            ReapplicationBlock.EXHAUSTED -> PartyJoinReapplyExhaustedException(partyUuid, userUuid)
+            ReapplicationBlock.REJECTED_COOLDOWN -> PartyJoinRejectedCooldownException(partyUuid, userUuid)
+            ReapplicationBlock.CANCELLED_COOLDOWN -> PartyJoinCancelledCooldownException(partyUuid, userUuid)
+        }
     }
 
     private fun notifyHostOfJoinRequest(post: Post, partyUuid: UUID, userUuid: UUID, application: CompanionApplication) {
@@ -263,13 +270,14 @@ class CompanionService(
         log.info("Party join cancellation requested. partyUuid={}, userUuid={}", partyUuid, userUuid)
         lockNotCompletedPartyForCancel(partyUuid, userUuid)
         // Locked read: a concurrent approve must either finish first (we then see ACCEPTED) or wait
-        // for this delete (it then finds no row), never approve a request we are deleting.
+        // for this cancel (it then sees CANCELLED), never approve a request we are cancelling.
         val application = lockLatestApplication(partyUuid, userUuid)
             ?: throw PartyJoinRequestNotFoundException(partyUuid, userUuid)
         if (!application.isPending()) {
             throw PartyJoinCancelNotAllowedException(partyUuid, userUuid)
         }
-        companionApplicationRepository.deleteAllByIdIn(listOf(application.id))
+        // Kept, not deleted: the re-application rule needs to know when it was cancelled.
+        application.cancel()
         log.info("Party join cancelled. partyUuid={}, userUuid={}", partyUuid, userUuid)
     }
 
@@ -334,14 +342,11 @@ class CompanionService(
         request?.takeIf { it.isPending() } ?: throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
 
     // The latest application of the pair, locked by primary key: a record lock only, so it never blocks
-    // another applicant's insert. Null when there is none, or a concurrent cancel deleted it.
+    // another applicant's insert. Null when there is none, or a concurrent cancel (or withdrawal) took it
+    // between the plain read and the lock: a cancelled application is never decided or cancelled again.
     private fun lockLatestApplication(partyUuid: UUID, applicantUuid: UUID): CompanionApplication? {
-        val latest =
-            companionApplicationRepository.findFirstByPostLegacyPartyUuidAndApplicantUuidOrderByIdDesc(
-                partyUuid, applicantUuid,
-            )
-            ?: return null
-        return companionApplicationRepository.lockById(latest.id)
+        val latest = companionApplicationRepository.findLatestNotCancelled(partyUuid, applicantUuid) ?: return null
+        return companionApplicationRepository.lockById(latest.id)?.takeIf { it.status != ApplicationStatus.CANCELLED }
     }
 
     private fun enterChatRoom(post: Post, applicantUuid: UUID) {
@@ -404,7 +409,8 @@ class CompanionService(
                 return
             }
             ApplicationStatus.PENDING -> Unit
-            ApplicationStatus.ACCEPTED -> throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
+            ApplicationStatus.ACCEPTED, ApplicationStatus.CANCELLED ->
+                throw PartyJoinRequestNotFoundException(partyUuid, applicantUuid)
         }
 
         request.reject()
@@ -735,6 +741,5 @@ class CompanionService(
         // Oldest application first; equal times (whole-second column) fall back to insertion order.
         val PENDING_ORDER: Comparator<CompanionApplication> =
             compareBy<CompanionApplication>({ it.appliedAt }, { it.id })
-        val REAPPLY_COOLDOWN: Duration = Duration.ofHours(24)
     }
 }
