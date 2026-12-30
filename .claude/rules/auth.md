@@ -1,8 +1,14 @@
 ---
-description: Auth module rules — loaded only when working in auth/ package
+description: Auth module rules — loaded only when working in auth/ package or on the login and token code outside it
 paths:
   - "**/auth/**"
   - "**/config/SecurityConfig.kt"
+  - "**/config/KakaoOidcConfig.kt"
+  - "**/common/filter/AuthRateLimitFilter.kt"
+  - "**/user/TokenPairIssuer.kt"
+  - "**/user/UserAuthService.kt"
+  - "**/user/UserSessionRevoker.kt"
+  - "**/user/Social*Service.kt"
 ---
 
 # Auth Module

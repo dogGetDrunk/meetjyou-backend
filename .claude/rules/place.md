@@ -1,7 +1,8 @@
 ---
-description: Travel destination rules (region, place, SBIZ import, search) — loaded only when working in place/
+description: Travel destination rules (region, place, SBIZ import, search) — loaded only when working in place/ or on plan markers
 paths:
   - "**/place/**"
+  - "**/plan/Marker*.kt"
   - "**/db/migration/V4[4-6]__*"
   - "**/db/migration/V4[89]__*"
   - "**/db/migration/V5[01]__*"
