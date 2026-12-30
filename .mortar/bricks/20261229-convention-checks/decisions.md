@@ -34,6 +34,6 @@
 
 | 이의 | 테스트 | 이의 근거 | 판정 | 판정 근거 |
 |---|---|---|---|---|
-| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/support/StoredRows.kt` | `save()` 가 만드는 이름(`row-` + UUID)이 40자인데 MySQL의 선호 이름 칸은 20자임. 승인된 intent는 엔티티에 20자를 적게 하므로(AC1) 이 도우미를 쓰는 두 테스트 클래스 6건이 저장 단계에서 실패함. 20자 이하의 겹치지 않는 이름으로 바꾸면 되고 확인하는 내용은 그대로 둠(intent "위험과 처리 방식"에서 사람이 승인) | | |
+| X-1 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/support/StoredRows.kt` | `save()` 가 만드는 이름(`row-` + UUID)이 40자인데 MySQL의 선호 이름 칸은 20자임. 승인된 intent는 엔티티에 20자를 적게 하므로(AC1) 이 도우미를 쓰는 두 테스트 클래스 6건이 저장 단계에서 실패함. 20자 이하의 겹치지 않는 이름으로 바꾸면 되고 확인하는 내용은 그대로 둠(intent "위험과 처리 방식"에서 사람이 승인) | test-defect | acceptance-tests-r1 |
 
 에이전트 결정: 제약 이름을 읽는 `violatedConstraintName()` 이 H2 모양도 알아보게 함. AC3이 H2에서 지금 오류 코드로 바뀌는 것을 요구하고, 이 이름이 있어야 경합 처리를 H2 테스트로 재현할 수 있음. MySQL에서 읽는 이름은 그대로임

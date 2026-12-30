@@ -35,6 +35,8 @@ object UniqueConstraintConflicts {
         Terms.UNIQUE_ACTIVE_TYPE to ErrorCode.CONCURRENT_REQUEST_CONFLICT,
     )
 
+    val constraintNames: Set<String> = emptySet()
+
     fun errorCodeFor(e: DataIntegrityViolationException): ErrorCode? =
         e.violatedConstraintName()?.let(ERROR_CODE_BY_CONSTRAINT::get)
 }

@@ -172,6 +172,8 @@ dependencies {
 
     // Konsist - project convention tests
     testImplementation("com.lemonappdev:konsist:0.17.3")
+    // Parses Kotlin for the convention scans that need nesting (Konsist brings it at run time only)
+    testImplementation("org.jetbrains.kotlin:kotlin-compiler-embeddable")
     // Testcontainers - checks that need a real MySQL (see dockerTest task)
     testImplementation("org.testcontainers:mysql")
 
