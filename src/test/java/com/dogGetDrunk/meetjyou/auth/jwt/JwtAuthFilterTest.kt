@@ -34,7 +34,7 @@ class JwtAuthFilterTest : BehaviorSpec() {
             clearAllMocks()
             SecurityContextHolder.clearContext()
             // A fresh cache per test: Kotest may run several leaves on one spec instance.
-            filter = JwtAuthFilter(jwtProvider, objectMapper, AuthenticatedUserCache(userRepository))
+            filter = JwtAuthFilter(jwtProvider, objectMapper, AuthenticatedUserCache(userRepository), mockk())
         }
 
         given("유효한 access token으로 요청이 들어올 때") {

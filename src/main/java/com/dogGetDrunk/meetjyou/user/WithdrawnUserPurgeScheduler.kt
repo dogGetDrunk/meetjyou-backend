@@ -24,7 +24,8 @@ class WithdrawnUserPurgeScheduler(
 
     /**
      * Single app instance, so no distributed lock. Profile images go first and outside the DB
-     * transaction. Users whose image deletion fails are excluded and retried the next day.
+     * transaction, for every target: the upload can succeed without the photo flag ever
+     * being set. Users whose image deletion fails are excluded and retried the next day.
      * If the purge itself fails, deletion of already missing objects is harmless on retry.
      */
     @Scheduled(cron = DAILY_AT_4AM, zone = ZONE)
@@ -33,7 +34,7 @@ class WithdrawnUserPurgeScheduler(
         val targets = withdrawnUserPurgeService.findPurgeTargets(now)
         if (targets.isEmpty()) return
 
-        val failed = targets.filter { it.hasProfileImage && !userImgService.deleteUserProfileImg(it.uuid) }
+        val failed = targets.filterNot { userImgService.deleteUserProfileImg(it.uuid) }
         if (failed.isNotEmpty()) {
             val uuids = failed.joinToString(", ") { it.uuid.toString() }
             log.error("Profile image deletion failed. count={}, uuids={}", failed.size, uuids)

@@ -76,7 +76,7 @@ class JwtAuthFilterPublicReadTest : BehaviorSpec() {
             clearAllMocks()
             SecurityContextHolder.clearContext()
             // A fresh cache per test: Kotest may run several leaves on one spec instance.
-            filter = JwtAuthFilter(jwtProvider, objectMapper, AuthenticatedUserCache(userRepository))
+            filter = JwtAuthFilter(jwtProvider, objectMapper, AuthenticatedUserCache(userRepository), mockk())
         }
 
         given("AT-001-1 공개 GET 요청에 실패하는 토큰이 붙었을 때") {

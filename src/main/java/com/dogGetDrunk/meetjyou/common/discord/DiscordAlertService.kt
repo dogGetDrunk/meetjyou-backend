@@ -6,8 +6,10 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
+import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.stereotype.Service
 import org.springframework.web.client.RestClient
+import java.net.http.HttpClient
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
@@ -16,7 +18,11 @@ import java.util.concurrent.CompletableFuture
 class DiscordAlertService(props: DiscordProperties) {
 
     private val log = LoggerFactory.getLogger(javaClass)
-    private val restClient = if (props.webhookUrl.isNotBlank()) RestClient.create(props.webhookUrl) else null
+    internal val httpClient: HttpClient = HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1)
+        .connectTimeout(CONNECT_TIMEOUT)
+        .build()
+    private val restClient = if (props.webhookUrl.isNotBlank()) buildRestClient(props.webhookUrl) else null
     private val dedupCache: Cache<String, Boolean> = Caffeine.newBuilder()
         .expireAfterWrite(Duration.ofSeconds(props.deduplicationWindowSeconds))
         .maximumSize(200)
@@ -125,10 +131,19 @@ class DiscordAlertService(props: DiscordProperties) {
         )
     }
 
-    private companion object {
-        const val SERVER_ERROR_MIN_STATUS = 500
+    private fun buildRestClient(webhookUrl: String): RestClient {
+        val requestFactory = JdkClientHttpRequestFactory(httpClient).apply { setReadTimeout(READ_TIMEOUT) }
+        return RestClient.builder().baseUrl(webhookUrl).requestFactory(requestFactory).build()
+    }
+
+    companion object {
+        // The webhook is outside the app, so a silent one must not hold its sender thread for minutes.
+        val CONNECT_TIMEOUT: Duration = Duration.ofSeconds(3)
+        val READ_TIMEOUT: Duration = Duration.ofSeconds(3)
+
+        private const val SERVER_ERROR_MIN_STATUS = 500
 
         // Shown as a server error: the user saw success, but an operation needs attention.
-        const val OPERATIONAL_STATUS = 500
+        private const val OPERATIONAL_STATUS = 500
     }
 }

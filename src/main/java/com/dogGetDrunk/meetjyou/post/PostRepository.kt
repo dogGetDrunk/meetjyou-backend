@@ -20,6 +20,9 @@ interface PostRepository : JpaRepository<Post, Long>, PostRowLock, PostListQueri
     @Query("SELECT p FROM Post p WHERE p.uuid = :uuid AND p.hidden = false")
     fun findVisibleByUuid(@Param("uuid") uuid: UUID): Post?
 
+    @Query("SELECT p.uuid FROM Post p WHERE p.uuid IN :uuids AND p.hidden = false")
+    fun findVisibleUuidsIn(@Param("uuids") uuids: Collection<UUID>): List<UUID>
+
     // Scalar on purpose: the post routes translate their uuid before the service's own transaction, whose
     // first read of the post must be its row lock. The value never changes, so it cannot go stale.
     @Query("SELECT p.legacyPartyUuid FROM Post p WHERE p.uuid = :uuid AND p.hidden = false")

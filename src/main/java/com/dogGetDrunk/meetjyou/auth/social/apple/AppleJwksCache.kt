@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.auth.social.apple
 
+import com.dogGetDrunk.meetjyou.auth.social.ProviderJwkSources
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.common.exception.business.ExternalServiceException
 import com.nimbusds.jose.KeySourceException
@@ -9,12 +10,9 @@ import com.nimbusds.jose.jwk.KeyType
 import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jose.jwk.source.JWKSetSource
 import com.nimbusds.jose.jwk.source.JWKSource
-import com.nimbusds.jose.jwk.source.JWKSourceBuilder
-import com.nimbusds.jose.jwk.source.RateLimitReachedException
 import com.nimbusds.jose.jwk.source.URLBasedJWKSetSource
 import com.nimbusds.jose.proc.SecurityContext
 import com.nimbusds.jose.util.DefaultResourceRetriever
-import org.slf4j.LoggerFactory
 import java.net.URI
 import java.time.Duration
 
@@ -29,8 +27,6 @@ class AppleJwksCache(
     private val jwkSource: JWKSource<SecurityContext>,
 ) {
 
-    private val log = LoggerFactory.getLogger(javaClass)
-
     /**
      * Returns null for an unknown kid (caller rejects the token as 401).
      * Throws [ExternalServiceException] (503) when no key set is available at all, so a provider
@@ -40,9 +36,6 @@ class AppleJwksCache(
         val selector = JWKSelector(JWKMatcher.Builder().keyID(kid).keyType(KeyType.RSA).build())
         val matches = try {
             jwkSource.get(selector, null)
-        } catch (e: RateLimitReachedException) {
-            log.warn("Apple JWKS refresh rate-limited for unknown kid={} reason={}", kid, e.message)
-            return null
         } catch (e: KeySourceException) {
             throw ExternalServiceException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE, APPLE_JWKS, e)
         }
@@ -74,12 +67,9 @@ class AppleJwksCache(
             outageTolerance: Duration = OUTAGE_TOLERANCE,
             rateLimitInterval: Duration = RATE_LIMIT_INTERVAL,
         ): AppleJwksCache {
-            val source = JWKSourceBuilder.create(origin)
-                .cache(cacheTtl.toMillis(), CACHE_REFRESH_TIMEOUT.toMillis())
-                .refreshAheadCache(false)
-                .rateLimited(rateLimitInterval.toMillis())
-                .outageTolerant(outageTolerance.toMillis())
-                .build()
+            val source = ProviderJwkSources.create(
+                origin, cacheTtl, CACHE_REFRESH_TIMEOUT, outageTolerance, rateLimitInterval,
+            )
             return AppleJwksCache(source)
         }
     }

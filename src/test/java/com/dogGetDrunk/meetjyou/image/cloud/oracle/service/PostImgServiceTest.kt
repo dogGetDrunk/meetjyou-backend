@@ -1,5 +1,8 @@
 package com.dogGetDrunk.meetjyou.image.cloud.oracle.service
 
+import io.kotest.assertions.throwables.shouldThrow
+import com.dogGetDrunk.meetjyou.common.exception.business.ExternalServiceException
+import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.cloud.oracle.OracleObjectStorageService
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
 import io.kotest.core.spec.IsolationMode
@@ -81,9 +84,21 @@ class PostImgServiceTest : BehaviorSpec() {
                     val uuid = UUID.randomUUID()
                     every { oracleObjectStorageService.deleteObject(any()) } returns true
 
-                    sut.deletePostImg(uuid)
+                    sut.deletePostImg(uuid) shouldBe true
 
                     verify(exactly = 1) { oracleObjectStorageService.deleteObject("image/post/${uuid}-original.jpg") }
+                    verify(exactly = 1) { oracleObjectStorageService.deleteObject("image/post/${uuid}-thumbnail.jpg") }
+                }
+            }
+            `when`("원본 삭제가 실패하면") {
+                then("썸네일도 지우려 하고 저장소 장애로 알린다") {
+                    val uuid = UUID.randomUUID()
+                    every { oracleObjectStorageService.deleteObject("image/post/${uuid}-original.jpg") } returns false
+                    every { oracleObjectStorageService.deleteObject("image/post/${uuid}-thumbnail.jpg") } returns true
+
+                    shouldThrow<ExternalServiceException> { sut.removePostImg(uuid) }.errorCode shouldBe
+                        ErrorCode.IMAGE_STORAGE_UNAVAILABLE
+
                     verify(exactly = 1) { oracleObjectStorageService.deleteObject("image/post/${uuid}-thumbnail.jpg") }
                 }
             }

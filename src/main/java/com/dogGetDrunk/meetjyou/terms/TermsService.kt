@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionSystemException
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
@@ -52,26 +53,22 @@ class TermsService(
         return terms.map(GetTermsResponse::of)
     }
 
-    @Transactional(readOnly = true)
+    // No outer transaction: the DB read ends before the OCI call, so no pooled connection waits on it.
     fun getTermsContentUrl(termsUuidString: String): GetTermsContentUrlResponse {
         log.info("Starting retrieval of terms content url. termsUuid={}", termsUuidString)
 
         val termsUuid = parseUuid(termsUuidString)
-        val terms = termsRepository.findByUuid(termsUuid)
-            ?: throw TermsNotFoundException(termsUuidString)
-
-        validateContentAccessible(terms)
-
-        val par = termsContentUrlGenerator.generateDownloadPar(terms.contentObjectKey)
+        val contentObjectKey = findAccessibleContentKey(termsUuid, termsUuidString)
+        val par = termsContentUrlGenerator.generateDownloadPar(contentObjectKey)
 
         log.info(
             "Completed retrieval of terms content url. termsUuid={}, contentObjectKey={}",
             termsUuidString,
-            terms.contentObjectKey,
+            contentObjectKey,
         )
 
         return GetTermsContentUrlResponse(
-            termsUuid = terms.uuid.toString(),
+            termsUuid = termsUuid.toString(),
             downloadUrl = par.url,
             httpMethod = par.httpMethod,
             expiresAt = par.expiresAt,
@@ -171,7 +168,7 @@ class TermsService(
         )
     }
 
-    @Transactional(readOnly = true)
+    // No DB access, so no transaction around the OCI call.
     fun createContentUploadPar(type: TermsType, version: String): TermsUploadPar {
         log.info("Creating terms content upload PAR. type={}, version={}", type, version)
         return termsContentUrlGenerator.generateUploadPar(type, version)
@@ -260,6 +257,14 @@ class TermsService(
 
     // Scheduled versions stay readable: the reconsent push sent at publish links to them. A version a
     // later one has replaced is not served.
+    private fun findAccessibleContentKey(termsUuid: UUID, termsUuidString: String): String =
+        readTransaction.execute {
+            val terms = termsRepository.findByUuid(termsUuid)
+                ?: throw TermsNotFoundException(termsUuidString)
+            validateContentAccessible(terms)
+            terms.contentObjectKey
+        } ?: throw TransactionSystemException("Terms content key transaction returned no result")
+
     private fun validateContentAccessible(terms: Terms) {
         val now = Instant.now()
         if (terms.effectiveAt.isAfter(now)) {

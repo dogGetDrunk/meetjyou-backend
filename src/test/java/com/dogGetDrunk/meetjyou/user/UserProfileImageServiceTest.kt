@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.user
 
+import com.dogGetDrunk.meetjyou.common.exception.business.ExternalServiceException
+import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
 import com.dogGetDrunk.meetjyou.common.exception.business.notFound.ProfileImageNotFoundException
 import com.dogGetDrunk.meetjyou.common.util.CurrentUserProvider
@@ -109,6 +111,17 @@ class UserProfileImageServiceTest : BehaviorSpec() {
                         userImgService.deleteUserProfileImg(me)
                         userService.clearProfileImage()
                     }
+                }
+            }
+
+            `when`("저장소가 파일을 지우지 못하면") {
+                then("저장소 장애로 답하고 사진 플래그를 둔다") {
+                    every { userImgService.deleteUserProfileImg(me) } returns false
+
+                    shouldThrow<ExternalServiceException> { sut.delete() }.errorCode shouldBe
+                        ErrorCode.IMAGE_STORAGE_UNAVAILABLE
+
+                    verify(exactly = 0) { userService.clearProfileImage() }
                 }
             }
         }
