@@ -34,7 +34,7 @@ class DevUserAuthService(
                 )
             )
 
-        log.warn("Dev auth used. uuid: {}, email: {}", user.uuid, user.email)
+        log.warn("Dev auth used. uuid: {}", user.uuid)
 
         return tokenPairIssuer.issue(user)
     }
@@ -48,7 +48,7 @@ class DevUserAuthService(
         val user = userRepository.findByUuid(uuid)
             ?: throw UserNotFoundException(uuid)
 
-        log.warn("Dev token issued for existing user. uuid: {}, email: {}", user.uuid, user.email)
+        log.warn("Dev token issued for existing user. uuid: {}", user.uuid)
 
         return tokenPairIssuer.issue(user)
     }

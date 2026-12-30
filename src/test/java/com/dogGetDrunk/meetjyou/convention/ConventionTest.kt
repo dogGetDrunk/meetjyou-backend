@@ -1,5 +1,8 @@
 package com.dogGetDrunk.meetjyou.convention
 
+import com.dogGetDrunk.meetjyou.common.exception.UniqueConstraintConflicts
+import com.dogGetDrunk.meetjyou.terms.Terms
+import com.dogGetDrunk.meetjyou.user.UserUniqueConstraints
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
 import com.lemonappdev.konsist.api.ext.list.withNameEndingWith
@@ -7,6 +10,10 @@ import com.lemonappdev.konsist.api.verify.assertFalse
 import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldNotBeEmpty
+import io.kotest.matchers.shouldBe
+import jakarta.persistence.Entity
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider
+import org.springframework.core.type.filter.AnnotationTypeFilter
 import java.io.File
 
 /**
@@ -92,12 +99,75 @@ class ConventionTest : BehaviorSpec({
                 .assertFalse { file -> file.imports.any { it.name.endsWith(SECURITY_UTIL) } }
         }
     }
+
+    Given("프로덕션 Kotlin 소스") {
+        val sources = productionFiles.map { SourceText(it.projectPath.removePrefix("/"), it.text) }
+
+        Then("반복문 안에서 리포지토리를 부르지 않는다") {
+            sources.shouldNotBeEmpty()
+            RepositoryCallsInLoops.find(sources, LOOP_CALL_REASONS.keys) shouldBe emptyList()
+        }
+        Then("반복문 예외 목록에 쓰이지 않는 항목이 없다") {
+            RepositoryCallsInLoops.unusedExceptions(sources, LOOP_CALL_REASONS.keys) shouldBe emptySet()
+        }
+        Then("주석을 한국어로 쓰지 않는다 (공식 명칭은 예외)") {
+            KoreanComments.find(sources, OFFICIAL_KOREAN_NAMES) shouldBe emptyList()
+        }
+    }
+
+    Given("JPA 엔티티의 유니크 제약") {
+        val entities = entityClasses()
+
+        Then("모두 이름이 있다") {
+            entities.shouldNotBeEmpty()
+            UniqueConstraintNames.unnamed(entities) shouldBe emptyList()
+        }
+        Then("409로 바꾸는 제약 이름을 엔티티가 선언한다") {
+            val mapped = UniqueConstraintConflicts.constraintNames +
+                setOf(UserUniqueConstraints.NICKNAME, UserUniqueConstraints.SOCIAL_IDENTITY)
+            UniqueConstraintNames.undeclared(mapped, entities, MYSQL_ONLY_CONSTRAINTS) shouldBe emptyList()
+        }
+    }
 })
 
 private const val CONTROLLER_SUFFIX = "Controller"
 private const val SERVICE_SUFFIX = "Service"
 private const val SECURITY_UTIL = "SecurityUtil"
 private const val LINE_COMMENT = "//"
+
+// Loops that call a repository on purpose, each with its reason. Anything else is loaded in one batch.
+private val LOOP_CALL_REASONS = mapOf(
+    "NotificationDispatcher.dispatchBatch" to "counts pending rows once, for the one alert when an outage starts",
+    "PostViewService.cleanupOldViewLogs" to "each batch commits on its own, so no long transaction holds the locks",
+    "RefreshTokenChain.findChainHeadForUpdate" to "rows are locked one by one in chain order, at most 10",
+)
+
+// Names of data sets and their categories, quoted as their publisher writes them, and one example address.
+private val OFFICIAL_KOREAN_NAMES = setOf(
+    "소상공인시장진흥공단 상가(상권)정보",
+    "한국관광공사 국문 관광정보 서비스",
+    "국문 관광정보 서비스",
+    "무도 유흥 주점",
+    "기숙사/고시원",
+    "화장품 소매업",
+    "예술품 소매업",
+    "시계/귀금속 소매업",
+    "숙박, 음식점, 쇼핑",
+    "축제, 여행코스",
+    "수원시 장안구",
+)
+
+// Unique over a generated column, which the entity does not map (V54).
+private val MYSQL_ONLY_CONSTRAINTS = setOf(Terms.UNIQUE_ACTIVE_TYPE)
+
+private const val ROOT_PACKAGE = "com.dogGetDrunk.meetjyou"
+
+private fun entityClasses(): List<Class<*>> =
+    ClassPathScanningCandidateComponentProvider(false)
+        .apply { addIncludeFilter(AnnotationTypeFilter(Entity::class.java)) }
+        .findCandidateComponents(ROOT_PACKAGE)
+        .mapNotNull { it.beanClassName }
+        .map { Class.forName(it) }
 
 private val NOT_NULL_ASSERTION = Regex("""!!""")
 private val NULL_CHECK_CALL = Regex("""\b(requireNotNull|checkNotNull)\s*\(""")

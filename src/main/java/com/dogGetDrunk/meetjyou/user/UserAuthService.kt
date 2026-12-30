@@ -46,7 +46,7 @@ class UserAuthService(
     fun loginViaSocial(request: LoginRequest, nonce: String? = null): TokenResponse {
         val token = socialTokenOf(request.idToken, request.accessToken)
 
-        log.info("Login via social request received. token: {}, provider: {}", token.value.take(5), request.authProvider)
+        log.info("Login via social request received. provider: {}", request.authProvider)
 
         val principal = socialVerifierRegistry
             .get(request.authProvider)

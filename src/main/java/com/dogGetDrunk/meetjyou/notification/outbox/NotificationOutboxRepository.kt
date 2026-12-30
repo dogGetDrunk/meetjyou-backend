@@ -30,7 +30,7 @@ const val MARK_CLAIMED_SQL = """
 """
 
 interface NotificationOutboxRepository : JpaRepository<NotificationOutbox, Long> {
-    // MySQL 8: SKIP LOCKED (다중 워커 경쟁 방지)
+    // MySQL 8: SKIP LOCKED so that concurrent workers never claim the same rows
     @Query(value = LOCK_NEXT_CLAIMABLE_SQL, nativeQuery = true)
     fun lockNextClaimable(@Param("limit") limit: Int): List<NotificationOutbox>
 

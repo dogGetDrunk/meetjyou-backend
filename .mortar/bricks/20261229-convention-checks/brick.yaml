@@ -1,0 +1,10 @@
+key: 20261229-convention-checks
+title: 컨벤션 위반 정리와 자동 검사 추가
+size: M
+mode: single
+engine: fb8f7f5fc093c12423847750849e7b030d53d4af
+created: '2026-12-30'
+links:
+  issue: dogGetDrunk/meetjyou-backend#418
+hidden_tests: true
+critique_outcomes: true

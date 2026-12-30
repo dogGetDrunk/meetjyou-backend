@@ -14,6 +14,7 @@ import java.util.UUID
 
 @Entity
 class Notice(
+    @Column(length = 50)
     var title: String,
     @Column(length = 1000)
     var body: String

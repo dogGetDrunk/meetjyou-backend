@@ -8,8 +8,9 @@ import org.springframework.stereotype.Service
  * Withdrawal and social unlink, followed by revoking the user's Apple authorization (#171).
  *
  * Not @Transactional on purpose: the DB change commits first in its own transaction, then Apple is
- * called with no connection held. That order means a rejected request (e.g. unlinking the last
- * account) never revokes anything, and an Apple failure can't roll the user's request back.
+ * called. The request may still hold its connection meanwhile (open-in-view, see OpenInViewConfig).
+ * That order means a rejected request (e.g. unlinking the last account) never revokes anything, and an
+ * Apple failure can't roll the user's request back.
  */
 @Service
 class AccountExitService(

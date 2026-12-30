@@ -61,7 +61,7 @@ class SortParameterIntegrationTest : BehaviorSpec() {
         val user = userRepository.save(
             User(
                 email = null,
-                nickname = "sort$suffix",
+                nickname = "so$suffix",
                 authProvider = AuthProvider.KAKAO,
                 externalId = "sort-$suffix",
             ),

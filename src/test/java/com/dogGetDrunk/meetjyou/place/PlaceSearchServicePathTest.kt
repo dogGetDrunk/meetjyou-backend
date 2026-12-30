@@ -1,5 +1,7 @@
 package com.dogGetDrunk.meetjyou.place
 
+import com.dogGetDrunk.meetjyou.common.exception.business.InvalidInputException
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.BehaviorSpec
 import io.mockk.every
 import io.mockk.mockk
@@ -8,6 +10,13 @@ import io.mockk.verify
 // Which path fills the page after exact names. Results of both paths are pinned by PlaceSearchPathDockerTest.
 class PlaceSearchServicePathTest : BehaviorSpec() {
     init {
+        given("지역 조건으로 쓸 수 없는 코드") {
+            then("없는 코드와 미지정 코드는 거절하고 검색하지 않는다") {
+                assertRegionRejected("99999")
+                assertRegionRejected(Region.UNSPECIFIED_CODE)
+            }
+        }
+
         given("지역 필터가 있을 때") {
             then("전국 일치가 기준값 이하면 FTS 경로") {
                 val repository = repository(matches = PlaceSearchService.FULL_TEXT_MAX_MATCHES)
@@ -38,6 +47,12 @@ class PlaceSearchServicePathTest : BehaviorSpec() {
                 verify(exactly = 0) { repository.findExact(any(), any(), any()) }
             }
         }
+    }
+
+    private fun assertRegionRejected(code: String) {
+        val repository = repository(matches = 0)
+        shouldThrow<InvalidInputException> { service(repository).search("카페", code, PlaceSearchService.DEFAULT_SIZE) }
+        verify(exactly = 0) { repository.searchRegionIndex(any(), any(), any()) }
     }
 
     // Built per leaf: a spec instance may run several leaves, and mock call records would carry over.

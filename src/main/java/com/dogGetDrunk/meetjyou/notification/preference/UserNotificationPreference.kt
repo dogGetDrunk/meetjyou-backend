@@ -18,7 +18,12 @@ import jakarta.persistence.UniqueConstraint
 @Entity
 @Table(
     name = "user_notification_preference",
-    uniqueConstraints = [UniqueConstraint(columnNames = ["user_id", "notification_type"])]
+    uniqueConstraints = [
+        UniqueConstraint(
+            name = UserNotificationPreference.UNIQUE_USER_TYPE,
+            columnNames = ["user_id", "notification_type"],
+        ),
+    ]
 )
 class UserNotificationPreference(
     @ManyToOne(fetch = FetchType.LAZY)
@@ -34,4 +39,8 @@ class UserNotificationPreference(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0
+
+    companion object {
+        const val UNIQUE_USER_TYPE = "uk_unp_user_type"
+    }
 }

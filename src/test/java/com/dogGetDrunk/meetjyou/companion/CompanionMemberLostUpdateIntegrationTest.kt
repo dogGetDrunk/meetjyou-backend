@@ -90,7 +90,7 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
         return userRepository.save(
             User(
                 email = email,
-                nickname = email.substringBefore("@"),
+                nickname = UUID.randomUUID().toString().take(NICKNAME_LENGTH),
                 authProvider = AuthProvider.KAKAO,
                 externalId = email,
             )
@@ -307,3 +307,5 @@ class CompanionMemberLostUpdateIntegrationTest : BehaviorSpec() {
         private val UNRELATED_TIME: Instant = Instant.parse("2026-01-01T00:00:00Z")
     }
 }
+
+private const val NICKNAME_LENGTH = 10

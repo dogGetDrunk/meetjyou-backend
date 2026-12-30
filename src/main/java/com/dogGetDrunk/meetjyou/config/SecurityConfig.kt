@@ -69,7 +69,7 @@ class SecurityConfig(
                     .requestMatchers("/actuator/health").permitAll()
                     .requestMatchers("/ws-chat", "/ws-chat/**").permitAll()
                     .requestMatchers("/pub/**", "/sub/**").permitAll()
-                    // Swagger — API 스펙만 노출, 데이터 없음
+                    // Swagger: exposes the API spec only, no data
                     .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/api-doc/**").permitAll()
                     // Auth — no token required
                     .requestMatchers("$V1/auth/registration").permitAll()

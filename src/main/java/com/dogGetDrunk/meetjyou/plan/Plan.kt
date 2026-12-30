@@ -8,7 +8,7 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import java.time.Instant
 
-/** A user's own travel plan (여행 탭). A party never links one: it gets its own copy. */
+/** A user's own travel plan (the travel tab). A party never links one: it gets its own copy. */
 @Entity
 @Suppress("LongParameterList") // the plan's own columns
 class Plan(

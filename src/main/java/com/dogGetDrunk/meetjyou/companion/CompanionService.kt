@@ -497,10 +497,9 @@ class CompanionService(
 
     private fun loadMembersAsMember(partyUuid: UUID): List<Pair<CompanionMember, Instant>> {
         val userUuid = currentUserProvider.uuid
-        val membership = companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, userUuid)
-        if (membership == null || !membership.isActiveMember()) {
-            throw PartyMemberAccessDeniedException(partyUuid, userUuid)
-        }
+        companionMemberRepository.findByPostLegacyPartyUuidAndUserUuid(partyUuid, userUuid)
+            ?.takeIf { it.isActiveMember() }
+            ?: throw PartyMemberAccessDeniedException(partyUuid, userUuid)
 
         // Ordered by when each member joined; each item still shows its application time.
         val members =

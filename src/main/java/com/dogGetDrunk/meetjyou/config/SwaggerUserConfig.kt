@@ -16,7 +16,7 @@ class SwaggerUserConfig {
     ): InMemoryUserDetailsManager {
         val user = User
             .withUsername(username)
-            .password("{noop}$password") // `{noop}`: 암호 인코딩 없이 사용
+            .password("{noop}$password") // `{noop}`: the password is stored without encoding
             .roles("ADMIN")
             .build()
         return InMemoryUserDetailsManager(user)

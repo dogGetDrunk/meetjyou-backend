@@ -38,6 +38,7 @@ import com.dogGetDrunk.meetjyou.preference.CompPreference
 import com.dogGetDrunk.meetjyou.preference.CompPreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceRepository
 import com.dogGetDrunk.meetjyou.preference.PreferenceType
+import com.dogGetDrunk.meetjyou.preference.findSelection
 import com.dogGetDrunk.meetjyou.preference.toCompanionSpec
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
@@ -48,6 +49,7 @@ import com.dogGetDrunk.meetjyou.companion.member.CompanionMemberRepository
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.domain.Page
+import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -249,10 +251,10 @@ class PostService(
             includePrivate = hostUuid == currentUserProvider.uuid,
             pageable = LegacyPartySort.ofPostList(pageable),
         )
-        if (posts.content.isEmpty()) return posts.map { buildGetPostResponse(it, 0L) }
+        if (posts.content.isEmpty()) return PageImpl(emptyList(), posts.pageable, posts.totalElements)
 
         val ctx = loadPostContextMaps(posts.content, currentUserProvider.uuid)
-        return posts.map { buildGetPostResponse(it, ctx) }
+        return posts.map { buildListedPostResponse(it, ctx) }
     }
 
     // Guards the post image writes (upload PAR, delete) the controller runs outside a transaction.
@@ -268,10 +270,10 @@ class PostService(
     @Transactional(readOnly = true)
     fun getAllPosts(pageable: Pageable, filter: PostListFilter = PostListFilter()): Page<GetPostResponse> {
         val posts = postListPages.find(pageable, filter)
-        if (posts.content.isEmpty()) return posts.map { buildGetPostResponse(it, 0L) }
+        if (posts.content.isEmpty()) return PageImpl(emptyList(), posts.pageable, posts.totalElements)
 
         val ctx = loadPostContextMaps(posts.content, currentUserProvider.uuid)
-        return posts.map { buildGetPostResponse(it, ctx) }
+        return posts.map { buildListedPostResponse(it, ctx) }
     }
 
     @Transactional
@@ -389,7 +391,7 @@ class PostService(
         )
     }
 
-    private fun buildGetPostResponse(post: Post, ctx: PostContextMaps): GetPostResponse {
+    private fun buildListedPostResponse(post: Post, ctx: PostContextMaps): GetPostResponse {
         val companionSpec = (ctx.compPrefsMap[post.id] ?: emptyList()).toCompanionSpec()
         // Lists carry no markers (each one would add its store summary); the plan screen reads them through
         // the party.
@@ -430,19 +432,13 @@ class PostService(
             return
         }
 
-        val compPreferences: List<CompPreference> = buildList {
-            formalizedNames.forEach { (type, names) ->
-                val preferences = preferenceRepository.findAllByTypeAndNameIn(type, names)
-                val foundNames = preferences.map { it.name }.toSet()
-                val missing = names.toSet() - foundNames
-                if (missing.isNotEmpty()) {
-                    log.warn("Unknown preference names for type $type: $missing")
-                    throw PreferenceNotFoundException(missing.joinToString(", "))
-                }
-                addAll(preferences.map { pref -> CompPreference(post, pref) })
-            }
+        val selection = preferenceRepository.findSelection(formalizedNames)
+        if (selection.missing.isNotEmpty()) {
+            log.warn("Unknown preference names: {}", selection.missing)
+            throw PreferenceNotFoundException(selection.missing.joinToString(", "))
         }
 
+        val compPreferences = selection.found.map { CompPreference(post, it) }
         val deduped = compPreferences.distinctBy { it.preference.id }
         compPreferenceRepository.saveAll(deduped)
         log.debug("Saved {} companion preferences for postUuid: {}", deduped.size, post.uuid)

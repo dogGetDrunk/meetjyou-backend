@@ -14,7 +14,7 @@ class StoredRows(context: ApplicationContext) {
 
     /** Saves one row under a name nothing else uses and returns the name. */
     fun save(): String {
-        val name = "row-${UUID.randomUUID()}"
+        val name = "$NAME_PREFIX${UUID.randomUUID().toString().replace(DASH, "").take(NAME_SUFFIX_LENGTH)}"
         preferences.save(Preference(PreferenceType.ETC, name))
         return name
     }
@@ -25,4 +25,10 @@ class StoredRows(context: ApplicationContext) {
     fun regionCount(): Long = regions.count()
 
     fun regionNames(vararg codes: String): List<String> = regions.findAllById(codes.toList()).map { it.name }
+
+    private companion object {
+        const val NAME_PREFIX = "row-"
+        const val DASH = "-"
+        const val NAME_SUFFIX_LENGTH = 16
+    }
 }

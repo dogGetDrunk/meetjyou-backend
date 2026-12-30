@@ -111,10 +111,8 @@ class TravelDestinationResolver(
         InvalidInputException(value = placeId.toString(), message = "Unknown place")
 
     private fun validateRegion(code: String): String {
-        val region = regionCatalog.find(code)
-        if (region == null || !region.searchable) {
-            throw InvalidInputException(value = code, message = "Unknown region code")
-        }
+        val region = regionCatalog.find(code)?.takeIf { it.searchable }
+            ?: throw InvalidInputException(value = code, message = "Unknown region code")
         return region.code
     }
 

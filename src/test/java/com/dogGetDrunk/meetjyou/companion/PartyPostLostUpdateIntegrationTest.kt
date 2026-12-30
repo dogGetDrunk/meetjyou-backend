@@ -85,7 +85,7 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
         return userRepository.save(
             User(
                 email = email,
-                nickname = email.substringBefore("@"),
+                nickname = UUID.randomUUID().toString().take(NICKNAME_LENGTH),
                 authProvider = AuthProvider.KAKAO,
                 externalId = email,
             )
@@ -279,3 +279,5 @@ class PartyPostLostUpdateIntegrationTest : BehaviorSpec() {
         private const val LATCH_TIMEOUT_SECONDS = 10L
     }
 }
+
+private const val NICKNAME_LENGTH = 10

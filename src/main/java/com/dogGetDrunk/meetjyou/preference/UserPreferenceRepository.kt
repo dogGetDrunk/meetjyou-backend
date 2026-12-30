@@ -9,8 +9,8 @@ import org.springframework.stereotype.Repository
 @Repository
 interface UserPreferenceRepository : JpaRepository<UserPreference, Long> {
     @Modifying
-    @Query("DELETE FROM UserPreference up WHERE up.user.id = :userId AND up.preference.type = :type")
-    fun deleteByUserIdAndType(@Param("userId") userId: Long, @Param("type") type: PreferenceType)
+    @Query("DELETE FROM UserPreference up WHERE up.user.id = :userId AND up.preference.type IN :types")
+    fun deleteByUserIdAndTypeIn(@Param("userId") userId: Long, @Param("types") types: Collection<PreferenceType>)
 
     fun findAllByUser_IdIn(userIds: List<Long>): List<UserPreference>
 
