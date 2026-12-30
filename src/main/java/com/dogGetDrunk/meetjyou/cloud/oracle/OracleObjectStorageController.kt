@@ -2,6 +2,7 @@ package com.dogGetDrunk.meetjyou.cloud.oracle
 
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.BulkRequest
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
+import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PostImageDownloadService
 import com.dogGetDrunk.meetjyou.image.cloud.oracle.service.PostImgService
 import com.dogGetDrunk.meetjyou.companion.CompanionImageService
 import com.dogGetDrunk.meetjyou.companion.CompanionService
@@ -24,6 +25,7 @@ import java.util.UUID
 @Tag(name = "이미지 API", description = "프로필, 모집글, 파티 이미지 관련 API를 제공합니다.")
 class OracleObjectStorageController(
     private val postImgService: PostImgService,
+    private val postImageDownloadService: PostImageDownloadService,
     private val postService: PostService,
     private val companionService: CompanionService,
     private val companionImageService: CompanionImageService,
@@ -92,19 +94,19 @@ class OracleObjectStorageController(
     fun createPostOriginalImgDownloadPar(
         @PathVariable postUuid: UUID,
     ): ResponseEntity<ParResponse> {
-        val response = postImgService.createPostOriginalImgDownloadPars(postUuid)
+        val response = postImageDownloadService.resolveOriginal(postUuid)
         return ResponseEntity.ok(response)
     }
 
     @Operation(
         summary = "모집글 썸네일 이미지 다운로드 PAR URL 생성",
-        description = "1개 이상의 모집글 썸네일 이미지 다운로드를 위한 PAR URL을 생성합니다.",
+        description = "요청 순서대로 PAR URL을 생성합니다. 없는 모집글과 숨은 모집글 자리는 null입니다.",
     )
     @PostMapping("/posts/img/thumbnail/par/download")
     fun createPostThumbnailImgDownloadPar(
         @Valid @RequestBody request: BulkRequest,
-    ): ResponseEntity<List<ParResponse>> {
-        val response = postImgService.createPostThumbnailImgDownloadPars(request.uuid)
+    ): ResponseEntity<List<ParResponse?>> {
+        val response = postImageDownloadService.resolveThumbnails(request.uuid)
         return ResponseEntity.ok(response)
     }
 
@@ -118,7 +120,7 @@ class OracleObjectStorageController(
     ): ResponseEntity<Unit> {
         postService.assertCurrentUserIsPostHost(postUuid)
 
-        postImgService.deletePostImg(postUuid)
+        postImgService.removePostImg(postUuid)
         return ResponseEntity.noContent().build()
     }
 
@@ -171,7 +173,7 @@ class OracleObjectStorageController(
     ): ResponseEntity<Unit> {
         val postUuid = companionService.requireHostedImageOwner(partyUuid)
 
-        postImgService.deletePostImg(postUuid)
+        postImgService.removePostImg(postUuid)
         return ResponseEntity.noContent().build()
     }
 }

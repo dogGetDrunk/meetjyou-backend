@@ -1,11 +1,10 @@
 package com.dogGetDrunk.meetjyou.auth.social.kakao
 
+import com.dogGetDrunk.meetjyou.auth.social.ProviderJwkSources
 import com.nimbusds.jose.jwk.JWK
 import com.nimbusds.jose.jwk.JWKSelector
 import com.nimbusds.jose.jwk.source.JWKSetSource
 import com.nimbusds.jose.jwk.source.JWKSource
-import com.nimbusds.jose.jwk.source.JWKSourceBuilder
-import com.nimbusds.jose.jwk.source.RateLimitReachedException
 import com.nimbusds.jose.jwk.source.URLBasedJWKSetSource
 import com.nimbusds.jose.proc.SecurityContext
 import com.nimbusds.jose.util.DefaultResourceRetriever
@@ -15,12 +14,8 @@ import java.time.Duration
 class KakaoJwkSource private constructor(
     private val delegate: JWKSource<SecurityContext>,
 ) : JWKSource<SecurityContext> {
-    override fun get(selector: JWKSelector, context: SecurityContext?): List<JWK> = try {
+    override fun get(selector: JWKSelector, context: SecurityContext?): List<JWK> =
         delegate.get(selector, context)
-    } catch (_: RateLimitReachedException) {
-        // Reject unknown keys without turning forged-kid traffic into provider outages.
-        emptyList()
-    }
 
     companion object {
         val OUTAGE_TOLERANCE: Duration = Duration.ofHours(24)
@@ -44,12 +39,9 @@ class KakaoJwkSource private constructor(
             outageTolerance: Duration = OUTAGE_TOLERANCE,
             rateLimitInterval: Duration = RATE_LIMIT_INTERVAL,
         ): KakaoJwkSource {
-            val source = JWKSourceBuilder.create(origin)
-                .cache(cacheTtl.toMillis(), REFRESH_TIMEOUT.toMillis())
-                .refreshAheadCache(false)
-                .rateLimited(rateLimitInterval.toMillis())
-                .outageTolerant(outageTolerance.toMillis())
-                .build()
+            val source = ProviderJwkSources.create(
+                origin, cacheTtl, REFRESH_TIMEOUT, outageTolerance, rateLimitInterval,
+            )
             return KakaoJwkSource(source)
         }
     }

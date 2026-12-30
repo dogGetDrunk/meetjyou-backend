@@ -60,13 +60,14 @@ class OpenInViewExclusionTest : BehaviorSpec() {
     private fun isExpectedExclusion(route: Route) =
         route.handler.beanType == OracleObjectStorageController::class.java ||
             route.path == "${ApiVersionConfig.V1}/places/search" ||
-            route.path == "${ApiVersionConfig.V1}/terms"
+            route.path == "${ApiVersionConfig.V1}/terms" ||
+            route.path == "${ApiVersionConfig.V1}/terms/{termsUuid}/content-url"
 
     init {
         extensions(SpringExtension())
 
         given("모든 핸들러의 open-in-view 적용 여부") {
-            then("OCI 이미지 핸들러 12개, 장소 검색, 약관 게시만 빠지고 나머지는 전부 유지된다") {
+            then("OCI 이미지 핸들러 12개, 장소 검색, 약관 게시와 본문 주소만 빠지고 나머지는 전부 유지된다") {
                 val routes = routes()
                 val wrong = routes.filter { it.openInView == isExpectedExclusion(it) }
                     .map { "${it.method} ${it.path} openInView=${it.openInView}" }

@@ -2,11 +2,14 @@ package com.dogGetDrunk.meetjyou.common.exception
 
 import com.dogGetDrunk.meetjyou.common.discord.DiscordAlertService
 import com.dogGetDrunk.meetjyou.common.exception.business.BusinessException
+import com.dogGetDrunk.meetjyou.common.exception.business.ExternalServiceException
 import jakarta.servlet.http.HttpServletRequest
 import org.apache.catalina.connector.ClientAbortException
+import org.hibernate.exception.JDBCConnectionException
 import org.hibernate.query.sqm.PathElementException
 import org.hibernate.query.sqm.UnknownPathException
 import org.slf4j.LoggerFactory
+import org.springframework.dao.DataAccessException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.dao.InvalidDataAccessApiUsageException
 import org.springframework.dao.PessimisticLockingFailureException
@@ -17,6 +20,7 @@ import org.springframework.http.HttpStatusCode
 import org.springframework.http.ResponseEntity
 import org.springframework.security.authorization.AuthorizationDeniedException
 import org.springframework.security.oauth2.jwt.BadJwtException
+import org.springframework.transaction.TransactionException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -257,6 +261,20 @@ class GlobalExceptionHandler(
         )
     }
 
+    /**
+     * No database connection is a temporary outage (503), whichever layer wrapped it. Any other database
+     * failure keeps the answer of an unexpected exception.
+     */
+    @ExceptionHandler(DataAccessException::class, TransactionException::class, JDBCConnectionException::class)
+    fun handleDatabaseFailure(
+        e: Exception,
+        request: HttpServletRequest
+    ): ResponseEntity<ErrorResponse> {
+        if (!e.isDatabaseConnectionFailure()) return handleUnexpectedException(e, request)
+        val outage = ExternalServiceException(ErrorCode.DATABASE_UNAVAILABLE, DATABASE, e)
+        return handleBusinessException(outage, request)
+    }
+
     @ExceptionHandler(Exception::class)
     fun handleUnexpectedException(
         e: Exception,
@@ -343,6 +361,7 @@ class GlobalExceptionHandler(
     private fun WebRequest.asServletRequest(): HttpServletRequest = (this as ServletWebRequest).request
 
     private companion object {
+        private const val DATABASE = "database"
         // Spring Data's default page-sort request parameter (not overridden in application.yml).
         const val SORT_PARAMETER = "sort"
     }

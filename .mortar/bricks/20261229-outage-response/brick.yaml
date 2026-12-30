@@ -1,0 +1,9 @@
+key: 20261229-outage-response
+title: DB와 외부 서비스가 멈췄을 때의 응답 바로잡기
+size: M
+mode: single
+engine: 57b0532763160640b53263ca0911e2a26aaeaa03
+created: '2026-12-29'
+links:
+  issue: dogGetDrunk/meetjyou-backend#414
+hidden_tests: true

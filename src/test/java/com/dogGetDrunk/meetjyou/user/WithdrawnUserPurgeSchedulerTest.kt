@@ -32,15 +32,15 @@ class WithdrawnUserPurgeSchedulerTest : BehaviorSpec() {
             val withoutImage = UserFixtures.user(nickname = "noimg")
 
             `when`("스케줄러가 돌면") {
-                then("이미지가 있는 유저의 이미지만 먼저 지우고 DB purge를 호출한다") {
+                then("사진 표시와 관계없이 이미지를 먼저 지우고 DB purge를 호출한다") {
                     every { purgeService.findPurgeTargets(any()) } returns listOf(withImage, withoutImage)
-                    every { userImgService.deleteUserProfileImg(withImage.uuid) } returns true
+                    every { userImgService.deleteUserProfileImg(any()) } returns true
 
                     sut.purgeExpiredWithdrawals()
 
-                    verify(exactly = 0) { userImgService.deleteUserProfileImg(withoutImage.uuid) }
                     verifyOrder {
                         userImgService.deleteUserProfileImg(withImage.uuid)
+                        userImgService.deleteUserProfileImg(withoutImage.uuid)
                         purgeService.purge(listOf(withImage.id, withoutImage.id), any())
                     }
                 }
@@ -69,6 +69,7 @@ class WithdrawnUserPurgeSchedulerTest : BehaviorSpec() {
                     every { purgeService.findPurgeTargets(any()) } returns listOf(failed, succeeded, noImage)
                     every { userImgService.deleteUserProfileImg(failed.uuid) } returns false
                     every { userImgService.deleteUserProfileImg(succeeded.uuid) } returns true
+                    every { userImgService.deleteUserProfileImg(noImage.uuid) } returns true
 
                     sut.purgeExpiredWithdrawals()
 

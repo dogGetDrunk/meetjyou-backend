@@ -2,6 +2,8 @@ package com.dogGetDrunk.meetjyou.image.cloud.oracle.service
 
 import com.dogGetDrunk.meetjyou.cloud.oracle.OracleObjectStorageService
 import com.dogGetDrunk.meetjyou.cloud.oracle.dto.ParResponse
+import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
+import com.dogGetDrunk.meetjyou.common.exception.business.ExternalServiceException
 import com.dogGetDrunk.meetjyou.image.ImageTarget
 import org.springframework.stereotype.Service
 import java.util.UUID
@@ -24,8 +26,17 @@ class PostImgService(
             oracleObjectStorageService.createDownloadPar(ImageTarget.POST_THUMBNAIL.toObjectName(it))
         }
 
-    fun deletePostImg(uuid: UUID) {
-        oracleObjectStorageService.deleteObject(ImageTarget.POST_ORIGINAL.toObjectName(uuid))
-        oracleObjectStorageService.deleteObject(ImageTarget.POST_THUMBNAIL.toObjectName(uuid))
+    /** Both objects are always attempted; true only when neither is left in storage. */
+    fun deletePostImg(uuid: UUID): Boolean {
+        val originalDeleted = oracleObjectStorageService.deleteObject(ImageTarget.POST_ORIGINAL.toObjectName(uuid))
+        val thumbnailDeleted = oracleObjectStorageService.deleteObject(ImageTarget.POST_THUMBNAIL.toObjectName(uuid))
+        return originalDeleted && thumbnailDeleted
+    }
+
+    /** For a user's delete request: a file left in storage is reported, not answered as success. */
+    fun removePostImg(uuid: UUID) {
+        if (!deletePostImg(uuid)) {
+            throw ExternalServiceException(ErrorCode.IMAGE_STORAGE_UNAVAILABLE, uuid.toString())
+        }
     }
 }
