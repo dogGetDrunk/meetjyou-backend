@@ -38,3 +38,5 @@
 | X-2 | `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/ContextDatabaseAcceptanceTest.kt`, `src/test/java/com/dogGetDrunk/meetjyou/acceptance/stability/NamedDatabaseAcceptanceTest.kt` | 두 테스트는 X-1의 도우미 `StoredRows` 가 있어야 컴파일되고 40자 이름을 실제로 저장함(AC1과 부딪힘). 확인용 복사본에서 `StoredRows.kt` 만 빠지면 두 파일이 컴파일되지 않아 구현 전 확인이 시작되지 못함. 그래서 X-1의 도우미와 이 두 파일을 함께 교체해야 함. 두 파일은 지금 내용 그대로 다시 내면 되고 확인하는 것은 바꾸지 않음 | | |
 
 에이전트 결정: 제약 이름을 읽는 `violatedConstraintName()` 이 H2 모양도 알아보게 함. AC3이 H2에서 지금 오류 코드로 바뀌는 것을 요구하고, 이 이름이 있어야 경합 처리를 H2 테스트로 재현할 수 있음. MySQL에서 읽는 이름은 그대로임
+
+사람 결정: acceptance-tests-r2 작성자를 `--designer agy` 표기로 claude-opus-5-6 에 맡김 (agy/gemini-helium 실행 3회가 보고서 형식 위반으로 실패) 사용자, "테스트 작성 모델을 claude-opus-5-6으로 바꿔 다시 돌리고, 통과하면 머지까지 이어 가"
