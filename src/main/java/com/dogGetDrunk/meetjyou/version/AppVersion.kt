@@ -23,6 +23,7 @@ class AppVersion(
     @Enumerated(EnumType.STRING)
     val platform: Platform,
 
+    @Column(length = 20)
     var version: String,
 
     @Column(columnDefinition = "TINYINT(1) DEFAULT 0")

@@ -106,7 +106,7 @@ jobs:
       # dockerTest needs a Docker daemon (Testcontainers MySQL); GitHub-hosted runners provide one.
       - name: Build & Test + preference seed consistency test
         if: ${{ !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') && !(github.event_name == 'merge_group' && steps.queue-skip.outcome == 'success' && steps.queue-skip.outputs.already_checked == 'true') }}
-        run: ./gradlew build dockerTest --tests com.dogGetDrunk.meetjyou.schema.EntityColumnWidthDockerTest -x test --no-daemon
+        run: ./gradlew build dockerTest -x test --no-daemon
 
       - name: Upload test report
         if: ${{ always() && !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') && !(github.event_name == 'merge_group' && steps.queue-skip.outcome == 'success' && steps.queue-skip.outputs.already_checked == 'true') }}
