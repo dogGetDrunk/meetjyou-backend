@@ -229,12 +229,12 @@ class SentApplicationReadAcceptanceTest : BehaviorSpec() {
         inbox(applicant).changed shouldBe 1
     }
 
-    // The clock cannot be moved over HTTP, so the rejection is moved back past the 24 hour wait instead.
+    // The clock cannot be moved over HTTP, so the rejection is moved back past the 3 day wait instead.
     private fun readsLatest() {
         val user = api.user()
         val scene = decided(user, REJECT)
         api.jdbc.update(
-            """UPDATE companion_application SET status_changed_at = DATEADD(HOUR, -25, status_changed_at)
+            """UPDATE companion_application SET status_changed_at = DATEADD(HOUR, -73, status_changed_at)
                WHERE post_id = ?""",
             scene.postId,
         )
