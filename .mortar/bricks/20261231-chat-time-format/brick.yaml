@@ -1,0 +1,9 @@
+key: 20261231-chat-time-format
+title: 채팅 시각의 소수 초 자릿수를 고정해 지난 메시지의 시각과 순서 바로잡기
+size: S
+mode: single
+engine: 4e86edfa7574a3bbfefb92f26289d72ea23b1b00
+created: '2026-12-31'
+links: {}
+hidden_tests: true
+critique_outcomes: true

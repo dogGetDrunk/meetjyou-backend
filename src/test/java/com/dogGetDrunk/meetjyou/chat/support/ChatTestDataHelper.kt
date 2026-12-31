@@ -16,6 +16,8 @@ import com.dogGetDrunk.meetjyou.post.PostRepository
 import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
+import jakarta.persistence.EntityManager
+import jakarta.persistence.PersistenceContext
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -32,6 +34,9 @@ class ChatTestDataHelper(
     private val chatMessageRepository: ChatMessageRepository,
     private val notificationOutboxRepository: NotificationOutboxRepository,
 ) {
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
+
     data class TestData(val userUuid: UUID, val roomUuid: UUID)
 
     @Transactional
@@ -142,6 +147,15 @@ class ChatTestDataHelper(
         val room = chatRoomRepository.findByUuid(roomUuid) ?: error("Room not found: $roomUuid")
         val sender = userRepository.findByUuid(senderUuid) ?: error("User not found: $senderUuid")
         return chatMessageRepository.save(ChatMessage(room = room, sender = sender, body = "message")).id
+    }
+
+    /** Moves a saved message to [createdAt]; the entity itself always takes the insert time. */
+    @Transactional
+    fun setMessageCreatedAt(messageId: Long, createdAt: Instant) {
+        entityManager.createQuery("update ChatMessage m set m.createdAt = :createdAt where m.id = :id")
+            .setParameter("createdAt", createdAt)
+            .setParameter("id", messageId)
+            .executeUpdate()
     }
 
     @Transactional(readOnly = true)
