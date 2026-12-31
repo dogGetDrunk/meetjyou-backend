@@ -4,6 +4,8 @@ import com.dogGetDrunk.meetjyou.auth.jwt.JwtProvider
 import com.dogGetDrunk.meetjyou.chat.message.ChatMessageRequest
 import com.dogGetDrunk.meetjyou.chat.support.ChatTestDataHelper
 import com.dogGetDrunk.meetjyou.common.exception.ErrorCode
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.google.firebase.FirebaseApp
 import com.oracle.bmc.auth.AuthenticationDetailsProvider
 import com.oracle.bmc.objectstorage.ObjectStorageClient
@@ -12,6 +14,8 @@ import io.kotest.core.spec.style.BehaviorSpec
 import io.kotest.extensions.spring.SpringExtension
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldMatch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeout
@@ -20,6 +24,10 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.boot.test.web.client.TestRestTemplate
+import org.springframework.http.HttpEntity
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.messaging.converter.MappingJackson2MessageConverter
 import org.springframework.messaging.simp.stomp.StompFrameHandler
@@ -28,6 +36,7 @@ import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.web.socket.client.standard.StandardWebSocketClient
 import org.springframework.web.socket.messaging.WebSocketStompClient
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -41,6 +50,12 @@ class ChatIntegrationTest : BehaviorSpec() {
 
     @Autowired
     private lateinit var chatTestDataHelper: ChatTestDataHelper
+
+    @Autowired
+    private lateinit var rest: TestRestTemplate
+
+    @Autowired
+    private lateinit var objectMapper: ObjectMapper
 
     @Value("\${local.server.port}")
     private var port: Int = 0
@@ -78,7 +93,7 @@ class ChatIntegrationTest : BehaviorSpec() {
 
             `when`("user connects via STOMP and sends a message") {
                 then("broadcast is received on the chat room subscription") {
-                    val received = CompletableFuture<String>()
+                    val received = CompletableFuture<Map<*, *>>()
 
                     val client = WebSocketStompClient(StandardWebSocketClient()).apply {
                         messageConverter = MappingJackson2MessageConverter()
@@ -117,8 +132,7 @@ class ChatIntegrationTest : BehaviorSpec() {
                         object : StompFrameHandler {
                             override fun getPayloadType(headers: StompHeaders) = Map::class.java
                             override fun handleFrame(headers: StompHeaders, payload: Any?) {
-                                (payload as? Map<*, *>)?.get("body")
-                                    ?.let { received.complete(it.toString()) }
+                                (payload as? Map<*, *>)?.let { received.complete(it) }
                             }
                         },
                     )
@@ -133,9 +147,32 @@ class ChatIntegrationTest : BehaviorSpec() {
                     )
 
                     // The broadcast is sent after commit, so cleanup() can't race a pending insert.
-                    withTimeout(5000L) { received.await() } shouldBe "hello from test"
+                    val message = withTimeout(5000L) { received.await() }
+                    message["body"] shouldBe "hello from test"
+                    message["createdAt"].toString() shouldMatch UTC_MILLIS
 
                     session.disconnect()
+                }
+            }
+
+            `when`("소수 초가 0인 시각으로 저장된 메시지를 지난 메시지 조회로 받으면") {
+                then("createdAt이 소수 초 3자리로 온다") {
+                    val messageId = chatTestDataHelper.addMessage(roomUuid, userUuid)
+                    chatTestDataHelper.setMessageCreatedAt(messageId, Instant.parse("2026-12-31T01:02:03Z"))
+
+                    val messages = getJson("/api/v1/chat/rooms/$roomUuid/messages", token).path("messages")
+
+                    messages.single().path("createdAt").asText() shouldBe "2026-12-31T01:02:03.000Z"
+                }
+            }
+
+            `when`("API 문서에서 채팅 메시지 응답을 보면") {
+                then("createdAt에 소수 초 3자리 형식의 설명과 예시가 있다") {
+                    val createdAt = getJson("/v3/api-docs", token)
+                        .at("/components/schemas/ChatMessageResponse/properties/createdAt")
+
+                    createdAt.path("description").asText() shouldContain "소수 초 3자리"
+                    createdAt.path("example").asText() shouldMatch UTC_MILLIS
                 }
             }
 
@@ -199,6 +236,13 @@ class ChatIntegrationTest : BehaviorSpec() {
         }
     }
 
+    private fun getJson(path: String, token: String): JsonNode {
+        val headers = HttpHeaders().apply { setBearerAuth(token) }
+        val response = rest.exchange(path, HttpMethod.GET, HttpEntity<Void>(headers), String::class.java)
+        response.statusCode shouldBe HttpStatus.OK
+        return objectMapper.readTree(response.body)
+    }
+
     private fun stompClient() = WebSocketStompClient(StandardWebSocketClient()).apply {
         messageConverter = MappingJackson2MessageConverter()
     }
@@ -212,5 +256,6 @@ class ChatIntegrationTest : BehaviorSpec() {
 
     companion object {
         private const val EXPIRED_MILLIS = -60_000L
+        private val UTC_MILLIS = Regex("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z")
     }
 }
