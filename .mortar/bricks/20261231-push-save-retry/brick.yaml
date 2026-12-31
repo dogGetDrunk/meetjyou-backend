@@ -1,0 +1,9 @@
+key: 20261231-push-save-retry
+title: 푸시 발송 뒤 결과 저장이 실패하면 같은 푸시가 다시 가는 문제
+size: S
+mode: single
+engine: 4e86edfa7574a3bbfefb92f26289d72ea23b1b00
+created: '2026-12-31'
+links: {}
+hidden_tests: true
+critique_outcomes: true
