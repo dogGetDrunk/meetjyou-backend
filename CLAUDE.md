@@ -23,7 +23,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Next task
 - "다음 할 일"의 출처 = 팀 노션 스프린트 보드의 내 태스크 → 연결된 GitHub 이슈. 대화 기억·세션 요약 기반 추천 금지
 - 답할 때 출처(보드 태스크명 + 이슈 번호) 명시. 보드와 연결 안 된 열린 이슈는 "보드 미연결"로 따로 표시
-- `/task` 후보 출처도 동일(보드 "내 할 일" 뷰 → 연결 이슈), 이슈 없는 보드 태스크도 시작 가능
+- `/mission` 후보 출처도 동일(보드 "내 할 일" 뷰 → 연결 이슈), 이슈 없는 보드 태스크도 시작 가능
 
 ## Commands
 
@@ -42,23 +42,21 @@ SPRING_PROFILES_ACTIVE=dev,db,secrets \
 - No wildcard imports
 - Logs & comments in English (docs/commits in Korean)
 - Magic numbers / repeated strings → constants
-- Enforced in `./gradlew build`: detekt (`config/detekt/detekt.yml`, existing findings frozen in `baseline.xml` — don't add to it), Konsist `ConventionTest` (`!!`, `requireNotNull`, controller DTO `.of()`, service `SecurityUtil`, SQL that sets autocommit/isolation/read-only and stored routines — the driver caches session state via `useLocalSessionState`; bulk UPDATE/DELETE of the user table — it skips the auth-cache eviction listener; repository calls in loops, Korean comments and unique constraint names — limits in "Checks and their limits"), `LineReferenceConventionTest` (a line-number reference — file name, colon and number; a GitHub `#L` line anchor; Korean "N번째 줄" — in any file kept with the code — point by path and symbol instead; task and brick folders (`.pipeline/tasks/`, `.mortar/bricks/`), `docs/adr/` and `docs/agent-process/gap-log.md` are exempt as point-in-time records), and a skipped-test guard (a skipped test fails the build)
+- Enforced in `./gradlew build` (what the checks miss: "Checks and their limits")
+  - detekt (`config/detekt/detekt.yml`): existing findings are frozen in `baseline.xml`, don't add to it
+  - `ConventionTest`: `!!`, `requireNotNull`, controller DTO `.of()`, service `SecurityUtil`, repository calls in loops, Korean comments, unique constraint names
+  - `ConventionTest`: SQL that sets autocommit/isolation/read-only, and stored routines — the driver caches session state via `useLocalSessionState`
+  - `ConventionTest`: bulk UPDATE/DELETE of the user table — it skips the auth-cache eviction listener
+  - `LineReferenceConventionTest`: a line-number reference (file name, colon and number; a GitHub `#L` anchor; Korean "N번째 줄") in any file kept with the code — point by path and symbol instead. Exempt as point-in-time records: `.pipeline/tasks/`, `.mortar/bricks/`, `docs/adr/`, `docs/agent-process/gap-log.md`
+  - A skipped test fails the build
 
 ## Testing
 
 - New features ship with unit + integration tests
-- Run full `./gradlew test` before finalizing any change; report actual output
+- Run full `./gradlew test` before finalizing any change; report actual output. No hook enforces this: these rules and the `./gradlew build` checks are the gate (history: `docs/agent-process/README.md`)
+- Test databases (dockerTest, H2) and the exact scope of each check: `.claude/rules/testing.md`
 - dockerTest lock-wait detection: poll `performance_schema.data_lock_waits`, never `information_schema.innodb_trx.trx_state` (cached view, misses real waits → flaky CI)
-- dockerTest runs one MySQL container per test JVM (`SharedMySql`) and gives each spec its own new database: a spec takes a database, not a container (only `LoadtestSeedDockerTest` starts its own, for its small buffer pool), and never shares a database with another spec
-- H2 tests: every Spring context gets its own database (`application-test.yml`), so the `test` task's context cache cap of 8 can close contexts safely. Don't name an H2 database in a test; a name that two live contexts share fails at start-up (`H2DatabaseOwnership`)
-- CI (`.github/workflows/ci.yml`): merged code is checked before the merge, so a push to main runs only when a Gradle cache key file or `ci.yml` changed, to save the cache. The merge queue run skips the Gradle steps only when `scripts/ci-queue-skip.py` confirms that the same content already passed them in the PR run: the PR branch contains the commit it is merged onto, the PR changes neither `.github/` nor that script, the Gradle step passed in the latest PR run, and no queue run of the same content went wrong. Anything it cannot confirm runs the full check. Renaming the job or the Gradle step means changing the script's constants too. Docs-only PRs (`scripts/ci-docs-only.sh`) skip the Gradle steps but still run the required `build-and-test` job. Rejected: `paths-ignore`, since a required check that never starts blocks the PR forever
-
-## Verification Workflow
-
-No hook-enforced gate — the vgate plugin was retired here on 2026-10-13. The Testing rules above and the `./gradlew build` checks are the gate.
-
-- Past gap records and project-side static checks: `docs/agent-process/` (history, no longer enforced by hooks)
-- Pre-plugin in-repo version: tag `agent-process-inrepo-final`
+- CI: a push to main runs only when a Gradle cache key file or `ci.yml` changed; the comments in `.github/workflows/ci.yml` say when a merge queue run or a docs-only PR skips the Gradle steps; anything unconfirmed runs the full check. Renaming the job or the Gradle step means changing the constants in `scripts/ci-queue-skip.py` too. Rejected: `paths-ignore`, since a required check that never starts blocks the PR forever
 
 ## Conventions
 
@@ -116,10 +114,8 @@ A column with a length limit carries `@Column(length = ...)`. Without it H2 crea
 
 ### Checks and their limits
 A new rule here names the check that enforces it, or says "no automatic check".
-- Repository call in a loop (`ConventionTest`): follows functions of the same file by name, so two overloads count as one. Not caught: a call that goes through another file, and a method reference (`ids.map(repository::find)`). Deliberate calls are listed with their reason in `LOOP_CALL_REASONS`; an entry that matches nothing fails
-- Korean comment (`ConventionTest`): two or more Korean words in a row outside quotes, production Kotlin only. Not caught: a single Korean word. Official names are listed in `OFFICIAL_KOREAN_NAMES`
-- Unique constraint name (`ConventionTest`): every `UniqueConstraint` on an entity has a name, and every name mapped to a 409 (`UniqueConstraintConflicts`, `UserUniqueConstraints`) is declared on an entity, except those only MySQL can express (`MYSQL_ONLY_CONSTRAINTS`). `UniqueConstraintConflictsDockerTest` (`dockerTest`) checks that every name declared on an entity, mapped or not, is a unique index in the Flyway schema
-- Column length: `EntityColumnWidthDockerTest`, see "Column length"
+- Not caught, so look for them yourself: a repository call in a loop that goes through another file or a method reference (`ids.map(repository::find)`), and a comment with a single Korean word
+- A check fails on a deliberate case → its exception list, with the reason: `.claude/rules/testing.md`
 
 ### Replacing a collection
 Delete the old rows with a `@Modifying` JPQL bulk delete before inserting the new ones. A derived delete waits for the flush while `IDENTITY` inserts run at once, so a kept row hits its unique index. Exception: plan markers, deleted row by row (`.claude/rules/post-plan.md`).
@@ -128,25 +124,27 @@ Delete the old rows with a `@Modifying` JPQL bulk delete before inserting the ne
 
 **Profiles:** `dev` (JWT bypass + debug logging) / `db,secrets,release` (production)
 
-**Packages:**
+**Packages** (`→` = its rule file in `.claude/rules/`, see "Module context"):
 ```
 com.dogGetDrunk.meetjyou/
-├── auth/               # JWT, social login (Kakao/Google/Apple), dev bypass filter
-├── user/               # accounts, profiles
-├── companion/          # 동행: members, applications, plan copy, exit; also the old /parties API shell
-├── post/               # listings, the root of a 동행 (itinerary, capacity, progress); hidden ones back /parties
-├── plan/               # trip planning + markers
-├── chat/               # WebSocket chat (room, message, participant, connection, event)
-├── notification/       # push notifications, transactional outbox
+├── auth/               # JWT, social login (Kakao/Google/Apple), dev bypass filter → auth.md
+├── user/               # accounts, profiles → user.md (login, tokens: auth.md)
+├── companion/          # 동행: members, applications, plan copy, exit; also the old /parties API shell → party.md
+├── post/               # listings, the root of a 동행 (itinerary, capacity, progress); hidden ones back /parties → post-plan.md
+├── plan/               # trip planning + markers → post-plan.md (markers: place.md)
+├── place/              # regions, stores (SBIZ import), destination search → place.md
+├── chat/               # WebSocket chat (room, message, participant, connection, event) → chat.md
+├── notification/       # push notifications, transactional outbox, @Scheduled jobs → notification.md
 ├── notificationcenter/ # in-app notification center (notices, sent/received applications)
-├── notice/             # admin notices
-├── terms/              # terms versions + agreements
-├── version/            # app version check / forced update
+├── notice/             # admin notices → notification.md
+├── terms/              # terms versions + agreements → terms.md, notification.md
+├── version/            # app version check / forced update → version.md
 ├── preference/         # user preferences + compatibility matching
-├── image/, cloud/      # OCI Object Storage PAR URLs (thumbnails are made client-side)
-├── config/             # Spring config + @ConfigurationProperties
-└── common/             # exceptions, utilities, idempotency
+├── image/, cloud/      # OCI Object Storage PAR URLs (thumbnails are made client-side); image/cleanup/ → party.md
+├── config/             # Spring config + @ConfigurationProperties → auth.md (SecurityConfig, KakaoOidcConfig), chat.md (WebSocketConfig, ScheduleConfig), notification.md (ScheduleConfig)
+└── common/             # exceptions, utilities, idempotency → post-plan.md (idempotency/), auth.md (filter/AuthRateLimitFilter)
 ```
+Tests (`src/test/`, `src/dockerTest/`) → testing.md
 
 **Key patterns:**
 - Notification outbox — publish `NotificationEvent`, never send push directly; full pattern in `.claude/rules/notification.md`
@@ -154,21 +152,16 @@ com.dogGetDrunk.meetjyou/
 - `SecurityConfig` defaults to `.anyRequest().authenticated()` — new endpoints are private unless whitelisted there (public paths: `.claude/rules/auth.md`). Admin actions use `@PreAuthorize("hasAuthority('ADMIN')")`.
 
 ### Module context
-- Module-only, non-obvious invariants (locking, state machines, delete order, open issues) live in `.claude/rules/<module>.md` with `paths:` frontmatter — loaded only when matching files are touched
+- Module-only, non-obvious invariants (locking, state machines, delete order, open issues) live in `.claude/rules/<module>.md` with `paths:` frontmatter — Claude Code loads one only when a matching file is touched; any other agent opens it before working in that package
 - Don't write what the code shows at a glance (class lists, endpoint lists); keep this file to cross-cutting rules
-- No registry of rule files here — rules are discovered by glob
-
-## Compact Instructions
-
-Context-compaction preserve/drop rules → global CLAUDE.md §9 (pure meta, not a project spec).
+- No separate registry of rule files: `paths:` decides, and the package list above names the file
 
 ## Pipeline guardrails
 
 - 파이프라인 공통 계약: 전역 `mortar guide` 및 설치본 `defaults/prompts/roles/`, 프로젝트 설정 `.mortar/project.yaml`
 - 브릭 시작: `/mission`, 또는 명령 없는 구현 요청 시 수정 전 1회 확인("브릭으로 진행 / S 예외로 바로 수정") — 이 확인이 스펙 카드 대체
-- 브릭 문서: `.mortar/bricks/<YYYYMMDD-slug>/`(옛 `.pipeline/tasks/` 는 지난 기록), 승인 = intent PR 머지(M·L) 또는 `brick/<키>` push(S) — 엔진이 base ref 반영 여부 검사
+- 브릭 문서: `.mortar/bricks/<YYYYMMDD-slug>/`(옛 `.pipeline/tasks/` 는 지난 기록), 승인 = 사람 승인 후 `intent.md` 와 `approval.json` 을 브릭 브랜치에 push(크기 무관) — 엔진이 그 브랜치 또는 base ref에서 두 파일을 검사
 - 운영 배포·운영/공유 DB migration·force push·보호 브랜치 직접 push·시크릿 접근 금지
 - 승인된 intent 수정 금지, 변경 필요 시 사람 결정 게이트
-- 구현 에이전트의 수용 테스트 수정 금지, 오류 의심 시 escalation
-- task/dispatch ID는 Orca live preamble 기준, 실패 포함 worker_done 정확히 1회
-- timeout/heartbeat 부재만으로 중복 워커 시작 금지, 종료 확인 후 재분배
+- 구현 에이전트의 수용 테스트 수정 금지, 오류 의심 시 `decisions.md` 의 이의 표에 적고 테스터가 판정
+- 멈춘 비평 실행은 같은 명령으로 재실행, 공유 상태 직접 삭제 금지(`.mortar/AGENTS.md`)
