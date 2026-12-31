@@ -17,7 +17,8 @@ data class ChatMessageResponse(
     // Always three fraction digits: the default drops a zero fraction, and the installed apps can't
     // read a time without one, so they show the current time instead (#437).
     @get:JsonFormat(shape = JsonFormat.Shape.STRING, pattern = UTC_MILLIS_PATTERN, timezone = "UTC")
-    @get:Schema(description = "보낸 시각. UTC, 항상 소수 초 3자리", example = "2026-12-31T01:02:03.000Z")
+    // The docs generator reformats the example and would drop a zero fraction there too.
+    @get:Schema(description = "보낸 시각. UTC, 항상 소수 초 3자리(0이어도 .000Z)", example = "2026-12-31T01:02:03.789Z")
     val createdAt: Instant,
     val unreadCount: Long,
 ) {
