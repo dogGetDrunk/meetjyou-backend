@@ -17,6 +17,7 @@ import com.dogGetDrunk.meetjyou.user.AuthProvider
 import com.dogGetDrunk.meetjyou.user.User
 import com.dogGetDrunk.meetjyou.user.UserRepository
 import jakarta.persistence.EntityManager
+import jakarta.persistence.PersistenceContext
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -32,8 +33,10 @@ class ChatTestDataHelper(
     private val chatParticipantRepository: ChatParticipantRepository,
     private val chatMessageRepository: ChatMessageRepository,
     private val notificationOutboxRepository: NotificationOutboxRepository,
-    private val entityManager: EntityManager,
 ) {
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
+
     data class TestData(val userUuid: UUID, val roomUuid: UUID)
 
     @Transactional
