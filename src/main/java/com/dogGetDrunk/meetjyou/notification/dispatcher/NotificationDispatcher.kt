@@ -85,12 +85,16 @@ class NotificationDispatcher(
     // Takes the remaining queue so that an outage can put it back unsent.
     @Suppress("TooGenericExceptionCaught")
     private fun dispatchRow(item: NotificationOutbox, queue: ArrayDeque<NotificationOutbox>, batch: DispatchBatch) {
+        // Kept outside the try: once the push went out, a failed result write must not lose who got it.
+        var sent: SendOutcome? = null
         try {
             if (!rows.needsSend(item, batch)) {
                 rows.close(item, batch)
                 return
             }
             val outcome = rows.send(item, batch.targetsOf(item))
+            sent = outcome
+            batch.invalidTokenIds += outcome.invalidTokenIds
             val failedProbe = outage.ongoing && outcome.signal == OutageSignal.UNAVAILABLE
             if (failedProbe) {
                 rows.release(item, batch)
@@ -99,11 +103,11 @@ class NotificationDispatcher(
                 return
             }
             rows.record(item, outcome, batch)
-            batch.invalidTokenIds += outcome.invalidTokenIds
             track(item, outcome, queue, batch)
         } catch (e: Exception) {
             log.error("Failed to process outbox item id={}, scheduling retry", item.id, e)
-            log.recordSafely(item.id) { rows.retry(item, item.deliveredTokenIds, batch) }
+            val deliveredJson = sent?.deliveredJson ?: item.deliveredTokenIds
+            log.recordSafely(item.id) { rows.retry(item, deliveredJson, batch) }
         }
     }
 
