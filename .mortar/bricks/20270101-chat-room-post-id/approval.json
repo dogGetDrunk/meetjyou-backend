@@ -1,0 +1,8 @@
+{
+  "approved_by": "damiannlee",
+  "approved_at": "2027-01-01T04:08:05+00:00",
+  "evidence": "응 그대로 진행해줘 (2027-01-01, 멤버 조회가 모집글 객체를 받도록 고치고, 운영 DB에서 번호가 어긋난 방의 수를 읽기 전용으로 세어 이슈 #436에 댓글로 적고, CI 통과 뒤 main에 머지해 운영에 자동 배포하는 것까지 진행할지 물은 데 대한 답)",
+  "intent_sha256": "0303caceebe45a99ec81c0a8bf2140bfc20b39ec0e47ba3b2e4bc499110acdd6",
+  "size": "S",
+  "request_sha256": "399353ee443e055bc8e0d36baca0672387798b2c4678edc8c440086eb2269eee"
+}
