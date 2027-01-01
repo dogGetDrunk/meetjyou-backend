@@ -102,11 +102,29 @@ jobs:
           # Caches the Gradle wrapper and dependencies, keyed on the build files' hash.
           cache: 'gradle'
 
+      - name: Clear main's Gradle results
+        if: ${{ false }}
+        run: 'true'
+
+      - name: Restore Gradle results of this PR
+        id: gradle-results
+        if: ${{ false }}
+        run: 'true'
+
+      - name: Drop unconfirmed Gradle results
+        if: ${{ false }}
+        run: 'true'
+
       # One Gradle invocation for both, instead of paying JVM startup + configuration twice.
       # dockerTest needs a Docker daemon (Testcontainers MySQL); GitHub-hosted runners provide one.
       - name: Build & Test + preference seed consistency test
+        id: gradle
         if: ${{ !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') && !(github.event_name == 'merge_group' && steps.queue-skip.outcome == 'success' && steps.queue-skip.outputs.already_checked == 'true') }}
         run: ./gradlew build dockerTest --no-daemon
+
+      - name: Save Gradle results of this PR
+        if: ${{ false }}
+        run: 'true'
 
       - name: Upload test report
         if: ${{ always() && !(github.event_name == 'pull_request' && steps.docs-only.outcome == 'success' && steps.docs-only.outputs.docs_only == 'true') && !(github.event_name == 'merge_group' && steps.queue-skip.outcome == 'success' && steps.queue-skip.outputs.already_checked == 'true') }}

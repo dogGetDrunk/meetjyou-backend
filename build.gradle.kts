@@ -194,6 +194,7 @@ tasks.withType<Test> {
     inputs.files(".github/workflows/ci.yml", "scripts/ci-queue-skip.py")
         .withPropertyName("queueCheckFiles")
         .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property("repositoryContent", "")
     // A skipped test verifies nothing but still looks green (e.g. a Kotest name starting with "!").
     addTestListener(object : TestListener {
         override fun beforeSuite(suite: TestDescriptor) = Unit
