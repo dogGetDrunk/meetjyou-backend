@@ -4,3 +4,4 @@
 
 | 일시 | 티켓 | 모델 | effort | 원인·로그 경로 | brick ID | dispatch ID |
 |---|---|---|---|---|---|---|
+| 2027-01-01T13:56:53.418659+00:00 | tester:test-r3 | agy/gemini-helium | xhigh | 이전 dispatch d-20270101-ci-docs-push-skip-test-r3-1 failed |  | d-20270101-ci-docs-push-skip-test-r3-2 |
