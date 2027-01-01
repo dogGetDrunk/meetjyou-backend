@@ -1,5 +1,6 @@
 package com.dogGetDrunk.meetjyou.companion.member
 
+import com.dogGetDrunk.meetjyou.post.Post
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
@@ -45,14 +46,16 @@ interface CompanionMemberRepository : JpaRepository<CompanionMember, Long>, Comp
         userUuid: UUID,
     ): List<CompanionMember>
 
+    // Takes the post, not its number: a chat room's number is also a Long and used to equal its post's,
+    // so passing it by mistake compiled and read another post's members.
     @Query("""
         select up from CompanionMember up
         join fetch up.user
         join fetch up.post
-        where up.post.id = :postId and up.memberStatus = :memberStatus
+        where up.post = :post and up.memberStatus = :memberStatus
     """)
-    fun findAllWithUserAndPostByPostIdAndMemberStatus(
-        @Param("postId") postId: Long,
+    fun findAllWithUserAndPostByPostAndMemberStatus(
+        @Param("post") post: Post,
         @Param("memberStatus") memberStatus: MemberStatus,
     ): List<CompanionMember>
 
