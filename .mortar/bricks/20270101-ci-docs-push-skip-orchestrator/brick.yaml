@@ -1,0 +1,10 @@
+key: 20270101-ci-docs-push-skip-orchestrator
+title: 문서만 바뀐 푸시가 전체 빌드를 다시 돌리지 않게 함
+size: M
+mode: single
+engine: a199f8740fd87da7b4307566e862f167f2be79a4
+created: '2027-01-01'
+links:
+  issue: dogGetDrunk/meetjyou-backend#421
+hidden_tests: true
+critique_outcomes: true
