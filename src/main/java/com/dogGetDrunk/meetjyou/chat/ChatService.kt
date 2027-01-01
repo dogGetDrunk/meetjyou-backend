@@ -56,8 +56,8 @@ class ChatService(
 
         // Read once under the room lock: the permission check, the unread count, the read cursors and
         // the push receivers all come from these rows, so the lock is held for fewer round trips.
-        val members = companionMemberRepository.findAllWithUserAndPostByPostIdAndMemberStatus(
-            room.id,
+        val members = companionMemberRepository.findAllWithUserAndPostByPostAndMemberStatus(
+            room.post,
             MemberStatus.JOINED,
         )
         val post = validateMessageSendPermission(members, room.uuid, senderUuid)

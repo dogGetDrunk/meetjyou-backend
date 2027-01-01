@@ -44,7 +44,7 @@ class ChatServiceTest : BehaviorSpec() {
     override fun isolationMode() = IsolationMode.InstancePerLeaf
 
     private fun joinedMembers(room: ChatRoom) =
-        companionMemberRepository.findAllWithUserAndPostByPostIdAndMemberStatus(room.id, MemberStatus.JOINED)
+        companionMemberRepository.findAllWithUserAndPostByPostAndMemberStatus(room.post, MemberStatus.JOINED)
 
     init {
         beforeEach { clearAllMocks() }

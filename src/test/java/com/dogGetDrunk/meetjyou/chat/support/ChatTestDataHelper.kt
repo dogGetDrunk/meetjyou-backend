@@ -101,6 +101,55 @@ class ChatTestDataHelper(
         return chatRoom.uuid
     }
 
+    /** Creates a new user and another companion + chat room where only that user is a member. */
+    @Transactional
+    fun addRoomWithMember(nickname: String): TestData {
+        val user = userRepository.save(
+            User(
+                email = "$nickname@example.com",
+                nickname = nickname,
+                authProvider = AuthProvider.KAKAO,
+                externalId = "ext-$nickname",
+            )
+        )
+        return TestData(userUuid = user.uuid, roomUuid = addRoomFor(user.uuid))
+    }
+
+    /** Gives the room the number of another room's post, the state a room reaches once the two counters drift. */
+    @Transactional
+    fun overlapRoomIdWithPostOf(roomUuid: UUID, otherRoomUuid: UUID) {
+        // The other room may hold that number itself, so it moves away first.
+        moveRoomIdPastPosts(otherRoomUuid)
+        changeRoomId(roomUuid, postId(otherRoomUuid))
+    }
+
+    /** Gives the room a number that no post has. */
+    @Transactional
+    fun moveRoomIdPastPosts(roomUuid: UUID) {
+        changeRoomId(roomUuid, postRepository.findAll().maxOf { it.id } + ROOM_ID_OFFSET)
+    }
+
+    @Transactional(readOnly = true)
+    fun roomId(roomUuid: UUID): Long =
+        chatRoomRepository.findByUuid(roomUuid)?.id ?: error("Room not found: $roomUuid")
+
+    @Transactional(readOnly = true)
+    fun postId(roomUuid: UUID): Long =
+        chatRoomRepository.findByUuid(roomUuid)?.post?.id ?: error("Room not found: $roomUuid")
+
+    @Transactional(readOnly = true)
+    fun postIds(): Set<Long> = postRepository.findAll().map { it.id }.toSet()
+
+    // Only for a room nothing points at yet. Clearing drops the managed copy that still has the old id.
+    private fun changeRoomId(roomUuid: UUID, roomId: Long) {
+        entityManager.flush()
+        entityManager.createNativeQuery("update chat_room set room_id = :roomId where uuid = :uuid")
+            .setParameter("roomId", roomId)
+            .setParameter("uuid", roomUuid.toString())
+            .executeUpdate()
+        entityManager.clear()
+    }
+
     private fun applyStatus(membership: CompanionMember, status: MemberStatus) {
         when (status) {
             MemberStatus.JOINED -> Unit
@@ -118,6 +167,9 @@ class ChatTestDataHelper(
 
     @Transactional(readOnly = true)
     fun messageUuids(): List<UUID> = chatMessageRepository.findAll().map { it.uuid }
+
+    @Transactional(readOnly = true)
+    fun messageIdsByRoom(): List<Pair<UUID, Long>> = chatMessageRepository.findAll().map { it.room.uuid to it.id }
 
     /** Drops [userUuid]'s participant row so the next connect's own insert can be awaited. */
     @Transactional
@@ -181,6 +233,7 @@ class ChatTestDataHelper(
     }
 
     companion object {
+        private const val ROOM_ID_OFFSET = 1_000_000L
         private const val PARTICIPANT_TIMEOUT_MILLIS = 5000L
         private const val PARTICIPANT_POLL_MILLIS = 20L
     }
